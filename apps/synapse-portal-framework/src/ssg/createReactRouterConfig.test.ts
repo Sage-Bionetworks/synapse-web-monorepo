@@ -168,4 +168,25 @@ describe('createReactRouterConfig', () => {
       await rm(buildDirectory, { recursive: true, force: true })
     }
   })
+
+  it('excludes static child paths that still contain a parent route param', async () => {
+    const paths = getPrerenderPaths(
+      createReactRouterConfig({
+        sitemapConfig: { detailPages: [] },
+        metadataConfigs: [],
+      }),
+    )
+    const getStaticPaths = () => [
+      '/',
+      '/Explore/Studies',
+      '/Explore/Studies/:studyId/Details',
+      '/Explore/Tools/:resourceId/Data/Studies',
+      '/Docs/*',
+    ]
+
+    await expect(paths({ getStaticPaths })).resolves.toEqual([
+      '/',
+      '/Explore/Studies',
+    ])
+  })
 })
