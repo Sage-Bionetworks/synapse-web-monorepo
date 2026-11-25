@@ -23,7 +23,14 @@ import { JSONSchema7 } from 'json-schema'
 import { isEqual, omitBy } from 'lodash-es'
 import isEmpty from 'lodash-es/isEmpty'
 import noop from 'lodash-es/noop'
-import { RefObject, useCallback, useMemo, useRef, useState } from 'react'
+import {
+  RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   ConfirmationButtons,
   ConfirmationDialog,
@@ -271,6 +278,24 @@ export function SchemaDrivenAnnotationEditor(
   const liveValidate =
     liveValidateFromProps ?? shouldLiveValidate(annotations, validationSchema)
 
+  // A form reads its data on mount only, so it remounts for another entity or version
+  const formKey = `${entityId}-${entityJson?.etag}`
+
+  // Live validation runs on changes only, so the form validates the annotations it starts with to show their errors.
+  // That is not a submit, so `onError` ignores it.
+  const isValidatingInitialData = useRef(false)
+  useEffect(() => {
+    if (isLoading || !liveValidate) {
+      return
+    }
+    isValidatingInitialData.current = true
+    try {
+      ref.current?.validateForm()
+    } finally {
+      isValidatingInitialData.current = false
+    }
+  }, [isLoading, liveValidate, formKey, ref])
+
   const formDataHasNoAnnotations =
     entityJson &&
     isEmpty(
@@ -329,8 +354,7 @@ export function SchemaDrivenAnnotationEditor(
             </Alert>
           )}
           <JsonSchemaForm<AnnotationFormData>
-            // A form reads its data on mount only, so it remounts for another entity or version
-            key={`${entityId}-${entityJson?.etag}`}
+            key={formKey}
             liveValidate={liveValidate ? 'onChange' : undefined}
             formRef={ref}
             disabled={updateIsPending}
@@ -373,6 +397,9 @@ export function SchemaDrivenAnnotationEditor(
               submitChangedEntity(formData)
             }}
             onError={(errors: RJSFValidationError[]) => {
+              if (isValidatingInitialData.current) {
+                return
+              }
               // invoked when submit is clicked and there are client-side validation errors
               setValidationError(errors)
               if ((validationError || liveValidate) && entityId) {
