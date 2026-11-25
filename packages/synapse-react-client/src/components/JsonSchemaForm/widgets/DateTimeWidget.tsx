@@ -22,7 +22,7 @@ export const DateTimeWidget: Widget = ({
     <DateTimePicker
       disabled={disabled}
       readOnly={readonly}
-      value={value ? dayjs(value) : null}
+      value={typeof value === 'string' && value ? dayjs(value) : null}
       onChange={(newValue: string | Dayjs | null) => {
         if (newValue == null || typeof newValue === 'string') {
           onChange(newValue)
