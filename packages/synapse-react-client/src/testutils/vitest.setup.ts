@@ -47,6 +47,12 @@ if (typeof window !== 'undefined') {
     window.PointerEvent = JSDOMPointerEvent as unknown as typeof PointerEvent
   }
 
+  // jsdom implements no `Element.scrollTo` - https://github.com/jsdom/jsdom/issues/1422
+  // SynapseForm scrolls its form back to the top when a validation fails.
+  if (Element.prototype.scrollTo == null) {
+    Element.prototype.scrollTo = () => {}
+  }
+
   const oldWindowLocation = window.location
   const oldWindowOpen = window.open
 
