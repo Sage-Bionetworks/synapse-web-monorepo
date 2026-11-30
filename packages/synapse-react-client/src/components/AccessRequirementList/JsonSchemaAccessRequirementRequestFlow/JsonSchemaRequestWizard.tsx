@@ -1,12 +1,16 @@
 import {
+  useGetAccessRequirements,
   useGetCurrentUserProfile,
   useGetDataAccessRequestForUpdate,
   useSubmitDataAccessRequest,
   useUpdateDataAccessRequest,
 } from '@/synapse-queries'
-import { useGeneratedRequestForm } from '@/synapse-queries/dataaccess/useGeneratedRequestForm'
+import {
+  fetchGeneratedRequestForm,
+  GeneratedRequestForm,
+  useGeneratedRequestForm,
+} from '@/synapse-queries/dataaccess/useGeneratedRequestForm'
 import { useSynapseContext } from '@/utils'
-import { GeneratedFormStepForRjsf } from '@/utils/jsonschema/generateDataAccessSchema'
 import {
   Alert,
   Box,
@@ -26,13 +30,19 @@ import {
   RestrictableObjectType,
   UploadCallbackResp,
 } from '@sage-bionetworks/synapse-types'
-import { RJSFSchema } from '@rjsf/utils'
+import { useQueryClient } from '@tanstack/react-query'
+import isEmpty from 'lodash-es/isEmpty'
+import isEqual from 'lodash-es/isEqual'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { DialogBaseTitle } from '../../DialogBase'
+import { getSubmissionErrorMessage } from '../accessRequirementOutOfDate'
 import {
   RequestCreationRejectedAlert,
   useRequestCreationRejection,
 } from '../RequestCreationRejectedAlert'
+import { findRequestAnswerIssues } from '../requestAnswerIssues'
+import { AnswersNeedAttentionAlert } from './AnswersNeedAttentionAlert'
+import { getFirstStepIndexWithIssues, useAnswerIssues } from './useAnswerIssues'
 import RequesterInformationFields from './RequesterInformationFields'
 import {
   isRequesterInformationComplete,
@@ -49,6 +59,7 @@ import {
   fileAnswersChanged,
   getStepTitle,
   SchemaData,
+  withoutUnaskedAnswers,
 } from '@/utils/jsonschema/schemaData'
 
 export const REQUESTER_INFORMATION_STEP_LABEL = 'Requester information'
@@ -71,16 +82,18 @@ export type JsonSchemaRequestWizardProps = {
 
 /**
  * The request wizard for a JsonSchemaAccessRequirement: a fixed step of requester information followed by one step
- * per step of the access requirement's FormTemplate.
+ * per step of the access requirement's FormTemplate. The form is the one the access requirement uses on the server
+ * when the wizard opens, and it is checked again before the requester finishes.
  */
 export default function JsonSchemaRequestWizard(
   props: JsonSchemaRequestWizardProps,
 ) {
-  const { accessRequirement, onHide } = props
-  const { isAuthenticated } = useSynapseContext()
+  const { onHide } = props
+  const { isAuthenticated, keyFactory, synapseClient } = useSynapseContext()
+  const queryClient = useQueryClient()
   const { data: user } = useGetCurrentUserProfile({ enabled: isAuthenticated })
   const { data: request } = useGetDataAccessRequestForUpdate(
-    String(accessRequirement.id),
+    String(props.accessRequirement.id),
     {
       enabled: isAuthenticated,
       // Infinite staleTime ensures this won't be re-fetched unless explicitly invalidated by a mutation
@@ -88,34 +101,89 @@ export default function JsonSchemaRequestWizard(
       throwOnError: true,
     },
   )
+  const accessRequirementQuery =
+    useGetAccessRequirements<JsonSchemaAccessRequirement>(
+      props.accessRequirement.id,
+      { refetchOnMount: 'always' },
+    )
+  // The access requirement the form is generated from: the one fetched on open (never a copy cached before the wizard
+  // opened), replaced only by a newer form found when the requester finishes. A later fetch must not swap the form
+  // under answers that are not yet saved.
+  const [accessRequirement, setAccessRequirement] = useState<
+    JsonSchemaAccessRequirement | undefined
+  >()
+  if (
+    !accessRequirement &&
+    accessRequirementQuery.isFetchedAfterMount &&
+    accessRequirementQuery.data
+  ) {
+    setAccessRequirement(accessRequirementQuery.data)
+  }
+  const [formChangedDuringSession, setFormChangedDuringSession] =
+    useState(false)
   const { form, error: formError } = useGeneratedRequestForm(
-    accessRequirement.formTemplateRef,
+    accessRequirement?.formTemplateRef,
     request ? getRequestType(request) : undefined,
   )
 
-  if (formError) {
+  /** The access requirement and its form, if the access requirement now uses a different form than the one shown. */
+  async function fetchNewerForm(): Promise<NewerForm | undefined> {
+    // If the access requirement or its form cannot be fetched, the requester continues: the server checks the answers
+    // on submit
+    const { data } = await accessRequirementQuery.refetch()
+    if (
+      !data ||
+      !request ||
+      isEqual(data.formTemplateRef, accessRequirement?.formTemplateRef)
+    ) {
+      return undefined
+    }
+    try {
+      const newerForm = await fetchGeneratedRequestForm(
+        { queryClient, keyFactory, synapseClient },
+        data.formTemplateRef,
+        getRequestType(request),
+      )
+      return { accessRequirement: data, form: newerForm }
+    } catch {
+      return undefined
+    }
+  }
+
+  const loadError = accessRequirementQuery.error ?? formError
+  if (loadError) {
     return (
       <WizardFrame onHide={onHide}>
         <Alert severity="error">
-          The request form could not be loaded. {formError.reason}
+          The request form could not be loaded. {loadError.reason}
         </Alert>
       </WizardFrame>
     )
   }
-  if (!request || !user || !form) {
+  if (!request || !user || !accessRequirement || !form) {
     return (
       <WizardFrame onHide={onHide}>
         <Skeleton variant="rectangular" height={300} />
       </WizardFrame>
     )
   }
+  const { templateId, templateVersionNumber } =
+    accessRequirement.formTemplateRef
   return (
     <JsonSchemaRequestWizardContent
+      // A newer form starts the wizard again, from the answers saved before it was loaded
+      key={`${templateId}@${templateVersionNumber}`}
       {...props}
+      accessRequirement={accessRequirement}
       request={request}
       currentUserId={user.ownerId}
-      steps={form.steps}
-      schema={form.schema}
+      form={form}
+      formChangedDuringSession={formChangedDuringSession}
+      fetchNewerForm={fetchNewerForm}
+      onFormChanged={newerAccessRequirement => {
+        setAccessRequirement(newerAccessRequirement)
+        setFormChangedDuringSession(true)
+      }}
     />
   )
 }
@@ -129,11 +197,22 @@ function WizardFrame(props: { onHide: () => void; children: React.ReactNode }) {
   )
 }
 
+/** An access requirement that now uses a different form than the one shown, and that form. */
+type NewerForm = {
+  accessRequirement: JsonSchemaAccessRequirement
+  form: GeneratedRequestForm
+}
+
 type JsonSchemaRequestWizardContentProps = JsonSchemaRequestWizardProps & {
   request: Request | Renewal
   currentUserId: string
-  steps: GeneratedFormStepForRjsf[]
-  schema: RJSFSchema
+  form: GeneratedRequestForm
+  /** Whether this form replaced the one the requester was finishing the request with */
+  formChangedDuringSession: boolean
+  /** Resolves to the access requirement and its form if it now uses a different form than this one */
+  fetchNewerForm: () => Promise<NewerForm | undefined>
+  /** Replaces this form with the given access requirement's, once the answers are saved */
+  onFormChanged: (newerAccessRequirement: JsonSchemaAccessRequirement) => void
 }
 
 function JsonSchemaRequestWizardContent(
@@ -149,20 +228,40 @@ function JsonSchemaRequestWizardContent(
     onEDucContinue,
     request,
     currentUserId,
-    steps,
-    schema,
+    form,
+    formChangedDuringSession,
+    fetchNewerForm,
+    onFormChanged,
   } = props
+  const { steps, schema } = form
   const isEDucEnabled = Boolean(accessRequirement.eDucTemplateId)
 
-  const [activeStepIndex, setActiveStepIndex] = useState(0)
+  const [schemaData, setSchemaData] = useState<SchemaData>(
+    request.schemaData ?? {},
+  )
+  // The saved answers that this form rejects, found as it opens. A requester resuming a draft is expected to have
+  // questions left to answer; one who was finishing the request when the form changed is not.
+  const answerIssues = useAnswerIssues(steps, schemaData, () => ({
+    issues: findRequestAnswerIssues(
+      schemaData,
+      getRequestType(request),
+      form,
+      formChangedDuringSession,
+    ),
+    reason: formChangedDuringSession ? 'formChanged' : 'resumed',
+  }))
+  const [activeStepIndex, setActiveStepIndex] = useState(() =>
+    formChangedDuringSession
+      ? (getFirstStepIndexWithIssues(steps, answerIssues.issues) ??
+        // Nothing needs attention, so the requester finishes the request
+        steps.length)
+      : 0,
+  )
   const [alertMessage, setAlertMessage] = useState<string | undefined>()
   const [requesterInformation, setRequesterInformation] =
     useState<RequesterInformationValues>(() =>
       toRequesterInformationValues(request, currentUserId),
     )
-  const [schemaData, setSchemaData] = useState<SchemaData>(
-    request.schemaData ?? {},
-  )
   const schemaStepFormRef = useRef<SchemaStepFormHandle>(null)
   // The IDs of the file fields whose upload is running. Leaving the step would drop the uploaded file.
   const [uploadingFieldIds, setUploadingFieldIds] = useState<
@@ -186,6 +285,7 @@ function JsonSchemaRequestWizardContent(
   // the latest etag and, once the request is created, its ID.
   const savedRequestRef = useRef(request)
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
+  const [isCheckingForm, setIsCheckingForm] = useState(false)
 
   const { requestCreationRejection, onUpdateRequestError } =
     useRequestCreationRejection(e => setAlertMessage(e.reason))
@@ -194,10 +294,10 @@ function JsonSchemaRequestWizardContent(
   const { mutate: submit, isPending: isSubmitting } =
     useSubmitDataAccessRequest({
       onSuccess: submission => onSubmissionCreated(submission.submissionId),
-      onError: e => setAlertMessage(e.reason),
+      onError: e => setAlertMessage(getSubmissionErrorMessage(e)),
     })
 
-  const isBusy = isSaving || isSubmitting
+  const isBusy = isSaving || isSubmitting || isCheckingForm
   // Step 0 is the requester information; schema steps follow
   const lastStepIndex = steps.length
   const isLastStep = activeStepIndex === lastStepIndex
@@ -281,17 +381,50 @@ function JsonSchemaRequestWizardContent(
     ],
   )
 
-  async function saveAndAdvance(latestSchemaData: SchemaData = schemaData) {
-    // Enter in a field also submits the step, so this is guarded as well as the Next button
-    if (isUploading || isBusy || requestCreationRejection) {
+  /**
+   * Checks the answers against the form the server will validate them against, then saves them and submits the
+   * request, or continues to the eDUC steps. Answers the form rejects are shown to the requester instead: against the
+   * newer form if the access requirement now uses one, after saving them as they are.
+   */
+  async function finishRequest(latestSchemaData: SchemaData) {
+    setIsCheckingForm(true)
+    const newerForm = await fetchNewerForm()
+    setIsCheckingForm(false)
+    const finalForm = newerForm?.form ?? form
+    const issues = findRequestAnswerIssues(
+      latestSchemaData,
+      getRequestType(request),
+      finalForm,
+      true,
+    )
+    if (!isEmpty(issues)) {
+      if (newerForm) {
+        if (await saveRequest(latestSchemaData)) {
+          onFormChanged(newerForm.accessRequirement)
+        }
+      } else {
+        // The server's schema can reject answers that each step accepts, such as a rule across steps
+        answerIssues.report(issues, latestSchemaData, 'beforeSubmit')
+        const firstStepIndexWithIssues = getFirstStepIndexWithIssues(
+          steps,
+          issues,
+        )
+        if (firstStepIndexWithIssues !== undefined) {
+          setActiveStepIndex(firstStepIndexWithIssues)
+        }
+      }
       return
     }
-    const saved = await saveRequest(latestSchemaData)
+    const saved = await enqueueSave(savedRequest =>
+      buildRequest(
+        savedRequest,
+        requesterInformation,
+        withoutUnaskedAnswers(latestSchemaData, finalForm.steps),
+        finalForm.schema,
+        isEDucEnabled,
+      ),
+    )
     if (!saved) {
-      return
-    }
-    if (!isLastStep) {
-      setActiveStepIndex(activeStepIndex + 1)
       return
     }
     if (onEDucContinue) {
@@ -307,6 +440,20 @@ function JsonSchemaRequestWizardContent(
       },
       accessRequirementId: String(accessRequirement.id),
     })
+  }
+
+  async function saveAndAdvance(latestSchemaData: SchemaData = schemaData) {
+    // Enter in a field also submits the step, so this is guarded as well as the Next button
+    if (isUploading || isBusy || requestCreationRejection) {
+      return
+    }
+    if (isLastStep) {
+      await finishRequest(latestSchemaData)
+      return
+    }
+    if (await saveRequest(latestSchemaData)) {
+      setActiveStepIndex(activeStepIndex + 1)
+    }
   }
 
   function onNextClicked() {
@@ -348,20 +495,40 @@ function JsonSchemaRequestWizardContent(
     primaryActionText = onEDucContinue ? 'Continue' : 'Submit'
   }
 
+  const stepTitles = steps.map((step, index) =>
+    // The requester information step comes first, so schema steps start at position 2
+    getStepTitle(step, index + 2),
+  )
+
   return (
     <>
       <DialogBaseTitle title={REQUEST_ACCESS_TITLE} onCancel={onHide} />
       <DialogContent>
+        {!isEmpty(answerIssues.issues) && (
+          <AnswersNeedAttentionAlert
+            steps={stepTitles
+              .map((title, index) => ({
+                title,
+                issueCount: Object.keys(answerIssues.issuesByStep[index])
+                  .length,
+              }))
+              .filter(step => step.issueCount > 0)}
+            reason={answerIssues.reason}
+            sx={{ mb: 2 }}
+          />
+        )}
         {steps.length > 0 && (
           <Stepper activeStep={activeStepIndex} sx={{ mb: 3 }}>
-            {[REQUESTER_INFORMATION_STEP_LABEL]
-              // The requester information step comes first, so schema steps start at position 2
-              .concat(steps.map((step, index) => getStepTitle(step, index + 2)))
-              .map((label, index) => (
-                <Step key={index}>
-                  <StepLabel>{label}</StepLabel>
-                </Step>
-              ))}
+            <Step>
+              <StepLabel>{REQUESTER_INFORMATION_STEP_LABEL}</StepLabel>
+            </Step>
+            {stepTitles.map((title, index) => (
+              <Step key={index}>
+                <StepLabel error={!isEmpty(answerIssues.issuesByStep[index])}>
+                  {title}
+                </StepLabel>
+              </Step>
+            ))}
           </Stepper>
         )}
         {isRequesterInformationStep && (
@@ -389,6 +556,7 @@ function JsonSchemaRequestWizardContent(
             schemaData={schemaData}
             onSchemaDataChange={onSchemaDataChange}
             fileHandleWidgetContext={fileHandleWidgetContext}
+            fieldErrors={answerIssues.issuesByStep[activeStepIndex - 1]}
             onValid={latestSchemaData => void saveAndAdvance(latestSchemaData)}
           />
         )}
