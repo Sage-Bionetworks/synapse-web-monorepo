@@ -10,7 +10,10 @@ import { SUBMISSION_CONTEXT_PROPERTY } from '@/utils/jsonschema/submissionContex
 import { RJSFSchema } from '@rjsf/utils'
 import { DataAccessRequestType } from '@sage-bionetworks/synapse-client'
 import { Renewal, Request } from '@sage-bionetworks/synapse-types'
-import { decideSubmission } from './requestAnswerIssues'
+import {
+  decideSubmission,
+  reviewRequestSubmission,
+} from './requestAnswerIssues'
 
 function clinicalForm(
   requestType: DataAccessRequestType,
@@ -93,5 +96,64 @@ describe('decideSubmission', () => {
       },
     })
     expect(decision.status).toBe('ready')
+  })
+})
+
+describe('reviewRequestSubmission', () => {
+  const form = clinicalForm(DataAccessRequestType.REQUEST)
+
+  it.each([
+    {
+      reason: 'it is not schema-driven',
+      isJsonSchemaAccessRequirement: false,
+      loadFailed: false,
+    },
+    {
+      reason: 'its form cannot be loaded',
+      isJsonSchemaAccessRequirement: true,
+      loadFailed: true,
+    },
+  ])(
+    'submits the request as it is when $reason, leaving the answers to the server',
+    ({ isJsonSchemaAccessRequirement, loadFailed }) => {
+      expect(
+        reviewRequestSubmission({
+          isJsonSchemaAccessRequirement,
+          loadFailed,
+          form: undefined,
+          request,
+        }),
+      ).toEqual({ status: 'ready', request })
+    },
+  )
+
+  it('is checking until the form and the request have loaded', () => {
+    expect(
+      reviewRequestSubmission({
+        isJsonSchemaAccessRequirement: true,
+        loadFailed: false,
+        form: undefined,
+        request,
+      }),
+    ).toEqual({ status: 'checking' })
+    expect(
+      reviewRequestSubmission({
+        isJsonSchemaAccessRequirement: true,
+        loadFailed: false,
+        form,
+        request: undefined,
+      }),
+    ).toEqual({ status: 'checking' })
+  })
+
+  it('decides with the form once it has loaded, as the request wizard does', () => {
+    expect(
+      reviewRequestSubmission({
+        isJsonSchemaAccessRequirement: true,
+        loadFailed: false,
+        form,
+        request,
+      }),
+    ).toEqual(decideSubmission(request, form))
   })
 })

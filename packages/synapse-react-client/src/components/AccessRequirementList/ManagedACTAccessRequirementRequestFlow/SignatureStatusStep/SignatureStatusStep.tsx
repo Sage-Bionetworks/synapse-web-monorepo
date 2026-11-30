@@ -41,10 +41,10 @@ import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
 import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
 import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
-import {
-  toSubmittedRequest,
-  useRequestAnswersReview,
-} from '../../requestAnswerIssues'
+import { useRequestAnswersReview } from '../../requestAnswerIssues'
+
+export const ANSWERS_CHANGED_AFTER_SIGNING_TITLE =
+  'This form was updated after your DUC was sent for signature.'
 
 /** Browser defaults indent a blockquote far too much for a nested list item. */
 const declinedReasonSx: SxProps = {
@@ -69,6 +69,11 @@ export type SignatureStatusStepProps = {
   onBackClicked?: () => void
   onSubmissionCreated: (submissionId: string) => void
   /**
+   * Takes the user to their answers when the current form no longer accepts them, and back to this step once they
+   * continue. Answers are not part of the signed DUC, so the signatures already collected stand.
+   */
+  onReviewAnswers?: () => void
+  /**
    * Optional href override for the "View DUC" link. When set, the preview file handle fetch
    * is skipped and this URL is used directly. Used by stories and tests where the portal
    * servlet is not available.
@@ -89,6 +94,7 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
     onHide,
     onBackClicked,
     onSubmissionCreated,
+    onReviewAnswers,
     viewDucHrefOverride,
   } = props
 
@@ -184,9 +190,7 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
     setUpdateDarError(undefined)
     setSubmitDarError(undefined)
     const updated = await updateDarAsync({
-      ...(answersReview.form
-        ? toSubmittedRequest(dataAccessRequest, answersReview.form)
-        : dataAccessRequest),
+      ...answersReview.toSubmitted(dataAccessRequest),
       ducFileHandleId: signedFileHandle.fileHandleId,
     }).catch(() => null)
     if (!updated) return
@@ -210,8 +214,8 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
         </Typography>
         {answersReview.status === 'needsReview' && (
           <AnswersNeedReviewAlert
-            title="This form was updated after your DUC was sent for signature."
-            canGoBack={Boolean(onBackClicked)}
+            title={ANSWERS_CHANGED_AFTER_SIGNING_TITLE}
+            onReviewAnswers={onReviewAnswers}
             // Answers are not part of the signed DUC
             note="Changing your answers to the form does not affect the signatures already collected."
             sx={{ mb: 2 }}

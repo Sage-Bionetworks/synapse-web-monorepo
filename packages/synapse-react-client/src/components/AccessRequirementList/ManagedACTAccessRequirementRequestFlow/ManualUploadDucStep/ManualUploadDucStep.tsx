@@ -31,10 +31,10 @@ import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
 import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
 import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
-import {
-  toSubmittedRequest,
-  useRequestAnswersReview,
-} from '../../requestAnswerIssues'
+import { useRequestAnswersReview } from '../../requestAnswerIssues'
+
+export const ANSWERS_CHANGED_AFTER_ANSWERING_TITLE =
+  'This form was updated after you answered it.'
 
 export type ManualUploadDucStepProps = {
   managedACTAccessRequirement: RequestFlowAccessRequirement
@@ -43,6 +43,11 @@ export type ManualUploadDucStepProps = {
   onHide: () => void
   onBackClicked: () => void
   onSubmissionCreated: (submissionId: string) => void
+  /**
+   * Takes the user to their answers when the current form no longer accepts them, and back to this step once they
+   * continue
+   */
+  onReviewAnswers?: () => void
   /**
    * Optional href override for the "Download DUC for Signatures" anchor. When set, the preview
    * file handle fetch is skipped and this URL is used directly. Used by stories and tests where
@@ -64,6 +69,7 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
     onHide,
     onBackClicked,
     onSubmissionCreated,
+    onReviewAnswers,
     downloadHrefOverride,
   } = props
 
@@ -191,9 +197,7 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
     setSubmitDarError(undefined)
     // Persist the DAR once more so the submission uses the latest etag.
     const latest = await updateDarAsync(
-      answersReview.form
-        ? toSubmittedRequest(dataAccessRequest, answersReview.form)
-        : dataAccessRequest,
+      answersReview.toSubmitted(dataAccessRequest),
     ).catch(() => null)
     if (!latest) return
     submit({
@@ -217,8 +221,8 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
           </Typography>
           {answersReview.status === 'needsReview' && (
             <AnswersNeedReviewAlert
-              title="This form was updated after you answered it."
-              canGoBack={Boolean(onBackClicked)}
+              title={ANSWERS_CHANGED_AFTER_ANSWERING_TITLE}
+              onReviewAnswers={onReviewAnswers}
               sx={{ mb: 2 }}
             />
           )}

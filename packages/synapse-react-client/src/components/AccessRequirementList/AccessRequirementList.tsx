@@ -21,6 +21,7 @@ import {
   AccessRequirement,
   ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
   JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
+  JsonSchemaAccessRequirement,
   LOCK_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
   MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
   Renewal,
@@ -242,6 +243,11 @@ export default function AccessRequirementList(
   const [dataAccessRequest, setDataAccessRequest] = useState<
     Request | Renewal | undefined
   >()
+  // The step after the request wizard that the requester left to review their answers, which they return to once they
+  // continue
+  const [stepAfterReviewingAnswers, setStepAfterReviewingAnswers] = useState<
+    RequestDataStep | undefined
+  >()
 
   const showAccessRequirementWikiInWizard =
     useShowAccessRequirementWikiInWizard(accessRequirementInWizard)
@@ -335,6 +341,25 @@ export default function AccessRequirementList(
     requestDataStepCallback({
       step: getPreviousRequestStep(accessRequirementInWizard!, requestDataStep),
     })
+  /** Takes the requester from a step after the request wizard to their answers, to return there once they continue */
+  const reviewAnswersFrom = (step: RequestDataStep) => {
+    setStepAfterReviewingAnswers(step)
+    requestDataStepCallback({
+      step: getFirstRequestStep(accessRequirementInWizard!),
+    })
+  }
+  // Answers are not part of the DUC, so a requester who left a later step to review them skips the DUC steps
+  const continueAfterRequestWizard = (
+    currentAccessRequirement: JsonSchemaAccessRequirement,
+  ) => {
+    setStepAfterReviewingAnswers(undefined)
+    requestDataStepCallback({
+      accessRequirement: currentAccessRequirement,
+      step:
+        stepAfterReviewingAnswers ??
+        getNextRequestStep(currentAccessRequirement, requestDataStep),
+    })
+  }
 
   const anyARsRequireTwoFactorAuth = accessRequirements?.some(
     accessRequirement =>
@@ -481,6 +506,7 @@ export default function AccessRequirementList(
           subjectType={subjectType ?? RestrictableObjectType.ENTITY}
           onHide={onHide}
           onBackClicked={goToPreviousRequestStep}
+          onReviewAnswers={() => reviewAnswersFrom(requestDataStep)}
           onSubmissionCreated={submissionId => {
             requestDataStepCallback({ step: RequestDataStep.COMPLETE })
             onSubmissionCreated(submissionId)
@@ -504,6 +530,7 @@ export default function AccessRequirementList(
               step: getFirstRequestStep(accessRequirementInWizard!),
             })
           }}
+          onReviewAnswers={() => reviewAnswersFrom(requestDataStep)}
           onSubmissionCreated={submissionId => {
             requestDataStepCallback({ step: RequestDataStep.COMPLETE })
             onSubmissionCreated(submissionId)
@@ -530,15 +557,7 @@ export default function AccessRequirementList(
           }}
           // The wizard decides with the access requirement as it is when the requester finishes; the list's copy may be
           // out of date
-          onEDucContinue={currentAccessRequirement =>
-            requestDataStepCallback({
-              accessRequirement: currentAccessRequirement,
-              step: getNextRequestStep(
-                currentAccessRequirement,
-                requestDataStep,
-              ),
-            })
-          }
+          onEDucContinue={continueAfterRequestWizard}
         />
       )
       break
