@@ -193,6 +193,7 @@ export const JsonSchemaAnswersNeedReview: Story = {
       eDucTemplateId: 'template-abc-123',
     },
     onBackClicked: fn(),
+    onReviewAnswers: fn(),
   },
   parameters: {
     msw: {
