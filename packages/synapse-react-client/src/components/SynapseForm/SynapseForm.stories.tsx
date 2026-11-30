@@ -1,3 +1,6 @@
+import contribReqFormNavSchema from '@/mocks/contribReqFormNavSchema.json'
+import contribReqFormSchema from '@/mocks/contribReqFormSchema.json'
+import contribReqFormUiSchema from '@/mocks/contribReqFormUiSchema.json'
 import drugToolFormNavSchema from '@/mocks/drugToolFormNavSchema.json'
 import drugToolFormSchema from '@/mocks/drugToolFormSchema.json'
 import drugToolFormUiSchema from '@/mocks/drugToolFormsUiSchema.json'
@@ -81,5 +84,18 @@ export const Submitted: Story = {
   args: {
     ...SavedSubmission.args,
     isSubmitted: true,
+  },
+}
+
+/** The AD Knowledge Portal's contribution request, which steps through the form as a wizard. */
+export const ADContributionRequestWizard: Story = {
+  args: {
+    rawSchema: contribReqFormSchema,
+    uiSchema: contribReqFormUiSchema as UiSchema,
+    navSchema: contribReqFormNavSchema,
+    formData: { metadata: {} },
+    formTitle: 'Your Contribution Request',
+    formClass: 'contribution-request',
+    isWizardMode: true,
   },
 }
