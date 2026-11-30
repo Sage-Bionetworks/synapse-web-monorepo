@@ -3,7 +3,9 @@ import {
   useCreateAgentSession,
   useUpdateAgentSession,
 } from '@/synapse-queries/chat/useChat'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { SynapseClientError, useSynapseContext } from '@/utils'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { Alert, Box, List, ListItem, Typography } from '@mui/material'
 import {
   AgentSession,
@@ -16,7 +18,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SkeletonParagraph } from '../Skeleton'
 import { displayToast } from '../ToastMessage'
 import AccessLevelMenu from './AccessLevelMenu'
-import { ChatAppearance, ChatAttachment } from './utils/types'
+import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './utils/constants'
+import { ChatAttachment, ChatAttachmentPolicy } from './utils/types'
 import {
   ChatInputArea,
   ChatInputAreaHandle,
@@ -112,6 +115,11 @@ export type SynapseChatProps = {
    */
   allowAttachments?: boolean
   /**
+   * The limits on the files the user can attach, when `allowAttachments` is on. Defaults to the
+   * backend's limits.
+   */
+  attachmentPolicy?: ChatAttachmentPolicy
+  /**
    * Invoked when creating the agent session fails because the current (anonymous) user is not
    * authorized to start a session with this agent. Callers should use this to prompt the user to
    * log in, and can keep `unsentMessage` to send once they have. When omitted, the session creation
@@ -125,11 +133,6 @@ export type SynapseChatProps = {
   welcome?: ChatWelcomeContent
   /** Placeholder for the message input. Defaults to a prompt naming the chatbot. */
   inputPlaceholder?: string
-  /**
-   * The look of the suggested prompts and the composer's buttons.
-   * @default 'default'
-   */
-  appearance?: ChatAppearance
 }
 
 type OutgoingMessage = {
@@ -164,13 +167,16 @@ export function SynapseChat({
   onChatResponse,
   suggestedPrompts,
   allowAttachments = false,
+  attachmentPolicy = DEFAULT_CHAT_ATTACHMENT_POLICY,
   onSessionCreationUnauthenticated,
   welcome,
   inputPlaceholder,
-  appearance = 'default',
 }: SynapseChatProps) {
   const { isAuthenticated } = useSynapseContext()
   const { userId } = useApplicationSessionContext()
+  // The refreshed design of the prompts and composer ships with the grid's AI Assistant sidebar,
+  // and applies to every chat
+  const refreshedDesign = useGetFeatureFlag(FeatureFlagEnum.GRID_AGENT_SIDEBAR)
 
   const baseDisclaimerText = chatbotName + ' can make mistakes'
 
@@ -211,7 +217,7 @@ export function SynapseChat({
   const { interactions, isAwaitingResponse, sendChat } = chatState
 
   const isConversationEmpty = interactions.length === 0
-  const shownWelcome = isConversationEmpty ? welcome : undefined
+  const emptyStateWelcome = isConversationEmpty ? welcome : undefined
   const showGreeting = !welcome && variant === 'curie' && isConversationEmpty
   const chatInputAreaRef = useRef<ChatInputAreaHandle>(null)
 
@@ -457,7 +463,7 @@ export function SynapseChat({
               ...(variant === 'curie' && { pt: 0, pb: 0, gap: '20px' }),
               display: 'flex',
               flexDirection: 'column',
-              ...((showGreeting || shownWelcome) && {
+              ...((showGreeting || emptyStateWelcome) && {
                 minHeight: '100%',
                 justifyContent: 'flex-end',
               }),
@@ -490,16 +496,16 @@ export function SynapseChat({
                 </Typography>
               </ListItem>
             )}
-            {shownWelcome && (
+            {emptyStateWelcome && (
               <ListItem sx={{ p: 0 }}>
                 <ChatWelcome
-                  {...shownWelcome}
+                  {...emptyStateWelcome}
                   onUploadClick={
                     allowAttachments
                       ? () => chatInputAreaRef.current?.openAddFilesDialog()
                       : undefined
                   }
-                  disabled={isAwaitingResponse}
+                  attachmentPolicy={attachmentPolicy}
                 />
               </ListItem>
             )}
@@ -543,7 +549,7 @@ export function SynapseChat({
               prompts={suggestedPrompts}
               onSelect={setUserChatTextfieldValue}
               disabled={isCreatingAgentSession}
-              appearance={appearance}
+              refreshedDesign={refreshedDesign}
             />
           )}
         <Box sx={{ mt: '5px' }}>
@@ -560,7 +566,8 @@ export function SynapseChat({
             }
             disabled={isCreatingAgentSession || isAwaitingResponse}
             allowAttachments={allowAttachments}
-            appearance={appearance}
+            attachmentPolicy={attachmentPolicy}
+            refreshedDesign={refreshedDesign}
           />
         </Box>
       </Box>

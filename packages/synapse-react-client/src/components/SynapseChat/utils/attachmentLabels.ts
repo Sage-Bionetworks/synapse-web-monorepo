@@ -1,8 +1,4 @@
-import {
-  APPROVED_ATTACHMENT_CONTENT_TYPES,
-  MAX_AGENT_CHAT_ATTACHMENTS,
-  MAX_ATTACHMENT_FILE_SIZE_BYTES,
-} from './constants'
+import { ChatAttachmentPolicy } from './types'
 
 const CONTENT_TYPE_LABELS: Record<string, string> = {
   'application/pdf': 'PDF',
@@ -20,12 +16,22 @@ export function getContentTypeLabel(contentType?: string): string {
   return CONTENT_TYPE_LABELS[contentType] ?? 'FILE'
 }
 
-export const MAX_ATTACHMENT_FILE_SIZE_MB = Math.round(
-  MAX_ATTACHMENT_FILE_SIZE_BYTES / (1024 * 1024),
-)
+/** The file types a policy names to the user, e.g. "pdf, csv" */
+export function getAllowedFileTypesLabel(policy: ChatAttachmentPolicy): string {
+  const listedContentTypes =
+    policy.listedContentTypes ?? policy.acceptedContentTypes
+  return listedContentTypes
+    .map(contentType => getContentTypeLabel(contentType).toLowerCase())
+    .join(', ')
+}
 
-export const ALLOWED_FILE_TYPES_LABEL = APPROVED_ATTACHMENT_CONTENT_TYPES.map(
-  contentType => getContentTypeLabel(contentType).toLowerCase(),
-).join(', ')
-
-export const ATTACHMENT_COUNT_AND_SIZE_LIMIT_LABEL = `${MAX_AGENT_CHAT_ATTACHMENTS} files maximum, up to ${MAX_ATTACHMENT_FILE_SIZE_MB} MB per file`
+/** A policy's limits, as lines of text for the user */
+export function getAttachmentLimitations(
+  policy: ChatAttachmentPolicy,
+): string[] {
+  const maxFileSizeMb = Math.round(policy.maxFileSizeBytes / (1024 * 1024))
+  return [
+    `${policy.maxAttachments} files maximum, up to ${maxFileSizeMb} MB per file`,
+    `Allowed file types: ${getAllowedFileTypesLabel(policy)}`,
+  ]
+}

@@ -1,23 +1,22 @@
 import { ButtonBase, Typography } from '@mui/material'
 import { ReactNode } from 'react'
-import {
-  ALLOWED_FILE_TYPES_LABEL,
-  ATTACHMENT_COUNT_AND_SIZE_LIMIT_LABEL,
-} from '../../utils/attachmentLabels'
+import { getAttachmentLimitations } from '../../utils/attachmentLabels'
+import { ChatAttachmentPolicy } from '../../utils/types'
 import styles from './ChatWelcome.module.scss'
 
 export const UPLOAD_SUPPORTING_DOCUMENTS_LABEL = 'Upload supporting documents'
 
 export type ChatWelcomeContent = {
-  avatar: ReactNode
+  avatar?: ReactNode
   title: string
   description: string
 }
 
 export type ChatWelcomeProps = ChatWelcomeContent & {
-  /** Shows a card that starts a file upload when clicked. Omit to hide the card. */
+  /** Shows a card that starts a file upload when clicked. Omit to hide the card (i.e. if attachments are not supported). */
   onUploadClick?: () => void
-  disabled?: boolean
+  /** The limits listed on the upload card */
+  attachmentPolicy: ChatAttachmentPolicy
 }
 
 /**
@@ -29,7 +28,7 @@ export function ChatWelcome({
   title,
   description,
   onUploadClick,
-  disabled = false,
+  attachmentPolicy,
 }: ChatWelcomeProps) {
   return (
     <div className={styles.welcome}>
@@ -38,18 +37,22 @@ export function ChatWelcome({
         {title}
       </Typography>
       {onUploadClick && (
-        <ButtonBase
-          className={styles.uploadCard}
-          onClick={onUploadClick}
-          disabled={disabled}
-        >
-          <Typography className={styles.uploadCardTitle} variant="body1">
+        <ButtonBase className={styles.uploadCard} onClick={onUploadClick}>
+          <Typography
+            className={styles.uploadCardTitle}
+            variant="body1"
+            component="span"
+          >
             {UPLOAD_SUPPORTING_DOCUMENTS_LABEL}
           </Typography>
-          <Typography variant="smallText1">
-            {ATTACHMENT_COUNT_AND_SIZE_LIMIT_LABEL}
-            <br />
-            Allowed file types: {ALLOWED_FILE_TYPES_LABEL}
+          <Typography
+            className={styles.uploadCardLimitations}
+            variant="smallText1"
+            component="span"
+          >
+            {getAttachmentLimitations(attachmentPolicy).map(limitation => (
+              <span key={limitation}>{limitation}</span>
+            ))}
           </Typography>
         </ButtonBase>
       )}

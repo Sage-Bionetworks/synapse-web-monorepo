@@ -1,22 +1,20 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ChatAppearance } from '../../utils/types'
 import { SuggestedPrompts } from './SuggestedPrompts'
 
 const PROMPTS = ['Summarize this document', 'Explain what each column means']
-const APPEARANCES: ChatAppearance[] = ['default', 'sidebar']
 
 describe('SuggestedPrompts', () => {
-  it.each(APPEARANCES)(
-    'selects the prompt the user clicks, with the %s appearance',
-    async appearance => {
+  it.each([false, true])(
+    'selects the prompt the user clicks, when refreshedDesign is %s',
+    async refreshedDesign => {
       const user = userEvent.setup()
       const onSelect = vi.fn()
       render(
         <SuggestedPrompts
           prompts={PROMPTS}
           onSelect={onSelect}
-          appearance={appearance}
+          refreshedDesign={refreshedDesign}
         />,
       )
 
@@ -26,15 +24,15 @@ describe('SuggestedPrompts', () => {
     },
   )
 
-  it.each(APPEARANCES)(
-    'disables every prompt, with the %s appearance',
-    appearance => {
+  it.each([false, true])(
+    'disables every prompt, when refreshedDesign is %s',
+    refreshedDesign => {
       render(
         <SuggestedPrompts
           prompts={PROMPTS}
           onSelect={vi.fn()}
           disabled
-          appearance={appearance}
+          refreshedDesign={refreshedDesign}
         />,
       )
 
@@ -46,4 +44,24 @@ describe('SuggestedPrompts', () => {
       })
     },
   )
+
+  it('shows a chevron on each prompt with the refreshed design', () => {
+    render(
+      <SuggestedPrompts prompts={PROMPTS} onSelect={vi.fn()} refreshedDesign />,
+    )
+
+    PROMPTS.forEach(prompt => {
+      expect(
+        within(screen.getByRole('button', { name: prompt })).getByTestId(
+          'ChevronRightIcon',
+        ),
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('shows no chevrons without the refreshed design', () => {
+    render(<SuggestedPrompts prompts={PROMPTS} onSelect={vi.fn()} />)
+
+    expect(screen.queryByTestId('ChevronRightIcon')).not.toBeInTheDocument()
+  })
 })

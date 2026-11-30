@@ -21,13 +21,15 @@
     background-color: var(--synapse-v2-gray-50);
     border-color: var(--synapse-primary-action-color);
   }
-
-  &:global(.Mui-disabled) {
-    opacity: 0.5;
-  }
 }
 
 .uploadCardTitle:global(.MuiTypography-root) {
   color: var(--synapse-primary-action-color);
   font-weight: 600;
+}
+
+// One limitation per line
+.uploadCardLimitations:global(.MuiTypography-root) {
+  display: flex;
+  flex-direction: column;
 }

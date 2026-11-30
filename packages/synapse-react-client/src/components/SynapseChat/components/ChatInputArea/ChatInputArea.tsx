@@ -7,21 +7,20 @@ import {
   Dispatch,
   FormEventHandler,
   KeyboardEventHandler,
-  ReactNode,
   Ref,
   SetStateAction,
   useImperativeHandle,
   useMemo,
   useState,
 } from 'react'
-import { ALLOWED_FILE_TYPES_LABEL } from '../../utils/attachmentLabels'
+import { getAllowedFileTypesLabel } from '../../utils/attachmentLabels'
 import { AddFilesDialog } from '../AddFilesDialog/AddFilesDialog'
 import {
   AttachmentStripItem,
   ChatAttachmentStrip,
 } from '../ChatAttachmentStrip/ChatAttachmentStrip'
 import styles from './ChatInputArea.module.scss'
-import { ChatAppearance, ChatAttachment } from '../../utils/types'
+import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 
 /** Max number of visible rows the textarea grows to before it scrolls internally. */
 export const MAX_CHAT_INPUT_ROWS = 6
@@ -43,17 +42,20 @@ export type ChatInputAreaProps = {
   disabled?: boolean
   /** @default false */
   allowAttachments?: boolean
-  /** @default 'default' */
-  appearance?: ChatAppearance
+  /** The limits on the files the user can attach, when `allowAttachments` is on */
+  attachmentPolicy: ChatAttachmentPolicy
+  /**
+   * Uses upload and send icons for the composer's buttons, instead of add and arrow icons.
+   * @default false
+   */
+  refreshedDesign?: boolean
   ref?: Ref<ChatInputAreaHandle>
 }
 
-const ACTION_ICONS: Record<
-  ChatAppearance,
-  { attach: ReactNode; send: ReactNode }
-> = {
-  default: { attach: <Add />, send: <ArrowUpward /> },
-  sidebar: { attach: <FileUploadOutlined />, send: <SendOutlined /> },
+const ORIGINAL_ACTION_ICONS = { attach: <Add />, send: <ArrowUpward /> }
+const REFRESHED_ACTION_ICONS = {
+  attach: <FileUploadOutlined />,
+  send: <SendOutlined />,
 }
 
 const actionButtonSx = {
@@ -80,9 +82,13 @@ export function ChatInputArea({
   placeholder,
   disabled = false,
   allowAttachments = false,
-  appearance = 'default',
+  attachmentPolicy,
+  refreshedDesign = false,
   ref,
 }: ChatInputAreaProps) {
+  const actionIcons = refreshedDesign
+    ? REFRESHED_ACTION_ICONS
+    : ORIGINAL_ACTION_ICONS
   const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
 
@@ -154,7 +160,7 @@ export function ChatInputArea({
         <div className={styles.actions}>
           {allowAttachments && (
             <Tooltip
-              title={`Upload files (${ALLOWED_FILE_TYPES_LABEL})`}
+              title={`Upload files (${getAllowedFileTypesLabel(attachmentPolicy)})`}
               placement="left"
             >
               <IconButton
@@ -164,7 +170,7 @@ export function ChatInputArea({
                 onClick={() => setIsAddFilesDialogOpen(true)}
                 sx={actionButtonSx}
               >
-                {ACTION_ICONS[appearance].attach}
+                {actionIcons.attach}
               </IconButton>
             </Tooltip>
           )}
@@ -174,7 +180,7 @@ export function ChatInputArea({
             disabled={isSendDisabled}
             sx={actionButtonSx}
           >
-            {ACTION_ICONS[appearance].send}
+            {actionIcons.send}
           </IconButton>
         </div>
       </Box>
@@ -183,6 +189,7 @@ export function ChatInputArea({
           open={isAddFilesDialogOpen}
           onClose={() => setIsAddFilesDialogOpen(false)}
           currentAttachmentCount={attachments.length}
+          attachmentPolicy={attachmentPolicy}
           onAttachmentUploaded={attachment =>
             onAttachmentsChange(prev => [...prev, attachment])
           }

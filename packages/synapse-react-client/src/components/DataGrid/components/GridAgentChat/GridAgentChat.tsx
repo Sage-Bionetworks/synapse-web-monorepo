@@ -2,8 +2,12 @@ import { ReactComponent as CurieAvatar } from '@/assets/illustrations/curie_avat
 import { ReactComponent as CurieAvatarHead } from '@/assets/illustrations/curie_avatar_head.svg'
 import GridAgentSidebar from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
 import DraggableDialog from '@/components/DraggableDialog/DraggableDialog'
-import SynapseChat from '@/components/SynapseChat/SynapseChat'
+import SynapseChat, {
+  SynapseChatProps,
+} from '@/components/SynapseChat/SynapseChat'
 import { useChatState } from '@/components/SynapseChat/useChatState'
+import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '@/components/SynapseChat/utils/constants'
+import { ChatAttachmentPolicy } from '@/components/SynapseChat/utils/types'
 import {
   AgentSession,
   GridAgentSessionContext,
@@ -11,14 +15,27 @@ import {
 import { AgentAccessLevel } from '@sage-bionetworks/synapse-types'
 import { memo, useMemo, useState } from 'react'
 
+/** Curie allows fewer files per message than the backend, and names only the types in its design */
+export const GRID_AGENT_ATTACHMENT_POLICY: ChatAttachmentPolicy = {
+  ...DEFAULT_CHAT_ATTACHMENT_POLICY,
+  maxAttachments: 10,
+  // JSON is still accepted
+  listedContentTypes: [
+    'application/pdf',
+    'text/csv',
+    'text/tab-separated-values',
+    'text/plain',
+  ],
+}
+
 export const DIALOG_SUGGESTED_PROMPTS = [
   'Help me fill this out',
   'Help me understand this',
   'Find missing fields',
 ]
 
-// The sidebar, shown when GRID_AGENT_SIDEBAR is on, has its own welcome, prompts, placeholder and
-// sidebar appearance; the dialog is a standard chat
+// The sidebar, shown when GRID_AGENT_SIDEBAR is on, has its own welcome, prompts and placeholder;
+// the dialog is a standard chat
 export const SIDEBAR_SUGGESTED_PROMPTS = [
   'Summarize this document',
   'Explain what each column means',
@@ -32,6 +49,24 @@ export const SIDEBAR_INPUT_PLACEHOLDER =
 
 export const SIDEBAR_WELCOME_DESCRIPTION =
   'I’m here to help with your annotations. Ask me questions, ask for changes, or upload documents and I’ll fill in the details.'
+
+function getSidebarChatProps(chatbotName: string): Partial<SynapseChatProps> {
+  return {
+    suggestedPrompts: SIDEBAR_SUGGESTED_PROMPTS,
+    inputPlaceholder: SIDEBAR_INPUT_PLACEHOLDER,
+    welcome: {
+      avatar: <CurieAvatar width={88} height="auto" aria-hidden />,
+      title: `Hi, I’m ${chatbotName}!`,
+      description: SIDEBAR_WELCOME_DESCRIPTION,
+    },
+  }
+}
+
+const DIALOG_CHAT_PROPS: Partial<SynapseChatProps> = {
+  suggestedPrompts: DIALOG_SUGGESTED_PROMPTS,
+  // The dialog's content padding sits below the composer, which sticks to the bottom
+  textboxPositionOffset: '16px',
+}
 
 export type GridAgentChatProps = {
   gridSessionId: string
@@ -99,6 +134,10 @@ export const GridAgentChat = memo(function GridAgentChat({
   )
 
   const isSidebar = variant === 'sidebar'
+  const variantChatProps = useMemo(
+    () => (isSidebar ? getSidebarChatProps(chatbotName) : DIALOG_CHAT_PROPS),
+    [isSidebar, chatbotName],
+  )
   const chat = (
     <SynapseChat
       agentAvatar={<CurieAvatarHead width={35} height="auto" />}
@@ -106,8 +145,6 @@ export const GridAgentChat = memo(function GridAgentChat({
       chatbotName={chatbotName}
       initialMessage={initialMessage}
       sessionContext={sessionContext}
-      // The dialog's content padding sits below the composer, which sticks to the bottom
-      textboxPositionOffset={isSidebar ? undefined : '16px'}
       hideTitle={true}
       showAccessLevelMenu={false}
       defaultAgentAccessLevel={AgentAccessLevel.WRITE_YOUR_PRIVATE_DATA}
@@ -115,21 +152,9 @@ export const GridAgentChat = memo(function GridAgentChat({
       externalSession={agentSession}
       setExternalSession={setAgentSession}
       externalChatState={chatState}
-      suggestedPrompts={
-        isSidebar ? SIDEBAR_SUGGESTED_PROMPTS : DIALOG_SUGGESTED_PROMPTS
-      }
       allowAttachments={true}
-      inputPlaceholder={isSidebar ? SIDEBAR_INPUT_PLACEHOLDER : undefined}
-      welcome={
-        isSidebar
-          ? {
-              avatar: <CurieAvatar width={88} height="auto" aria-hidden />,
-              title: `Hi, I’m ${chatbotName}!`,
-              description: SIDEBAR_WELCOME_DESCRIPTION,
-            }
-          : undefined
-      }
-      appearance={isSidebar ? 'sidebar' : 'default'}
+      attachmentPolicy={GRID_AGENT_ATTACHMENT_POLICY}
+      {...variantChatProps}
     />
   )
 

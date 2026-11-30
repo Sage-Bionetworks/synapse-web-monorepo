@@ -6,16 +6,8 @@ import { UploaderState } from '@/utils/hooks/useUploadFileEntity/useUploadFiles'
 import { Alert, Button, Typography } from '@mui/material'
 import { useRef, useState } from 'react'
 import { DialogBase } from '@/components/DialogBase'
-import {
-  ALLOWED_FILE_TYPES_LABEL,
-  ATTACHMENT_COUNT_AND_SIZE_LIMIT_LABEL,
-} from '../../utils/attachmentLabels'
-import {
-  APPROVED_ATTACHMENT_CONTENT_TYPES,
-  MAX_AGENT_CHAT_ATTACHMENTS,
-  MAX_ATTACHMENT_FILE_SIZE_BYTES,
-} from '../../utils/constants'
-import { ChatAttachment } from '../../utils/types'
+import { getAttachmentLimitations } from '../../utils/attachmentLabels'
+import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 
 export type AddFilesDialogProps = {
   open: boolean
@@ -28,6 +20,7 @@ export type AddFilesDialogProps = {
   onClose: () => void
   /** The number of attachments already attached, used to enforce the max attachment count cumulatively. */
   currentAttachmentCount: number
+  attachmentPolicy: ChatAttachmentPolicy
   /** Invoked once per file, in upload-completion order, as each upload finishes. */
   onAttachmentUploaded: (attachment: ChatAttachment) => void
   /** Invoked whenever the uploader's state changes, so the caller can disable Send while uploading. */
@@ -43,6 +36,7 @@ export function AddFilesDialog({
   open,
   onClose,
   currentAttachmentCount,
+  attachmentPolicy,
   onAttachmentUploaded,
   onUploadStateChange,
 }: AddFilesDialogProps) {
@@ -62,9 +56,9 @@ export function AddFilesDialog({
             allowMultipleUpload={true}
             disableFolderUpload={true}
             disableDragAndDrop={true}
-            acceptedContentTypes={APPROVED_ATTACHMENT_CONTENT_TYPES}
-            maxFileSizeBytes={MAX_ATTACHMENT_FILE_SIZE_BYTES}
-            maxFiles={MAX_AGENT_CHAT_ATTACHMENTS}
+            acceptedContentTypes={attachmentPolicy.acceptedContentTypes}
+            maxFileSizeBytes={attachmentPolicy.maxFileSizeBytes}
+            maxFiles={attachmentPolicy.maxAttachments}
             currentFileCount={currentAttachmentCount}
             onValidationError={setValidationError}
             onStateChange={onUploadStateChange}
@@ -79,8 +73,9 @@ export function AddFilesDialog({
           />
           <Typography sx={{ fontWeight: 700, mt: 2 }}>Limitations</Typography>
           <Typography component="ul" sx={{ pl: 3, m: 0 }}>
-            <li>{ATTACHMENT_COUNT_AND_SIZE_LIMIT_LABEL}</li>
-            <li>Allowed file types: {ALLOWED_FILE_TYPES_LABEL}</li>
+            {getAttachmentLimitations(attachmentPolicy).map(limitation => (
+              <li key={limitation}>{limitation}</li>
+            ))}
           </Typography>
           {validationError && (
             <Alert severity="error" sx={{ mt: 2 }}>

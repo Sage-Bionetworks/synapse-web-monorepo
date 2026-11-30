@@ -1,8 +1,10 @@
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
+import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { AGENT_SESSION } from '@/utils/APIConstants'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -124,7 +126,15 @@ describe('GridAgentChat', () => {
     expect(sessionCreation.count).toBe(1)
   })
 
-  it('shows the welcome, the sidebar prompts and placeholder, and the sidebar icons in the sidebar', () => {
+  // The grid shows the sidebar only while GRID_AGENT_SIDEBAR is on, which also turns on the chat's
+  // refreshed design
+  it('shows the welcome, the sidebar prompts and placeholder, and the refreshed icons in the sidebar', async () => {
+    server.use(
+      getFeatureFlagsOverride({
+        portalOrigin: getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
+        overrides: { [FeatureFlagEnum.GRID_AGENT_SIDEBAR]: true },
+      }),
+    )
     render(
       <GridAgentChat
         {...defaultProps}
@@ -135,7 +145,22 @@ describe('GridAgentChat', () => {
       { wrapper: createWrapper() },
     )
 
+    expect(
+      await within(
+        screen.getByRole('button', { name: 'Send message' }),
+      ).findByTestId('SendOutlinedIcon'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Hi, I’m Grid Assistant!')).toBeInTheDocument()
     expect(screen.getByText(SIDEBAR_WELCOME_DESCRIPTION)).toBeInTheDocument()
+    const uploadCard = screen.getByRole('button', {
+      name: /^Upload supporting documents/,
+    })
+    expect(uploadCard).toHaveTextContent(
+      '10 files maximum, up to 100 MB per file',
+    )
+    expect(uploadCard).toHaveTextContent(
+      'Allowed file types: pdf, csv, tsv, txt',
+    )
     SIDEBAR_SUGGESTED_PROMPTS.forEach(prompt => {
       expect(screen.getByRole('button', { name: prompt })).toBeInTheDocument()
     })
@@ -146,11 +171,6 @@ describe('GridAgentChat', () => {
     })
     expect(
       screen.getByPlaceholderText(SIDEBAR_INPUT_PLACEHOLDER),
-    ).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('button', { name: 'Send message' })).getByTestId(
-        'SendOutlinedIcon',
-      ),
     ).toBeInTheDocument()
   })
 
@@ -169,12 +189,36 @@ describe('GridAgentChat', () => {
       ).not.toBeInTheDocument()
     })
     expect(
-      screen.queryByPlaceholderText(SIDEBAR_INPUT_PLACEHOLDER),
-    ).not.toBeInTheDocument()
+      screen.getByPlaceholderText('Message Grid Assistant'),
+    ).toBeInTheDocument()
     expect(
       within(screen.getByRole('button', { name: 'Send message' })).getByTestId(
         'ArrowUpwardIcon',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('allows up to 10 files per message, accepting JSON without listing it', async () => {
+    const { user } = renderChat()
+
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+    const addFilesDialog = await screen.findByRole('dialog', {
+      name: 'Add files',
+    })
+    expect(
+      within(addFilesDialog).getByText(
+        '10 files maximum, up to 100 MB per file',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(addFilesDialog).getByText(
+        'Allowed file types: pdf, csv, tsv, txt',
+      ),
+    ).toBeInTheDocument()
+    // The file input has no accessible name to query it by
+    const fileInput =
+      addFilesDialog.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput?.accept.split(',')).toContain('application/json')
   })
 })

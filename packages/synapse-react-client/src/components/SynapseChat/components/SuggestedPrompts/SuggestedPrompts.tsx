@@ -1,6 +1,5 @@
 import ChevronRight from '@mui/icons-material/ChevronRight'
 import { Chip, Stack } from '@mui/material'
-import { ChatAppearance } from '../../utils/types'
 import styles from './SuggestedPrompts.module.scss'
 
 export type SuggestedPromptsProps = {
@@ -8,21 +7,21 @@ export type SuggestedPromptsProps = {
   /** Called with the prompt the user clicks */
   onSelect: (prompt: string) => void
   disabled?: boolean
-  /** @default 'default' */
-  appearance?: ChatAppearance
+  /**
+   * Shows the prompts as stacked pills whose text wraps, instead of a row of outlined chips.
+   * @default false
+   */
+  refreshedDesign?: boolean
 }
 
-/**
- * Prompt suggestions the user can click to fill in the composer. They show as a row of outlined
- * chips, or with the `sidebar` appearance, as stacked pills whose text wraps.
- */
+/** Prompt suggestions the user can click to fill in the composer */
 export function SuggestedPrompts({
   prompts,
   onSelect,
   disabled = false,
-  appearance = 'default',
+  refreshedDesign = false,
 }: SuggestedPromptsProps) {
-  if (appearance === 'sidebar') {
+  if (refreshedDesign) {
     return (
       <div className={styles.pills}>
         {prompts.map(prompt => (
