@@ -64,6 +64,8 @@ export function ChatInputArea({
 }: ChatInputAreaProps) {
   const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
+  // Each message gets a new Add files dialog, so it lists only that message's uploads
+  const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
 
   const isSendDisabled = disabled || !value.trim() || isUploadingAttachments
 
@@ -72,6 +74,7 @@ export function ChatInputArea({
       return
     }
     onSend(value.trim(), attachments)
+    setAddFilesDialogKey(key => key + 1)
   }
 
   const handleFormSubmit: FormEventHandler<HTMLFormElement> = event => {
@@ -153,6 +156,7 @@ export function ChatInputArea({
       </Box>
       {allowAttachments && (
         <AddFilesDialog
+          key={addFilesDialogKey}
           open={isAddFilesDialogOpen}
           onClose={() => setIsAddFilesDialogOpen(false)}
           currentAttachmentCount={attachments.length}
