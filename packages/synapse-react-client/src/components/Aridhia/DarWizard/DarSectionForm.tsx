@@ -78,8 +78,7 @@ export function DarSectionForm(props: DarFormSectionStepProps) {
   }, [])
   // Flag a field once the user leaves it rather than while they're still typing. Values the
   // user didn't type (restored from a draft, or the form's own defaults) are flagged right away.
-  // TODO(PORTALS-4456, RJSF 7): replace this blur tracking and `extraErrors` with RJSF's
-  // `liveValidate="onBlur"` plus `liveErrors="field"`.
+  // RJSF's `liveErrors="field"` can't replace this: it can't reveal a field's errors at mount.
   const [visitedFields, setVisitedFields] = useState<ReadonlySet<string>>(
     () =>
       new Set(
