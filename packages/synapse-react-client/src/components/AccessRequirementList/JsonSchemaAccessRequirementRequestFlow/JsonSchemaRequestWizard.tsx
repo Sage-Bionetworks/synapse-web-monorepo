@@ -33,8 +33,6 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import isEmpty from 'lodash-es/isEmpty'
 import isEqual from 'lodash-es/isEqual'
-import pick from 'lodash-es/pick'
-import pickBy from 'lodash-es/pickBy'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { DialogBaseTitle } from '../../DialogBase'
 import { getSubmissionErrorMessage } from '../accessRequirementOutOfDate'
@@ -43,12 +41,8 @@ import {
   useRequestCreationRejection,
 } from '../RequestCreationRejectedAlert'
 import { findRequestAnswerIssues } from '../requestAnswerIssues'
-import { AnswerIssues } from '@/utils/jsonschema/answerIssues'
-import { GeneratedFormStepForRjsf } from '@/utils/jsonschema/generateDataAccessSchema'
-import {
-  AnswerIssuesReason,
-  AnswersNeedAttentionAlert,
-} from './AnswersNeedAttentionAlert'
+import { AnswersNeedAttentionAlert } from './AnswersNeedAttentionAlert'
+import { getFirstStepIndexWithIssues, useAnswerIssues } from './useAnswerIssues'
 import RequesterInformationFields from './RequesterInformationFields'
 import {
   isRequesterInformationComplete,
@@ -63,7 +57,6 @@ import SchemaStepForm, {
 import { FileHandleWidgetContext } from '@/components/JsonSchemaForm/CustomFormContext'
 import {
   fileAnswersChanged,
-  getStepPropertyKeys,
   getStepTitle,
   SchemaData,
   withoutUnaskedAnswers,
@@ -195,25 +188,6 @@ export default function JsonSchemaRequestWizard(
   )
 }
 
-/** The answers that issues were found with, kept to tell when the requester changes them. */
-type AnswerIssuesFound = {
-  issues: AnswerIssues
-  answers: SchemaData
-  reason: AnswerIssuesReason
-}
-
-/** The index, among all of the wizard's steps, of the first form step with an issue. */
-function getFirstStepIndexWithIssues(
-  steps: GeneratedFormStepForRjsf[],
-  issues: AnswerIssues,
-): number | undefined {
-  const index = steps.findIndex(step =>
-    getStepPropertyKeys(step).some(key => Object.hasOwn(issues, key)),
-  )
-  // The requester information step comes first
-  return index === -1 ? undefined : index + 1
-}
-
 function WizardFrame(props: { onHide: () => void; children: React.ReactNode }) {
   return (
     <>
@@ -262,27 +236,23 @@ function JsonSchemaRequestWizardContent(
   const { steps, schema } = form
   const isEDucEnabled = Boolean(accessRequirement.eDucTemplateId)
 
+  const [schemaData, setSchemaData] = useState<SchemaData>(
+    request.schemaData ?? {},
+  )
   // The saved answers that this form rejects, found as it opens. A requester resuming a draft is expected to have
   // questions left to answer; one who was finishing the request when the form changed is not.
-  const [answerIssuesFound, setAnswerIssuesFound] = useState<AnswerIssuesFound>(
-    () => {
-      const answers = request.schemaData ?? {}
-      const issues = findRequestAnswerIssues(
-        answers,
-        getRequestType(request),
-        form,
-        formChangedDuringSession,
-      )
-      return {
-        issues,
-        answers: pick(answers, Object.keys(issues)),
-        reason: formChangedDuringSession ? 'formChanged' : 'resumed',
-      }
-    },
-  )
+  const answerIssues = useAnswerIssues(steps, schemaData, () => ({
+    issues: findRequestAnswerIssues(
+      schemaData,
+      getRequestType(request),
+      form,
+      formChangedDuringSession,
+    ),
+    reason: formChangedDuringSession ? 'formChanged' : 'resumed',
+  }))
   const [activeStepIndex, setActiveStepIndex] = useState(() =>
     formChangedDuringSession
-      ? (getFirstStepIndexWithIssues(steps, answerIssuesFound.issues) ??
+      ? (getFirstStepIndexWithIssues(steps, answerIssues.issues) ??
         // Nothing needs attention, so the requester finishes the request
         steps.length)
       : 0,
@@ -292,22 +262,6 @@ function JsonSchemaRequestWizardContent(
     useState<RequesterInformationValues>(() =>
       toRequesterInformationValues(request, currentUserId),
     )
-  const [schemaData, setSchemaData] = useState<SchemaData>(
-    request.schemaData ?? {},
-  )
-  // An issue stands until the requester changes the answer it was found with
-  const answerIssues = useMemo(
-    () =>
-      pickBy(answerIssuesFound.issues, (_message, key) =>
-        isEqual(schemaData[key], answerIssuesFound.answers[key]),
-      ),
-    [answerIssuesFound, schemaData],
-  )
-  const stepIssueCounts = steps.map(
-    step =>
-      getStepPropertyKeys(step).filter(key => Object.hasOwn(answerIssues, key))
-        .length,
-  )
   const schemaStepFormRef = useRef<SchemaStepFormHandle>(null)
   // The IDs of the file fields whose upload is running. Leaving the step would drop the uploaded file.
   const [uploadingFieldIds, setUploadingFieldIds] = useState<
@@ -450,11 +404,7 @@ function JsonSchemaRequestWizardContent(
         }
       } else {
         // The server's schema can reject answers that each step accepts, such as a rule across steps
-        setAnswerIssuesFound({
-          issues,
-          answers: pick(latestSchemaData, Object.keys(issues)),
-          reason: 'beforeSubmit',
-        })
+        answerIssues.report(issues, latestSchemaData, 'beforeSubmit')
         const firstStepIndexWithIssues = getFirstStepIndexWithIssues(
           steps,
           issues,
@@ -549,27 +499,21 @@ function JsonSchemaRequestWizardContent(
     // The requester information step comes first, so schema steps start at position 2
     getStepTitle(step, index + 2),
   )
-  const activeStepAnswerIssues = useMemo(
-    () =>
-      activeSchemaStep
-        ? pick(answerIssues, getStepPropertyKeys(activeSchemaStep))
-        : undefined,
-    [answerIssues, activeSchemaStep],
-  )
 
   return (
     <>
       <DialogBaseTitle title={REQUEST_ACCESS_TITLE} onCancel={onHide} />
       <DialogContent>
-        {!isEmpty(answerIssues) && (
+        {!isEmpty(answerIssues.issues) && (
           <AnswersNeedAttentionAlert
             steps={stepTitles
               .map((title, index) => ({
                 title,
-                issueCount: stepIssueCounts[index],
+                issueCount: Object.keys(answerIssues.issuesByStep[index])
+                  .length,
               }))
               .filter(step => step.issueCount > 0)}
-            reason={answerIssuesFound.reason}
+            reason={answerIssues.reason}
             sx={{ mb: 2 }}
           />
         )}
@@ -580,7 +524,7 @@ function JsonSchemaRequestWizardContent(
             </Step>
             {stepTitles.map((title, index) => (
               <Step key={index}>
-                <StepLabel error={stepIssueCounts[index] > 0}>
+                <StepLabel error={!isEmpty(answerIssues.issuesByStep[index])}>
                   {title}
                 </StepLabel>
               </Step>
@@ -612,7 +556,7 @@ function JsonSchemaRequestWizardContent(
             schemaData={schemaData}
             onSchemaDataChange={onSchemaDataChange}
             fileHandleWidgetContext={fileHandleWidgetContext}
-            fieldErrors={activeStepAnswerIssues}
+            fieldErrors={answerIssues.issuesByStep[activeStepIndex - 1]}
             onValid={latestSchemaData => void saveAndAdvance(latestSchemaData)}
           />
         )}
