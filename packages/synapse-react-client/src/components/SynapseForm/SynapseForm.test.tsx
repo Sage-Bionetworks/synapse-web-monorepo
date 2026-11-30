@@ -277,3 +277,236 @@ describe('SynapseForm', () => {
     )
   })
 })
+
+describe('SynapseForm payloads and errors', () => {
+  beforeAll(() => {
+    // jsdom does not implement scrolling; SynapseForm scrolls the form to the top on a failed validation
+    Element.prototype.scrollTo = vi.fn()
+  })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const getErrorListItems = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('.form-error-summary li')).map(
+      li => li.textContent,
+    )
+
+  test('saves the answers entered on a step', async () => {
+    await renderComponent(props)
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^Submission Name/ }),
+      'My Compound',
+    )
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^First Name/ }),
+      'Jane',
+    )
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^Contact Email/ }),
+      'jane@example.com',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'SAVE' }))
+
+    expect(mock.saveFn).toHaveBeenCalledTimes(1)
+    expect(mock.saveFn.mock.calls[0]).toMatchInlineSnapshot(`
+      [
+        {
+          "metadata": {
+            "formSchemaVersion": "01",
+            "navSchemaVersion": "01",
+            "uiSchemaVersion": "01",
+          },
+          "naming": {
+            "compound_name": "My Compound",
+            "data_sharing": false,
+            "email": "jane@example.com",
+            "first_name": "Jane",
+            "is_off_label": false,
+          },
+        },
+      ]
+    `)
+  })
+
+  test('lists the errors at the top when validating a step with missing and invalid answers', async () => {
+    const { container } = await renderComponent(props)
+    // "bob" fails a custom validation rule in the nav schema
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^First Name/ }),
+      'bob',
+    )
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^Contact Email/ }),
+      'not-an-email',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'VALIDATE' }))
+
+    await vi.waitFor(() =>
+      expect(getErrorListItems(container).length).toBeGreaterThan(0),
+    )
+    expect(getErrorListItems(container)).toMatchInlineSnapshot(`
+      [
+        "Naming:Last Name  This field is required",
+        "Naming:Institution  This field is required",
+        "Naming:Submission Name  This field is required",
+        "Naming: Contact Email  Enter a valid email address",
+        "Naming:First Name  is bad",
+      ]
+    `)
+    expect(mock.saveFn).not.toHaveBeenCalled()
+    expect(mock.submitFn).not.toHaveBeenCalled()
+  })
+
+  test('submits every step of a saved submission from the final step', async () => {
+    // The saved first name "bob" fails a custom validation rule in the nav schema
+    const formData = {
+      ...submissionData,
+      naming: { ...submissionData.naming, first_name: 'Jane' },
+    }
+    await renderComponent({ ...props, formData })
+    await screen.findByRole('textbox', { name: /^First Name/ })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'SUBMIT' }))
+
+    await vi.waitFor(() => expect(mock.submitFn).toHaveBeenCalledTimes(1))
+    expect(mock.submitFn.mock.calls[0]).toMatchInlineSnapshot(`
+      [
+        {
+          "basic": {
+            "moa_description": "asd",
+            "molecular_target": "sadasd",
+            "orally_active": "no",
+            "route": [
+              "sublingual",
+              "injection",
+              "transdermal",
+            ],
+            "therapeutic_approach": "symptomatic",
+            "therapeutic_indication_description": "asdasd",
+            "water_soluble": "unknown",
+          },
+          "binding": {
+            "cell_line_binding": [
+              {
+                "assay_description": "Nulla aut dolores ex",
+                "binding_affinity": "Et tenetur sed quibu",
+                "binding_affinity_constant": "Kd",
+                "cell_line": "Et natus hic necessi",
+                "name": "Mollie Dyer",
+                "reference": "Adipisicing cupidata",
+              },
+            ],
+          },
+          "efficacy": {
+            "cell_line_efficacy": [
+              {
+                "assay_description": "Quam explicabo Dele",
+                "cell_line": "Cell Line Efficacy Value",
+                "efficacy_measure": "Necessitatibus paria",
+                "efficacy_measure_type": "EC50",
+                "name": "somename",
+                "outcome_measures": "Voluptas omnis et ve",
+                "reference": "Non sunt aut suscip",
+              },
+              {
+                "assay_description": "Accusamus in fugit ",
+                "cell_line": "Minima nisi repudian",
+                "efficacy_measure": "Voluptatem qui exce",
+                "efficacy_measure_type": "EC50",
+                "name": "Abel Murphy",
+                "outcome_measures": "Quia neque anim aliq",
+                "reference": "Fugiat minus invento",
+              },
+            ],
+          },
+          "in_vivo_data": {},
+          "measurements": {
+            "compound_availability": 44,
+            "is_solution": false,
+            "molecular_weight": 40,
+          },
+          "metadata": {
+            "formSchemaVersion": 154,
+            "navSchemaVersion": 35,
+            "uiSchemaVersion": 80,
+          },
+          "naming": {
+            "CAS_number": "752",
+            "chemical_name": "some chemical",
+            "common_name": "Francesca Dillon",
+            "compound_name": "Submission_Name",
+            "data_sharing": false,
+            "drug_class": "Dolor aut ea earum e",
+            "email": "koqyh@mailinator.net",
+            "first_name": "Jane",
+            "institution": "Ipsam eu quis conseq",
+            "is_off_label": false,
+            "iupac_name": "Isabella Bean",
+            "last_name": "Dennis",
+            "other_applicants": "Ad omnis maxime aute",
+            "role_title": "Ullamco harum est vo",
+          },
+        },
+      ]
+    `)
+  })
+
+  test('adds and removes items of an array', async () => {
+    await renderComponent(props)
+    await userEvent.click(screen.getByRole('button', { name: 'Binding' }))
+    await screen.findAllByText('Cell Line-Binding', undefined, {
+      timeout: 5000,
+    })
+
+    expect(
+      screen.queryByRole('textbox', { name: /^Experiment Name/ }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: /^add( item)?$/i }),
+    )
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: /^Experiment Name/ }),
+      'first',
+    )
+    await userEvent.click(
+      screen.getAllByRole('button', { name: /^add( item)?$/i }).at(-1)!,
+    )
+    await vi.waitFor(() =>
+      expect(
+        screen.getAllByRole('textbox', { name: /^Experiment Name/ }),
+      ).toHaveLength(2),
+    )
+    await userEvent.click(screen.getAllByRole('button', { name: /remove/i })[1])
+    await vi.waitFor(() =>
+      expect(
+        screen.getAllByRole('textbox', { name: /^Experiment Name/ }),
+      ).toHaveLength(1),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'SAVE' }))
+    expect(mock.saveFn.mock.calls[0]).toMatchInlineSnapshot(`
+      [
+        {
+          "binding": {
+            "cell_line_binding": [
+              {
+                "name": "first",
+              },
+            ],
+          },
+          "metadata": {
+            "formSchemaVersion": "01",
+            "navSchemaVersion": "01",
+            "uiSchemaVersion": "01",
+          },
+          "naming": {
+            "data_sharing": false,
+            "is_off_label": false,
+          },
+        },
+      ]
+    `)
+  })
+})
