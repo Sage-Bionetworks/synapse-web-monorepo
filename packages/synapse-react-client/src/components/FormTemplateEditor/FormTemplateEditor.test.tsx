@@ -1,5 +1,12 @@
-import { mockGenomicsTemplate } from '@/mocks/accessRequirement/mockFormTemplates'
-import { mockGenomicsSchema } from '@/mocks/accessRequirement/mockJsonSchemas'
+import { displayToast } from '@/components/ToastMessage'
+import {
+  mockDeprecatedTemplate,
+  mockGenomicsTemplate,
+} from '@/mocks/accessRequirement/mockFormTemplates'
+import {
+  GENOMICS_TERMS_LABEL,
+  mockGenomicsSchema,
+} from '@/mocks/accessRequirement/mockJsonSchemas'
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import {
   getFormTemplateHandlers,
@@ -24,7 +31,9 @@ import userEvent, { UserEvent } from '@testing-library/user-event'
 import { JSONSchema7 } from 'json-schema'
 import { FormTemplateEditor } from './FormTemplateEditor'
 import { ACCESS_REQUIREMENT_BASE_SCHEMA_ID } from './formTemplateSchema'
-import { CHOICE_OPTION_PROBLEM_TEXT } from './schemaFieldUtils'
+import { CHOICE_OPTION_PROBLEM_TEXT, fieldTypeLabel } from './schemaFieldUtils'
+
+vi.mock('@/components/ToastMessage', { spy: true })
 
 const REPO_ENDPOINT = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -587,6 +596,192 @@ describe('FormTemplateEditor', () => {
     expect(preview).toHaveAttribute('rows', '5')
   })
 
+  describe('Long text', () => {
+    async function chooseFieldType(user: UserEvent, label: string) {
+      await user.click(screen.getByRole('combobox', { name: 'Field type' }))
+      await user.click(await screen.findByRole('option', { name: label }))
+    }
+
+    it('keeps the choice for a property that is not bound yet, applies it at bind, and previews a multi-line box', async () => {
+      const user = userEvent.setup()
+      const templates = getFormTemplateService([])
+      server.use(...getFormTemplateHandlers(REPO_ENDPOINT, templates))
+      const onSaved = vi.fn()
+      renderEditor(onSaved)
+
+      await createField(user)
+      await chooseFieldType(user, 'Long text')
+      expect(
+        screen.getByRole('combobox', { name: 'Field type' }),
+      ).toHaveTextContent('Long text')
+      await user.click(
+        screen.getByRole('button', { name: 'Close field editor' }),
+      )
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'New' })).toBeEnabled(),
+      )
+      await user.click(screen.getByRole('combobox', { name: 'Bind field' }))
+      await user.click(
+        await screen.findByRole('option', { name: 'New field (/newField)' }),
+      )
+
+      const preview = screen.getByRole('textbox', { name: 'root_newField' })
+      expect(preview.tagName).toBe('TEXTAREA')
+
+      await user.type(getNameField(), 'My Template')
+      await user.click(screen.getByRole('button', { name: 'Create Template' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(templates.getAll()[0].steps[0].fields).toEqual([
+        {
+          schemaPath: '/newField',
+          uiDefinition: { 'ui:widget': 'textarea' },
+          isPublic: false,
+        },
+      ])
+      expect(createdSchemas[0].properties?.newField).toEqual(
+        expect.objectContaining({ type: 'string' }),
+      )
+    })
+
+    it('reopens as Long text, and switching away removes only ui:widget', async () => {
+      const user = userEvent.setup()
+      const templates = getFormTemplateService()
+      server.use(...getFormTemplateHandlers(REPO_ENDPOINT, templates))
+      listSchemaVersionsSpy.mockResolvedValue({
+        page: [{ semanticVersion: '1.0.0' }],
+      })
+      const onSaved = vi.fn()
+      renderEditor(onSaved, mockGenomicsTemplate.id)
+      await screen.findByRole('heading', { name: 'Edit Form Template' })
+
+      const libraryRow = screen.getByRole('button', {
+        name: 'Edit Intended Data Use Statement',
+      })
+      expect(libraryRow).toHaveTextContent('Long text')
+      await user.click(libraryRow)
+      expect(
+        screen.getByRole('combobox', { name: 'Field type' }),
+      ).toHaveTextContent('Long text')
+
+      await chooseFieldType(user, 'Text')
+      await user.click(
+        screen.getByRole('button', { name: 'Close field editor' }),
+      )
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Save Changes' }),
+        ).toBeEnabled(),
+      )
+      expect(
+        screen.getByRole('textbox', { name: 'root_intendedDataUse' }).tagName,
+      ).toBe('INPUT')
+
+      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(
+        templates.getOneById(mockGenomicsTemplate.id)?.steps[0].fields,
+      ).toEqual([
+        {
+          schemaPath: '/intendedDataUse',
+          uiDefinition: { 'ui:options': { rows: 5 } },
+          isPublic: true,
+        },
+      ])
+    })
+  })
+
+  describe('Checkbox (must be checked)', () => {
+    const MUST_CHECK = fieldTypeLabel('mustCheck')
+
+    async function chooseFieldType(user: UserEvent, label: string) {
+      await user.click(screen.getByRole('combobox', { name: 'Field type' }))
+      await user.click(await screen.findByRole('option', { name: label }))
+    }
+
+    it('saves a required boolean that must be true, and previews a checkbox', async () => {
+      const user = userEvent.setup()
+      server.use(
+        ...getFormTemplateHandlers(REPO_ENDPOINT, getFormTemplateService([])),
+      )
+      const onSaved = vi.fn()
+      renderEditor(onSaved)
+
+      await createField(user)
+      await chooseFieldType(user, MUST_CHECK)
+      expect(
+        screen.getByRole('combobox', { name: 'Field type' }),
+      ).toHaveTextContent(MUST_CHECK)
+      expect(screen.getByRole('switch', { name: 'Required' })).toBeChecked()
+      await user.click(
+        screen.getByRole('button', { name: 'Close field editor' }),
+      )
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'New' })).toBeEnabled(),
+      )
+      await user.click(screen.getByRole('combobox', { name: 'Bind field' }))
+      await user.click(
+        await screen.findByRole('option', { name: 'New field (/newField)' }),
+      )
+
+      expect(
+        screen.getByRole('checkbox', { name: 'New field' }),
+      ).not.toBeChecked()
+      expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+
+      await user.type(getNameField(), 'My Template')
+      await user.click(screen.getByRole('button', { name: 'Create Template' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(createdSchemas[0].properties?.newField).toEqual({
+        type: 'boolean',
+        const: true,
+        title: 'New field',
+        description: '',
+      })
+      expect(createdSchemas[0].required).toContain('newField')
+    })
+
+    it('reopens as a must-be-checked checkbox, and switching to Yes / No removes const', async () => {
+      const user = userEvent.setup()
+      server.use(
+        ...getFormTemplateHandlers(REPO_ENDPOINT, getFormTemplateService()),
+      )
+      listSchemaVersionsSpy.mockResolvedValue({
+        page: [{ semanticVersion: '1.0.0' }],
+      })
+      const onSaved = vi.fn()
+      renderEditor(onSaved, mockGenomicsTemplate.id)
+      await screen.findByRole('heading', { name: 'Edit Form Template' })
+
+      const libraryRow = screen.getByRole('button', {
+        name: `Edit ${GENOMICS_TERMS_LABEL}`,
+      })
+      expect(libraryRow).toHaveTextContent(MUST_CHECK)
+      await user.click(libraryRow)
+      expect(
+        screen.getByRole('combobox', { name: 'Field type' }),
+      ).toHaveTextContent(MUST_CHECK)
+
+      await chooseFieldType(user, 'Yes / No')
+      await user.click(
+        screen.getByRole('button', { name: 'Close field editor' }),
+      )
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Save Changes' }),
+        ).toBeEnabled(),
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      const saved = createdSchemas.at(-1)
+      expect(saved?.properties?.agreeToTerms).toEqual(
+        expect.objectContaining({ type: 'boolean' }),
+      )
+      expect(saved?.properties?.agreeToTerms).not.toHaveProperty('const')
+      expect(saved?.required).toContain('agreeToTerms')
+    })
+  })
+
   it('shows an error instead of the editor when the template cannot be loaded', async () => {
     renderEditor(vi.fn(), 'missing-template')
 
@@ -598,5 +793,86 @@ describe('FormTemplateEditor', () => {
     expect(
       screen.queryByRole('textbox', { name: 'Internal Name' }),
     ).not.toBeInTheDocument()
+  })
+
+  describe('Deprecated', () => {
+    function queryDeprecatedCheckbox() {
+      return screen.queryByRole('checkbox', { name: 'Deprecated' })
+    }
+
+    /** Open the Genomics template for editing against a template service the test can inspect. */
+    async function renderGenomicsTemplateEditor() {
+      const user = userEvent.setup()
+      const templates = getFormTemplateService()
+      server.use(...getFormTemplateHandlers(REPO_ENDPOINT, templates))
+      const onSaved = vi.fn()
+      renderEditor(onSaved, mockGenomicsTemplate.id)
+      await screen.findByRole('heading', { name: 'Edit Form Template' })
+      return { user, templates, onSaved }
+    }
+
+    it('is offered only when editing an existing template', async () => {
+      renderEditor()
+      await screen.findByRole('heading', { name: 'Create Form Template' })
+      expect(queryDeprecatedCheckbox()).not.toBeInTheDocument()
+    })
+
+    it("reflects the template's current value", async () => {
+      server.use(
+        ...getFormTemplateHandlers(
+          REPO_ENDPOINT,
+          getFormTemplateService([mockDeprecatedTemplate]),
+        ),
+      )
+      renderEditor(vi.fn(), mockDeprecatedTemplate.id)
+      await screen.findByRole('heading', { name: 'Edit Form Template' })
+      expect(queryDeprecatedCheckbox()).toBeChecked()
+    })
+
+    it('saves a new version marked deprecated, against the same schema version', async () => {
+      const { user, templates, onSaved } = await renderGenomicsTemplateEditor()
+
+      const checkbox = queryDeprecatedCheckbox()!
+      expect(checkbox).not.toBeChecked()
+      await user.click(checkbox)
+      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(templates.getOneById(mockGenomicsTemplate.id)).toMatchObject({
+        deprecated: true,
+        versionNumber: (mockGenomicsTemplate.versionNumber ?? 0) + 1,
+        schema$id: mockGenomicsTemplate.schema$id,
+      })
+      expect(createdSchemas).toEqual([])
+    })
+
+    it('keeps the edits and warns when the template changed since it was opened', async () => {
+      const { user, templates, onSaved } = await renderGenomicsTemplateEditor()
+      // Someone else saves a version after this editor loaded the template.
+      templates.update(mockGenomicsTemplate.id, {
+        ...templates.getOneById(mockGenomicsTemplate.id)!,
+        etag: 'saved-elsewhere',
+      })
+
+      await user.click(queryDeprecatedCheckbox()!)
+      await user.clear(getNameField())
+      await user.type(getNameField(), 'Renamed Template')
+      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+      await waitFor(() =>
+        expect(displayToast).toHaveBeenCalledWith(
+          expect.stringContaining('changed by someone else'),
+          'warning',
+          expect.anything(),
+        ),
+      )
+      expect(onSaved).not.toHaveBeenCalled()
+      expect(templates.getOneById(mockGenomicsTemplate.id)?.deprecated).toBe(
+        false,
+      )
+      expect(queryDeprecatedCheckbox()).toBeChecked()
+      expect(getNameField()).toHaveValue('Renamed Template')
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    })
   })
 })

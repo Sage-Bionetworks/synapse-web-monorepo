@@ -1,3 +1,4 @@
+import { useLocalToday } from '@/utils/hooks/useLocalToday'
 import {
   PropsWithChildren,
   ReactNode,
@@ -20,6 +21,7 @@ import {
   FairFormPayload,
   parseFairFormSections,
   summarizeFormAnswers,
+  toFairSubmissionAnswers,
   validateFairSection,
 } from '@/components/Aridhia/fairFormToRjsf'
 import { RdcaDapEligibilityExplainer } from '@/components/Aridhia/RdcaDapEligibilityDialog'
@@ -56,10 +58,13 @@ const SUPPORT_PORTAL_URL =
   'https://sagebionetworks.jira.com/servicedesk/customer/portal/9'
 
 function useFairSection(data: FairFormPayload | null | undefined, key: string) {
+  // A date field's `today` minimum is part of the schema, so rebuild it once the user's local
+  // date changes.
+  const today = useLocalToday()
   return useMemo(() => {
     const section = parseFairFormSections(data).find(s => s.key === key)
-    return section ? fairSectionToRjsf(section) : undefined
-  }, [data, key])
+    return section ? fairSectionToRjsf(section, today) : undefined
+  }, [data, key, today])
 }
 
 type DarSectionStepProps = PropsWithChildren<{
@@ -263,19 +268,18 @@ function useAridhiaDarWizardParts(
           !workspaceFormQuery.isLoading &&
           !!draft.workspaceReference?.trim() &&
           (!workspaceRjsf ||
-            validateFairSection(workspaceRjsf.schema, draft.values).isValid)
+            validateFairSection(workspaceRjsf, draft.values).isValid)
         )
       case 'about':
         return (
           !workflowQuery.isLoading &&
-          (!aboutRjsf ||
-            validateFairSection(aboutRjsf.schema, draft.values).isValid)
+          (!aboutRjsf || validateFairSection(aboutRjsf, draft.values).isValid)
         )
       case 'project':
         return (
           !workflowQuery.isLoading &&
           (!projectRjsf ||
-            validateFairSection(projectRjsf.schema, draft.values).isValid)
+            validateFairSection(projectRjsf, draft.values).isValid)
         )
       case 'complete':
         return draft.termsAccepted
@@ -294,7 +298,17 @@ function useAridhiaDarWizardParts(
   }
 
   function handleSubmit() {
-    const { name, code: _formCode, ...fields } = draft.values
+    const { name, code: _formCode, ...answers } = draft.values
+    // Only the submitted payload is converted; the draft keeps the widget's own value so it
+    // restores into the phone input and shows formatted on the Review step.
+    const fields = toFairSubmissionAnswers(
+      answers,
+      [
+        aboutRjsf,
+        projectRjsf,
+        draft.workspaceRequested ? workspaceRjsf : undefined,
+      ].filter(section => section !== undefined),
+    )
     submitMutation.mutate({
       code: draft.code,
       name: (name as string) ?? '',

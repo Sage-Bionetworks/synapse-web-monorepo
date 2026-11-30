@@ -17,6 +17,7 @@ import {
   bindField,
   boundSchemaPaths,
   changeContext,
+  changeFieldType,
   changeRequired,
   createField,
   FormTemplateDraftState,
@@ -25,12 +26,12 @@ import {
   moveStep,
   removeProperty,
   renamePropertyKey,
-  replaceProperty,
   schemaPropertyKeys,
   updateFieldSettings,
   updateProperty,
 } from './formTemplateDraftState'
 import { createNewFormTemplateSchema } from './formTemplateSchema'
+import { SimpleFieldType } from './schemaFieldUtils'
 import {
   createEditableStep,
   EditableFormTemplateStep,
@@ -44,6 +45,8 @@ import {
 export interface FormTemplateDraft {
   name: string
   setName: (name: string) => void
+  deprecated: boolean
+  setDeprecated: (deprecated: boolean) => void
   jsonSchema: RJSFSchema
   setJsonSchema: (jsonSchema: RJSFSchema) => void
   steps: EditableFormTemplateStep[]
@@ -63,7 +66,7 @@ export interface FormTemplateDraft {
   handleCreateField: () => void
   renamePropertyKey: (oldKey: string, newKey: string) => void
   handleUpdateProperty: (key: string, patch: Partial<RJSFSchema>) => void
-  handleReplaceProperty: (key: string, next: RJSFSchema) => void
+  handleChangeFieldType: (key: string, type: SimpleFieldType) => void
   handleChangeRequired: (key: string, isRequired: boolean) => void
   handleChangeContext: (key: string, context: SchemaPropertyContext) => void
   handleRemoveProperty: (key: string) => void
@@ -78,6 +81,9 @@ export function useFormTemplateDraft(
   initialJsonSchema?: RJSFSchema,
 ): FormTemplateDraft {
   const [name, setName] = useState(initialTemplate?.name ?? '')
+  const [deprecated, setDeprecated] = useState(
+    initialTemplate?.deprecated ?? false,
+  )
   const [draft, setDraft] = useState<FormTemplateDraftState>(() => ({
     jsonSchema: initialJsonSchema ?? createNewFormTemplateSchema(),
     ...(initialTemplate
@@ -125,9 +131,9 @@ export function useFormTemplateDraft(
       setDraft(prev => updateProperty(prev, key, patch)),
     [],
   )
-  const handleReplaceProperty = useCallback(
-    (key: string, next: RJSFSchema) =>
-      setDraft(prev => replaceProperty(prev, key, next)),
+  const handleChangeFieldType = useCallback(
+    (key: string, type: SimpleFieldType) =>
+      setDraft(prev => changeFieldType(prev, key, type)),
     [],
   )
   const handleChangeRequired = useCallback(
@@ -182,6 +188,8 @@ export function useFormTemplateDraft(
   return {
     name,
     setName,
+    deprecated,
+    setDeprecated,
     jsonSchema,
     setJsonSchema,
     steps,
@@ -197,7 +205,7 @@ export function useFormTemplateDraft(
     handleCreateField,
     renamePropertyKey: handleRenamePropertyKey,
     handleUpdateProperty,
-    handleReplaceProperty,
+    handleChangeFieldType,
     handleChangeRequired,
     handleChangeContext,
     handleRemoveProperty,
