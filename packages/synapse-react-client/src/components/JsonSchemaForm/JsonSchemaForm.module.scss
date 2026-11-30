@@ -23,8 +23,14 @@
     display: flex;
   }
 
-  :global(.rjsf-array-item) :global(.LabelContainer) {
-    display: none !important;
+  // A primitive array item's label, description, and help button repeat the array's, so they are
+  // hidden. The fields of an object item keep theirs.
+  :global(.rjsf-array-item) > * > * > :global(.form-group) {
+    > :global(.LabelContainer),
+    > :global(.field-description),
+    > :global(.field-description-inline) {
+      display: none !important;
+    }
   }
 
   > :global(.form-group) {
@@ -50,15 +56,6 @@
   }
 
   :global(.rjsf-array-item) {
-    :global(.field-description),
-    :global(.field-description-inline) {
-      display: none;
-    }
-
-    :global(.HelpButton) {
-      display: none;
-    }
-
     :global(.form-control),
     :global(.react-select-container) {
       grid-row-start: widget;
