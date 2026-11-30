@@ -10,17 +10,19 @@ import { queryOptions, useQuery, UseQueryOptions } from '@tanstack/react-query'
 import { JSONSchema7 } from 'json-schema'
 
 /** The query for the schema the server validates against, with every `$ref` resolved. */
-export const getValidationSchemaQuery = (
+export function getValidationSchemaQuery(
   schema$id: string,
   context: Pick<SynapseQueriesContext, 'keyFactory'>,
-) =>
-  queryOptions<JSONSchema7, SynapseClientError>({
-    queryKey: context.keyFactory.getValidationSchemaQueryKey(schema$id),
+) {
+  const { keyFactory } = context
+  return queryOptions<JSONSchema7, SynapseClientError>({
+    queryKey: keyFactory.getValidationSchemaQueryKey(schema$id),
     queryFn: async () => {
       const response = await SynapseClient.getValidationSchema(schema$id)
       return response.validationSchema
     },
   })
+}
 
 export function useGetSchema(
   schema$id: string,
@@ -34,23 +36,25 @@ export function useGetSchema(
 }
 
 /** The query for a schema as it was registered, with every `$ref` left intact. */
-export const getRegisteredSchemaQuery = (
+export function getRegisteredSchemaQuery(
   schema$id: string,
   context: Pick<SynapseQueriesContext, 'keyFactory' | 'synapseClient'>,
-) =>
-  queryOptions<JSONSchema7, SynapseClientError>({
-    queryKey: context.keyFactory.getRegisteredSchemaQueryKey(schema$id),
+) {
+  const { keyFactory, synapseClient } = context
+  return queryOptions<JSONSchema7, SynapseClientError>({
+    queryKey: keyFactory.getRegisteredSchemaQueryKey(schema$id),
     queryFn: async () => {
       // The generated JsonSchema model adds every schema keyword to each nested schema, set to
       // undefined when absent. JSON Schema consumers treat a present `$ref` key as a reference
       // even when its value is undefined, so the body is read as-is instead.
       const response =
-        await context.synapseClient.jsonSchemaServicesClient.getRepoV1SchemaTypeRegisteredIdRaw(
+        await synapseClient.jsonSchemaServicesClient.getRepoV1SchemaTypeRegisteredIdRaw(
           { id: schema$id },
         )
       return (await response.raw.json()) as JSONSchema7
     },
   })
+}
 
 /**
  * The schema as it was registered, with every `$ref` left intact. Use `useGetSchema` instead

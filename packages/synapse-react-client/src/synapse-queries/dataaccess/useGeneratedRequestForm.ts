@@ -39,6 +39,9 @@ export type GeneratedRequestFormResult = {
   error: SynapseClientError | null
 }
 
+/** A template version and a schema `$id` each name content that never changes, so the form's queries never go stale. */
+const FORM_CONTENT_QUERY_OPTIONS = { staleTime: Infinity } as const
+
 function toGeneratedRequestForm(
   template: FormTemplate,
   schema: JSONSchema7,
@@ -64,20 +67,19 @@ export function useGeneratedRequestForm(
   formTemplateRef: FormTemplateReference | undefined,
   requestType: DataAccessRequestType | undefined,
 ): GeneratedRequestFormResult {
-  // A template version and a schema `$id` each name content that never changes
   const templateQuery = useGetFormTemplateVersion(
     formTemplateRef?.templateId,
     formTemplateRef?.templateVersionNumber,
-    { staleTime: Infinity },
+    FORM_CONTENT_QUERY_OPTIONS,
   )
   const schema$id = templateQuery.data?.schema$id
   const schemaQuery = useGetRegisteredSchema(schema$id ?? '', {
+    ...FORM_CONTENT_QUERY_OPTIONS,
     enabled: !!schema$id,
-    staleTime: Infinity,
   })
   const validationSchemaQuery = useGetSchema(schema$id ?? '', {
+    ...FORM_CONTENT_QUERY_OPTIONS,
     enabled: !!schema$id,
-    staleTime: Infinity,
   })
 
   const template = templateQuery.data
@@ -127,16 +129,16 @@ export async function fetchGeneratedRequestForm(
       formTemplateRef.templateVersionNumber,
       context,
     ),
-    staleTime: Infinity,
+    ...FORM_CONTENT_QUERY_OPTIONS,
   })
   const [schema, validationSchema] = await Promise.all([
     queryClient.fetchQuery({
       ...getRegisteredSchemaQuery(template.schema$id, context),
-      staleTime: Infinity,
+      ...FORM_CONTENT_QUERY_OPTIONS,
     }),
     queryClient.fetchQuery({
       ...getValidationSchemaQuery(template.schema$id, context),
-      staleTime: Infinity,
+      ...FORM_CONTENT_QUERY_OPTIONS,
     }),
   ])
   return toGeneratedRequestForm(template, schema, validationSchema, requestType)

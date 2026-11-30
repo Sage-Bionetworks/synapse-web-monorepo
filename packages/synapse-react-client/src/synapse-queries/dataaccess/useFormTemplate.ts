@@ -49,21 +49,23 @@ export function useGetFormTemplate(
 }
 
 /** The query for a specific version of a FormTemplate. */
-export const getFormTemplateVersionQuery = (
+export function getFormTemplateVersionQuery(
   templateId: string,
   versionNumber: number,
   context: Pick<SynapseQueriesContext, 'keyFactory' | 'synapseClient'>,
-) =>
-  queryOptions<FormTemplate, SynapseClientError>({
-    queryKey: context.keyFactory.getFormTemplateVersionQueryKey(
+) {
+  const { keyFactory, synapseClient } = context
+  return queryOptions<FormTemplate, SynapseClientError>({
+    queryKey: keyFactory.getFormTemplateVersionQueryKey(
       templateId,
       versionNumber,
     ),
     queryFn: () =>
-      context.synapseClient.accessRequirementServicesClient.getRepoV1AccessRequirementFormTemplateTemplateIdVersionVersionNumber(
+      synapseClient.accessRequirementServicesClient.getRepoV1AccessRequirementFormTemplateTemplateIdVersionVersionNumber(
         { templateId, versionNumber },
       ),
   })
+}
 
 /**
  * Retrieve a specific version of a FormTemplate. Disabled while templateId or versionNumber is
@@ -114,16 +116,13 @@ export function useGetFormTemplateVersions(templateId: string | undefined) {
   }, [latestVersion?.versionNumber])
 
   return useQueries({
-    queries: earlierVersionNumbers.map(versionNumber => ({
-      queryKey: keyFactory.getFormTemplateVersionQueryKey(
-        templateId ?? '',
-        versionNumber,
-      ),
-      queryFn: () =>
-        synapseClient.accessRequirementServicesClient.getRepoV1AccessRequirementFormTemplateTemplateIdVersionVersionNumber(
-          { templateId: templateId!, versionNumber },
-        ),
-    })),
+    queries: earlierVersionNumbers.map(versionNumber =>
+      // Earlier version numbers exist only once the latest version, so its templateId, has loaded
+      getFormTemplateVersionQuery(templateId!, versionNumber, {
+        keyFactory,
+        synapseClient,
+      }),
+    ),
     combine: results => ({
       latestVersion,
       versions: [
