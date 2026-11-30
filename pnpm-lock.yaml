@@ -13,17 +13,17 @@ catalogs:
       specifier: ^11.14.1
       version: 11.14.1
     '@mui/icons-material':
-      specifier: ^9.5.0
+      specifier: ^9.6.0
       version: 9.6.0
     '@mui/material':
-      specifier: ^9.5.0
+      specifier: ^9.6.0
       version: 9.6.0
     '@mui/system':
-      specifier: ^9.5.0
+      specifier: ^9.6.0
       version: 9.6.0
     '@mui/utils':
-      specifier: ^9.5.0
-      version: 9.5.0
+      specifier: ^9.6.0
+      version: 9.6.0
     '@react-router/dev':
       specifier: ^7.18.0
       version: 7.18.2
@@ -179,7 +179,7 @@ importers:
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7)
       '@mui/utils':
         specifier: 'catalog:'
-        version: 9.5.0(@types/react@19.2.14)(react@19.2.7)
+        version: 9.6.0(@types/react@19.2.14)(react@19.2.7)
       '@react-hookz/web':
         specifier: ^25.2.0
         version: 25.2.0(js-cookie@3.0.8)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -902,7 +902,7 @@ importers:
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mui/utils':
         specifier: 'catalog:'
-        version: 9.5.0(@types/react@19.2.14)(react@19.2.7)
+        version: 9.6.0(@types/react@19.2.14)(react@19.2.7)
       '@sage-bionetworks/synapse-portal-framework':
         specifier: workspace:*
         version: link:../../synapse-portal-framework
@@ -1085,7 +1085,7 @@ importers:
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mui/utils':
         specifier: 'catalog:'
-        version: 9.5.0(@types/react@19.2.14)(react@19.2.7)
+        version: 9.6.0(@types/react@19.2.14)(react@19.2.7)
       '@sage-bionetworks/synapse-portal-framework':
         specifier: workspace:*
         version: link:../../synapse-portal-framework
@@ -2168,7 +2168,7 @@ importers:
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7)
       '@mui/utils':
         specifier: 'catalog:'
-        version: 9.5.0(@types/react@19.2.14)(react@19.2.7)
+        version: 9.6.0(@types/react@19.2.14)(react@19.2.7)
       '@mui/x-data-grid':
         specifier: ^9.18.0
         version: 9.18.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@mui/system@9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -4001,28 +4001,10 @@ packages:
       '@types/react':
         optional: true
 
-  '@mui/types@9.5.0':
-    resolution: {integrity: sha512-O0S6xS80qEQqW2CYNrd4GlBEQ1xpMOHZ5b4zO/DaLu6NZmtthM6smEg0Gz/u9gX5vL+8NB3EiBIxmxSCcG590Q==}
-    peerDependencies:
-      '@types/react': 19.2.14
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
   '@mui/types@9.6.0':
     resolution: {integrity: sha512-51w7j6oeH1SC8VosQM/lI0lXxWPiVEMIdYM0TNzpDL8gbBwKMC91nNLgh+1qJxV3cwXchLPllSYMl+NdVe5+hA==}
     peerDependencies:
       '@types/react': 19.2.14
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
-  '@mui/utils@9.5.0':
-    resolution: {integrity: sha512-8m0LfSgE2pj58znY3kZ+anwRKbnBkcu/7AJPA8L/77wEjN0QnpX4/zRAccyplp1VEUnMsUBADeTRin5Mkf7epA==}
-    engines: {node: '>=14.0.0'}
-    peerDependencies:
-      '@types/react': 19.2.14
-      react: ^17.0.0 || ^18.0.0 || ^19.0.0
     peerDependenciesMeta:
       '@types/react':
         optional: true
@@ -13236,27 +13218,9 @@ snapshots:
       '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7)
       '@types/react': 19.2.14
 
-  '@mui/types@9.5.0(@types/react@19.2.14)':
-    dependencies:
-      '@babel/runtime': 7.29.14
-    optionalDependencies:
-      '@types/react': 19.2.14
-
   '@mui/types@9.6.0(@types/react@19.2.14)':
     dependencies:
       '@babel/runtime': 7.29.14
-    optionalDependencies:
-      '@types/react': 19.2.14
-
-  '@mui/utils@9.5.0(@types/react@19.2.14)(react@19.2.7)':
-    dependencies:
-      '@babel/runtime': 7.29.14
-      '@mui/types': 9.5.0(@types/react@19.2.14)
-      '@types/prop-types': 15.7.15
-      clsx: 2.1.1
-      prop-types: 15.8.1
-      react: 19.2.7
-      react-is: 19.3.1
     optionalDependencies:
       '@types/react': 19.2.14
 
@@ -13278,7 +13242,7 @@ snapshots:
       '@base-ui/utils': 0.5.0(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mui/material': 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mui/system': 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7)
-      '@mui/utils': 9.5.0(@types/react@19.2.14)(react@19.2.7)
+      '@mui/utils': 9.6.0(@types/react@19.2.14)(react@19.2.7)
       '@mui/x-internals': 9.18.0(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mui/x-virtualizer': 0.7.6(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       clsx: 2.1.1
@@ -13297,7 +13261,7 @@ snapshots:
       '@babel/runtime': 7.29.14
       '@mui/material': 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mui/system': 9.6.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7))(@types/react@19.2.14)(react@19.2.7)
-      '@mui/utils': 9.5.0(@types/react@19.2.14)(react@19.2.7)
+      '@mui/utils': 9.6.0(@types/react@19.2.14)(react@19.2.7)
       '@mui/x-internals': 9.18.0(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@types/react-transition-group': 4.4.12(@types/react@19.2.14)
       clsx: 2.1.1
@@ -13318,7 +13282,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.14
       '@base-ui/utils': 0.5.0(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@mui/utils': 9.5.0(@types/react@19.2.14)(react@19.2.7)
+      '@mui/utils': 9.6.0(@types/react@19.2.14)(react@19.2.7)
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
     transitivePeerDependencies:
@@ -13328,7 +13292,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.14
       '@base-ui/utils': 0.5.0(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@mui/utils': 9.5.0(@types/react@19.2.14)(react@19.2.7)
+      '@mui/utils': 9.6.0(@types/react@19.2.14)(react@19.2.7)
       '@mui/x-internals': 9.18.0(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
