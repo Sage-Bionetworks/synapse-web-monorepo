@@ -8,12 +8,10 @@ import ReorderColumnsButton from '@/components/DataGrid/components/ReorderColumn
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
 import UploadCsvToGridButton from '@/components/DataGrid/components/UploadCsvToGridButton'
 import useGetSchemaForGrid from '@/components/DataGrid/hooks/useGetSchemaForGrid'
+import { useGridRows } from '@/components/DataGrid/hooks/useGridRows'
 import SyncGridWithSourceButton from '@/components/DataGrid/SyncGridWithSourceButton'
 import computeReplicaSelectionModel from '@/components/DataGrid/utils/computeReplicaSelectionModel'
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
-import modelRowsToGrid, {
-  createGridRowCache,
-} from '@/components/DataGrid/utils/modelRowsToGrid'
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
 import { useGetCurrentUserBundle } from '@/synapse-queries'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
@@ -21,7 +19,6 @@ import { useListGridReplicas } from '@/synapse-queries/grid/useGridSession'
 import { useGetEntity } from '@/synapse-queries/index'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { getSchemaPropertiesInfo } from '@/utils/jsonschema/getSchemaPropertyInfo'
-import { useConstant } from '@/utils/hooks/useConstant'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined'
 import {
@@ -267,19 +264,7 @@ function SynapseGridInner({
     [columnNames, modelSnapshot?.columnOrder],
   )
 
-  // Every model change, including a selection move, produces a new snapshot. The cache keeps the row objects of rows the
-  // change did not touch, so a change rebuilds only the rows it wrote to.
-  const gridRowCache = useConstant(createGridRowCache)
-
-  // Transform the model view rows and columns to DataSheetGrid format, with per-cell change attribution for CSS
-  // indicators and tooltips
-  const rowValues = useMemo(
-    () =>
-      modelSnapshot
-        ? modelRowsToGrid(model, modelSnapshot, replicaUserMap, gridRowCache)
-        : [],
-    [model, modelSnapshot, replicaUserMap, gridRowCache],
-  )
+  const rowValues = useGridRows(model, modelSnapshot, replicaUserMap)
 
   const commit = useCallback(() => {
     if (!isConnected || !websocketInstanceRef.current) {

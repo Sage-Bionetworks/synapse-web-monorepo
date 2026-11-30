@@ -5,16 +5,15 @@ import { s } from 'json-joy/lib/json-crdt-patch'
 import { applyModelChange } from './applyModelChange'
 import createTestModel from './createTestModel'
 import { GRID_ROW_REACT_KEY_PROPERTY } from './DataGridUtils'
-import { getRowNodes } from './gridRowNodes'
 import logicalTimestampToString from './logicalTimestampToString'
-import modelRowsToGrid, { createGridRowCache } from './modelRowsToGrid'
+import { createGridRowsBuilder, type ReplicaUserMap } from './gridRows'
 import type { GridModel } from '../DataGridTypes'
 import type { ReplicaUserInfo } from '../hooks/useGridReplicaUsers'
 
 const SID = 42
 const PEER_SID = 7
 
-const NO_REPLICAS: ReadonlyMap<number, ReplicaUserInfo> = new Map()
+const NO_REPLICAS: ReplicaUserMap = new Map()
 
 function makeReplicaUserInfo(
   category: ReplicaUserInfo['category'],
@@ -37,6 +36,10 @@ const SELF_AND_PEER_REPLICAS = new Map([
   [SID, makeReplicaUserInfo('self', SID)],
   [PEER_SID, makeReplicaUserInfo('other-user', PEER_SID)],
 ])
+
+function buildRowsOnce(model: GridModel, replicaUserMap: ReplicaUserMap) {
+  return createGridRowsBuilder(model)(model.api.getSnapshot(), replicaUserMap)
+}
 
 function setRowValidation(
   model: GridModel,
@@ -63,20 +66,13 @@ function writeCellAsPeer(
   ;(model as unknown as Model).applyPatch(peer.api.flush())
 }
 
-describe('modelRowsToGrid', () => {
-  it('returns no rows without a model', () => {
-    const model = createTestModel(1, 2, SID)
-    expect(modelRowsToGrid(null, model.api.getSnapshot(), NO_REPLICAS)).toEqual(
-      [],
-    )
-  })
-
+describe('createGridRowsBuilder', () => {
   it('maps each cell to its column name, in column order', () => {
     const model = createTestModel(2, 3, SID)
     model.api.vec(['columnNames']).set([[0, s.con('first')]])
     const snapshot = model.api.getSnapshot()
 
-    const rows = modelRowsToGrid(model, snapshot, NO_REPLICAS)
+    const rows = createGridRowsBuilder(model)(snapshot, NO_REPLICAS)
 
     snapshot.rows.forEach((snapshotRow, rowIndex) => {
       snapshot.columnOrder.forEach((columnIndex: number) => {
@@ -89,10 +85,12 @@ describe('modelRowsToGrid', () => {
   it("keys each row by its CRDT node's id", () => {
     const model = createTestModel(3, 1, SID)
 
-    const rows = modelRowsToGrid(model, model.api.getSnapshot(), NO_REPLICAS)
+    const rows = buildRowsOnce(model, NO_REPLICAS)
 
     expect(rows.map(row => row[GRID_ROW_REACT_KEY_PROPERTY])).toEqual(
-      getRowNodes(model).map(rowNode => logicalTimestampToString(rowNode.id)),
+      ['0', '1', '2'].map(rowIndex =>
+        logicalTimestampToString(model.api.obj(['rows', rowIndex]).node.id),
+      ),
     )
   })
 
@@ -104,7 +102,7 @@ describe('modelRowsToGrid', () => {
       allValidationMessages: ['#/c0: is not a valid enum value'],
     })
 
-    const rows = modelRowsToGrid(model, model.api.getSnapshot(), NO_REPLICAS)
+    const rows = buildRowsOnce(model, NO_REPLICAS)
 
     expect(rows[0].__validationStatus).toBe('valid')
     expect(rows[1].__validationStatus).toBe('invalid')
@@ -119,16 +117,29 @@ describe('modelRowsToGrid', () => {
     setRowValidation(model, 0, { isValid: true, allValidationMessages: [] })
     model.api.vec(['rows', '0', 'data']).set([[1, s.con('new value')]])
 
-    const rows = modelRowsToGrid(model, model.api.getSnapshot(), NO_REPLICAS)
+    const rows = buildRowsOnce(model, NO_REPLICAS)
 
     expect(rows[0].__validationStatus).toBe('pending')
+  })
+
+  it('shows the rows of a snapshot taken before rows were deleted', () => {
+    const model = createTestModel(2, 2, SID)
+    const rowsBeforeDelete = buildRowsOnce(model, SELF_REPLICAS)
+    const staleSnapshot = model.api.getSnapshot()
+    applyModelChange(model, { type: 'DELETE', rowIndex: 1 }, {})
+
+    const rows = createGridRowsBuilder(model)(staleSnapshot, SELF_REPLICAS)
+
+    expect(rows).toHaveLength(2)
+    expect(rows[1].c0).toBe(rowsBeforeDelete[1].c0)
+    expect(rows[1][GRID_ROW_REACT_KEY_PROPERTY]).toBeUndefined()
   })
 
   describe('change info', () => {
     it('adds no change info when no replicas are known', () => {
       const model = createTestModel(2, 2, SID)
 
-      const rows = modelRowsToGrid(model, model.api.getSnapshot(), NO_REPLICAS)
+      const rows = buildRowsOnce(model, NO_REPLICAS)
 
       rows.forEach(row => expect(row.__cellChangeInfo).toBeUndefined())
     })
@@ -139,11 +150,7 @@ describe('modelRowsToGrid', () => {
       // columnOrder[1]=1 → columnNames[1]='c0' → attributed
       const model = createTestModel(1, 2, SID)
 
-      const rows = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-      )
+      const rows = buildRowsOnce(model, SELF_REPLICAS)
 
       expect(rows[0].__cellChangeInfo).toEqual({
         c0: { category: 'self', tooltipText: 'You changed this' },
@@ -156,11 +163,7 @@ describe('modelRowsToGrid', () => {
         [99, makeReplicaUserInfo('other-user', 99)],
       ])
 
-      const rows = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        otherReplicas,
-      )
+      const rows = buildRowsOnce(model, otherReplicas)
 
       rows.forEach(row => expect(row.__cellChangeInfo).toBeUndefined())
     })
@@ -168,11 +171,7 @@ describe('modelRowsToGrid', () => {
     it("includes tooltip text from the author's profile", () => {
       const model = createTestModel(1, 2, PEER_SID)
 
-      const rows = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_AND_PEER_REPLICAS,
-      )
+      const rows = buildRowsOnce(model, SELF_AND_PEER_REPLICAS)
 
       expect(rows[0].__cellChangeInfo?.c0?.tooltipText).toBe(
         'Changed by Alice Smith',
@@ -185,11 +184,7 @@ describe('modelRowsToGrid', () => {
       const model = createTestModel(1, 3, SID)
       writeCellAsPeer(model, 0, 1, 'new-value')
 
-      const rows = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_AND_PEER_REPLICAS,
-      )
+      const rows = buildRowsOnce(model, SELF_AND_PEER_REPLICAS)
 
       expect(rows[0].__cellChangeInfo).toEqual({
         c0: { category: 'other-user', tooltipText: 'Changed by Alice Smith' },
@@ -203,11 +198,7 @@ describe('modelRowsToGrid', () => {
       const model = createTestModel(1, 3, SID)
       writeCellAsPeer(model, 0, 2, 'peer-value')
 
-      const rows = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-      )
+      const rows = buildRowsOnce(model, SELF_REPLICAS)
 
       expect(rows[0].__cellChangeInfo).toEqual({
         c0: { category: 'self', tooltipText: 'You changed this' },
@@ -219,11 +210,7 @@ describe('modelRowsToGrid', () => {
       const model = createTestModel(1, 2, SID)
       model.api.arr(['columnOrder']).push(s.con(2))
 
-      const rows = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-      )
+      const rows = buildRowsOnce(model, SELF_REPLICAS)
 
       expect(rows[0].__cellChangeInfo).toEqual({
         c0: { category: 'self', tooltipText: 'You changed this' },
@@ -233,11 +220,7 @@ describe('modelRowsToGrid', () => {
     it('shares one change info object across cells written by the same replica', () => {
       const model = createTestModel(2, 3, SID)
 
-      const rows = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-      )
+      const rows = buildRowsOnce(model, SELF_REPLICAS)
 
       const sharedInfo = rows[0].__cellChangeInfo?.c0
       expect(sharedInfo).toBeDefined()
@@ -247,16 +230,11 @@ describe('modelRowsToGrid', () => {
     })
   })
 
-  describe('with a cache', () => {
+  describe('when called again', () => {
     it('returns the previous rows when a change does not touch them', () => {
       const model = createTestModel(3, 2, SID)
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), SELF_REPLICAS)
 
       applyModelChange(
         model,
@@ -267,37 +245,22 @@ describe('modelRowsToGrid', () => {
         },
         {},
       )
-      const after = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-        cache,
-      )
+      const after = build(model.api.getSnapshot(), SELF_REPLICAS)
 
       expect(after).toBe(before)
     })
 
     it('rebuilds only the row that changed', () => {
       const model = createTestModel(3, 2, SID)
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), SELF_REPLICAS)
 
       applyModelChange(
         model,
         { type: 'UPDATE', rowIndex: 1, updatedData: { c0: 'edited' } },
         {},
       )
-      const after = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-        cache,
-      )
+      const after = build(model.api.getSnapshot(), SELF_REPLICAS)
 
       expect(after).not.toBe(before)
       expect(after[0]).toBe(before[0])
@@ -312,20 +275,15 @@ describe('modelRowsToGrid', () => {
       // the row's validation pending and changes the cell's author
       const model = createTestModel(2, 2, SID)
       setRowValidation(model, 0, { isValid: true, allValidationMessages: [] })
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        NO_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), NO_REPLICAS)
       const snapshotRowBefore = model.api.getSnapshot().rows[0]
 
       model.api
         .vec(['rows', '0', 'data'])
         .set([[0, s.con(snapshotRowBefore.data[0])]])
       const snapshot = model.api.getSnapshot()
-      const after = modelRowsToGrid(model, snapshot, NO_REPLICAS, cache)
+      const after = build(snapshot, NO_REPLICAS)
 
       expect(snapshot.rows[0]).toBe(snapshotRowBefore)
       expect(before[0].__validationStatus).toBe('valid')
@@ -337,21 +295,11 @@ describe('modelRowsToGrid', () => {
     it('updates the change info of a cell another replica rewrites with its current value', () => {
       // The snapshot's row is unchanged, so only the cell's new CRDT id shows the new author
       const model = createTestModel(2, 2, SID)
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_AND_PEER_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), SELF_AND_PEER_REPLICAS)
 
       writeCellAsPeer(model, 0, 1, before[0].c0)
-      const after = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_AND_PEER_REPLICAS,
-        cache,
-      )
+      const after = build(model.api.getSnapshot(), SELF_AND_PEER_REPLICAS)
 
       expect(after[0].c0).toBe(before[0].c0)
       expect(before[0].__cellChangeInfo?.c0?.category).toBe('self')
@@ -361,19 +309,12 @@ describe('modelRowsToGrid', () => {
 
     it('updates the change info of every row when the replicas change', () => {
       const model = createTestModel(2, 2, SID)
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        SELF_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), SELF_REPLICAS)
 
-      const after = modelRowsToGrid(
-        model,
+      const after = build(
         model.api.getSnapshot(),
         new Map([[SID, makeReplicaUserInfo('other-user', SID)]]),
-        cache,
       )
 
       before.forEach(row =>
@@ -386,21 +327,11 @@ describe('modelRowsToGrid', () => {
 
     it('rebuilds a row when its validation changes', () => {
       const model = createTestModel(1, 2, SID)
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        NO_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), NO_REPLICAS)
 
       setRowValidation(model, 0, { isValid: true, allValidationMessages: [] })
-      const after = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        NO_REPLICAS,
-        cache,
-      )
+      const after = build(model.api.getSnapshot(), NO_REPLICAS)
 
       expect(before[0].__validationStatus).toBe('pending')
       expect(after[0].__validationStatus).toBe('valid')
@@ -408,62 +339,76 @@ describe('modelRowsToGrid', () => {
 
     it('rebuilds every row when the columns are reordered', () => {
       const model = createTestModel(2, 3, SID)
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        NO_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), NO_REPLICAS)
 
       applyModelChange(
         model,
         { type: 'REORDER_COLUMNS', newColumnOrder: [2, 1, 0] },
         {},
       )
-      const after = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        NO_REPLICAS,
-        cache,
-      )
+      const after = build(model.api.getSnapshot(), NO_REPLICAS)
 
       expect(after[0]).not.toBe(before[0])
       expect(after[1]).not.toBe(before[1])
       expect(Object.keys(after[0]).slice(0, 2)).toEqual(['c1', 'c0'])
     })
 
+    it('rebuilds every row and its change info when a column is renamed', () => {
+      // Renaming a column changes no row of the snapshot
+      const model = createTestModel(2, 2, SID)
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), SELF_REPLICAS)
+
+      model.api.vec(['columnNames']).set([[1, s.con('renamed')]])
+      const after = build(model.api.getSnapshot(), SELF_REPLICAS)
+
+      after.forEach((row, rowIndex) => {
+        expect(row).not.toBe(before[rowIndex])
+        expect(row.renamed).toBe(before[rowIndex].c0)
+        expect(row).not.toHaveProperty('c0')
+        expect(row.__cellChangeInfo).toEqual({
+          renamed: { category: 'self', tooltipText: 'You changed this' },
+        })
+      })
+    })
+
     it('keeps the objects of rows that move when a row is inserted before them', () => {
       const model = createTestModel(2, 2, SID)
-      const cache = createGridRowCache()
-      const before = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        NO_REPLICAS,
-        cache,
-      )
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), NO_REPLICAS)
 
       applyModelChange(
         model,
         { type: 'CREATE', rowIndex: 0, rowData: { c0: 'inserted' } },
         {},
       )
-      const after = modelRowsToGrid(
-        model,
-        model.api.getSnapshot(),
-        NO_REPLICAS,
-        cache,
-      )
+      const after = build(model.api.getSnapshot(), NO_REPLICAS)
 
       expect(after).toHaveLength(3)
       expect(after[0].c0).toBe('inserted')
       expect(after[1]).toBe(before[0])
       expect(after[2]).toBe(before[1])
     })
+
+    it('keeps the objects of the other rows when a row is deleted', () => {
+      const model = createTestModel(3, 2, SID)
+      const build = createGridRowsBuilder(model)
+      const before = build(model.api.getSnapshot(), SELF_REPLICAS)
+
+      applyModelChange(model, { type: 'DELETE', rowIndex: 1 }, {})
+      const after = build(model.api.getSnapshot(), SELF_REPLICAS)
+
+      expect(after).toHaveLength(2)
+      expect(after[0]).toBe(before[0])
+      expect(after[1]).toBe(before[2])
+    })
   })
 
   it('reads the rows array once instead of resolving each row by its path', () => {
-    // Resolving rows/<index> for every row is quadratic in the row count
+    // This checks how rows are read, not what is returned, because it is the only guard against a per-row path lookup
+    // coming back. Resolving rows/<index> gets slower the further the row is from the start of the array, so doing it for
+    // every row is quadratic in the row count and blocks the main thread on every model change in a large grid (SWC-8023).
     const model = createTestModel(5, 3, SID)
     const snapshot = model.api.getSnapshot()
     const arrSpy = vi.spyOn(model.api, 'arr')
@@ -471,7 +416,7 @@ describe('modelRowsToGrid', () => {
     const vecSpy = vi.spyOn(model.api, 'vec')
     const conSpy = vi.spyOn(model.api, 'con')
 
-    modelRowsToGrid(model, snapshot, SELF_REPLICAS)
+    createGridRowsBuilder(model)(snapshot, SELF_REPLICAS)
 
     expect(arrSpy).toHaveBeenCalledTimes(1)
     expect(objSpy).not.toHaveBeenCalled()

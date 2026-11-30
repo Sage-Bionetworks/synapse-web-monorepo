@@ -57,6 +57,22 @@ describe('isValidationUpToDateForRow', () => {
 
     expect(isValidationUpToDateForRow(getRowNodes(model)[0])).toBe(false)
   })
+  it('returns false when only the last cell is newer than validation', () => {
+    model.api.arr(['rows']).push(
+      s.obj({
+        data: s.vec(s.con('a'), s.con('b'), s.con('c')),
+      }),
+    )
+    model.api.obj(['rows', '0']).set({
+      metadata: s.obj({
+        rowValidation: s.con({ isValid: true, allValidationMessages: [] }),
+      }),
+    })
+
+    model.api.vec(['rows', '0', 'data']).set([[2, s.con('changed')]])
+
+    expect(isValidationUpToDateForRow(getRowNodes(model)[0])).toBe(false)
+  })
 
   it('handles case where there is no validation info', () => {
     model.api.arr(['rows']).push(
