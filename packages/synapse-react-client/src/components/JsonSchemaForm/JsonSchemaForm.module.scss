@@ -35,6 +35,12 @@
     display: flex;
   }
 
+  // @rjsf/mui 7's ObjectFieldTemplate lays out its title, description and fields in a flex column, where their
+  // margins add up instead of collapsing as they did in rjsf 6, putting 8-18px more space around each titled object
+  :global(.MuiBox-root)[role='group'] {
+    display: block;
+  }
+
   // A primitive array item's label, description, and help button repeat the array's, so they are
   // hidden. The fields of an object item keep theirs.
   :global(.rjsf-array-item) > * > * > :global(.form-group) {
