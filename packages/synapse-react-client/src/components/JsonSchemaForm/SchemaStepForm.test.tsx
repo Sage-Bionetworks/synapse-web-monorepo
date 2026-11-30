@@ -4,10 +4,14 @@ import {
   SchemaData,
   SYNAPSE_FILE_HANDLE_ID_FORMAT,
 } from '@/utils/jsonschema/schemaData'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
-import SchemaStepForm, { SchemaStepFormHandle } from './SchemaStepForm'
+import SchemaStepForm, {
+  FieldErrors,
+  SchemaStepFormHandle,
+} from './SchemaStepForm'
+import { ALLOWED_VALUES_MESSAGE } from './JsonSchemaFormValidator'
 import { MUST_CHECK_ERROR_MESSAGE } from './mustCheckBoolean'
 
 const yesNoStep: GeneratedFormStepForRjsf = {
@@ -42,6 +46,7 @@ const mustCheckStep: GeneratedFormStepForRjsf = {
 function renderStep(
   schemaData: SchemaData = {},
   step: GeneratedFormStepForRjsf = yesNoStep,
+  fieldErrors?: FieldErrors,
 ) {
   const ref = createRef<SchemaStepFormHandle>()
   const onSchemaDataChange = vi.fn()
@@ -56,6 +61,7 @@ function renderStep(
       onValid={onValid}
       fileHandleWidgetContext={{ answerFileHandleIds: [], canEdit: false }}
       onInvalid={onInvalid}
+      fieldErrors={fieldErrors}
     />,
   )
   return { ref, onSchemaDataChange, onValid, onInvalid }
@@ -227,6 +233,69 @@ describe('SchemaStepForm', () => {
       act(() => ref.current?.submit())
       expect(onValid).toHaveBeenCalledWith({ agreeToTerms: true })
       expect(onInvalid).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('field errors', () => {
+    const purposeStep: GeneratedFormStepForRjsf = {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          purpose: { type: 'string', title: 'Purpose', enum: ['Research'] },
+        },
+      },
+      uiSchema: {},
+    }
+    const FIELD_ERROR = 'Your previous answer is no longer an option.'
+    // RJSF renders a field's errors under `${fieldId}__error`
+    const fieldErrorOf = (key: string) =>
+      document.getElementById(`root_${key}__error`)
+
+    it('shows a field error before the step is submitted, and fails the step even when its answers are valid', () => {
+      const { ref, onValid, onInvalid } = renderStep(
+        { purpose: 'Research' },
+        purposeStep,
+        { purpose: FIELD_ERROR },
+      )
+      expect(fieldErrorOf('purpose')).toHaveTextContent(FIELD_ERROR)
+
+      act(() => ref.current?.submit())
+
+      expect(onInvalid).toHaveBeenCalled()
+      expect(onValid).not.toHaveBeenCalled()
+    })
+
+    it("shows a field error in place of the step's own error for the field", async () => {
+      // Without a field error, the step reports the answer itself
+      const { ref: plainRef } = renderStep(
+        { purpose: 'Commercial' },
+        purposeStep,
+      )
+      act(() => plainRef.current?.submit())
+      expect(
+        (await screen.findAllByText(ALLOWED_VALUES_MESSAGE)).length,
+      ).toBeGreaterThan(0)
+      cleanup()
+
+      const { ref } = renderStep({ purpose: 'Commercial' }, purposeStep, {
+        purpose: FIELD_ERROR,
+      })
+      act(() => ref.current?.submit())
+
+      expect(fieldErrorOf('purpose')).toHaveTextContent(FIELD_ERROR)
+      expect(screen.queryByText(ALLOWED_VALUES_MESSAGE)).toBeNull()
+    })
+
+    it('submits a step without field errors', () => {
+      const { ref, onValid } = renderStep(
+        { purpose: 'Research' },
+        purposeStep,
+        {},
+      )
+
+      act(() => ref.current?.submit())
+
+      expect(onValid).toHaveBeenCalledWith({ purpose: 'Research' })
     })
   })
 })

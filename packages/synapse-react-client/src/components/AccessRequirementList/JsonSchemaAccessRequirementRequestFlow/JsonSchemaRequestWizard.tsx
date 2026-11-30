@@ -612,7 +612,7 @@ function JsonSchemaRequestWizardContent(
             schemaData={schemaData}
             onSchemaDataChange={onSchemaDataChange}
             fileHandleWidgetContext={fileHandleWidgetContext}
-            answerIssues={activeStepAnswerIssues}
+            fieldErrors={activeStepAnswerIssues}
             onValid={latestSchemaData => void saveAndAdvance(latestSchemaData)}
           />
         )}
