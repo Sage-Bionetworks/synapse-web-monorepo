@@ -1,4 +1,4 @@
-import { useGetCurrentJsonSchemaAccessRequirement } from '@/synapse-queries'
+import { useGetAccessRequirements } from '@/synapse-queries'
 import {
   GeneratedRequestForm,
   useGeneratedRequestForm,
@@ -13,6 +13,7 @@ import {
 import { DataAccessRequestType } from '@sage-bionetworks/synapse-client'
 import {
   JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
+  JsonSchemaAccessRequirement,
   Renewal,
   Request,
 } from '@sage-bionetworks/synapse-types'
@@ -94,10 +95,16 @@ export function useRequestAnswersReview(
   const isJsonSchemaAccessRequirement =
     accessRequirement.concreteType ===
     JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE
-  const { accessRequirement: currentAccessRequirement, error } =
-    useGetCurrentJsonSchemaAccessRequirement(accessRequirement.id, {
-      enabled: isJsonSchemaAccessRequirement,
-    })
+  const accessRequirementQuery =
+    useGetAccessRequirements<JsonSchemaAccessRequirement>(
+      accessRequirement.id,
+      { enabled: isJsonSchemaAccessRequirement, refetchOnMount: 'always' },
+    )
+  const error = accessRequirementQuery.error
+  // A copy cached before this step opened may use an earlier form, so the answers wait for the fetch started on mount
+  const currentAccessRequirement = accessRequirementQuery.isFetchedAfterMount
+    ? accessRequirementQuery.data
+    : undefined
   const requestType = request ? getRequestType(request) : undefined
   const { form, error: formError } = useGeneratedRequestForm(
     currentAccessRequirement?.formTemplateRef,

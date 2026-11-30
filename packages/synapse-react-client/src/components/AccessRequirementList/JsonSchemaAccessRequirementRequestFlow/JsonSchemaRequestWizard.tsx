@@ -1,5 +1,5 @@
 import {
-  useGetCurrentJsonSchemaAccessRequirement,
+  useGetAccessRequirements,
   useGetCurrentUserProfile,
   useGetDataAccessRequestForUpdate,
   useSubmitDataAccessRequest,
@@ -108,18 +108,23 @@ export default function JsonSchemaRequestWizard(
       throwOnError: true,
     },
   )
-  const {
-    accessRequirement: currentAccessRequirement,
-    error: accessRequirementError,
-    refetch: refetchAccessRequirement,
-  } = useGetCurrentJsonSchemaAccessRequirement(props.accessRequirement.id)
-  // The access requirement the form is generated from: the one fetched on open, replaced only by a newer form found
-  // when the requester finishes. A later fetch must not swap the form under answers that are not yet saved.
+  const accessRequirementQuery =
+    useGetAccessRequirements<JsonSchemaAccessRequirement>(
+      props.accessRequirement.id,
+      { refetchOnMount: 'always' },
+    )
+  // The access requirement the form is generated from: the one fetched on open (never a copy cached before the wizard
+  // opened), replaced only by a newer form found when the requester finishes. A later fetch must not swap the form
+  // under answers that are not yet saved.
   const [accessRequirement, setAccessRequirement] = useState<
     JsonSchemaAccessRequirement | undefined
   >()
-  if (!accessRequirement && currentAccessRequirement) {
-    setAccessRequirement(currentAccessRequirement)
+  if (
+    !accessRequirement &&
+    accessRequirementQuery.isFetchedAfterMount &&
+    accessRequirementQuery.data
+  ) {
+    setAccessRequirement(accessRequirementQuery.data)
   }
   const [formChangedDuringSession, setFormChangedDuringSession] =
     useState(false)
@@ -132,7 +137,7 @@ export default function JsonSchemaRequestWizard(
   async function fetchNewerForm(): Promise<NewerForm | undefined> {
     // If the access requirement or its form cannot be fetched, the requester continues: the server checks the answers
     // on submit
-    const { data } = await refetchAccessRequirement()
+    const { data } = await accessRequirementQuery.refetch()
     if (
       !data ||
       !request ||
@@ -152,7 +157,7 @@ export default function JsonSchemaRequestWizard(
     }
   }
 
-  const loadError = accessRequirementError ?? formError
+  const loadError = accessRequirementQuery.error ?? formError
   if (loadError) {
     return (
       <WizardFrame onHide={onHide}>
