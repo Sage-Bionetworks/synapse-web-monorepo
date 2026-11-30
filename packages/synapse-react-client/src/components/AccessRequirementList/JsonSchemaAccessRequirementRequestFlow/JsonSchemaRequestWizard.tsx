@@ -37,10 +37,7 @@ import pick from 'lodash-es/pick'
 import pickBy from 'lodash-es/pickBy'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { DialogBaseTitle } from '../../DialogBase'
-import {
-  getSubmissionErrorMessage,
-  isAccessRequirementOutOfDateError,
-} from '../accessRequirementOutOfDate'
+import { getSubmissionErrorMessage } from '../accessRequirementOutOfDate'
 import {
   RequestCreationRejectedAlert,
   useRequestCreationRejection,
@@ -330,8 +327,6 @@ function JsonSchemaRequestWizardContent(
   const savedRequestRef = useRef(request)
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
   const [isCheckingForm, setIsCheckingForm] = useState(false)
-  // A submission rejected because the access requirement changed is finished again once, which checks the form again
-  const hasRetriedOutOfDateSubmissionRef = useRef(false)
 
   const { requestCreationRejection, onUpdateRequestError } =
     useRequestCreationRejection(e => setAlertMessage(e.reason))
@@ -340,17 +335,7 @@ function JsonSchemaRequestWizardContent(
   const { mutate: submit, isPending: isSubmitting } =
     useSubmitDataAccessRequest({
       onSuccess: submission => onSubmissionCreated(submission.submissionId),
-      onError: e => {
-        if (
-          isAccessRequirementOutOfDateError(e) &&
-          !hasRetriedOutOfDateSubmissionRef.current
-        ) {
-          hasRetriedOutOfDateSubmissionRef.current = true
-          void finishRequest(schemaData)
-          return
-        }
-        setAlertMessage(getSubmissionErrorMessage(e))
-      },
+      onError: e => setAlertMessage(getSubmissionErrorMessage(e)),
     })
 
   const isBusy = isSaving || isSubmitting || isCheckingForm

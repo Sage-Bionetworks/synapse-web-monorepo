@@ -9,9 +9,7 @@ export const ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE =
   'The requirements for this data changed while you were submitting. Try submitting again.'
 
 /** Whether a submission was rejected because the access requirement changed after the request was last saved. */
-export function isAccessRequirementOutOfDateError(
-  error: SynapseClientError,
-): boolean {
+function isAccessRequirementOutOfDateError(error: SynapseClientError): boolean {
   return (
     error.errorResponse !== undefined &&
     'errorCode' in error.errorResponse &&

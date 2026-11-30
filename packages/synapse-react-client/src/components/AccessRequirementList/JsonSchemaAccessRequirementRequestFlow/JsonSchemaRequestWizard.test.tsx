@@ -1087,7 +1087,7 @@ describe('JsonSchemaRequestWizard', () => {
       expect(screen.queryByText(CHANGED_DURING_SESSION_ALERT_TITLE)).toBeNull()
     })
 
-    it('submits again, without the server message, when the access requirement changed just before the submission', async () => {
+    it('shows plain-language copy when the access requirement changed just before the submission, and submits when the requester tries again', async () => {
       const { submissionRequests, nextSubmissionErrors } = mockRequestServices(
         genomicsAccessRequirement,
         createRequest(genomicsAccessRequirement),
@@ -1099,30 +1099,21 @@ describe('JsonSchemaRequestWizard', () => {
       await acceptTerms(user)
       await user.click(screen.getByRole('button', { name: 'Submit' }))
 
-      await waitFor(() =>
-        expect(props.onSubmissionCreated).toHaveBeenCalledWith(SUBMISSION_ID),
-      )
-      expect(submissionRequests).toHaveLength(2)
-      expect(screen.queryByText(OUT_OF_DATE_ERROR.reason)).toBeNull()
-    })
-
-    it('shows plain-language copy when the submission keeps being rejected because the access requirement changed', async () => {
-      const { nextSubmissionErrors } = mockRequestServices(
-        genomicsAccessRequirement,
-        createRequest(genomicsAccessRequirement),
-      )
-      nextSubmissionErrors.push(OUT_OF_DATE_ERROR, OUT_OF_DATE_ERROR)
-      const user = userEvent.setup()
-      const props = renderWizard(genomicsAccessRequirement)
-      await advanceToAgreementsStep(user)
-      await acceptTerms(user)
-      await user.click(screen.getByRole('button', { name: 'Submit' }))
-
       expect(
         await screen.findByText(ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE),
       ).toBeVisible()
       expect(screen.queryByText(OUT_OF_DATE_ERROR.reason)).toBeNull()
       expect(props.onSubmissionCreated).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('button', { name: 'Submit' }))
+
+      await waitFor(() =>
+        expect(props.onSubmissionCreated).toHaveBeenCalledWith(SUBMISSION_ID),
+      )
+      expect(submissionRequests).toHaveLength(2)
+      expect(
+        screen.queryByText(ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE),
+      ).toBeNull()
     })
 
     it('returns to an answer that the server would reject although its step accepted it', async () => {
