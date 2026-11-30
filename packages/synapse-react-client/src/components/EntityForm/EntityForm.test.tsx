@@ -496,10 +496,7 @@ describe('EntityForm with booleans, enums, and arrays', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /^add( item)?$/i }),
     )
-    await userEvent.type(
-      await screen.findByRole('textbox', { name: /^Name/ }),
-      'Ada',
-    )
+    await userEvent.type(await screen.findByLabelText(/^Name/), 'Ada')
 
     ref.current!.submitForm()
 
@@ -519,13 +516,16 @@ describe('EntityForm with booleans, enums, and arrays', () => {
     `)
   })
 
-  it('does not save when required answers are missing', async () => {
+  it('does not save, and shows the errors, when required answers are missing', async () => {
     const { synIdCallback, ref } = renderForm()
     await screen.findByLabelText(/Team name/)
 
     ref.current!.submitForm()
 
-    await new Promise(resolve => setTimeout(resolve, 200))
+    // The form shows its own messages rather than the browser's validation bubbles
+    expect(
+      (await screen.findAllByText(/This field is required/)).length,
+    ).toBeGreaterThan(0)
     expect(SynapseClient.uploadFile).not.toHaveBeenCalled()
     expect(synIdCallback).not.toHaveBeenCalled()
   })

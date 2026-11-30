@@ -2,8 +2,7 @@ import SynapseClient from '@/synapse-client'
 import { SynapseContext } from '@/utils/context/SynapseContext'
 import { parseEntityIdFromSqlStatement } from '@/utils/functions/SqlFunctions'
 import { Button } from '@mui/material'
-import Form, { IChangeEvent } from '@rjsf/core'
-import validator from '@rjsf/validator-ajv8'
+import { IChangeEvent } from '@rjsf/core'
 import {
   DownloadFromTableRequest,
   DownloadFromTableResult,
@@ -12,8 +11,8 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import { Component, ContextType, CSSProperties, Fragment } from 'react'
 import { DialogBase } from '../DialogBase'
+import { JsonSchemaForm } from '../JsonSchemaForm/JsonSchemaForm'
 import SynapseFormCheckboxesWidget from '../SynapseForm/SynapseFormCheckboxesWidget'
-import SynapseFormCheckboxWidget from '../SynapseForm/SynapseFormCheckboxWidget'
 import SynapseFormRadioWidget from '../SynapseForm/SynapseFormRadioWidget'
 import {
   csvOption,
@@ -22,6 +21,11 @@ import {
   includeRowIdAndRowVersionOption,
   writeHeaderOption,
 } from './ModalDownload.FormSchema'
+
+const MODAL_DOWNLOAD_WIDGETS = {
+  CheckboxesWidget: SynapseFormCheckboxesWidget,
+  RadioWidget: SynapseFormRadioWidget,
+}
 
 type ModalDownloadState = {
   isLoading: boolean
@@ -142,19 +146,14 @@ export class ModalDownload extends Component<
         title="Download query results"
         content={
           <>
-            <Form
-              validator={validator}
+            <JsonSchemaForm
               id="modal-download-form"
               schema={formSchemaArray[this.state.step]}
               uiSchema={formSchemaUIArray[this.state.step]}
               onChange={this.handleChange}
               formData={this.state.formData}
               onSubmit={this.handleSubmit}
-              widgets={{
-                CheckboxWidget: SynapseFormCheckboxWidget,
-                CheckboxesWidget: SynapseFormCheckboxesWidget,
-                RadioWidget: SynapseFormRadioWidget,
-              }}
+              widgets={MODAL_DOWNLOAD_WIDGETS}
             >
               {this.state.isLoading && (
                 <div className="SRC-centerAndJustifyContent">
@@ -166,7 +165,7 @@ export class ModalDownload extends Component<
                 </div>
               )}
               <Fragment />
-            </Form>
+            </JsonSchemaForm>
           </>
         }
         actions={
