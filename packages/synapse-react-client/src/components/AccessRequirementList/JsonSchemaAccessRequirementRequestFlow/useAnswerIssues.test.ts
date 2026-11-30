@@ -3,6 +3,7 @@ import {
   AnswerIssuesFound,
   getFirstStepIndexWithIssues,
   getIssuesByStep,
+  getIssuesOnSteps,
   getStandingIssues,
 } from './useAnswerIssues'
 
@@ -25,17 +26,41 @@ function step(...keys: string[]): GeneratedFormStepForRjsf {
 describe('getStandingIssues', () => {
   it('keeps an issue while its answer is unchanged, compared by value', () => {
     expect(
-      getStandingIssues(found, { purpose: 'Commercial', sites: ['NY', 'X'] }),
+      getStandingIssues(
+        found,
+        { purpose: 'Commercial', sites: ['NY', 'X'] },
+        found.issues,
+      ),
     ).toEqual(found.issues)
   })
 
   it('drops an issue once its answer changes, or is cleared', () => {
     expect(
-      getStandingIssues(found, { purpose: 'Research', sites: ['NY', 'X'] }),
+      getStandingIssues(
+        found,
+        { purpose: 'Research', sites: ['NY', 'X'] },
+        found.issues,
+      ),
     ).toEqual({ sites: 'Too short' })
-    expect(getStandingIssues(found, { sites: ['NY', 'X'] })).toEqual({
-      sites: 'Too short',
-    })
+    expect(
+      getStandingIssues(found, { sites: ['NY', 'X'] }, found.issues),
+    ).toEqual({ sites: 'Too short' })
+  })
+
+  it('drops an issue the answers no longer have, as when a rule across questions is met by another answer', () => {
+    // `irb` must be "approved" while `usesHumanData` is true; the requester changed `usesHumanData` instead
+    const acrossQuestions: AnswerIssuesFound = {
+      issues: { irb: 'Must be "approved"' },
+      answers: { irb: 'exempt' },
+      reason: 'resumed',
+    }
+    expect(
+      getStandingIssues(
+        acrossQuestions,
+        { usesHumanData: false, irb: 'exempt' },
+        {},
+      ),
+    ).toEqual({})
   })
 
   it('drops an issue with an unanswered question once it is answered', () => {
@@ -44,8 +69,23 @@ describe('getStandingIssues', () => {
       answers: {},
       reason: 'beforeSubmit',
     }
-    expect(getStandingIssues(unanswered, {})).toEqual(unanswered.issues)
-    expect(getStandingIssues(unanswered, { title: 'Trial' })).toEqual({})
+    expect(getStandingIssues(unanswered, {}, unanswered.issues)).toEqual(
+      unanswered.issues,
+    )
+    expect(
+      getStandingIssues(unanswered, { title: 'Trial' }, unanswered.issues),
+    ).toEqual({})
+  })
+})
+
+describe('getIssuesOnSteps', () => {
+  it('leaves out an issue with a property that no step asks', () => {
+    expect(
+      getIssuesOnSteps([step('purpose')], {
+        purpose: 'No longer an option',
+        unbound: 'This field is required',
+      }),
+    ).toEqual({ purpose: 'No longer an option' })
   })
 })
 

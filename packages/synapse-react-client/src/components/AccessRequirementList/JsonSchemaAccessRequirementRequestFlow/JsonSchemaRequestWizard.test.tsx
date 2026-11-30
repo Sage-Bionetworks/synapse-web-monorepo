@@ -19,7 +19,12 @@ import {
   getValidationSchemaHandlers,
 } from '@/mocks/msw/handlers/schemaHandlers'
 import { server } from '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
+import { getRemovedOptionMessage } from '@/utils/jsonschema/answerIssues'
 import { SUBMISSION_CONTEXT_PROPERTY } from '@/utils/jsonschema/submissionContext'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import { getIdentityProviderDisplayName } from '@/utils/functions/IdentityProviderNameUtils'
@@ -47,6 +52,7 @@ import {
   REMOVED_DATA_USE_PURPOSE,
 } from '@/mocks/accessRequirement/mockUpdatedClinicalForm'
 import { ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE } from '../accessRequirementOutOfDate'
+import { ANSWER_ISSUES_COPY } from './AnswersNeedAttentionAlert'
 
 // The upload completes with whichever file handle the test sets, or fails. While `holdUploads` is set, it completes
 // only when the test calls `completeHeldUpload`.
@@ -240,6 +246,7 @@ function mockRequestServices(
 function renderWizard(
   accessRequirement: JsonSchemaAccessRequirement,
   overrides: Partial<JsonSchemaRequestWizardProps> = {},
+  wrapper = createWrapper(),
 ) {
   const props: JsonSchemaRequestWizardProps = {
     accessRequirement,
@@ -250,9 +257,7 @@ function renderWizard(
     onSubmissionCreated: vi.fn(),
     ...overrides,
   }
-  render(<JsonSchemaRequestWizard {...props} />, {
-    wrapper: createWrapper(),
-  })
+  render(<JsonSchemaRequestWizard {...props} />, { wrapper })
   return props
 }
 
@@ -930,11 +935,16 @@ describe('JsonSchemaRequestWizard', () => {
   describe('when the form has changed', () => {
     const updatedClinicalAccessRequirement =
       mockUpdatedJsonSchemaAR2 as unknown as JsonSchemaAccessRequirement
-    const RESUMED_ALERT_TITLE =
-      'This form was updated since you last worked on this request.'
+    const RESUMED_ALERT_TITLE = ANSWER_ISSUES_COPY.resumed.title
     const CHANGED_DURING_SESSION_ALERT_TITLE =
-      'This form was updated while you were filling it out.'
-    const REMOVED_OPTION_MESSAGE = `Your previous answer, “${REMOVED_DATA_USE_PURPOSE}”, is no longer an option. Choose another answer.`
+      ANSWER_ISSUES_COPY.formChanged.title
+    const REMOVED_OPTION_MESSAGE = getRemovedOptionMessage(
+      REMOVED_DATA_USE_PURPOSE,
+    )
+    const accessRequirementQueryKey =
+      MOCK_CONTEXT_VALUE.keyFactory.getAccessRequirementQueryKey(
+        String(clinicalAccessRequirement.id),
+      )
     const COMPLIANCE_STEP_DESCRIPTION =
       'Provide any required compliance documentation.'
     const OUT_OF_DATE_ERROR = {
@@ -982,6 +992,11 @@ describe('JsonSchemaRequestWizard', () => {
         )
         expect(alert).toHaveTextContent(RESUMED_ALERT_TITLE)
         expect(alert).toHaveTextContent('Project Details: 1 answer')
+        expect(
+          screen.getByText('Project Details', {
+            selector: '.MuiStepLabel-label',
+          }),
+        ).toHaveClass('Mui-error')
 
         await advanceToStep(user)
         // Shown against the field, and in the step's list of errors
@@ -1017,6 +1032,94 @@ describe('JsonSchemaRequestWizard', () => {
       await screen.findByRole('combobox', { name: /Data Use Purpose/ })
       expect(screen.queryByText(RESUMED_ALERT_TITLE)).toBeNull()
       expect(screen.queryByText(/is no longer an option/)).toBeNull()
+    })
+
+    it('uses the access requirement as it is on the server, not a copy cached before the wizard opened', async () => {
+      mockRequestServices(updatedClinicalAccessRequirement, {
+        ...createRequest(clinicalAccessRequirement),
+        schemaData: clinicalAnswers(REMOVED_DATA_USE_PURPOSE),
+        attachments: ['123'],
+      })
+      server.use(...getUpdatedClinicalFormHandlers(REPO_ENDPOINT))
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      queryClient.setQueryData(
+        accessRequirementQueryKey,
+        clinicalAccessRequirement,
+      )
+      const onAccessRequirementLoaded = vi.fn()
+      renderWizard(
+        clinicalAccessRequirement,
+        { onAccessRequirementLoaded },
+        wrapperFn,
+      )
+
+      expect(await screen.findByText(RESUMED_ALERT_TITLE)).toBeVisible()
+      expect(onAccessRequirementLoaded).toHaveBeenCalledWith(
+        updatedClinicalAccessRequirement,
+      )
+      expect(onAccessRequirementLoaded).not.toHaveBeenCalledWith(
+        clinicalAccessRequirement,
+      )
+    })
+
+    it('keeps the form it opened with when the access requirement is fetched again during the session', async () => {
+      const { updateAccessRequirement } = mockRequestServices(
+        clinicalAccessRequirement,
+        {
+          ...createRequest(clinicalAccessRequirement),
+          schemaData: clinicalAnswers(REMOVED_DATA_USE_PURPOSE),
+          attachments: ['123'],
+        },
+      )
+      server.use(...getUpdatedClinicalFormHandlers(REPO_ENDPOINT))
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      const user = userEvent.setup()
+      renderWizard(clinicalAccessRequirement, {}, wrapperFn)
+      await advanceToStep(user)
+      await screen.findByRole('combobox', { name: /Data Use Purpose/ })
+
+      updateAccessRequirement(updatedClinicalAccessRequirement)
+      await act(() =>
+        queryClient.invalidateQueries({ queryKey: accessRequirementQueryKey }),
+      )
+
+      await waitFor(() =>
+        expect(queryClient.getQueryData(accessRequirementQueryKey)).toEqual(
+          updatedClinicalAccessRequirement,
+        ),
+      )
+      expect(
+        screen.getByRole('combobox', { name: /Data Use Purpose/ }),
+      ).toBeVisible()
+      expect(screen.queryByText(REMOVED_OPTION_MESSAGE)).toBeNull()
+      expect(screen.queryByText(RESUMED_ALERT_TITLE)).toBeNull()
+    })
+
+    it('lets the requester finish when the access requirement cannot be fetched again', async () => {
+      mockRequestServices(
+        genomicsAccessRequirement,
+        createRequest(genomicsAccessRequirement),
+      )
+      const user = userEvent.setup()
+      const props = renderWizard(genomicsAccessRequirement)
+      await advanceToAgreementsStep(user)
+      await acceptTerms(user)
+      server.use(
+        http.get(
+          `${REPO_ENDPOINT}/repo/v1/accessRequirement/${genomicsAccessRequirement.id}`,
+          () =>
+            HttpResponse.json(
+              { reason: 'The access requirement is unavailable' },
+              { status: 400 },
+            ),
+        ),
+      )
+      await user.click(screen.getByRole('button', { name: 'Submit' }))
+
+      await waitFor(() =>
+        expect(props.onSubmissionCreated).toHaveBeenCalledWith(SUBMISSION_ID),
+      )
+      expect(screen.queryByText(/could not be loaded/)).toBeNull()
     })
 
     it('returns to an answer that the form changed to reject while the requester was submitting', async () => {
@@ -1116,6 +1219,37 @@ describe('JsonSchemaRequestWizard', () => {
       ).toBeNull()
     })
 
+    it('checks the answers against the newer form when the requester submits again after the access requirement changed', async () => {
+      const {
+        submissionRequests,
+        nextSubmissionErrors,
+        updateAccessRequirement,
+      } = mockRequestServices(clinicalAccessRequirement, {
+        ...createRequest(clinicalAccessRequirement),
+        schemaData: clinicalAnswers(REMOVED_DATA_USE_PURPOSE),
+        attachments: ['123'],
+      })
+      server.use(...getUpdatedClinicalFormHandlers(REPO_ENDPOINT))
+      nextSubmissionErrors.push(OUT_OF_DATE_ERROR)
+      const user = userEvent.setup()
+      renderWizard(clinicalAccessRequirement)
+      await advanceToStep(user)
+      await screen.findByRole('combobox', { name: /Data Use Purpose/ })
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      await screen.findByText(COMPLIANCE_STEP_DESCRIPTION)
+      await user.click(screen.getByRole('button', { name: 'Submit' }))
+      await screen.findByText(ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE)
+
+      // The access requirement changed to a form that rejects the answers
+      updateAccessRequirement(updatedClinicalAccessRequirement)
+      await user.click(screen.getByRole('button', { name: 'Submit' }))
+
+      expect(
+        await screen.findByText(CHANGED_DURING_SESSION_ALERT_TITLE),
+      ).toBeVisible()
+      expect(submissionRequests).toHaveLength(1)
+    })
+
     it('returns to an answer that the server would reject although its step accepted it', async () => {
       const { submissionRequests } = mockRequestServices(
         genomicsAccessRequirement,
@@ -1140,12 +1274,16 @@ describe('JsonSchemaRequestWizard', () => {
       await user.click(screen.getByRole('button', { name: 'Submit' }))
 
       const alert = (
-        await screen.findByText('Some of your answers need your attention.')
+        await screen.findByText(ANSWER_ISSUES_COPY.beforeSubmit.title)
       ).closest('[role="alert"]')
       expect(alert).toHaveTextContent('Research Use: 1 answer')
       const answer = await screen.findByRole('textbox')
       await screen.findAllByText('Must be at least 30 characters')
       expect(submissionRequests).toHaveLength(0)
+      // The step accepts the answer, but the flag stands until it changes
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      expect(screen.getByRole('textbox')).toBe(answer)
+      expect(screen.queryByRole('checkbox', { name: TERMS_LABEL })).toBeNull()
 
       await user.type(answer, ' across many cohorts')
       await user.click(screen.getByRole('button', { name: 'Next' }))

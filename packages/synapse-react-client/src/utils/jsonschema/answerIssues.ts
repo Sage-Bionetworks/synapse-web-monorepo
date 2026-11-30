@@ -7,13 +7,20 @@ import { RJSFSchema, RJSFValidationError } from '@rjsf/utils'
 /** The answers a form rejects: a message for each, keyed by the top-level property the answer is given for. */
 export type AnswerIssues = Record<string, string>
 
+/** Shown against an answer that is no longer one of its question's options. */
+export function getRemovedOptionMessage(answer: string | number | boolean) {
+  return `Your previous answer, “${String(answer)}”, is no longer an option. Choose another answer.`
+}
+
 function getMessage(error: RJSFValidationError, answer: unknown): string {
   if (
     error.name === 'enum' &&
     error.property?.match(/^\.?[^.[\]]+$/) &&
-    ['string', 'number', 'boolean'].includes(typeof answer)
+    (typeof answer === 'string' ||
+      typeof answer === 'number' ||
+      typeof answer === 'boolean')
   ) {
-    return `Your previous answer, “${String(answer)}”, is no longer an option. Choose another answer.`
+    return getRemovedOptionMessage(answer)
   }
   return error.message ?? 'This answer is not valid'
 }

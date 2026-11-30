@@ -286,7 +286,8 @@ describe('SchemaStepForm', () => {
       expect(screen.queryByText(ALLOWED_VALUES_MESSAGE)).toBeNull()
     })
 
-    it('submits a step without field errors', () => {
+    // RJSF blocks submit whenever `extraErrors` is set, even to an empty object
+    it('submits a step given an empty set of field errors', () => {
       const { ref, onValid } = renderStep(
         { purpose: 'Research' },
         purposeStep,

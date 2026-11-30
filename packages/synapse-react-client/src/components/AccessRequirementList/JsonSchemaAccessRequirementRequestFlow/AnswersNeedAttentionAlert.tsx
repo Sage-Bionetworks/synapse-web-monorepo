@@ -5,17 +5,23 @@ export type StepWithIssues = { title: string; issueCount: number }
 
 /** When the answers were found to need attention */
 export type AnswerIssuesReason =
-  /** As the requester opened a request saved with an earlier form */
+  /**
+   * As the requester opened a saved request. Usually the form changed since, but a draft can also hold answers that the
+   * same form rejects, so the copy does not claim that it changed.
+   */
   | 'resumed'
   /** As the requester finished the request, which a newer form replaced */
   | 'formChanged'
   /** As the requester finished the request, by the checks the server runs on submit */
   | 'beforeSubmit'
 
-const COPY: Record<AnswerIssuesReason, { title: string; body: string }> = {
+export const ANSWER_ISSUES_COPY: Record<
+  AnswerIssuesReason,
+  { title: string; body: string }
+> = {
   resumed: {
-    title: 'This form was updated since you last worked on this request.',
-    body: 'Some of your previous answers no longer fit and need your attention:',
+    title: 'Some of your saved answers no longer fit this form.',
+    body: 'Review the answers that need your attention before you continue:',
   },
   formChanged: {
     title: 'This form was updated while you were filling it out.',
@@ -39,7 +45,7 @@ export function AnswersNeedAttentionAlert(
   props: AnswersNeedAttentionAlertProps,
 ) {
   const { steps, reason, sx } = props
-  const { title, body } = COPY[reason]
+  const { title, body } = ANSWER_ISSUES_COPY[reason]
   return (
     <Alert severity="warning" sx={sx}>
       <AlertTitle>{title}</AlertTitle>

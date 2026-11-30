@@ -533,6 +533,8 @@ export default function AccessRequirementList(
               ? goToNextRequestStep
               : undefined
           }
+          // The wizard's copy is the one on the server; the list's may be out of date
+          onAccessRequirementLoaded={setAccessRequirementInWizard}
         />
       )
       break

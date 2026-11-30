@@ -115,6 +115,8 @@ export type SchemaStepFormProps = {
    * them. Submitting the step fails while any is given.
    */
   fieldErrors?: FieldErrors
+  /** If true, the step's answers cannot be changed, as while they are being submitted */
+  disabled?: boolean
 }
 
 /**
@@ -132,6 +134,7 @@ export default function SchemaStepForm(props: SchemaStepFormProps) {
     fileHandleWidgetContext,
     ignoreRequiredFileAnswers = false,
     fieldErrors,
+    disabled = false,
   } = props
   const formRef = useRef<FormRef<SchemaData>>(null)
   const formContext = useMemo<CustomFormContext>(
@@ -161,6 +164,7 @@ export default function SchemaStepForm(props: SchemaStepFormProps) {
       formData={getStepData(schemaData, step)}
       formContext={formContext}
       widgets={WIDGETS}
+      disabled={disabled}
       defaultFormStateBehavior={DEFAULT_FORM_STATE_BEHAVIOR}
       extraErrors={extraErrors}
       transformErrors={transformErrors}
