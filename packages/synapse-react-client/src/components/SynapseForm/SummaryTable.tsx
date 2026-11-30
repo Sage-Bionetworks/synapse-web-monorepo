@@ -1,3 +1,13 @@
+import {
+  Box,
+  Button,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+} from '@mui/material'
 import { UiSchema } from '@rjsf/utils'
 import { FormSchema, Step, SummaryFormat } from './types'
 import {
@@ -138,42 +148,6 @@ export default function SummaryTable(props: SummaryTableProps) {
   )
 
   let prevScreenId = ''
-  const table = (
-    <>
-      <table className="table summary-table-header">
-        <thead>
-          <tr>
-            <th>Step</th>
-            <th>Label</th>
-            <th>Value</th>
-          </tr>
-        </thead>
-      </table>
-
-      <div className="scroll-area table-body">
-        <table className="table summary-table">
-          <tbody>
-            {flatFormData.map((line: SummaryFormat, i: number) => {
-              return (
-                <tr key={`${i}-${line.screen.id}-${line.label}`}>
-                  <td>
-                    {prevScreenId !== line.screen.id &&
-                      (prevScreenId = line.screen.id) && (
-                        <span>{line.screen.title}</span>
-                      )}
-                  </td>
-                  <td>{line.label}</td>
-
-                  <td>{line.value}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
-  )
-
   return (
     <>
       <p className="step-exclude-directions">
@@ -181,12 +155,38 @@ export default function SummaryTable(props: SummaryTableProps) {
         &quot;Validate&quot; to ensure that all of the required data has been
         entered.
       </p>
-      <button className="nav-link pull-right" onClick={() => window.print()}>
-        Print this data
-      </button>
-      <div className="panel panel-default padding-full wrap">
-        <div className="summary scroll-area">{table}</div>
-      </div>
+      <Box sx={{ textAlign: 'right' }}>
+        <Button variant="text" onClick={() => window.print()}>
+          Print this data
+        </Button>
+      </Box>
+      <Paper variant="outlined" sx={{ p: 2, bgcolor: 'grey.100' }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Step</TableCell>
+              <TableCell>Label</TableCell>
+              <TableCell>Value</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {flatFormData.map((line: SummaryFormat, i: number) => {
+              return (
+                <TableRow key={`${i}-${line.screen.id}-${line.label}`}>
+                  <TableCell>
+                    {prevScreenId !== line.screen.id &&
+                      (prevScreenId = line.screen.id) && (
+                        <span>{line.screen.title}</span>
+                      )}
+                  </TableCell>
+                  <TableCell>{line.label}</TableCell>
+                  <TableCell>{line.value}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </Paper>
     </>
   )
 }

@@ -1,7 +1,9 @@
+import { CustomFormContext } from '@/components/JsonSchemaForm/CustomFormContext'
+import { JsonSchemaForm } from '@/components/JsonSchemaForm/JsonSchemaForm'
 import Blocker from '@/components/utils/Blocker'
+import { Box, Button, Stack } from '@mui/material'
 import Form from '@rjsf/core'
 import { ErrorListProps, RJSFValidationError, UiSchema } from '@rjsf/utils'
-import { jsonSchemaFormValidator } from '@/components/JsonSchemaForm/JsonSchemaFormValidator'
 import { Engine, EngineResult } from 'json-rules-engine'
 import cloneDeep from 'lodash-es/cloneDeep'
 import find from 'lodash-es/find'
@@ -24,7 +26,6 @@ import { NavButtons, NextStepLink } from './NavButtons'
 import StepsSideNav from './StepsSideNav'
 import SummaryTable from './SummaryTable'
 import SynapseFormCheckboxesWidget from './SynapseFormCheckboxesWidget'
-import SynapseFormCheckboxWidget from './SynapseFormCheckboxWidget'
 import SynapseFormRadioWidget from './SynapseFormRadioWidget'
 import {
   FormSchema,
@@ -36,6 +37,21 @@ import {
   StepStateEnum,
 } from './types'
 import WarningDialog from './WarningDialog'
+
+/**
+ * Booleans are checkboxes, arrays may be empty (an optional list of experiments is left empty
+ * until the user adds one), and descriptions are shown under each field's label.
+ */
+const SYNAPSE_FORM_CONTEXT: CustomFormContext = {
+  booleanWidget: 'checkbox',
+  allowRemovingLastItemInArray: true,
+  descriptionVariant: 'inline',
+}
+
+const SYNAPSE_FORM_WIDGETS = {
+  CheckboxesWidget: SynapseFormCheckboxesWidget,
+  RadioWidget: SynapseFormRadioWidget,
+}
 
 export interface IFormData {
   [key: string]: {
@@ -124,10 +140,15 @@ export default class SynapseForm extends Component<
     super(props)
 
     //will modify the ui:help to render html vs text
-    this.uiSchema = stringToElementForProp(
+    const uiSchema = stringToElementForProp(
       cloneDeep(props.uiSchema),
       'ui:help',
     ) as UiSchema
+    // Array items (e.g. experiments) can be added and removed, but not reordered
+    this.uiSchema = {
+      ...uiSchema,
+      'ui:globalOptions': { orderable: false, ...uiSchema['ui:globalOptions'] },
+    }
     //create steps array from the navSchema
     const steps = props.navSchema.steps
       .map((step, i) => {
@@ -629,12 +650,12 @@ export default class SynapseForm extends Component<
       return (
         <div className="step-exclude-directions">
           This form is currently not included in the submission.
-          <button
-            className="btn btn-link"
+          <Button
+            variant="text"
             onClick={() => this.toggleExcludeStep(currentStep.id, false)}
           >
             Include
-          </button>
+          </Button>
         </div>
       )
     } else if (currentStep.excluded === false) {
@@ -642,14 +663,14 @@ export default class SynapseForm extends Component<
         <div className="step-exclude-directions">
           This form is currently included in the submission. Enter some data if
           you have it, or click &quot;Skip&quot;.
-          <button
-            className="btn btn-link"
+          <Button
+            variant="text"
             onClick={() =>
               this.showExcludeStateWarningDialog(this.state.currentStep.id)
             }
           >
             Skip
-          </button>
+          </Button>
         </div>
       )
     }
@@ -666,7 +687,7 @@ export default class SynapseForm extends Component<
     }
     return (
       <>
-        <label className="pull-right toggle-help-label">
+        <label className="toggle-help-label">
           <span>Hide help</span>
           <Switch
             checkedIcon={false}
@@ -879,50 +900,49 @@ export default class SynapseForm extends Component<
               onStepChange={this.triggerStepChange}
             ></StepsSideNav>
             {this.state.isLoadingSaved && (
-              <div className="text-center">
+              <Box sx={{ textAlign: 'center' }}>
                 <span className={'spinner'} />
-              </div>
+              </Box>
             )}
             <div className="form-wrap">
               <div className="form-title">{this.state.currentStep.title}</div>
               {this.renderNotification(this.props.callbackStatus)}
-              <div
-                className={`right-top-actions ${
-                  this.state.isSubmitted ? 'hide' : ''
-                }`}
-              >
-                {!this.state.currentStep.static && (
-                  <button
-                    type="button"
-                    className="btn btn-action save pull-right"
-                    onClick={() => {
-                      this.triggerAction(NavActionEnum.VALIDATE)
-                    }}
-                  >
-                    VALIDATE
-                  </button>
-                )}
-                {this.renderHelpToggle(
-                  this.state.currentStep,
-                  this.state.doShowHelp,
-                  () =>
-                    this.setState({
-                      doShowHelp: !this.state.doShowHelp,
-                    }),
-                )}
-                {this.isSubmitScreen() && (
-                  <button
-                    type="button"
-                    className="btn btn-action save pull-right"
-                    disabled={this.state.isSubmitted}
-                    onClick={() => {
-                      this.triggerAction(NavActionEnum.SUBMIT)
-                    }}
-                  >
-                    SUBMIT
-                  </button>
-                )}
-              </div>
+              {!this.state.isSubmitted && (
+                <Stack
+                  direction="row"
+                  className="right-top-actions"
+                  sx={{ alignItems: 'center', gap: 1 }}
+                >
+                  {this.isSubmitScreen() && (
+                    <Button
+                      variant="contained"
+                      onClick={() => {
+                        this.triggerAction(NavActionEnum.SUBMIT)
+                      }}
+                    >
+                      SUBMIT
+                    </Button>
+                  )}
+                  {this.renderHelpToggle(
+                    this.state.currentStep,
+                    this.state.doShowHelp,
+                    () =>
+                      this.setState({
+                        doShowHelp: !this.state.doShowHelp,
+                      }),
+                  )}
+                  {!this.state.currentStep.static && (
+                    <Button
+                      variant="contained"
+                      onClick={() => {
+                        this.triggerAction(NavActionEnum.VALIDATE)
+                      }}
+                    >
+                      VALIDATE
+                    </Button>
+                  )}
+                </Stack>
+              )}
               {this.renderOptionalFormSubheader(this.props.isWizardMode)}
               <div
                 className={
@@ -942,9 +962,8 @@ export default class SynapseForm extends Component<
                     this.state.currentStep.excluded ? 'disabled' : ' '
                   } `}
                 >
-                  <Form
-                    validator={jsonSchemaFormValidator}
-                    noHtml5Validate
+                  {/* A className replaces JsonSchemaForm's own layout, which puts the error list below the fields */}
+                  <JsonSchemaForm<IFormData>
                     className={
                       this.state.doShowHelp
                         ? 'submissionInputForm'
@@ -954,6 +973,7 @@ export default class SynapseForm extends Component<
                     formData={this.state.formData}
                     schema={this.getSchema(this.state.currentStep)}
                     uiSchema={this.uiSchema}
+                    formContext={SYNAPSE_FORM_CONTEXT}
                     onSubmit={this.onSubmit}
                     onChange={args => this.handleOnChange(args)}
                     onError={args =>
@@ -971,20 +991,16 @@ export default class SynapseForm extends Component<
                       ErrorListTemplate: this.renderErrorListTemplate,
                     }}
                     transformErrors={this.transformErrors}
-                    ref={this.formRef}
+                    formRef={this.formRef}
                     disabled={
                       this.state.currentStep.excluded || this.state.isSubmitted
                     }
-                    widgets={{
-                      CheckboxWidget: SynapseFormCheckboxWidget,
-                      CheckboxesWidget: SynapseFormCheckboxesWidget,
-                      RadioWidget: SynapseFormRadioWidget,
-                    }}
+                    widgets={SYNAPSE_FORM_WIDGETS}
                   >
                     <div style={{ display: 'none' }}>
                       <button type="submit" ref={this.submitButtonRef}></button>
                     </div>
-                  </Form>
+                  </JsonSchemaForm>
                   {this.renderTextForStaticScreen()}
                   {!this.props.isWizardMode && (
                     <NextStepLink

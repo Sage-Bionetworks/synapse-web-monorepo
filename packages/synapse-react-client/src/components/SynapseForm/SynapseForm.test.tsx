@@ -83,7 +83,7 @@ describe('SynapseForm', () => {
     expect(container.querySelectorAll('.item')).toHaveLength(4)
 
     // The current step should be "Naming"
-    screen.getByRole('group', { name: 'Naming' })
+    screen.getByText('Naming', { selector: '.form-title' })
 
     // There should be a Save button
     screen.getByRole('button', { name: 'SAVE' })
@@ -109,16 +109,16 @@ describe('SynapseForm', () => {
       await renderComponent(props)
 
       // The current step should be "Naming"
-      screen.getByRole('group', { name: 'Naming' })
+      screen.getByText('Naming', { selector: '.form-title' })
 
       // There should be a link to the next step "Measurements"
       const nextStepLink = screen.getByText('Measurements')
 
       await userEvent.click(nextStepLink)
 
-      await screen.findByRole(
-        'group',
-        { name: 'Measurements' },
+      await screen.findByText(
+        'Measurements',
+        { selector: '.form-title' },
         { timeout: 5000 },
       )
     })
@@ -295,15 +295,12 @@ describe('SynapseForm payloads and errors', () => {
   test('saves the answers entered on a step', async () => {
     await renderComponent(props)
     await userEvent.type(
-      screen.getByRole('textbox', { name: /^Submission Name/ }),
+      screen.getByLabelText(/^Submission Name/),
       'My Compound',
     )
+    await userEvent.type(screen.getByLabelText(/^First Name/), 'Jane')
     await userEvent.type(
-      screen.getByRole('textbox', { name: /^First Name/ }),
-      'Jane',
-    )
-    await userEvent.type(
-      screen.getByRole('textbox', { name: /^Contact Email/ }),
+      screen.getByLabelText(/^Contact Email/),
       'jane@example.com',
     )
     await userEvent.click(screen.getByRole('button', { name: 'SAVE' }))
@@ -332,12 +329,9 @@ describe('SynapseForm payloads and errors', () => {
   test('lists the errors at the top when validating a step with missing and invalid answers', async () => {
     const { container } = await renderComponent(props)
     // "bob" fails a custom validation rule in the nav schema
+    await userEvent.type(screen.getByLabelText(/^First Name/), 'bob')
     await userEvent.type(
-      screen.getByRole('textbox', { name: /^First Name/ }),
-      'bob',
-    )
-    await userEvent.type(
-      screen.getByRole('textbox', { name: /^Contact Email/ }),
+      screen.getByLabelText(/^Contact Email/),
       'not-an-email',
     )
     await userEvent.click(screen.getByRole('button', { name: 'VALIDATE' }))
@@ -365,7 +359,7 @@ describe('SynapseForm payloads and errors', () => {
       naming: { ...submissionData.naming, first_name: 'Jane' },
     }
     await renderComponent({ ...props, formData })
-    await screen.findByRole('textbox', { name: /^First Name/ })
+    await screen.findByLabelText(/^First Name/)
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await userEvent.click(await screen.findByRole('button', { name: 'SUBMIT' }))
@@ -456,33 +450,29 @@ describe('SynapseForm payloads and errors', () => {
   test('adds and removes items of an array', async () => {
     await renderComponent(props)
     await userEvent.click(screen.getByRole('button', { name: 'Binding' }))
-    await screen.findAllByText('Cell Line-Binding', undefined, {
-      timeout: 5000,
-    })
+    await screen.findByRole(
+      'button',
+      { name: /^add( item)?$/i },
+      { timeout: 5000 },
+    )
 
-    expect(
-      screen.queryByRole('textbox', { name: /^Experiment Name/ }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Experiment Name/)).not.toBeInTheDocument()
     await userEvent.click(
       screen.getByRole('button', { name: /^add( item)?$/i }),
     )
     await userEvent.type(
-      await screen.findByRole('textbox', { name: /^Experiment Name/ }),
+      await screen.findByLabelText(/^Experiment Name/),
       'first',
     )
     await userEvent.click(
       screen.getAllByRole('button', { name: /^add( item)?$/i }).at(-1)!,
     )
     await vi.waitFor(() =>
-      expect(
-        screen.getAllByRole('textbox', { name: /^Experiment Name/ }),
-      ).toHaveLength(2),
+      expect(screen.getAllByLabelText(/^Experiment Name/)).toHaveLength(2),
     )
     await userEvent.click(screen.getAllByRole('button', { name: /remove/i })[1])
     await vi.waitFor(() =>
-      expect(
-        screen.getAllByRole('textbox', { name: /^Experiment Name/ }),
-      ).toHaveLength(1),
+      expect(screen.getAllByLabelText(/^Experiment Name/)).toHaveLength(1),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'SAVE' }))
