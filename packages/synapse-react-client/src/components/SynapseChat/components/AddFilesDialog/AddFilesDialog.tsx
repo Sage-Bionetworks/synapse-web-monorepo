@@ -13,9 +13,9 @@ export type AddFilesDialogProps = {
   open: boolean
   /**
    * Invoked when the dialog should close (Cancel, Done, backdrop click, or the close button).
-   * Attachments that finished uploading while the dialog was open remain attached -- both
-   * buttons close the dialog the same way; removing an attachment is done via its chip's own
-   * remove control in the strip, not through this dialog.
+   * Attachments that finished uploading remain attached, and uploads still in progress are
+   * attached when they finish -- both buttons close the dialog the same way; removing an
+   * attachment is done via its chip's own remove control in the strip, not through this dialog.
    */
   onClose: () => void
   /** The number of attachments already attached, used to enforce the max attachment count cumulatively. */
@@ -49,6 +49,9 @@ export function AddFilesDialog({
       onCancel={onClose}
       title="Add files"
       maxWidth="sm"
+      // Uploads keep going after the dialog closes, so the uploader stays mounted to report when
+      // they finish; otherwise the caller would wait on them forever
+      DialogProps={{ keepMounted: true }}
       content={
         <>
           <BasicFileHandleUpload
