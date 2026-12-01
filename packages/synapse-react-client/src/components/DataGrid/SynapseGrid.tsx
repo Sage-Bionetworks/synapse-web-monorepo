@@ -8,10 +8,10 @@ import ReorderColumnsButton from '@/components/DataGrid/components/ReorderColumn
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
 import UploadCsvToGridButton from '@/components/DataGrid/components/UploadCsvToGridButton'
 import useGetSchemaForGrid from '@/components/DataGrid/hooks/useGetSchemaForGrid'
+import { useGridRows } from '@/components/DataGrid/hooks/useGridRows'
 import SyncGridWithSourceButton from '@/components/DataGrid/SyncGridWithSourceButton'
 import computeReplicaSelectionModel from '@/components/DataGrid/utils/computeReplicaSelectionModel'
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
-import modelRowsToGrid from '@/components/DataGrid/utils/modelRowsToGrid'
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
 import { useGetCurrentUserBundle } from '@/synapse-queries'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
@@ -65,7 +65,6 @@ import { StartGridSession, StartGridSessionHandle } from './StartGridSession'
 import { useDataGridWebSocket } from './useDataGridWebsocket'
 import { applyModelChange, ModelChange } from './utils/applyModelChange'
 import { removeNoOpOperations } from './utils/DataGridUtils'
-import { enrichRowsWithChangeInfo } from './utils/enrichRowsWithChangeInfo'
 import { mapOperationsToModelChanges } from './utils/mapOperationsToModelChanges'
 import CurieAvatarHead from '@/assets/mui_components/CurieAvatarHead'
 
@@ -265,18 +264,7 @@ function SynapseGridInner({
     [columnNames, modelSnapshot?.columnOrder],
   )
 
-  // Transform the model view rows and columns to DataSheetGrid format
-  const rowValues = useMemo(
-    () => (modelSnapshot ? modelRowsToGrid(model, modelSnapshot) : []),
-    [model, modelSnapshot],
-  )
-
-  // Enrich rows with per-cell change attribution for CSS indicators and tooltips
-  const enrichedRowValues = useMemo(
-    () =>
-      enrichRowsWithChangeInfo(rowValues, model, modelSnapshot, replicaUserMap),
-    [rowValues, model, modelSnapshot, replicaUserMap],
-  )
+  const rowValues = useGridRows(model, modelSnapshot, replicaUserMap)
 
   const commit = useCallback(() => {
     if (!isConnected || !websocketInstanceRef.current) {
@@ -636,7 +624,7 @@ function SynapseGridInner({
                 <Grid size={12}>
                   <DataGrid
                     gridRef={gridRef}
-                    rowValues={enrichedRowValues}
+                    rowValues={rowValues}
                     columnNames={columnNames}
                     columnOrder={columnOrder}
                     schemaPropertiesInfo={schemaPropertiesInfo}
