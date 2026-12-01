@@ -147,7 +147,7 @@ export default class SynapseForm extends Component<
     // Array items (e.g. experiments) can be added and removed, but not reordered
     this.uiSchema = {
       ...uiSchema,
-      'ui:globalOptions': { orderable: false, ...uiSchema['ui:globalOptions'] },
+      'ui:globalOptions': { ...uiSchema['ui:globalOptions'], orderable: false },
     }
     //create steps array from the navSchema
     const steps = props.navSchema.steps
@@ -496,7 +496,11 @@ export default class SynapseForm extends Component<
   //we are constantly saving form data. Needed to overwrite on-error behavior
   handleOnChange({ formData }: any) {
     //this is just for form updates. submit screen goes different route
-    if (!this.isSubmitScreen() && !this.state.currentStep.excluded) {
+    if (
+      !this.isSubmitScreen() &&
+      !this.state.currentStep.excluded &&
+      !this.state.isSubmitted
+    ) {
       const hasUnsavedChanges = !isEqual(this.state.formData, formData)
       this.setState({ formData, hasUnsavedChanges })
     }
@@ -962,7 +966,6 @@ export default class SynapseForm extends Component<
                     this.state.currentStep.excluded ? 'disabled' : ' '
                   } `}
                 >
-                  {/* A className replaces JsonSchemaForm's own layout, which puts the error list below the fields */}
                   <JsonSchemaForm<IFormData>
                     className={
                       this.state.doShowHelp

@@ -199,6 +199,8 @@
     }
   }
   .submissionInputForm {
+    margin-bottom: 0;
+
     @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
       margin-right: 10rem;
     }
@@ -242,7 +244,8 @@
       display: none;
     }
     .rjsf-field.show-subfield-title [id$='__title'],
-    .show-subfield-title .rjsf-field-array > [id] > .LabelContainer > label {
+    .show-subfield-title .rjsf-field-array > [id] > .LabelContainer > label,
+    .rjsf-field-array.show-subfield-title > [id] > .LabelContainer > label {
       display: block;
     }
 

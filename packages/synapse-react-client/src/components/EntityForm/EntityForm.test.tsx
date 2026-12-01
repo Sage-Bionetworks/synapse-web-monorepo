@@ -516,6 +516,33 @@ describe('EntityForm with booleans, enums, and arrays', () => {
     `)
   })
 
+  it('does not let an empty array gain items while saving', async () => {
+    let finishUpload!: (value: FileUploadComplete) => void
+    vi.mocked(SynapseClient.uploadFile).mockReturnValueOnce(
+      new Promise(resolve => {
+        finishUpload = resolve
+      }),
+    )
+    const { synIdCallback, ref } = renderForm()
+    await userEvent.type(await screen.findByLabelText(/Team name/), 'My Team')
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /I agree to the challenge rules/ }),
+    )
+
+    ref.current!.submitForm()
+
+    expect(await screen.findByText(/Saving/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /^add( item)?$/i }),
+    ).toBeDisabled()
+    finishUpload({
+      fileHandleId: MOCK_FORM_NEW_FILE_HANDLE_ID,
+    } as FileUploadComplete)
+    await vi.waitFor(() =>
+      expect(synIdCallback).toHaveBeenCalledWith(MOCK_FORM_SAVED_FILE_ID),
+    )
+  })
+
   it('does not save, and shows the errors, when required answers are missing', async () => {
     const { synIdCallback, ref } = renderForm()
     await screen.findByLabelText(/Team name/)

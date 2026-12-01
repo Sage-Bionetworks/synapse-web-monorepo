@@ -447,6 +447,41 @@ describe('SynapseForm payloads and errors', () => {
     `)
   })
 
+  const ADD_BUTTON_NAME = /^add( item)?$/i
+
+  async function openBindingStep() {
+    await userEvent.click(screen.getByRole('button', { name: 'Binding' }))
+    return screen.findByRole(
+      'button',
+      { name: ADD_BUTTON_NAME },
+      { timeout: 5000 },
+    )
+  }
+
+  test('does not let a submitted form add array items', async () => {
+    await renderComponent({ ...props, isSubmitted: true })
+
+    expect(await openBindingStep()).toBeDisabled()
+  })
+
+  test('keeps array items non-orderable when the uiSchema asks for orderable arrays', async () => {
+    await renderComponent({
+      ...props,
+      uiSchema: { ...formUiSchema, 'ui:globalOptions': { orderable: true } },
+    })
+    await userEvent.click(await openBindingStep())
+    await userEvent.click(
+      (await screen.findAllByRole('button', { name: ADD_BUTTON_NAME })).at(-1)!,
+    )
+
+    await vi.waitFor(() =>
+      expect(screen.getAllByLabelText(/^Experiment Name/)).toHaveLength(2),
+    )
+    expect(
+      screen.queryByRole('button', { name: /move (up|down)/i }),
+    ).not.toBeInTheDocument()
+  })
+
   test('adds and removes items of an array', async () => {
     await renderComponent(props)
     await userEvent.click(screen.getByRole('button', { name: 'Binding' }))

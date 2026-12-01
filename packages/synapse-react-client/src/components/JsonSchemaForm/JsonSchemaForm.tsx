@@ -61,11 +61,19 @@ export function JsonSchemaForm<T = any>(
     <Form
       ref={props.formRef}
       validator={jsonSchemaFormValidator}
-      className={styles.jsonSchemaForm}
       // The inputs carry schema limits such as `min`/`max`; without this, the browser's own
       // validation would block `submit()` before RJSF could show its messages.
       noHtml5Validate
       {...props}
+      className={[
+        styles.jsonSchemaForm,
+        // RJSF renders the error list above the fields; it moves below them unless a form asks
+        // for it on top
+        props.showErrorList !== 'top' && styles.errorListBelowFields,
+        props.className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       templates={{
         ArrayFieldDescriptionTemplate: ArrayFieldDescriptionTemplate,
         ArrayFieldItemTemplate: ArrayFieldItemTemplate,

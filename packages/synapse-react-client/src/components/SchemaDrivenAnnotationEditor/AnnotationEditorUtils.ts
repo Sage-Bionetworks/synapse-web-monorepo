@@ -95,12 +95,16 @@ export function dropNullishArrayValues(
   return newFormData
 }
 
-export function dropNullValues(
+/**
+ * Removes the keys whose value is `null` or `undefined`, such as a cleared field, so that
+ * saving deletes those annotations.
+ */
+export function dropNullishValues(
   formData: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return Object.keys(formData).reduce(
     (acc: Record<string, unknown>, key: string) => {
-      if (formData[key] !== null) {
+      if (formData[key] != null) {
         acc[key] = formData[key]
       }
       return acc
