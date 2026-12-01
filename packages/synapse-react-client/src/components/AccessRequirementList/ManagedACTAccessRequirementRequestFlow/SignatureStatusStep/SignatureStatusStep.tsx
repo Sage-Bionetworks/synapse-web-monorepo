@@ -41,7 +41,7 @@ import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
 import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
 import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
-import { useRequestAnswersReview } from '../../requestAnswerIssues'
+import { useRequestSubmissionReview } from '../../requestAnswerIssues'
 
 export const ANSWERS_CHANGED_AFTER_SIGNING_TITLE =
   'This form was updated after your DUC was sent for signature.'
@@ -163,7 +163,8 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
       onError: e => setSubmitDarError(getSubmissionErrorMessage(e)),
     })
 
-  const answersReview = useRequestAnswersReview(
+  // The request as it is submitted, once the current form accepts its answers
+  const submissionReview = useRequestSubmissionReview(
     managedACTAccessRequirement,
     dataAccessRequest,
   )
@@ -175,22 +176,21 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
     !dataAccessRequest ||
     !allCollected ||
     !signedFileHandle?.fileHandleId ||
-    answersReview.status !== 'ready' ||
+    submissionReview.status !== 'ready' ||
     isUpdating ||
     isSubmitting
 
   const handleSubmit = async () => {
     if (
-      !dataAccessRequest ||
       !signedFileHandle?.fileHandleId ||
-      answersReview.status !== 'ready'
+      submissionReview.status !== 'ready'
     ) {
       return
     }
     setUpdateDarError(undefined)
     setSubmitDarError(undefined)
     const updated = await updateDarAsync({
-      ...answersReview.toSubmitted(dataAccessRequest),
+      ...submissionReview.request,
       ducFileHandleId: signedFileHandle.fileHandleId,
     }).catch(() => null)
     if (!updated) return
@@ -212,7 +212,7 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
         <Typography variant={'headline3'} sx={{ mb: 2 }}>
           Sign a Data Use Certificate (DUC)
         </Typography>
-        {answersReview.status === 'needsReview' && (
+        {submissionReview.status === 'needsAttention' && (
           <AnswersNeedReviewAlert
             title={ANSWERS_CHANGED_AFTER_SIGNING_TITLE}
             onReviewAnswers={onReviewAnswers}

@@ -31,7 +31,7 @@ import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
 import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
 import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
-import { useRequestAnswersReview } from '../../requestAnswerIssues'
+import { useRequestSubmissionReview } from '../../requestAnswerIssues'
 
 export const ANSWERS_CHANGED_AFTER_ANSWERING_TITLE =
   'This form was updated after you answered it.'
@@ -123,7 +123,8 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
       onError: e => setSubmitDarError(getSubmissionErrorMessage(e)),
     })
 
-  const answersReview = useRequestAnswersReview(
+  // The request as it is submitted, once the current form accepts its answers
+  const submissionReview = useRequestSubmissionReview(
     managedACTAccessRequirement,
     dataAccessRequest,
   )
@@ -152,7 +153,7 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
     isUpdating ||
     isVoidingSignature ||
     isSubmitting ||
-    answersReview.status !== 'ready'
+    submissionReview.status !== 'ready'
 
   const handleUpload = async (resp: UploadCallbackResp) => {
     if (!resp.success || !resp.resp || !dataAccessRequest) {
@@ -193,12 +194,12 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
   }
 
   const handleSubmit = async () => {
-    if (!dataAccessRequest || answersReview.status !== 'ready') return
+    if (submissionReview.status !== 'ready') return
     setSubmitDarError(undefined)
     // Persist the DAR once more so the submission uses the latest etag.
-    const latest = await updateDarAsync(
-      answersReview.toSubmitted(dataAccessRequest),
-    ).catch(() => null)
+    const latest = await updateDarAsync(submissionReview.request).catch(
+      () => null,
+    )
     if (!latest) return
     submit({
       request: {
@@ -219,7 +220,7 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
           <Typography variant={'headline3'} sx={{ mb: 2 }}>
             Submit a signed PDF instead of e-signatures
           </Typography>
-          {answersReview.status === 'needsReview' && (
+          {submissionReview.status === 'needsAttention' && (
             <AnswersNeedReviewAlert
               title={ANSWERS_CHANGED_AFTER_ANSWERING_TITLE}
               onReviewAnswers={onReviewAnswers}

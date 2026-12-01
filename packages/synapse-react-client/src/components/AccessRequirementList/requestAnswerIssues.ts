@@ -137,8 +137,7 @@ export function decideSubmission<T extends Request | Renewal>(
 /** Whether a step after the request wizard can submit the request, judged by its access requirement's current form. */
 export type RequestSubmissionReview =
   /** The request or the form to check its answers against is loading */
-  | { status: 'checking' }
-  | SubmissionDecision<Request | Renewal>
+  { status: 'checking' } | SubmissionDecision<Request | Renewal>
 
 /**
  * Decides whether a step after the request wizard can submit the request (see {@link decideSubmission}). When there is
