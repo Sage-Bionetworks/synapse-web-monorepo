@@ -45,6 +45,7 @@ src/
     hooks/          Reusable custom hooks
     functions/      Pure utility functions
     navigation/     featureRoutes and the app's unsaved-changes blocker
+  swc/              SWC's app root and router (startSWCApp), and the glue that mounts features where GWT shows them
   theme/            MUI theme definitions and palette
   style/            Legacy global SCSS (prefer CSS Modules in new components)
   mocks/            Mock data and MSW request handlers for tests/Storybook
@@ -109,6 +110,7 @@ onSuccess: async (data, variables, ...rest) => {
 ### Routing
 
 - Routing belongs to the host app. A feature with several pages exports its routes as data, wrapped in `featureRoutes(...)`, and never creates a router. The host mounts them in its router (SWC: `src/swc/`; Storybook: `withRouter`; tests: `createTestRouter`).
+- SWC has one React root and one router (`startSWCApp`). Its GWT pages are the router's catch-all route, and every React element SWC renders goes into that root through a portal (`createPortalRoot`), so it is inside the router. Where GWT shows a feature, `GwtHostedRoutes` mounts the feature's routes at the path GWT chose.
 - Paths inside a feature are written from the feature's root, wherever the host mounts it. Build them with `useFeaturePath`, `useFeatureNavigate` or `FeatureLink`, or navigate relatively. A react-router `Link` or `navigate` with a bare absolute path leaves the feature.
 - Report unsaved changes with `useGlobalIsEditingContext().setIsEditing`. The router's one blocker is `UnsavedChangesBlocker`; don't call `useBlocker` (lint enforces this).
 

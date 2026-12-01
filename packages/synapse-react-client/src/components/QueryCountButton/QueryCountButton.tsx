@@ -7,6 +7,7 @@ import { Box, Button, ButtonProps } from '@mui/material'
 import NavigateNext from '@mui/icons-material/NavigateNext'
 import React from 'react'
 import { Link as RouterLink, useInRouterContext } from 'react-router'
+import { isFragmentOnlyLink } from '@/utils/functions/IsExternalLink'
 
 export type QueryCountButtonProps = {
   /**
@@ -64,7 +65,7 @@ export function QueryCountButton(props: QueryCountButtonProps) {
       rel: 'noopener noreferrer',
       component: 'a',
     }
-  } else if (inRouterContext) {
+  } else if (inRouterContext && !isFragmentOnlyLink(href ?? '')) {
     // For internal links, if we are in a react-router context, use RouterLink
     linkProps = {
       to: href,

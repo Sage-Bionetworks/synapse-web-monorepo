@@ -1,4 +1,5 @@
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useContext, useState, useEffect } from 'react'
+import { UNSAFE_NavigationContext } from 'react-router'
 
 /**
  * React hook that can be used to access the current state of window.location.search.
@@ -16,6 +17,9 @@ export const useNativeSearchParams = (
     [param],
   )
 
+  // Inside a router, the URL must change through it, or the router's history (and its blocker) loses track of the
+  // entry. Read from context because this hook also runs outside any router.
+  const routerNavigator = useContext(UNSAFE_NavigationContext)?.navigator
   const [value, setValue] = useState(getValue)
   useEffect(() => {
     const onChange = () => {
@@ -39,8 +43,11 @@ export const useNativeSearchParams = (
       searchParams.delete(param)
     }
     const newUrl = `${window.location.pathname}?${searchParams.toString()}`
-    // Preserve existing history.state to avoid corrupting React Router internals
-    window.history.pushState(window.history.state ?? {}, '', newUrl)
+    if (routerNavigator) {
+      routerNavigator.push(newUrl)
+    } else {
+      window.history.pushState(window.history.state ?? {}, '', newUrl)
+    }
     setValue(newValue)
     window.dispatchEvent(new Event('pushstate'))
   }

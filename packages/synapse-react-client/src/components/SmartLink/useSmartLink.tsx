@@ -1,11 +1,14 @@
 import { useInRouterContext, Link as ReactRouterLink } from 'react-router'
-import { isExternalLink } from '@/utils/functions/IsExternalLink'
+import {
+  isExternalLink,
+  isFragmentOnlyLink,
+} from '@/utils/functions/IsExternalLink'
 
 export function useSmartLink(href?: string, target?: string) {
   const inRouterContext = useInRouterContext()
   const isExternal = href ? isExternalLink(href) : false
 
-  if (href && inRouterContext && !isExternal) {
+  if (href && inRouterContext && !isExternal && !isFragmentOnlyLink(href)) {
     return {
       component: ReactRouterLink,
       to: href,

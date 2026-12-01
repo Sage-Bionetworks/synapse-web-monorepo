@@ -1,4 +1,5 @@
-import { renderHook, act } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { act, render, renderHook } from '@testing-library/react'
 import { useNativeSearchParams } from './useNativeSearchParams'
 
 describe('useNativeSearchParams tests', () => {
@@ -82,5 +83,25 @@ describe('useNativeSearchParams tests', () => {
     expect(value).toBeNull()
     const urlParams = new URLSearchParams(window.location.search)
     expect(urlParams.has(paramKey)).toBe(false)
+  })
+
+  it('sets the param through the router inside a data router', () => {
+    let setParam: (value: string | null) => void = () => {}
+    function Probe() {
+      const [, set] = useNativeSearchParams(paramKey)
+      setParam = set
+      return null
+    }
+    const router = createMemoryRouter([{ path: '*', element: <Probe /> }], {
+      initialEntries: ['/somewhere'],
+    })
+    const pushSpy = vi.spyOn(window.history, 'pushState')
+    render(<RouterProvider router={router} />)
+
+    act(() => setParam('routed'))
+
+    expect(router.state.location.search).toBe(`?${paramKey}=routed`)
+    expect(pushSpy).not.toHaveBeenCalled()
+    pushSpy.mockRestore()
   })
 })

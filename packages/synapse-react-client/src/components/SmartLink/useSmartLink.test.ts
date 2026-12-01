@@ -52,4 +52,14 @@ describe('useSmartLink', () => {
       href: '/dashboard',
     })
   })
+
+  it('keeps fragment-only links as plain anchors in router context', () => {
+    useInRouterContextMock.mockReturnValue(true)
+    const { result } = renderHook(() => useSmartLink('#references'))
+
+    expect(result.current).toEqual({
+      component: 'a',
+      href: '#references',
+    })
+  })
 })

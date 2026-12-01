@@ -1,6 +1,7 @@
 import WideButton from '@/components/styled/WideButton'
 import { ButtonProps } from '@mui/material'
 import { Link as RouterLink, useInRouterContext } from 'react-router'
+import { isFragmentOnlyLink } from '@/utils/functions/IsExternalLink'
 
 export type ButtonLinkWidgetParams = {
   align?: string
@@ -38,7 +39,10 @@ export default function MarkdownButton(
       rel: 'noopener noreferrer',
       component: 'a',
     }
-  } else if (inRouterContext) {
+  } else if (
+    inRouterContext &&
+    !isFragmentOnlyLink(widgetParamsMapped.url ?? '')
+  ) {
     // For internal links, if we are in a react-router context, we want to use the RouterLink
     linkProps = {
       to: widgetParamsMapped.url,

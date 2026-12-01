@@ -331,4 +331,37 @@ describe('QueryCountButton', () => {
       expect(button).toBeInTheDocument()
     })
   })
+
+  describe('inside a router', () => {
+    function renderInRouter(href: string) {
+      const RouterWrapper = ({ children }: { children: React.ReactNode }) => (
+        <MemoryRouter>{createWrapper()({ children })}</MemoryRouter>
+      )
+      render(<QueryCountButton sql={mockSql} href={href} prefixText="View" />, {
+        wrapper: RouterWrapper,
+      })
+    }
+
+    it('keeps a fragment-only href as a plain anchor', async () => {
+      mockGetQueryTableResults.mockResolvedValue(mockQueryResult)
+      renderInRouter('#references')
+
+      const link = await screen.findByRole('link', { name: 'View 42' })
+      expect(link).toHaveAttribute('href', '#references')
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+      link.dispatchEvent(click)
+      expect(click.defaultPrevented).toBe(false)
+    })
+
+    it('uses the router link for an internal path', async () => {
+      mockGetQueryTableResults.mockResolvedValue(mockQueryResult)
+      renderInRouter('/Synapse:syn1')
+
+      const link = await screen.findByRole('link', { name: 'View 42' })
+      expect(link).toHaveAttribute('href', '/Synapse:syn1')
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+      link.dispatchEvent(click)
+      expect(click.defaultPrevented).toBe(true)
+    })
+  })
 })

@@ -25,3 +25,12 @@ export function isExternalLink(url: string): boolean {
     return false
   }
 }
+
+/**
+ * Whether a URL only names an anchor on the current page (e.g. "#references"). The browser scrolls to such a link's
+ * target; a router navigation to it would not, so these stay plain links. Legacy hash routes ("#/Apply") are not
+ * anchors.
+ */
+export function isFragmentOnlyLink(url: string): boolean {
+  return url.startsWith('#') && !url.startsWith('#/')
+}
