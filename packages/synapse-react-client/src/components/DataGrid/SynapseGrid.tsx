@@ -14,6 +14,7 @@ import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureF
 import { useListGridReplicas } from '@/synapse-queries/grid/useGridSession'
 import { useGetEntity } from '@/synapse-queries/index'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { useElementSize } from '@/utils/hooks/useElementSize'
 import { getSchemaPropertiesInfo } from '@/utils/jsonschema/getSchemaPropertyInfo'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import {
@@ -54,6 +55,7 @@ import { useGridUndoRedo } from './hooks/useGridUndoRedo'
 import { useRemoteSelections } from './hooks/useRemoteSelections'
 import { useValidationAlertToggle } from './hooks/useValidationAlertToggle'
 import { StartGridSession, StartGridSessionHandle } from './StartGridSession'
+import styles from './SynapseGrid.module.scss'
 import { useDataGridWebSocket } from './useDataGridWebsocket'
 import { applyModelChange, ModelChange } from './utils/applyModelChange'
 import { removeNoOpOperations } from './utils/DataGridUtils'
@@ -105,6 +107,10 @@ function SynapseGridInner({
 
   const startGridSessionRef = useRef<StartGridSessionHandle | null>(null)
   const gridRef = useRef<DataSheetGridRef | null>(null)
+  const [gridAreaElement, setGridAreaElement] = useState<HTMLDivElement | null>(
+    null,
+  )
+  const { height: gridAreaHeight } = useElementSize(gridAreaElement)
 
   const { data: userBundle, isLoading } = useGetCurrentUserBundle()
 
@@ -415,149 +421,149 @@ function SynapseGridInner({
       contentClassName={contentClassName}
       sidebar={agentSidebar}
     >
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, xl: 8 }}>
-          <StartGridSession
-            ref={startGridSessionRef}
-            onSessionChange={setSession}
-            onReplicaChange={setReplicaId}
-            show={showDebugInfo}
-          />
-        </Grid>
-        {/* Debug Information */}
-        <Grid size={{ xs: 12, xl: 4 }}>
-          {showDebugInfo && (
-            <div>
-              <p>Session ID: {session?.sessionId || 'No session created'}</p>
-              <p>Replica ID: {replicaId || 'No replica created'}</p>
-              <p>
-                Source Entity ID:{' '}
-                {session?.sourceEntityId || 'No source entity'}
-              </p>
-              <p>
-                JSON Schema $id:{' '}
-                {session?.gridJsonSchema$Id || 'No schema attached to session'}
-              </p>
-              <p>
-                Presigned URL:{' '}
-                {presignedUrl
-                  ? presignedUrl.substring(0, 30) +
-                    (presignedUrl.length > 30
-                      ? ' ... ' +
-                        presignedUrl.substring(presignedUrl.length - 10)
-                      : '')
-                  : 'No URL generated'}
-              </p>
-              <p>
-                WebSocket Status:{' '}
-                <span style={{ color: isConnected ? 'green' : 'red' }}>
-                  {connectionStatus}
-                </span>
-              </p>
-              <p>
-                {(() => {
-                  const connectedReplicas = replicas.filter(r => r.isConnected)
-                  return (
-                    <>
-                      Connected Replicas ({connectedReplicas.length} /{' '}
-                      {replicas.length} total):{' '}
-                      {connectedReplicas.length === 0
-                        ? 'none'
-                        : connectedReplicas.map((r, i) => (
-                            <Tooltip
-                              key={r.replicaId}
-                              title={
-                                <pre style={{ margin: 0, fontSize: '11px' }}>
-                                  {JSON.stringify(r, null, 2)}
-                                </pre>
-                              }
-                            >
-                              <span
-                                style={{
-                                  cursor: 'pointer',
-                                  textDecoration: 'underline dotted',
-                                }}
+      <div className={styles.gridPage}>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, xl: 8 }}>
+            <StartGridSession
+              ref={startGridSessionRef}
+              onSessionChange={setSession}
+              onReplicaChange={setReplicaId}
+              show={showDebugInfo}
+            />
+          </Grid>
+          {/* Debug Information */}
+          <Grid size={{ xs: 12, xl: 4 }}>
+            {showDebugInfo && (
+              <div>
+                <p>Session ID: {session?.sessionId || 'No session created'}</p>
+                <p>Replica ID: {replicaId || 'No replica created'}</p>
+                <p>
+                  Source Entity ID:{' '}
+                  {session?.sourceEntityId || 'No source entity'}
+                </p>
+                <p>
+                  JSON Schema $id:{' '}
+                  {session?.gridJsonSchema$Id ||
+                    'No schema attached to session'}
+                </p>
+                <p>
+                  Presigned URL:{' '}
+                  {presignedUrl
+                    ? presignedUrl.substring(0, 30) +
+                      (presignedUrl.length > 30
+                        ? ' ... ' +
+                          presignedUrl.substring(presignedUrl.length - 10)
+                        : '')
+                    : 'No URL generated'}
+                </p>
+                <p>
+                  WebSocket Status:{' '}
+                  <span style={{ color: isConnected ? 'green' : 'red' }}>
+                    {connectionStatus}
+                  </span>
+                </p>
+                <p>
+                  {(() => {
+                    const connectedReplicas = replicas.filter(
+                      r => r.isConnected,
+                    )
+                    return (
+                      <>
+                        Connected Replicas ({connectedReplicas.length} /{' '}
+                        {replicas.length} total):{' '}
+                        {connectedReplicas.length === 0
+                          ? 'none'
+                          : connectedReplicas.map((r, i) => (
+                              <Tooltip
+                                key={r.replicaId}
+                                title={
+                                  <pre style={{ margin: 0, fontSize: '11px' }}>
+                                    {JSON.stringify(r, null, 2)}
+                                  </pre>
+                                }
                               >
-                                {r.replicaId}
-                                {i < connectedReplicas.length - 1 ? ', ' : ''}
-                              </span>
-                            </Tooltip>
-                          ))}
-                    </>
-                  )
-                })()}
-              </p>
-            </div>
-          )}
+                                <span
+                                  style={{
+                                    cursor: 'pointer',
+                                    textDecoration: 'underline dotted',
+                                  }}
+                                >
+                                  {r.replicaId}
+                                  {i < connectedReplicas.length - 1 ? ', ' : ''}
+                                </span>
+                              </Tooltip>
+                            ))}
+                      </>
+                    )
+                  })()}
+                </p>
+              </div>
+            )}
+          </Grid>
         </Grid>
 
         {session && (
           <>
             {/* Grid Loading State */}
             {!hasCompletedInitialLoad && (
-              <Grid size={12}>
-                <GridLoadingState
-                  hasReplicaId={replicaId != null}
-                  hasPresignedUrl={!!presignedUrl}
-                  isConnected={isConnected}
-                />
-              </Grid>
+              <GridLoadingState
+                hasReplicaId={replicaId != null}
+                hasPresignedUrl={!!presignedUrl}
+                isConnected={isConnected}
+              />
             )}
             {/* Grid */}
             {hasCompletedInitialLoad && (
               <>
                 {!validationAlertToggle.isHidden && (
-                  <Grid size={12}>
-                    <ValidationAlert
-                      rowValues={rowValues}
-                      columnNames={columnNames}
-                      columnOrder={columnOrder}
-                      onNavigateToCell={handleNavigateToCell}
-                      isLoading={!hasCompletedInitialSync}
-                      onHide={validationAlertToggle.hide}
-                      hideLinkRef={validationAlertToggle.toggleLinkRef}
-                    />
-                  </Grid>
-                )}
-                <Grid size={12}>
-                  <SynapseGridToolbar
-                    gridSession={session}
-                    isSyncing={isSyncing}
-                    startContent={
-                      validationAlertToggle.isHidden && (
-                        <ValidationErrorSummary
-                          rowValues={rowValues}
-                          onShow={validationAlertToggle.show}
-                          showLinkRef={validationAlertToggle.toggleLinkRef}
-                        />
-                      )
-                    }
-                    undoAction={undoAction}
-                    redoAction={redoAction}
-                    reorderColumns={{
-                      columnNames,
-                      columnOrder,
-                      jsonSchema,
-                      upsertKey,
-                      canRemoveColumns: isRecordSet,
-                      onReorder: handleReorderColumns,
-                    }}
-                    onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
+                  <ValidationAlert
+                    rowValues={rowValues}
+                    columnNames={columnNames}
+                    columnOrder={columnOrder}
+                    onNavigateToCell={handleNavigateToCell}
+                    isLoading={!hasCompletedInitialSync}
+                    onHide={validationAlertToggle.hide}
+                    hideLinkRef={validationAlertToggle.toggleLinkRef}
                   />
-                  {!isAgentSidebarEnabled && (
-                    <GridAgentChat
-                      agentRegistrationId={agentRegistrationId}
-                      open={chatOpen}
-                      onClose={closeChat}
-                      gridSessionId={session.sessionId!}
-                      usersReplicaId={replicaId!}
-                      chatbotName="Curie"
-                    />
-                  )}
-                </Grid>
-                <Grid size={12}>
+                )}
+                <SynapseGridToolbar
+                  gridSession={session}
+                  isSyncing={isSyncing}
+                  startContent={
+                    validationAlertToggle.isHidden && (
+                      <ValidationErrorSummary
+                        rowValues={rowValues}
+                        onShow={validationAlertToggle.show}
+                        showLinkRef={validationAlertToggle.toggleLinkRef}
+                      />
+                    )
+                  }
+                  undoAction={undoAction}
+                  redoAction={redoAction}
+                  reorderColumns={{
+                    columnNames,
+                    columnOrder,
+                    jsonSchema,
+                    upsertKey,
+                    canRemoveColumns: isRecordSet,
+                    onReorder: handleReorderColumns,
+                  }}
+                  onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
+                />
+                {!isAgentSidebarEnabled && (
+                  <GridAgentChat
+                    agentRegistrationId={agentRegistrationId}
+                    open={chatOpen}
+                    onClose={closeChat}
+                    gridSessionId={session.sessionId!}
+                    usersReplicaId={replicaId!}
+                    chatbotName="Curie"
+                  />
+                )}
+                <div ref={setGridAreaElement} className={styles.gridArea}>
                   <DataGrid
                     gridRef={gridRef}
+                    height={gridAreaHeight}
                     rowValues={rowValues}
                     columnNames={columnNames}
                     columnOrder={columnOrder}
@@ -572,13 +578,12 @@ function SynapseGridInner({
                     onUndo={handleUndo}
                     onRedo={handleRedo}
                   />
-                </Grid>
+                </div>
               </>
             )}
             {/* Debug Model Snapshot */}
             {showDebugInfo && (
-              <Grid
-                size={12}
+              <div
                 style={{
                   margin: '10px 0',
                   maxHeight: '400px',
@@ -604,11 +609,11 @@ function SynapseGridInner({
                     )}
                   </AccordionDetails>
                 </Accordion>
-              </Grid>
+              </div>
             )}
           </>
         )}
-      </Grid>
+      </div>
     </SynapseGridLayout>
   )
 }
