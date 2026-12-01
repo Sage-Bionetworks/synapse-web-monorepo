@@ -111,8 +111,8 @@ export type SchemaStepFormProps = {
    */
   ignoreRequiredFileAnswers?: boolean
   /**
-   * Messages shown against the given fields from the start, in place of the errors the step's own validation finds for
-   * them. Submitting the step fails while any is given.
+   * Messages shown against the given fields, in place of the errors the step's own validation finds for them. They do
+   * not fail the step: the answer that fixes one can be on another step.
    */
   fieldErrors?: FieldErrors
   /** If true, the step's answers cannot be changed, as while they are being submitted */
@@ -167,6 +167,8 @@ export default function SchemaStepForm(props: SchemaStepFormProps) {
       disabled={disabled}
       defaultFormStateBehavior={DEFAULT_FORM_STATE_BEHAVIOR}
       extraErrors={extraErrors}
+      // A field error does not fail the step: the answer that fixes it can be on another step
+      extraErrorsAreWarnings
       transformErrors={transformErrors}
       onChange={event =>
         onSchemaDataChange({ ...schemaData, ...event.formData })

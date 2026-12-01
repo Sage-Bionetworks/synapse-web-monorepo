@@ -40,16 +40,15 @@ import {
   RequestCreationRejectedAlert,
   useRequestCreationRejection,
 } from '../RequestCreationRejectedAlert'
-import { findRequestAnswerIssues } from '../requestAnswerIssues'
+import {
+  decideSubmission,
+  findRequestAnswerIssues,
+} from '../requestAnswerIssues'
 import {
   AnswersNeedAttentionAlert,
   StepWithIssues,
 } from './AnswersNeedAttentionAlert'
-import {
-  getFirstStepIndexWithIssues,
-  getIssuesOnSteps,
-  useAnswerIssues,
-} from './useAnswerIssues'
+import { getFirstStepIndexWithIssues, useAnswerIssues } from './useAnswerIssues'
 import RequesterInformationFields from './RequesterInformationFields'
 import {
   isRequesterInformationComplete,
@@ -66,7 +65,6 @@ import {
   fileAnswersChanged,
   getStepTitle,
   SchemaData,
-  withoutUnaskedAnswers,
 } from '@/utils/jsonschema/schemaData'
 
 export const REQUESTER_INFORMATION_STEP_LABEL = 'Requester information'
@@ -262,26 +260,16 @@ function JsonSchemaRequestWizardContent(
     request.schemaData ?? {},
   )
   const requestType = getRequestType(request)
-  const findCurrentIssues = useCallback(
-    (answers: SchemaData) =>
-      findRequestAnswerIssues(answers, requestType, form, true),
+  const findIssues = useCallback(
+    (answers: SchemaData, includeUnanswered: boolean) =>
+      findRequestAnswerIssues(answers, requestType, form, includeUnanswered),
     [requestType, form],
   )
-  // The saved answers that this form rejects, found as it opens. A requester resuming a draft is expected to have
-  // questions left to answer; one who was finishing the request when the form changed is not.
   const answerIssues = useAnswerIssues(
     steps,
     schemaData,
-    findCurrentIssues,
-    () => ({
-      issues: findRequestAnswerIssues(
-        schemaData,
-        requestType,
-        form,
-        formChangedDuringSession,
-      ),
-      reason: formChangedDuringSession ? 'formChanged' : 'resumed',
-    }),
+    findIssues,
+    formChangedDuringSession ? 'formChanged' : 'resumed',
   )
   const [activeStepIndex, setActiveStepIndex] = useState(() =>
     formChangedDuringSession
@@ -363,17 +351,16 @@ function JsonSchemaRequestWizardContent(
     return save
   }
 
-  /** Saves the request with the given answers, against the given form. Resolves to undefined if the save failed. */
+  /** Saves the request with the given answers. Resolves to undefined if the save failed. */
   function saveRequest(
     latestSchemaData: SchemaData,
-    saveForm: GeneratedRequestForm = form,
   ): Promise<Request | Renewal | undefined> {
     return enqueueSave(savedRequest =>
       buildRequest(
         savedRequest,
         requesterInformation,
         latestSchemaData,
-        saveForm.schema,
+        schema,
         isEDucEnabled,
       ),
     )
@@ -418,36 +405,44 @@ function JsonSchemaRequestWizardContent(
   )
 
   /**
-   * Checks the answers against the form the server will validate them against, then saves them and submits the
-   * request, or continues to the eDUC steps. Answers the form rejects are shown to the requester instead: against the
-   * newer form if the access requirement now uses one, after saving them as they are. An issue no step of the form can
-   * show is left for the server to report on submit.
+   * Refreshes the form the server will validate the answers against, and decides with it whether the request can be
+   * submitted. If it can, saves it as decided and submits it, or continues to the eDUC steps. Otherwise the requester is
+   * shown what needs attention: against the newer form if the access requirement now uses one, after saving the answers
+   * as they are.
    */
   async function finishRequest(latestSchemaData: SchemaData) {
     setIsFinishing(true)
     try {
       const newerForm = await fetchNewerForm()
       const finalForm = newerForm?.form ?? form
-      const issues = getIssuesOnSteps(
-        finalForm.steps,
-        findRequestAnswerIssues(latestSchemaData, requestType, finalForm, true),
+      // Saves already queued settle first, so that the draft decided on carries the latest etag. None is queued while
+      // the request is being finished.
+      await saveQueueRef.current
+      const decision = decideSubmission(
+        buildRequest(
+          savedRequestRef.current,
+          requesterInformation,
+          latestSchemaData,
+          finalForm.schema,
+          isEDucEnabled,
+        ),
+        finalForm,
       )
-      if (!isEmpty(issues)) {
+      if (decision.status === 'needsAttention') {
         if (newerForm) {
           if (await saveRequest(latestSchemaData)) {
             onFormChanged(newerForm.accessRequirement)
           }
         } else {
           // The server's schema can reject answers that each step accepts, such as a rule across steps
-          answerIssues.report(issues, latestSchemaData, 'beforeSubmit')
-          setActiveStepIndex(getFirstStepIndexWithIssues(steps, issues)!)
+          answerIssues.show(Object.keys(decision.issues), 'beforeSubmit')
+          setActiveStepIndex(
+            getFirstStepIndexWithIssues(steps, decision.issues)!,
+          )
         }
         return
       }
-      const saved = await saveRequest(
-        withoutUnaskedAnswers(latestSchemaData, finalForm.steps),
-        finalForm,
-      )
+      const saved = await enqueueSave(() => decision.request)
       if (!saved) {
         return
       }

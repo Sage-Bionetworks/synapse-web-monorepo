@@ -972,16 +972,13 @@ describe('JsonSchemaRequestWizard', () => {
       { requestType: 'request', create: createRequest },
       { requestType: 'renewal', create: createRenewal },
     ])(
-      'flags a saved answer that the current form no longer accepts until it is changed ($requestType)',
+      'flags a saved answer that the current form no longer accepts while the answers still break the rule ($requestType)',
       async ({ create }) => {
-        const { savedRequests } = mockRequestServices(
-          updatedClinicalAccessRequirement,
-          {
-            ...create(clinicalAccessRequirement),
-            schemaData: clinicalAnswers(REMOVED_DATA_USE_PURPOSE),
-            attachments: ['123'],
-          },
-        )
+        mockRequestServices(updatedClinicalAccessRequirement, {
+          ...create(clinicalAccessRequirement),
+          schemaData: clinicalAnswers(REMOVED_DATA_USE_PURPOSE),
+          attachments: ['123'],
+        })
         server.use(...getUpdatedClinicalFormHandlers(REPO_ENDPOINT))
         const user = userEvent.setup()
         // The copy passed in is out of date: the wizard uses the access requirement as it is now
@@ -1001,20 +998,19 @@ describe('JsonSchemaRequestWizard', () => {
         await advanceToStep(user)
         // Shown against the field, and in the step's list of errors
         await screen.findAllByText(REMOVED_OPTION_MESSAGE)
-        const savesBeforeNext = savedRequests.length
+        // The requester can move on with the answer flagged; finishing checks the whole request
         await user.click(screen.getByRole('button', { name: 'Next' }))
-        expect(screen.queryByText(COMPLIANCE_STEP_DESCRIPTION)).toBeNull()
-        expect(savedRequests).toHaveLength(savesBeforeNext)
+        expect(
+          await screen.findByText(COMPLIANCE_STEP_DESCRIPTION),
+        ).toBeVisible()
+        expect(screen.getByText(RESUMED_ALERT_TITLE)).toBeVisible()
+        await user.click(screen.getByRole('button', { name: 'Back' }))
 
         await chooseDataUsePurpose(user, 'Research')
         await waitFor(() =>
           expect(screen.queryAllByText(REMOVED_OPTION_MESSAGE)).toEqual([]),
         )
         expect(screen.queryByText(RESUMED_ALERT_TITLE)).toBeNull()
-        await user.click(screen.getByRole('button', { name: 'Next' }))
-        expect(
-          await screen.findByText(COMPLIANCE_STEP_DESCRIPTION),
-        ).toBeVisible()
       },
     )
 
@@ -1280,12 +1276,32 @@ describe('JsonSchemaRequestWizard', () => {
       const answer = await screen.findByRole('textbox')
       await screen.findAllByText('Must be at least 30 characters')
       expect(submissionRequests).toHaveLength(0)
-      // The step accepts the answer, but the flag stands until it changes
-      await user.click(screen.getByRole('button', { name: 'Next' }))
-      expect(screen.getByRole('textbox')).toBe(answer)
-      expect(screen.queryByRole('checkbox', { name: TERMS_LABEL })).toBeNull()
 
-      await user.type(answer, ' across many cohorts')
+      // Still too short, so the message stands after the answer changes
+      await user.type(answer, ' and')
+      expect(
+        screen.getAllByText('Must be at least 30 characters').length,
+      ).toBeGreaterThan(0)
+      // Moving on is allowed, but finishing returns the requester to the answer
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      expect(
+        await screen.findByRole('checkbox', { name: TERMS_LABEL }),
+      ).toBeChecked()
+      await user.click(screen.getByRole('button', { name: 'Submit' }))
+      expect(await screen.findByRole('textbox')).toHaveValue(
+        'Studying the genome and',
+      )
+      expect(submissionRequests).toHaveLength(0)
+
+      await user.type(screen.getByRole('textbox'), ' across many cohorts')
+      await waitFor(() =>
+        expect(screen.queryAllByText('Must be at least 30 characters')).toEqual(
+          [],
+        ),
+      )
+      expect(
+        screen.queryByText(ANSWER_ISSUES_COPY.beforeSubmit.title),
+      ).toBeNull()
       await user.click(screen.getByRole('button', { name: 'Next' }))
       await user.click(await screen.findByRole('button', { name: 'Submit' }))
 

@@ -251,7 +251,7 @@ describe('SchemaStepForm', () => {
     const fieldErrorOf = (key: string) =>
       document.getElementById(`root_${key}__error`)
 
-    it('shows a field error before the step is submitted, and fails the step even when its answers are valid', () => {
+    it('shows a field error before the step is submitted, and still lets the step be submitted', () => {
       const { ref, onValid, onInvalid } = renderStep(
         { purpose: 'Research' },
         purposeStep,
@@ -261,8 +261,9 @@ describe('SchemaStepForm', () => {
 
       act(() => ref.current?.submit())
 
-      expect(onInvalid).toHaveBeenCalled()
-      expect(onValid).not.toHaveBeenCalled()
+      expect(onValid).toHaveBeenCalledWith({ purpose: 'Research' })
+      expect(onInvalid).not.toHaveBeenCalled()
+      expect(fieldErrorOf('purpose')).toHaveTextContent(FIELD_ERROR)
     })
 
     it("shows a field error in place of the step's own error for the field", async () => {
@@ -284,19 +285,6 @@ describe('SchemaStepForm', () => {
 
       expect(fieldErrorOf('purpose')).toHaveTextContent(FIELD_ERROR)
       expect(screen.queryByText(ALLOWED_VALUES_MESSAGE)).toBeNull()
-    })
-
-    // RJSF blocks submit whenever `extraErrors` is set, even to an empty object
-    it('submits a step given an empty set of field errors', () => {
-      const { ref, onValid } = renderStep(
-        { purpose: 'Research' },
-        purposeStep,
-        {},
-      )
-
-      act(() => ref.current?.submit())
-
-      expect(onValid).toHaveBeenCalledWith({ purpose: 'Research' })
     })
   })
 })
