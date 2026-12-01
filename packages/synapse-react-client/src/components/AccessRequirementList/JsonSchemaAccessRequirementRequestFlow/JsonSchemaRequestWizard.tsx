@@ -6,7 +6,6 @@ import {
   useUpdateDataAccessRequest,
 } from '@/synapse-queries'
 import {
-  fetchGeneratedRequestForm,
   GeneratedRequestForm,
   useGeneratedRequestForm,
 } from '@/synapse-queries/dataaccess/useGeneratedRequestForm'
@@ -36,12 +35,15 @@ import isEqual from 'lodash-es/isEqual'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DialogBaseTitle } from '../../DialogBase'
 import { getSubmissionErrorMessage } from '../accessRequirementOutOfDate'
+import { CurrentFormUnavailableAlert } from '../CurrentFormUnavailableAlert'
 import {
   RequestCreationRejectedAlert,
   useRequestCreationRejection,
 } from '../RequestCreationRejectedAlert'
 import {
+  CurrentRequestForm,
   decideSubmission,
+  fetchCurrentRequestForm,
   findRequestAnswerIssues,
 } from '../requestAnswerIssues'
 import {
@@ -143,32 +145,17 @@ export default function JsonSchemaRequestWizard(
     request ? getRequestType(request) : undefined,
   )
 
-  /** The access requirement and its form, if the access requirement now uses a different form than the one shown. */
-  async function fetchNewerForm(): Promise<NewerForm | undefined> {
-    // If the access requirement or its form cannot be fetched, the requester continues: the server checks the answers
-    // on submit
-    const { data } = await accessRequirementQuery.refetch()
-    if (
-      !data ||
-      !request ||
-      isEqual(data.formTemplateRef, accessRequirement?.formTemplateRef)
-    ) {
-      return undefined
-    }
-    try {
-      const newerForm = await fetchGeneratedRequestForm(
-        { queryClient, keyFactory, synapseClient },
-        data.formTemplateRef,
-        getRequestType(request),
-      )
-      return { accessRequirement: data, form: newerForm }
-    } catch {
-      return undefined
-    }
+  /** The access requirement as it is now and its form; undefined if either cannot be fetched. */
+  function fetchCurrentForm(): Promise<CurrentRequestForm | undefined> {
+    return fetchCurrentRequestForm(
+      () => accessRequirementQuery.refetch(),
+      { queryClient, keyFactory, synapseClient },
+      getRequestType(request!),
+    )
   }
 
-  // Once the form is shown, a failed refetch of the access requirement must not replace it: the requester continues,
-  // and the server checks the answers on submit
+  // Once the form is shown, a failed refetch of the access requirement must not replace it: the requester keeps their
+  // answers, and finishing reports that they cannot be checked against the current form
   const loadError =
     (accessRequirement ? null : accessRequirementQuery.error) ?? formError
   if (loadError) {
@@ -199,7 +186,7 @@ export default function JsonSchemaRequestWizard(
       currentUserId={user.ownerId}
       form={form}
       formChangedDuringSession={formChangedDuringSession}
-      fetchNewerForm={fetchNewerForm}
+      fetchCurrentForm={fetchCurrentForm}
       onFormChanged={newerAccessRequirement => {
         setAccessRequirement(newerAccessRequirement)
         setFormChangedDuringSession(true)
@@ -217,20 +204,14 @@ function WizardFrame(props: { onHide: () => void; children: React.ReactNode }) {
   )
 }
 
-/** An access requirement that now uses a different form than the one shown, and that form. */
-type NewerForm = {
-  accessRequirement: JsonSchemaAccessRequirement
-  form: GeneratedRequestForm
-}
-
 type JsonSchemaRequestWizardContentProps = JsonSchemaRequestWizardProps & {
   request: Request | Renewal
   currentUserId: string
   form: GeneratedRequestForm
   /** Whether this form replaced the one the requester was finishing the request with */
   formChangedDuringSession: boolean
-  /** Resolves to the access requirement and its form if it now uses a different form than this one */
-  fetchNewerForm: () => Promise<NewerForm | undefined>
+  /** Resolves to the access requirement as it is now and its form, or undefined if either cannot be fetched */
+  fetchCurrentForm: () => Promise<CurrentRequestForm | undefined>
   /** Replaces this form with the given access requirement's, once the answers are saved */
   onFormChanged: (newerAccessRequirement: JsonSchemaAccessRequirement) => void
 }
@@ -250,7 +231,7 @@ function JsonSchemaRequestWizardContent(
     currentUserId,
     form,
     formChangedDuringSession,
-    fetchNewerForm,
+    fetchCurrentForm,
     onFormChanged,
   } = props
   const { steps, schema } = form
@@ -308,6 +289,9 @@ function JsonSchemaRequestWizardContent(
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
   // From the requester finishing the request until it is saved and submitted, or they are shown what needs attention
   const [isFinishing, setIsFinishing] = useState(false)
+  // Whether the last attempt to finish could not load the form the access requirement uses now
+  const [isCurrentFormUnavailable, setIsCurrentFormUnavailable] =
+    useState(false)
 
   const { requestCreationRejection, onUpdateRequestError } =
     useRequestCreationRejection(e => setAlertMessage(e.reason))
@@ -405,16 +389,23 @@ function JsonSchemaRequestWizardContent(
   )
 
   /**
-   * Refreshes the form the server will validate the answers against, and decides with it whether the request can be
-   * submitted. If it can, saves it as decided and submits it, or continues to the eDUC steps. Otherwise the requester is
-   * shown what needs attention: against the newer form if the access requirement now uses one, after saving the answers
-   * as they are.
+   * Refreshes the access requirement and decides, with the form it uses now, whether the request can be submitted. If
+   * it can, saves it as decided and submits it, or continues to the eDUC steps. Otherwise the requester is shown what
+   * needs attention: against the newer form if the access requirement now uses one, after saving the answers as they
+   * are. If the current form cannot be loaded, nothing is saved or submitted, and the requester can retry.
    */
   async function finishRequest(latestSchemaData: SchemaData) {
     setIsFinishing(true)
     try {
-      const newerForm = await fetchNewerForm()
-      const finalForm = newerForm?.form ?? form
+      const current = await fetchCurrentForm()
+      setIsCurrentFormUnavailable(!current)
+      if (!current) {
+        return
+      }
+      const isNewerForm = !isEqual(
+        current.accessRequirement.formTemplateRef,
+        accessRequirement.formTemplateRef,
+      )
       // Saves already queued settle first, so that the draft decided on carries the latest etag. None is queued while
       // the request is being finished.
       await saveQueueRef.current
@@ -423,15 +414,15 @@ function JsonSchemaRequestWizardContent(
           savedRequestRef.current,
           requesterInformation,
           latestSchemaData,
-          finalForm.schema,
+          current.form.schema,
           isEDucEnabled,
         ),
-        finalForm,
+        current.form,
       )
       if (decision.status === 'needsAttention') {
-        if (newerForm) {
+        if (isNewerForm) {
           if (await saveRequest(latestSchemaData)) {
-            onFormChanged(newerForm.accessRequirement)
+            onFormChanged(current.accessRequirement)
           }
         } else {
           // The server's schema can reject answers that each step accepts, such as a rule across steps
@@ -587,6 +578,13 @@ function JsonSchemaRequestWizardContent(
           <RequestCreationRejectedAlert
             error={requestCreationRejection}
             identityProviders={accessRequirement.identityProviders}
+            sx={{ mt: 2 }}
+          />
+        )}
+        {isCurrentFormUnavailable && isLastStep && (
+          <CurrentFormUnavailableAlert
+            onRetry={onNextClicked}
+            disabled={disableNext}
             sx={{ mt: 2 }}
           />
         )}

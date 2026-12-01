@@ -1,4 +1,8 @@
-import { GeneratedRequestForm } from '@/synapse-queries/dataaccess/useGeneratedRequestForm'
+import {
+  fetchGeneratedRequestForm,
+  GeneratedRequestForm,
+} from '@/synapse-queries/dataaccess/useGeneratedRequestForm'
+import { SynapseQueriesContext } from '@/synapse-queries/types'
 import { AnswerIssues, findAnswerIssues } from '@/utils/jsonschema/answerIssues'
 import {
   getStepPropertyKeys,
@@ -7,13 +11,55 @@ import {
   withSubmissionContext,
 } from '@/utils/jsonschema/schemaData'
 import { DataAccessRequestType } from '@sage-bionetworks/synapse-client'
-import { Renewal, Request } from '@sage-bionetworks/synapse-types'
+import {
+  JsonSchemaAccessRequirement,
+  Renewal,
+  Request,
+} from '@sage-bionetworks/synapse-types'
 import isEmpty from 'lodash-es/isEmpty'
 import pick from 'lodash-es/pick'
 import {
   getRequestType,
   withAnswers,
 } from './JsonSchemaAccessRequirementRequestFlow/requesterInformation'
+
+/** An access requirement as it is on the server now, and the form it uses. */
+export type CurrentRequestForm = {
+  accessRequirement: JsonSchemaAccessRequirement
+  form: GeneratedRequestForm
+}
+
+/**
+ * Refetches an access requirement and fetches the form it uses now. A form is named by a template version, so the cached
+ * copy is reused while the access requirement still references it. Resolves to undefined if either cannot be fetched:
+ * a copy cached earlier is not evidence that the form is current, so a request must not be submitted with it.
+ */
+export async function fetchCurrentRequestForm(
+  refetchAccessRequirement: () => Promise<{
+    data?: JsonSchemaAccessRequirement
+    error: unknown
+  }>,
+  context: Pick<
+    SynapseQueriesContext,
+    'queryClient' | 'keyFactory' | 'synapseClient'
+  >,
+  requestType: DataAccessRequestType,
+): Promise<CurrentRequestForm | undefined> {
+  const { data: accessRequirement, error } = await refetchAccessRequirement()
+  if (error || !accessRequirement) {
+    return undefined
+  }
+  try {
+    const form = await fetchGeneratedRequestForm(
+      context,
+      accessRequirement.formTemplateRef,
+      requestType,
+    )
+    return { accessRequirement, form }
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * The issues the server would find with a request's answers if it were submitted with the given form, keyed by

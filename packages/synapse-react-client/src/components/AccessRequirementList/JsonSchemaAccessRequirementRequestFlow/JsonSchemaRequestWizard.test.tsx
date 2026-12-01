@@ -52,6 +52,7 @@ import {
   REMOVED_DATA_USE_PURPOSE,
 } from '@/mocks/accessRequirement/mockUpdatedClinicalForm'
 import { ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE } from '../accessRequirementOutOfDate'
+import { CURRENT_FORM_UNAVAILABLE_TITLE } from '../CurrentFormUnavailableAlert'
 import { ANSWER_ISSUES_COPY } from './AnswersNeedAttentionAlert'
 
 // The upload completes with whichever file handle the test sets, or fails. While `holdUploads` is set, it completes
@@ -1091,8 +1092,8 @@ describe('JsonSchemaRequestWizard', () => {
       expect(screen.queryByText(RESUMED_ALERT_TITLE)).toBeNull()
     })
 
-    it('lets the requester finish when the access requirement cannot be fetched again', async () => {
-      mockRequestServices(
+    it('does not submit when the access requirement cannot be fetched again, and submits once Retry finds it', async () => {
+      const { submissionRequests } = mockRequestServices(
         genomicsAccessRequirement,
         createRequest(genomicsAccessRequirement),
       )
@@ -1108,14 +1109,24 @@ describe('JsonSchemaRequestWizard', () => {
               { reason: 'The access requirement is unavailable' },
               { status: 400 },
             ),
+          { once: true },
         ),
       )
       await user.click(screen.getByRole('button', { name: 'Submit' }))
 
+      expect(
+        await screen.findByText(CURRENT_FORM_UNAVAILABLE_TITLE),
+      ).toBeVisible()
+      expect(submissionRequests).toHaveLength(0)
+      // The answers are kept
+      expect(screen.getByRole('checkbox', { name: TERMS_LABEL })).toBeChecked()
+
+      await user.click(screen.getByRole('button', { name: 'Retry' }))
+
       await waitFor(() =>
         expect(props.onSubmissionCreated).toHaveBeenCalledWith(SUBMISSION_ID),
       )
-      expect(screen.queryByText(/could not be loaded/)).toBeNull()
+      expect(screen.queryByText(CURRENT_FORM_UNAVAILABLE_TITLE)).toBeNull()
     })
 
     it('returns to an answer that the form changed to reject while the requester was submitting', async () => {
