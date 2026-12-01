@@ -1,0 +1,31 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// As wide as its content, and at least as wide as the toolbar, so its width shows whether the
+// content fits on one line
+.expanded {
+  width: max-content;
+  min-width: 100%;
+}
+
+// The collapsed toolbar is as compact as the toolbar gets, so its content wraps if even that does not fit
+.collapsed {
+  flex-wrap: wrap;
+}
+
+// Pushes the actions to the end of the toolbar
+.start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.syncingIndicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

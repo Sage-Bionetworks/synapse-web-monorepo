@@ -1,15 +1,11 @@
 import CertificationRequirement from '@/components/AccessRequirementList/RequirementItem/CertificationRequirement'
-import ExportCsvFromGridButton from '@/components/DataGrid/components/ExportCsvFromGridButton'
 import GridAgentChat from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
 import useGridAgentSidebarOpen from '@/components/DataGrid/components/GridAgentSidebar/useGridAgentSidebarOpen'
 import GridLoadingState from '@/components/DataGrid/components/GridLoadingState'
-import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/GridMenuButton'
-import ReorderColumnsButton from '@/components/DataGrid/components/ReorderColumnsButton'
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
-import UploadCsvToGridButton from '@/components/DataGrid/components/UploadCsvToGridButton'
+import SynapseGridToolbar from '@/components/DataGrid/components/SynapseGridToolbar'
 import useGetSchemaForGrid from '@/components/DataGrid/hooks/useGetSchemaForGrid'
 import { useGridRows } from '@/components/DataGrid/hooks/useGridRows'
-import SyncGridWithSourceButton from '@/components/DataGrid/SyncGridWithSourceButton'
 import computeReplicaSelectionModel from '@/components/DataGrid/utils/computeReplicaSelectionModel'
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
@@ -20,13 +16,10 @@ import { useGetEntity } from '@/synapse-queries/index'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { getSchemaPropertiesInfo } from '@/utils/jsonschema/getSchemaPropertyInfo'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined'
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
-  Box,
-  Stack,
   Tooltip,
   Typography,
 } from '@mui/material'
@@ -52,7 +45,6 @@ import {
   useState,
 } from 'react'
 import { ErrorBoundary, useErrorHandler } from 'react-error-boundary'
-import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
 import { ValidationAlert } from './components/ValidationAlert'
 import { ValidationErrorSummary } from './components/ValidationErrorSummary'
 import DataGrid from './DataGrid'
@@ -66,7 +58,6 @@ import { useDataGridWebSocket } from './useDataGridWebsocket'
 import { applyModelChange, ModelChange } from './utils/applyModelChange'
 import { removeNoOpOperations } from './utils/DataGridUtils'
 import { mapOperationsToModelChanges } from './utils/mapOperationsToModelChanges'
-import CurieAvatarHead from '@/assets/mui_components/CurieAvatarHead'
 
 // Stable reference for renders with no model snapshot, so column memos don't recompute
 const EMPTY_COLUMN_NAMES: string[] = []
@@ -105,6 +96,7 @@ function SynapseGridInner({
   } = useGridAgentSidebarOpen()
   // The "Open Curie" dialog, used while the sidebar's feature flag is off
   const [chatOpen, setChatOpen] = useState(false)
+  const openChat = useCallback(() => setChatOpen(true), [])
   const closeChat = useCallback(() => setChatOpen(false), [])
   const validationAlertToggle = useValidationAlertToggle()
   const [lastSelection, setLastSelection] = useState<SelectionWithId | null>(
@@ -310,8 +302,8 @@ function SynapseGridInner({
   )
 
   const {
-    undoUI,
-    redoUI,
+    undoAction,
+    redoAction,
     handleUndo,
     handleRedo,
     addOperationsToUndoStack,
@@ -528,98 +520,40 @@ function SynapseGridInner({
                   </Grid>
                 )}
                 <Grid size={12}>
-                  <Stack
-                    direction={'row'}
-                    spacing={1}
-                    useFlexGap
-                    // Wraps when the AI Assistant sidebar leaves too little width for every action
-                    sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}
-                  >
-                    {/* Keep this sync indicator first in the stack, otherwise it will cause other buttons to shift */}
-                    {isSyncing && (
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1,
-                        }}
-                      >
-                        <SynapseSpinner size={16} margin="0" />
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: 'text.secondary',
-                          }}
-                        >
-                          Syncing…
-                        </Typography>
-                      </Box>
-                    )}
-                    <Stack direction="row" spacing={1} sx={{ mr: 'auto' }}>
-                      <GridMenuButton
-                        variant="outlined"
-                        startIcon={<HelpOutlineOutlined />}
-                        href="https://docs.synapse.org/synapse-docs/managing-metadata-with-curator"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Help and Instructions
-                      </GridMenuButton>
-                      {validationAlertToggle.isHidden && (
+                  <SynapseGridToolbar
+                    gridSession={session}
+                    isSyncing={isSyncing}
+                    startContent={
+                      validationAlertToggle.isHidden && (
                         <ValidationErrorSummary
                           rowValues={rowValues}
                           onShow={validationAlertToggle.show}
                           showLinkRef={validationAlertToggle.toggleLinkRef}
                         />
-                      )}
-                    </Stack>
-                    {undoUI}
-                    {redoUI}
-                    <ReorderColumnsButton
-                      columnNames={columnNames}
-                      columnOrder={columnOrder}
-                      jsonSchema={jsonSchema}
-                      upsertKey={upsertKey}
-                      canRemoveColumns={isRecordSet}
-                      onReorder={handleReorderColumns}
+                      )
+                    }
+                    undoAction={undoAction}
+                    redoAction={redoAction}
+                    reorderColumns={{
+                      columnNames,
+                      columnOrder,
+                      jsonSchema,
+                      upsertKey,
+                      canRemoveColumns: isRecordSet,
+                      onReorder: handleReorderColumns,
+                    }}
+                    onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
+                  />
+                  {!isAgentSidebarEnabled && (
+                    <GridAgentChat
+                      agentRegistrationId={agentRegistrationId}
+                      open={chatOpen}
+                      onClose={closeChat}
+                      gridSessionId={session.sessionId!}
+                      usersReplicaId={replicaId!}
+                      chatbotName="Curie"
                     />
-                    {!isAgentSidebarEnabled && (
-                      <>
-                        <GridMenuButton
-                          variant={'outlined'}
-                          onClick={() => setChatOpen(true)}
-                          startIcon={<CurieAvatarHead />}
-                        >
-                          Open Curie
-                        </GridMenuButton>
-                        <GridAgentChat
-                          agentRegistrationId={agentRegistrationId}
-                          open={chatOpen}
-                          onClose={closeChat}
-                          gridSessionId={session.sessionId!}
-                          usersReplicaId={replicaId!}
-                          chatbotName="Curie"
-                        />
-                      </>
-                    )}
-                    {session.sourceEntityId && (
-                      <UploadCsvToGridButton
-                        sourceEntityId={session.sourceEntityId}
-                        gridSessionId={session.sessionId!}
-                      />
-                    )}
-                    {session.sessionId && (
-                      <ExportCsvFromGridButton
-                        gridSessionId={session.sessionId}
-                        filename={
-                          'grid-' + (session.sourceEntityId || 'export')
-                        }
-                      />
-                    )}
-                    {session.sourceEntityId && (
-                      <SyncGridWithSourceButton gridSession={session} />
-                    )}
-                  </Stack>
+                  )}
                 </Grid>
                 <Grid size={12}>
                   <DataGrid

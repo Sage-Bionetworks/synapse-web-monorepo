@@ -1,9 +1,24 @@
+import { GridToolbar } from '@/components/DataGrid/components/GridToolbar/GridToolbar'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { JSONSchema7 } from 'json-schema'
-import ReorderColumnsButton from './ReorderColumnsButton'
+import {
+  useReorderColumnsAction,
+  UseReorderColumnsActionOptions,
+} from './useReorderColumnsAction'
 
-describe('ReorderColumnsButton', () => {
+/** Shows the action in a toolbar, as the grid does, with its dialog */
+function ReorderColumnsToolbar(props: UseReorderColumnsActionOptions) {
+  const { action, dialog } = useReorderColumnsAction(props)
+  return (
+    <>
+      <GridToolbar isSyncing={false} secondaryActions={[action]} />
+      {dialog}
+    </>
+  )
+}
+
+describe('useReorderColumnsAction', () => {
   const columnNames = ['a', 'b']
   const columnOrder = [0, 1]
   // 'a' is not part of the schema, so it's the only column removable by default
@@ -15,7 +30,7 @@ describe('ReorderColumnsButton', () => {
 
   it('does not show the dialog initially', () => {
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -29,7 +44,7 @@ describe('ReorderColumnsButton', () => {
   it('opens the dialog when the button is clicked', async () => {
     const user = userEvent.setup()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -46,7 +61,7 @@ describe('ReorderColumnsButton', () => {
     const user = userEvent.setup()
     const onReorder = vi.fn()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -66,7 +81,7 @@ describe('ReorderColumnsButton', () => {
     const user = userEvent.setup()
     const onReorder = vi.fn()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -83,7 +98,7 @@ describe('ReorderColumnsButton', () => {
 
   it('disables the button when there are fewer than 2 columns', () => {
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={['a']}
         columnOrder={[0]}
         jsonSchema={jsonSchema}
@@ -99,7 +114,7 @@ describe('ReorderColumnsButton', () => {
   it('does not show remove buttons when canRemoveColumns is not set', async () => {
     const user = userEvent.setup()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -118,7 +133,7 @@ describe('ReorderColumnsButton', () => {
     const user = userEvent.setup()
     const onReorder = vi.fn()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -137,7 +152,7 @@ describe('ReorderColumnsButton', () => {
   it('offers to remove only the column that is not in the schema', async () => {
     const user = userEvent.setup()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsToolbar
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
