@@ -1,0 +1,99 @@
+import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
+import { HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { http, server } from '@/mocks/msw/server'
+
+type ClientLogRecord = {
+  timestamp: string
+  severityText: string
+  eventName: string
+  body: { message: string }
+  attributes: Record<string, string | number | undefined>
+}
+
+describe('logClientError', () => {
+  let logClientError: typeof import('./clientLog').logClientError
+  let logRecords: ClientLogRecord[]
+
+  beforeEach(async () => {
+    sessionStorage.clear()
+    vi.resetModules()
+    logClientError = (await import('./clientLog')).logClientError
+    logRecords = []
+
+    server.use(
+      http.post(/\/Portal\/log$/, async ({ request }) => {
+        const requestBody: unknown = await request.json()
+        logRecords.push(requestBody as ClientLogRecord)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+  })
+
+  it('posts a scrubbed and truncated error record to the Portal log endpoint', async () => {
+    const message = `Failed https://www.synapse.org/Synapse:secret-token/wiki/123?signature=secret ${'x'.repeat(1100)}`
+    const error = new Error(message)
+    error.stack = `Error: ${message}\n at https://api.example.test/path?token=secret`
+
+    await logClientError(error, { 'error.boundary': 'synapse' })
+
+    expect(logRecords).toHaveLength(1)
+    expect(logRecords[0]).toMatchObject({
+      severityText: 'ERROR',
+      eventName: 'src.error_boundary',
+      body: {
+        message: expect.stringContaining(
+          'https://www.synapse.org/Synapse:{token}',
+        ),
+      },
+      attributes: {
+        'error.boundary': 'synapse',
+        'exception.type': 'Error',
+        'url.domain': window.location.hostname,
+      },
+    })
+    expect(logRecords[0].timestamp).toEqual(expect.any(String))
+    expect(logRecords[0].body.message).toContain('[truncated]')
+    expect(logRecords[0].attributes['exception.stacktrace']).toContain(
+      'https://api.example.test/path',
+    )
+    expect(logRecords[0].attributes['exception.stacktrace']).not.toContain(
+      'token=secret',
+    )
+    expect(JSON.stringify(logRecords[0])).not.toContain('signature=secret')
+  })
+
+  it('reports 4xx and 5xx errors with status context', async () => {
+    await logClientError(new SynapseClientError(400, 'Bad request', '/entity'))
+    await logClientError(new SynapseClientError(503, 'Unavailable', '/entity'))
+
+    expect(logRecords).toHaveLength(2)
+    expect(
+      logRecords.map(record => record.attributes['http.response.status_code']),
+    ).toEqual([400, 503])
+  })
+
+  it('deduplicates matching messages and caps reports per event', async () => {
+    const reports = [
+      logClientError(new Error('Repeated error')),
+      logClientError(new Error('Repeated error')),
+      ...Array.from({ length: 25 }, (_, index) =>
+        logClientError(new Error(`Unique error ${index}`)),
+      ),
+    ]
+    await Promise.all(reports)
+
+    expect(logRecords).toHaveLength(25)
+    expect(
+      logRecords.filter(record => record.body.message === 'Repeated error'),
+    ).toHaveLength(1)
+  })
+
+  it('does not throw when the log request fails', async () => {
+    server.use(http.post(/\/Portal\/log$/, () => HttpResponse.error()))
+
+    await expect(
+      logClientError(new Error('Reporting failed')),
+    ).resolves.toBeUndefined()
+  })
+})
