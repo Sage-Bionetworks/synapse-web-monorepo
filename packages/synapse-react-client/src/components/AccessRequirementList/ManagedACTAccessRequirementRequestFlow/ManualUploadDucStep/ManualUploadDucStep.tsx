@@ -31,7 +31,8 @@ import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
 import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
 import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
-import { useRequestSubmissionReview } from '../../requestAnswerIssues'
+import { CurrentFormUnavailableAlert } from '../../CurrentFormUnavailableAlert'
+import { useSubmissionCheck } from '../../requestAnswerIssues'
 
 export const ANSWERS_CHANGED_AFTER_ANSWERING_TITLE =
   'This form was updated after you answered it.'
@@ -103,6 +104,11 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
 
   const [updateDarError, setUpdateDarError] = useState<string | undefined>()
   const [submitDarError, setSubmitDarError] = useState<string | undefined>()
+  // From the requester submitting until the answers are checked against the current form
+  const [isCheckingForm, setIsCheckingForm] = useState(false)
+  // Whether the last submit could not load the form the access requirement uses now
+  const [isCurrentFormUnavailable, setIsCurrentFormUnavailable] =
+    useState(false)
 
   const {
     mutate: updateDar,
@@ -123,8 +129,7 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
       onError: e => setSubmitDarError(getSubmissionErrorMessage(e)),
     })
 
-  // The request as it is submitted, once the current form accepts its answers
-  const submissionReview = useRequestSubmissionReview(
+  const { answersNeedAttention, decideNow } = useSubmissionCheck(
     managedACTAccessRequirement,
     dataAccessRequest,
   )
@@ -153,7 +158,8 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
     isUpdating ||
     isVoidingSignature ||
     isSubmitting ||
-    submissionReview.status !== 'ready'
+    isCheckingForm ||
+    answersNeedAttention
 
   const handleUpload = async (resp: UploadCallbackResp) => {
     if (!resp.success || !resp.resp || !dataAccessRequest) {
@@ -194,12 +200,16 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
   }
 
   const handleSubmit = async () => {
-    if (submissionReview.status !== 'ready') return
+    if (!dataAccessRequest) return
     setSubmitDarError(undefined)
+    setIsCheckingForm(true)
+    const decision = await decideNow(dataAccessRequest)
+    setIsCheckingForm(false)
+    setIsCurrentFormUnavailable(decision.status === 'formUnavailable')
+    // The answers that need attention are shown as the access requirement's query updates
+    if (decision.status !== 'ready') return
     // Persist the DAR once more so the submission uses the latest etag.
-    const latest = await updateDarAsync(submissionReview.request).catch(
-      () => null,
-    )
+    const latest = await updateDarAsync(decision.request).catch(() => null)
     if (!latest) return
     submit({
       request: {
@@ -220,7 +230,7 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
           <Typography variant={'headline3'} sx={{ mb: 2 }}>
             Submit a signed PDF instead of e-signatures
           </Typography>
-          {submissionReview.status === 'needsAttention' && (
+          {answersNeedAttention && (
             <AnswersNeedReviewAlert
               title={ANSWERS_CHANGED_AFTER_ANSWERING_TITLE}
               onReviewAnswers={onReviewAnswers}
@@ -341,6 +351,13 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
               <br />
               {submitDarError}
             </Alert>
+          )}
+          {isCurrentFormUnavailable && (
+            <CurrentFormUnavailableAlert
+              onRetry={() => void handleSubmit()}
+              disabled={isSubmitDisabled}
+              sx={{ mt: 2 }}
+            />
           )}
         </Box>
       </DialogContent>

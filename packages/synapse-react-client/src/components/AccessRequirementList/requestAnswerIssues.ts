@@ -1,4 +1,5 @@
 import { useGetAccessRequirements } from '@/synapse-queries'
+import { useSynapseContext } from '@/utils'
 import {
   fetchGeneratedRequestForm,
   GeneratedRequestForm,
@@ -21,6 +22,7 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import isEmpty from 'lodash-es/isEmpty'
 import pick from 'lodash-es/pick'
+import { useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import {
   getRequestType,
@@ -134,45 +136,16 @@ export function decideSubmission<T extends Request | Renewal>(
   }
 }
 
-/** Whether a step after the request wizard can submit the request, judged by its access requirement's current form. */
-export type RequestSubmissionReview =
-  /** The request or the form to check its answers against is loading */
-  { status: 'checking' } | SubmissionDecision<Request | Renewal>
-
 /**
- * Decides whether a step after the request wizard can submit the request (see {@link decideSubmission}). When there is
- * no form to check the answers against (the access requirement is not a JsonSchemaAccessRequirement, or the form cannot
- * be loaded), the request is submitted as it is and the server checks the answers.
+ * Checks a request's answers for a step that submits the request after the request wizard. The check made as the step
+ * opens tells the requester early what needs attention; the decision made as they submit is the one acted on.
  */
-export function reviewRequestSubmission(args: {
-  isJsonSchemaAccessRequirement: boolean
-  /** Whether the access requirement or its form could not be loaded */
-  loadFailed: boolean
-  /** The access requirement's current form, once loaded */
-  form: GeneratedRequestForm | undefined
-  request: Request | Renewal | undefined
-}): RequestSubmissionReview {
-  const { isJsonSchemaAccessRequirement, loadFailed, form, request } = args
-  if (!request) {
-    return { status: 'checking' }
-  }
-  if (!isJsonSchemaAccessRequirement || loadFailed) {
-    return { status: 'ready', request }
-  }
-  if (!form) {
-    return { status: 'checking' }
-  }
-  return decideSubmission(request, form)
-}
-
-/**
- * Decides whether a step that submits the request after the request wizard can submit it, by the current form of its
- * JsonSchemaAccessRequirement.
- */
-export function useRequestSubmissionReview(
+export function useSubmissionCheck(
   accessRequirement: RequestFlowAccessRequirement,
   request: Request | Renewal | undefined,
-): RequestSubmissionReview {
+) {
+  const { keyFactory, synapseClient } = useSynapseContext()
+  const queryClient = useQueryClient()
   const isJsonSchemaAccessRequirement =
     accessRequirement.concreteType ===
     JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE
@@ -185,20 +158,43 @@ export function useRequestSubmissionReview(
   const currentAccessRequirement = accessRequirementQuery.isFetchedAfterMount
     ? accessRequirementQuery.data
     : undefined
-  const { form, error: formError } = useGeneratedRequestForm(
+  const { form } = useGeneratedRequestForm(
     currentAccessRequirement?.formTemplateRef,
     request ? getRequestType(request) : undefined,
   )
-  const loadFailed = Boolean(accessRequirementQuery.error ?? formError)
-
-  return useMemo(
+  const answersNeedAttention = useMemo(
     () =>
-      reviewRequestSubmission({
-        isJsonSchemaAccessRequirement,
-        loadFailed,
-        form,
-        request,
-      }),
-    [isJsonSchemaAccessRequirement, loadFailed, form, request],
+      Boolean(
+        form &&
+        request &&
+        decideSubmission(request, form).status === 'needsAttention',
+      ),
+    [form, request],
   )
+
+  /**
+   * Decides whether the given request can be submitted, against the access requirement as it is now. A request for an
+   * access requirement that is not schema-driven is submitted as it is.
+   */
+  async function decideNow<T extends Request | Renewal>(
+    requestToSubmit: T,
+  ): Promise<SubmissionDecision<T> | { status: 'formUnavailable' }> {
+    if (!isJsonSchemaAccessRequirement) {
+      return { status: 'ready', request: requestToSubmit }
+    }
+    const current = await fetchCurrentRequestForm(
+      () => accessRequirementQuery.refetch(),
+      { queryClient, keyFactory, synapseClient },
+      getRequestType(requestToSubmit),
+    )
+    return current
+      ? decideSubmission(requestToSubmit, current.form)
+      : { status: 'formUnavailable' }
+  }
+
+  return {
+    /** Whether the form loaded as the step opened (or since) rejects the answers or leaves a required one unanswered */
+    answersNeedAttention,
+    decideNow,
+  }
 }

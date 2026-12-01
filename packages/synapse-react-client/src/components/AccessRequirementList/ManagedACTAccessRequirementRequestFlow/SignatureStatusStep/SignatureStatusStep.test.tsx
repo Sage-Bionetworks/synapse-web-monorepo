@@ -34,6 +34,7 @@ import SignatureStatusStep, {
 } from './SignatureStatusStep'
 import { REVIEW_ANSWERS_BUTTON_TEXT } from '../../AnswersNeedReviewAlert'
 import { ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE } from '../../accessRequirementOutOfDate'
+import { CURRENT_FORM_UNAVAILABLE_TITLE } from '../../CurrentFormUnavailableAlert'
 import {
   getUpdatedClinicalFormHandlers,
   mockUpdatedJsonSchemaAR2,
@@ -749,6 +750,88 @@ describe('SignatureStatusStep', () => {
       expect(savedRequests.at(-1)?.ducFileHandleId).toBe(
         'signed-duc-file-handle',
       )
+    })
+
+    function serveSubmissions() {
+      const submissions: unknown[] = []
+      server.use(
+        http.post(updateEndpoint, async ({ request }) =>
+          HttpResponse.json(
+            { ...((await request.json()) as object), etag: 'new-etag' },
+            { status: 201 },
+          ),
+        ),
+        http.post(submissionEndpoint, async ({ request }) => {
+          submissions.push(await request.json())
+          return HttpResponse.json({ submissionId: 'sub-1' }, { status: 201 })
+        }),
+      )
+      return submissions
+    }
+
+    it('does not submit when the access requirement cannot be fetched again on submit, and submits once Retry finds it', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+      })
+      const submissions = serveSubmissions()
+      const { user } = renderComponent(props)
+      const submit = await screen.findByRole('button', { name: 'Submit' })
+      await waitFor(() => expect(submit).toBeEnabled())
+      // The copy fetched as the step opened is not evidence that the form is still current
+      server.use(
+        http.get(
+          `${REPO_ENDPOINT}${ACCESS_REQUIREMENT_BY_ID(updatedJsonSchemaAccessRequirement.id)}`,
+          () =>
+            HttpResponse.json(
+              { reason: 'The access requirement is unavailable' },
+              { status: 400 },
+            ),
+          { once: true },
+        ),
+      )
+      await user.click(submit)
+
+      expect(
+        await screen.findByText(CURRENT_FORM_UNAVAILABLE_TITLE),
+      ).toBeVisible()
+      expect(submissions).toHaveLength(0)
+
+      await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+      await waitFor(() =>
+        expect(mockOnSubmissionCreated).toHaveBeenCalledWith('sub-1'),
+      )
+      expect(submissions).toHaveLength(1)
+    })
+
+    it('does not submit when the form changed after the step opened to reject the answers', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: REMOVED_DATA_USE_PURPOSE,
+        signedDataUseAgreement: 123,
+      })
+      // The earlier form, which still offers the answer, until the requester submits
+      server.use(
+        http.get(
+          `${REPO_ENDPOINT}${ACCESS_REQUIREMENT_BY_ID(updatedJsonSchemaAccessRequirement.id)}`,
+          () => HttpResponse.json(mockJsonSchemaAR2),
+          { once: true },
+        ),
+      )
+      const submissions = serveSubmissions()
+      const { user } = renderComponent(props)
+      const submit = await screen.findByRole('button', { name: 'Submit' })
+      await waitFor(() => expect(submit).toBeEnabled())
+
+      await user.click(submit)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        ANSWERS_CHANGED_AFTER_SIGNING_TITLE,
+      )
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
+      expect(submissions).toHaveLength(0)
     })
   })
 })

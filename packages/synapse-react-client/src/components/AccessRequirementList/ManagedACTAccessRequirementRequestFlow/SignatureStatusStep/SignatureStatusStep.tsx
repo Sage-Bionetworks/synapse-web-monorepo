@@ -41,7 +41,8 @@ import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
 import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
 import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
-import { useRequestSubmissionReview } from '../../requestAnswerIssues'
+import { CurrentFormUnavailableAlert } from '../../CurrentFormUnavailableAlert'
+import { useSubmissionCheck } from '../../requestAnswerIssues'
 
 export const ANSWERS_CHANGED_AFTER_SIGNING_TITLE =
   'This form was updated after your DUC was sent for signature.'
@@ -151,6 +152,11 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
 
   const [updateDarError, setUpdateDarError] = useState<string | undefined>()
   const [submitDarError, setSubmitDarError] = useState<string | undefined>()
+  // From the requester submitting until the answers are checked against the current form
+  const [isCheckingForm, setIsCheckingForm] = useState(false)
+  // Whether the last submit could not load the form the access requirement uses now
+  const [isCurrentFormUnavailable, setIsCurrentFormUnavailable] =
+    useState(false)
 
   const { mutateAsync: updateDarAsync, isPending: isUpdating } =
     useUpdateDataAccessRequest({
@@ -163,8 +169,7 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
       onError: e => setSubmitDarError(getSubmissionErrorMessage(e)),
     })
 
-  // The request as it is submitted, once the current form accepts its answers
-  const submissionReview = useRequestSubmissionReview(
+  const { answersNeedAttention, decideNow } = useSubmissionCheck(
     managedACTAccessRequirement,
     dataAccessRequest,
   )
@@ -176,21 +181,25 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
     !dataAccessRequest ||
     !allCollected ||
     !signedFileHandle?.fileHandleId ||
-    submissionReview.status !== 'ready' ||
+    answersNeedAttention ||
+    isCheckingForm ||
     isUpdating ||
     isSubmitting
 
   const handleSubmit = async () => {
-    if (
-      !signedFileHandle?.fileHandleId ||
-      submissionReview.status !== 'ready'
-    ) {
+    if (!dataAccessRequest || !signedFileHandle?.fileHandleId) {
       return
     }
     setUpdateDarError(undefined)
     setSubmitDarError(undefined)
+    setIsCheckingForm(true)
+    const decision = await decideNow(dataAccessRequest)
+    setIsCheckingForm(false)
+    setIsCurrentFormUnavailable(decision.status === 'formUnavailable')
+    // The answers that need attention are shown as the access requirement's query updates
+    if (decision.status !== 'ready') return
     const updated = await updateDarAsync({
-      ...submissionReview.request,
+      ...decision.request,
       ducFileHandleId: signedFileHandle.fileHandleId,
     }).catch(() => null)
     if (!updated) return
@@ -212,7 +221,7 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
         <Typography variant={'headline3'} sx={{ mb: 2 }}>
           Sign a Data Use Certificate (DUC)
         </Typography>
-        {submissionReview.status === 'needsAttention' && (
+        {answersNeedAttention && (
           <AnswersNeedReviewAlert
             title={ANSWERS_CHANGED_AFTER_SIGNING_TITLE}
             onReviewAnswers={onReviewAnswers}
@@ -336,6 +345,13 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
             <br />
             {submitDarError}
           </Alert>
+        )}
+        {isCurrentFormUnavailable && (
+          <CurrentFormUnavailableAlert
+            onRetry={() => void handleSubmit()}
+            disabled={isSubmitDisabled}
+            sx={{ mt: 2 }}
+          />
         )}
       </DialogContent>
       <DialogActions>

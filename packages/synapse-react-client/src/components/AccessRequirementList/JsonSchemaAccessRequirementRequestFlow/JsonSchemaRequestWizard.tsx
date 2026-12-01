@@ -62,6 +62,7 @@ import {
   RequesterInformationValues,
   getRequestType,
   toRequesterInformationValues,
+  withAnswers,
 } from './requesterInformation'
 import SchemaStepForm, {
   SchemaStepFormHandle,
@@ -90,6 +91,13 @@ export type JsonSchemaRequestWizardProps = {
    * @param accessRequirement the access requirement as it is when the requester finished
    */
   onEDucContinue: (accessRequirement: JsonSchemaAccessRequirement) => void
+  /**
+   * If true, the requester only reviews their answers, as when a step after the wizard finds that the current form
+   * rejects them: the wizard opens at the first form step that needs attention, the requester information is skipped,
+   * and every save replaces only the answers and the attachments they give. Requester details, collaborators, and the
+   * DUC are kept as last saved, so reviewing answers cannot change what was signed.
+   */
+  answersOnly?: boolean
 }
 
 /** The access requirement whose form the wizard shows, and why the wizard opened with it. */
@@ -237,6 +245,7 @@ function JsonSchemaRequestWizardContent(
     onCancel,
     onSubmissionCreated,
     onEDucContinue,
+    answersOnly = false,
     request,
     currentUserId,
     form,
@@ -256,24 +265,34 @@ function JsonSchemaRequestWizardContent(
       findRequestAnswerIssues(answers, requestType, form, includeUnanswered),
     [requestType, form],
   )
+  let initialIssuesReason: AnswerIssuesReason = openedBecause
+  if (openedBecause === 'resumed' && answersOnly) {
+    initialIssuesReason = 'beforeSubmit'
+  }
   const answerIssues = useAnswerIssues(
     steps,
     schemaData,
     findIssues,
-    openedBecause,
+    initialIssuesReason,
   )
   const [requesterInformation, setRequesterInformation] =
     useState<RequesterInformationValues>(() =>
       toRequesterInformationValues(request, currentUserId),
     )
-  // Step 0 is the requester information; form steps follow
+  // Step 0 is the requester information; form steps follow. Reviewing answers never shows the requester information.
+  const firstStepIndex = answersOnly
+    ? toWizardStepIndex(0)
+    : REQUESTER_INFORMATION_STEP_INDEX
   const lastStepIndex = toWizardStepIndex(steps.length - 1)
   const [activeStepIndex, setActiveStepIndex] = useState(() => {
-    if (openedBecause === 'resumed') {
+    if (openedBecause === 'resumed' && !answersOnly) {
       return REQUESTER_INFORMATION_STEP_INDEX
     }
     // The newer access requirement can ask for requester information that the request does not have yet
-    if (!isRequesterInformationComplete(requesterInformation, isEDucEnabled)) {
+    if (
+      !answersOnly &&
+      !isRequesterInformationComplete(requesterInformation, isEDucEnabled)
+    ) {
       return REQUESTER_INFORMATION_STEP_INDEX
     }
     const formStepIndex = getFirstFormStepIndexWithIssues(
@@ -358,18 +377,33 @@ function JsonSchemaRequestWizardContent(
     return save
   }
 
+  /**
+   * The request to save with the given answers, built from the last saved one (see
+   * {@link JsonSchemaRequestWizardProps.answersOnly}).
+   */
+  function toRequestToSave(
+    savedRequest: Request | Renewal,
+    answers: SchemaData,
+    answersSchema = schema,
+    answersEDucEnabled = isEDucEnabled,
+  ): Request | Renewal {
+    return answersOnly
+      ? withAnswers(savedRequest, answers, answersSchema)
+      : buildRequest(
+          savedRequest,
+          requesterInformation,
+          answers,
+          answersSchema,
+          answersEDucEnabled,
+        )
+  }
+
   /** Saves the request with the given answers. Resolves to undefined if the save failed. */
   function saveRequest(
     latestSchemaData: SchemaData,
   ): Promise<Request | Renewal | undefined> {
     return enqueueSave(savedRequest =>
-      buildRequest(
-        savedRequest,
-        requesterInformation,
-        latestSchemaData,
-        schema,
-        isEDucEnabled,
-      ),
+      toRequestToSave(savedRequest, latestSchemaData),
     )
   }
 
@@ -437,19 +471,18 @@ function JsonSchemaRequestWizardContent(
       // the request is being finished.
       await saveQueueRef.current
       const decision = decideSubmission(
-        buildRequest(
+        toRequestToSave(
           savedRequestRef.current,
-          requesterInformation,
           latestSchemaData,
           current.form.schema,
           isEDucEnabledNow,
         ),
         current.form,
       )
-      const needsRequesterInformation = !isRequesterInformationComplete(
-        requesterInformation,
-        isEDucEnabledNow,
-      )
+      // Reviewing answers keeps the requester information that was signed, so it is not checked again
+      const needsRequesterInformation =
+        !answersOnly &&
+        !isRequesterInformationComplete(requesterInformation, isEDucEnabledNow)
       if (decision.status === 'needsAttention' || needsRequesterInformation) {
         if (isAccessRequirementChanged) {
           if (await saveRequest(latestSchemaData)) {
@@ -518,13 +551,7 @@ function JsonSchemaRequestWizardContent(
     if (response.success && response.resp) {
       const ducFileHandleId = response.resp.fileHandleId
       void enqueueSave(savedRequest => ({
-        ...buildRequest(
-          savedRequest,
-          requesterInformation,
-          schemaData,
-          schema,
-          isEDucEnabled,
-        ),
+        ...toRequestToSave(savedRequest, schemaData),
         ducFileHandleId,
       }))
     } else if (response.error) {
@@ -634,7 +661,7 @@ function JsonSchemaRequestWizardContent(
         )}
       </DialogContent>
       <DialogActions>
-        {!isRequesterInformationStep && (
+        {activeStepIndex > firstStepIndex && (
           <Button
             variant="outlined"
             disabled={isBusy || isUploading}
@@ -648,15 +675,7 @@ function JsonSchemaRequestWizardContent(
           variant="outlined"
           disabled={isBusy}
           onClick={() =>
-            onCancel(
-              buildRequest(
-                savedRequestRef.current,
-                requesterInformation,
-                schemaData,
-                schema,
-                isEDucEnabled,
-              ),
-            )
+            onCancel(toRequestToSave(savedRequestRef.current, schemaData))
           }
         >
           Cancel

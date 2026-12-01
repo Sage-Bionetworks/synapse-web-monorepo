@@ -348,7 +348,7 @@ export default function AccessRequirementList(
       step: getFirstRequestStep(accessRequirementInWizard!),
     })
   }
-  // Answers are not part of the DUC, so a requester who left a later step to review them skips the DUC steps
+  // Answers are not part of the DUC, and reviewing them changes nothing else, so the requester skips the DUC steps
   const continueAfterRequestWizard = (
     currentAccessRequirement: JsonSchemaAccessRequirement,
   ) => {
@@ -558,6 +558,9 @@ export default function AccessRequirementList(
           // The wizard decides with the access requirement as it is when the requester finishes; the list's copy may be
           // out of date
           onEDucContinue={continueAfterRequestWizard}
+          // A requester who left a later step to review their answers can change only the answers, so that the DUC
+          // they signed or uploaded still stands when they return
+          answersOnly={stepAfterReviewingAnswers !== undefined}
         />
       )
       break
