@@ -3,16 +3,10 @@ import {
   useCreateAgentSession,
   useUpdateAgentSession,
 } from '@/synapse-queries/chat/useChat'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { SynapseClientError, useSynapseContext } from '@/utils'
-import {
-  Alert,
-  Box,
-  Chip,
-  List,
-  ListItem,
-  Stack,
-  Typography,
-} from '@mui/material'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { Alert, Box, List, ListItem, Typography } from '@mui/material'
 import {
   AgentSession,
   FileHandleAssociateType,
@@ -24,8 +18,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SkeletonParagraph } from '../Skeleton'
 import { displayToast } from '../ToastMessage'
 import AccessLevelMenu from './AccessLevelMenu'
-import { ChatAttachment } from './utils/types'
-import { ChatInputArea } from './components/ChatInputArea/ChatInputArea'
+import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './utils/constants'
+import { ChatAttachment, ChatAttachmentPolicy } from './utils/types'
+import {
+  ChatInputArea,
+  ChatInputAreaHandle,
+} from './components/ChatInputArea/ChatInputArea'
+import {
+  ChatWelcome,
+  ChatWelcomeContent,
+} from './components/ChatWelcome/ChatWelcome'
+import { SuggestedPrompts } from './components/SuggestedPrompts/SuggestedPrompts'
 import SynapseChatMessage from './SynapseChatMessage'
 import SmartToyTwoTone from '@mui/icons-material/SmartToyTwoTone'
 import { UserCard } from '../UserCard/UserCard'
@@ -112,12 +115,24 @@ export type SynapseChatProps = {
    */
   allowAttachments?: boolean
   /**
+   * The limits on the files the user can attach, when `allowAttachments` is on. Defaults to the
+   * backend's limits.
+   */
+  attachmentPolicy?: ChatAttachmentPolicy
+  /**
    * Invoked when creating the agent session fails because the current (anonymous) user is not
    * authorized to start a session with this agent. Callers should use this to prompt the user to
    * log in, and can keep `unsentMessage` to send once they have. When omitted, the session creation
    * error is shown inline instead.
    */
   onSessionCreationUnauthenticated?: (unsentMessage: string) => void
+  /**
+   * Introduction shown while the conversation is empty, in place of the default greeting. When
+   * attachments are allowed, it includes a card that opens the composer's file upload.
+   */
+  welcome?: ChatWelcomeContent
+  /** Placeholder for the message input. Defaults to a prompt naming the chatbot. */
+  inputPlaceholder?: string
 }
 
 type OutgoingMessage = {
@@ -152,10 +167,16 @@ export function SynapseChat({
   onChatResponse,
   suggestedPrompts,
   allowAttachments = false,
+  attachmentPolicy = DEFAULT_CHAT_ATTACHMENT_POLICY,
   onSessionCreationUnauthenticated,
+  welcome,
+  inputPlaceholder,
 }: SynapseChatProps) {
   const { isAuthenticated } = useSynapseContext()
   const { userId } = useApplicationSessionContext()
+  // The refreshed design of the prompts and composer ships with the grid's AI Assistant sidebar,
+  // and applies to every chat
+  const refreshedDesign = useGetFeatureFlag(FeatureFlagEnum.GRID_AGENT_SIDEBAR)
 
   const baseDisclaimerText = chatbotName + ' can make mistakes'
 
@@ -195,7 +216,10 @@ export function SynapseChat({
   const chatState = externalChatState ?? internalChatState
   const { interactions, isAwaitingResponse, sendChat } = chatState
 
-  const showGreeting = variant === 'curie' && interactions.length === 0
+  const isConversationEmpty = interactions.length === 0
+  const emptyStateWelcome = isConversationEmpty ? welcome : undefined
+  const showGreeting = !welcome && variant === 'curie' && isConversationEmpty
+  const chatInputAreaRef = useRef<ChatInputAreaHandle>(null)
 
   const curieAccessLevelSuffix =
     variant === 'curie' ? CURIE_ACCESS_LEVEL_SUFFIX[agentAccessLevel] : ''
@@ -424,6 +448,9 @@ export function SynapseChat({
         <Box
           sx={{
             flexGrow: 1,
+            // Without this, the list can't shrink below its content, so a tall conversation
+            // overflows the chat and slides under the sticky composer instead of scrolling here
+            minHeight: 0,
             overflowY: 'auto',
             mb: variant === 'curie' ? 0 : 2,
           }}
@@ -436,7 +463,7 @@ export function SynapseChat({
               ...(variant === 'curie' && { pt: 0, pb: 0, gap: '20px' }),
               display: 'flex',
               flexDirection: 'column',
-              ...(showGreeting && {
+              ...((showGreeting || emptyStateWelcome) && {
                 minHeight: '100%',
                 justifyContent: 'flex-end',
               }),
@@ -467,6 +494,19 @@ export function SynapseChat({
                 <Typography sx={{ justifySelf: 'start', mt: '14px' }}>
                   {CURIE_GREETING}
                 </Typography>
+              </ListItem>
+            )}
+            {emptyStateWelcome && (
+              <ListItem sx={{ p: 0 }}>
+                <ChatWelcome
+                  {...emptyStateWelcome}
+                  onUploadClick={
+                    allowAttachments
+                      ? () => chatInputAreaRef.current?.openAddFilesDialog()
+                      : undefined
+                  }
+                  attachmentPolicy={attachmentPolicy}
+                />
               </ListItem>
             )}
             {interactions.map((interaction, index) => {
@@ -504,36 +544,30 @@ export function SynapseChat({
       >
         {suggestedPrompts &&
           suggestedPrompts.length > 0 &&
-          interactions.length === 0 && (
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{ pt: '8px', flexWrap: 'wrap', gap: 1 }}
-            >
-              {suggestedPrompts.map(prompt => (
-                <Chip
-                  key={prompt}
-                  label={prompt}
-                  variant="outlined"
-                  onClick={() => setUserChatTextfieldValue(prompt)}
-                  disabled={isCreatingAgentSession}
-                  sx={{ cursor: 'pointer' }}
-                />
-              ))}
-            </Stack>
+          isConversationEmpty && (
+            <SuggestedPrompts
+              prompts={suggestedPrompts}
+              onSelect={setUserChatTextfieldValue}
+              disabled={isCreatingAgentSession}
+              refreshedDesign={refreshedDesign}
+            />
           )}
         <Box sx={{ mt: '5px' }}>
           <ChatInputArea
+            ref={chatInputAreaRef}
             value={userChatTextfieldValue}
             onValueChange={setUserChatTextfieldValue}
             attachments={composerAttachments}
             onAttachmentsChange={setComposerAttachments}
             onSend={handleSend}
             placeholder={
-              variant === 'curie' ? 'Ask anything' : `Message ${chatbotName}`
+              inputPlaceholder ??
+              (variant === 'curie' ? 'Ask anything' : `Message ${chatbotName}`)
             }
             disabled={isCreatingAgentSession || isAwaitingResponse}
             allowAttachments={allowAttachments}
+            attachmentPolicy={attachmentPolicy}
+            refreshedDesign={refreshedDesign}
           />
         </Box>
       </Box>

@@ -2,11 +2,7 @@ import {
   BasicFileHandleUpload,
   BasicFileHandleUploadProps,
 } from '@/components/file/upload/BasicFileHandleUpload'
-import {
-  APPROVED_ATTACHMENT_CONTENT_TYPES,
-  MAX_AGENT_CHAT_ATTACHMENTS,
-  MAX_ATTACHMENT_FILE_SIZE_BYTES,
-} from '@/components/SynapseChat/utils/constants'
+import { ChatAttachmentPolicy } from '@/components/SynapseChat/utils/types'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AddFilesDialog, AddFilesDialogProps } from './AddFilesDialog'
@@ -21,6 +17,13 @@ const MOCK_FILE = new File(['contents'], 'report.pdf', {
   type: 'application/pdf',
 })
 const MOCK_ERROR = 'Each file must be 100 MB or less.'
+
+const TEST_POLICY: ChatAttachmentPolicy = {
+  maxAttachments: 5,
+  maxFileSizeBytes: 50 * 1024 * 1024,
+  acceptedContentTypes: ['application/pdf', 'application/json'],
+  listedContentTypes: ['application/pdf'],
+}
 
 function mockUploadPanel(props: BasicFileHandleUploadProps) {
   return (
@@ -50,6 +53,7 @@ function renderComponent(propOverrides: Partial<AddFilesDialogProps> = {}) {
       open={true}
       onClose={onClose}
       currentAttachmentCount={0}
+      attachmentPolicy={TEST_POLICY}
       onAttachmentUploaded={onAttachmentUploaded}
       onUploadStateChange={onUploadStateChange}
       {...propOverrides}
@@ -64,33 +68,33 @@ describe('AddFilesDialog', () => {
     mockBasicFileHandleUpload.mockImplementation(mockUploadPanel)
   })
 
-  it('renders the title, limitations text, and Cancel/Done actions', () => {
+  it('renders the title, the policy limitations, and Cancel/Done actions', () => {
     renderComponent()
 
     expect(screen.getByText('Add files')).toBeInTheDocument()
     expect(screen.getByText('Limitations')).toBeInTheDocument()
     expect(
-      screen.getByText(
-        `${MAX_AGENT_CHAT_ATTACHMENTS} files maximum, up to 100 MB per file`,
-      ),
+      screen.getByText('5 files maximum, up to 50 MB per file'),
     ).toBeInTheDocument()
+    expect(screen.getByText('Allowed file types: pdf')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
   })
 
-  it('configures BasicFileHandleUpload with the chat attachment limits', () => {
+  it('configures BasicFileHandleUpload with the attachment policy', () => {
     renderComponent({ currentAttachmentCount: 3 })
 
     const props = mockBasicFileHandleUpload.mock
       .calls[0][0] as BasicFileHandleUploadProps
     expect(props.allowMultipleUpload).toBe(true)
     expect(props.disableFolderUpload).toBe(true)
-    expect(props.acceptedContentTypes).toEqual(
-      APPROVED_ATTACHMENT_CONTENT_TYPES,
-    )
-    expect(props.maxFileSizeBytes).toEqual(MAX_ATTACHMENT_FILE_SIZE_BYTES)
-    expect(props.maxFiles).toEqual(MAX_AGENT_CHAT_ATTACHMENTS)
-    expect(props.currentFileCount).toEqual(3)
+    expect(props.acceptedContentTypes).toEqual([
+      'application/pdf',
+      'application/json',
+    ])
+    expect(props.maxFileSizeBytes).toBe(50 * 1024 * 1024)
+    expect(props.maxFiles).toBe(5)
+    expect(props.currentFileCount).toBe(3)
   })
 
   it('calls onClose when Cancel is clicked', async () => {

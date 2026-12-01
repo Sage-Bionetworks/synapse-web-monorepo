@@ -9,6 +9,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { useState } from 'react'
+import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '../../utils/constants'
 import { ChatAttachment } from '../../utils/types'
 import {
   AddFilesDialog,
@@ -16,10 +17,7 @@ import {
 } from '../AddFilesDialog/AddFilesDialog'
 import { ChatInputArea, ChatInputAreaProps } from './ChatInputArea'
 
-vi.mock('../AddFilesDialog/AddFilesDialog', () => ({
-  AddFilesDialog: vi.fn(),
-  ALLOWED_FILE_TYPES_LABEL: 'pdf, csv, txt, json',
-}))
+vi.mock('../AddFilesDialog/AddFilesDialog', () => ({ AddFilesDialog: vi.fn() }))
 
 const { AddFilesDialog: ActualAddFilesDialog } = await vi.importActual<
   typeof import('../AddFilesDialog/AddFilesDialog')
@@ -62,6 +60,10 @@ function renderChatInputArea(
         placeholder={props.placeholder}
         disabled={props.disabled}
         allowAttachments={props.allowAttachments}
+        attachmentPolicy={
+          props.attachmentPolicy ?? DEFAULT_CHAT_ATTACHMENT_POLICY
+        }
+        refreshedDesign={props.refreshedDesign}
       />
     )
   }
@@ -159,6 +161,55 @@ describe('ChatInputArea', () => {
     renderChatInputArea({ initialValue: '   ' })
 
     expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
+  })
+
+  it.each([
+    {
+      refreshedDesign: false,
+      attachIcon: 'AddIcon',
+      sendIcon: 'ArrowUpwardIcon',
+    },
+    {
+      refreshedDesign: true,
+      attachIcon: 'FileUploadOutlinedIcon',
+      sendIcon: 'SendOutlinedIcon',
+    },
+  ])(
+    'uses the $attachIcon and $sendIcon icons when refreshedDesign is $refreshedDesign',
+    ({ refreshedDesign, attachIcon, sendIcon }) => {
+      renderChatInputArea({ allowAttachments: true, refreshedDesign })
+
+      expect(
+        within(screen.getByRole('button', { name: 'Add files' })).getByTestId(
+          attachIcon,
+        ),
+      ).toBeInTheDocument()
+      expect(
+        within(
+          screen.getByRole('button', { name: 'Send message' }),
+        ).getByTestId(sendIcon),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('names the listed file types in the Add files tooltip, and passes the policy to the dialog', async () => {
+    const attachmentPolicy = {
+      ...DEFAULT_CHAT_ATTACHMENT_POLICY,
+      listedContentTypes: ['application/pdf', 'text/csv'],
+    }
+    const { user } = renderChatInputArea({
+      allowAttachments: true,
+      attachmentPolicy,
+    })
+
+    await user.hover(screen.getByRole('button', { name: 'Add files' }))
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Upload files (pdf, csv)',
+    )
+    expect(mockAddFilesDialog.mock.lastCall?.[0]).toMatchObject({
+      attachmentPolicy,
+    })
   })
 
   it('disables the send button when disabled', () => {
