@@ -13,8 +13,14 @@ export type RouteErrorBoundaryProps = {
  * including module initialization errors like circular dependencies.
  */
 export function RouteErrorBoundary(props: RouteErrorBoundaryProps) {
-  const { icon } = props
-  const error = useRouteError()
+  return <RouteErrorPage {...props} error={useRouteError()} />
+}
+
+/** The page {@link RouteErrorBoundary} shows, for an error caught outside a route's error boundary. */
+export function RouteErrorPage(
+  props: RouteErrorBoundaryProps & { error: unknown },
+) {
+  const { icon, error } = props
   const [showDetails, setShowDetails] = useState(false)
 
   let errorMessage: string

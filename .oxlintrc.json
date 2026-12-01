@@ -112,6 +112,11 @@
             "name": "@mui/icons-material",
             "allowTypeImports": true,
             "message": "Import icons individually, e.g. `import Add from '@mui/icons-material/Add'`. The package root re-exports ~2,000 icons and costs ~3.6s of import time per Vitest test file."
+          },
+          {
+            "name": "react-router",
+            "importNames": ["useBlocker"],
+            "message": "A router honors only its last blocker, and the app's UnsavedChangesBlocker is it. Report unsaved changes with useGlobalIsEditingContext().setIsEditing instead."
           }
         ]
       }

@@ -1,3 +1,4 @@
+import { UnsavedChangesBlocker } from '@/utils/navigation/UnsavedChangesBlocker'
 import { StandaloneLoginForm } from '@/components/Authentication/index'
 import SynapseClient from '@/synapse-client'
 import {
@@ -237,10 +238,16 @@ export function StorybookComponentWrapper(props: {
     return wrappedStory
   }
 
+  // '/*' so a story can mount a feature's routes inside it, as SWC's app router does.
   const router = createMemoryRouter([
     {
-      path: '/',
-      element: wrappedStory,
+      path: '/*',
+      element: (
+        <>
+          <UnsavedChangesBlocker />
+          {wrappedStory}
+        </>
+      ),
     },
   ])
 

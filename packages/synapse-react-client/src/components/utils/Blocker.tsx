@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+// oxlint-disable-next-line no-restricted-imports -- SynapseForm's own guard, outside SWC's app router
 import { useBlocker } from 'react-router'
 
 /**

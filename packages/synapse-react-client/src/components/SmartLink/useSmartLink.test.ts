@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useSmartLink } from './useSmartLink'
-import * as ReactRouter from 'react-router'
+import { useInRouterContext } from 'react-router'
 import { Link as ReactRouterLink } from 'react-router'
 
 vi.mock('react-router', async () => {
@@ -13,7 +13,7 @@ vi.mock('react-router', async () => {
 })
 
 describe('useSmartLink', () => {
-  const useInRouterContextMock = vi.mocked(ReactRouter.useInRouterContext)
+  const useInRouterContextMock = vi.mocked(useInRouterContext)
 
   beforeEach(() => {
     vi.clearAllMocks()
