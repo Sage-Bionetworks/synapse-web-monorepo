@@ -302,13 +302,17 @@ describe('AccessRequirementList tests', () => {
       MockJsonSchemaRequestWizard.mockImplementation(actualWizard.default)
     })
 
-    it('returns the requester to the signature step once they continue, skipping the DUC steps', async () => {
+    it('opens the wizard for answers only, and returns the requester to the signature step once they continue, skipping the DUC steps', async () => {
       MockSignatureStatusStep.mockImplementation(({ onReviewAnswers }) => (
         <button onClick={onReviewAnswers}>Mock review answers</button>
       ))
-      MockJsonSchemaRequestWizard.mockImplementation(({ onEDucContinue }) => (
-        <button onClick={onEDucContinue}>Mock continue</button>
-      ))
+      MockJsonSchemaRequestWizard.mockImplementation(
+        ({ accessRequirement, onEDucContinue, answersOnly }) => (
+          <button onClick={() => onEDucContinue(accessRequirement)}>
+            {answersOnly ? 'Mock continue reviewing answers' : 'Mock continue'}
+          </button>
+        ),
+      )
       await init({
         ...props,
         initialWizardEntry: {
@@ -321,8 +325,11 @@ describe('AccessRequirementList tests', () => {
       await userEvent.click(
         await screen.findByRole('button', { name: 'Mock review answers' }),
       )
+      // Only the answers can be changed
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Mock continue' }),
+        await screen.findByRole('button', {
+          name: 'Mock continue reviewing answers',
+        }),
       )
 
       expect(
