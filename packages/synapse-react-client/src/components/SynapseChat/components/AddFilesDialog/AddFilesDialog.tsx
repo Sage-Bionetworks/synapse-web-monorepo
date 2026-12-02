@@ -2,15 +2,20 @@ import {
   BasicFileHandleUpload,
   FileUploadHandle,
 } from '@/components/file/upload/BasicFileHandleUpload'
+import { UploadLimitations } from '@/components/file/upload/UploadLimitations'
 import { UploaderState } from '@/utils/hooks/useUploadFileEntity/useUploadFiles'
-import { Alert, Button, Typography } from '@mui/material'
+import { Alert, Button } from '@mui/material'
 import { useRef, useState } from 'react'
 import { DialogBase } from '@/components/DialogBase'
 import { getAttachmentLimitations } from '../../utils/attachmentLabels'
 import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 
+export const ADD_FILES_DIALOG_TITLE = 'Add files'
+
 export type AddFilesDialogProps = {
   open: boolean
+  /** @default ADD_FILES_DIALOG_TITLE */
+  title?: string
   /**
    * Invoked when the dialog should close (Cancel, Done, backdrop click, or the close button).
    * Attachments that finished uploading remain attached, and uploads still in progress are
@@ -34,6 +39,7 @@ export type AddFilesDialogProps = {
  */
 export function AddFilesDialog({
   open,
+  title = ADD_FILES_DIALOG_TITLE,
   onClose,
   currentAttachmentCount,
   attachmentPolicy,
@@ -47,7 +53,7 @@ export function AddFilesDialog({
     <DialogBase
       open={open}
       onCancel={onClose}
-      title="Add files"
+      title={title}
       maxWidth="sm"
       // Uploads keep going after the dialog closes, so the uploader stays mounted to report when
       // they finish; otherwise the caller would wait on them forever
@@ -74,12 +80,9 @@ export function AddFilesDialog({
               })
             }}
           />
-          <Typography sx={{ fontWeight: 700, mt: 2 }}>Limitations</Typography>
-          <Typography component="ul" sx={{ pl: 3, m: 0 }}>
-            {getAttachmentLimitations(attachmentPolicy).map(limitation => (
-              <li key={limitation}>{limitation}</li>
-            ))}
-          </Typography>
+          <UploadLimitations
+            limitations={getAttachmentLimitations(attachmentPolicy)}
+          />
           {validationError && (
             <Alert severity="error" sx={{ mt: 2 }}>
               {validationError}

@@ -8,6 +8,12 @@ import {
   IMPORT_LATEST_CHANGES_TEXT,
   SOURCE_UPDATED_TITLE,
 } from '@/components/DataGrid/components/GridSourceUpdatedNotification'
+import { UPLOAD_CSV_DIALOG_TITLE } from '@/components/DataGrid/components/UploadCsvToGridDialog'
+import {
+  SEND_FILES_TO_CURIE_LABEL,
+  UPLOAD_BUTTON_LABEL,
+  UPLOAD_CSV_LABEL,
+} from '@/components/DataGrid/components/UploadToGridButton/UploadToGridButton'
 import createTestModel from '@/components/DataGrid/utils/createTestModel'
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import {
@@ -17,6 +23,7 @@ import {
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { getGridSourceStatusHandler } from '@/mocks/msw/handlers/gridHandlers'
+import { getValidationSchemaHandlers } from '@/mocks/msw/handlers/schemaHandlers'
 import { getCurrentUserCertifiedValidatedHandler } from '@/mocks/msw/handlers/userProfileHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
@@ -63,7 +70,6 @@ const portalOrigin = getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)
 
 const SESSION_ID = 'test-grid-session'
 const OTHER_SESSION_ID = 'other-test-grid-session'
-const SOURCE_ENTITY_ID = 'syn111'
 const OLD_SCHEMA_ID = 'org.sagebionetworks-GridTest-1.0.0'
 const NEW_SCHEMA_ID = 'org.sagebionetworks-GridTest-2.0.0'
 const REPLICA_ID = 7
@@ -83,11 +89,24 @@ const mockGridSession: GridSession = {
   modifiedOn: '2026-01-01T00:00:00.000Z',
 }
 
-function registerGridSessionHandlers() {
+const sourceEntities = {
+  recordSet: {
+    id: 'syn111',
+    name: 'my record set',
+    concreteType: 'org.sagebionetworks.repo.model.RecordSet',
+  },
+  entityView: {
+    id: 'syn222',
+    name: 'my entity view',
+    concreteType: 'org.sagebionetworks.repo.model.table.EntityView',
+  },
+} as const satisfies Record<string, Entity>
+
+function registerGridSessionHandlers(gridSession = mockGridSession) {
   server.use(
     http.get(`${repoOrigin}/repo/v1/grid/session/:sessionId`, ({ params }) =>
       HttpResponse.json(
-        { ...mockGridSession, sessionId: String(params.sessionId) },
+        { ...gridSession, sessionId: String(params.sessionId) },
         { status: 200 },
       ),
     ),
@@ -114,10 +133,11 @@ function registerGridSessionHandlers() {
 }
 
 /**
- * Serves the mocked session with a RecordSet source, merging in what `getSessionOverrides` returns
- * at the time of each request.
+ * Serves the mocked session with `sourceEntity` as its source, merging in what
+ * `getSessionOverrides` returns at the time of each request.
  */
-function registerRecordSetSourceHandlers(
+function registerGridSourceHandlers(
+  sourceEntity: Entity,
   getSessionOverrides: () => Partial<GridSession> = () => ({}),
 ) {
   server.use(
@@ -125,16 +145,17 @@ function registerRecordSetSourceHandlers(
       HttpResponse.json({
         ...mockGridSession,
         sessionId: String(params.sessionId),
-        sourceEntityId: SOURCE_ENTITY_ID,
+        sourceEntityId: sourceEntity.id,
         ...getSessionOverrides(),
       } satisfies GridSession),
     ),
-    http.get(`${repoOrigin}${ENTITY_ID(SOURCE_ENTITY_ID)}`, () =>
-      HttpResponse.json({
-        id: SOURCE_ENTITY_ID,
-        concreteType: 'org.sagebionetworks.repo.model.RecordSet',
-      } satisfies Entity),
+    http.get(`${repoOrigin}${ENTITY_ID(sourceEntity.id!)}`, () =>
+      HttpResponse.json(sourceEntity),
     ),
+    // A view's grid reads the properties of the source's entity type from its schema
+    ...getValidationSchemaHandlers(repoOrigin, [
+      { $id: 'org.sagebionetworks-repo.model.Entity', type: 'object' },
+    ]),
   )
 }
 
@@ -166,6 +187,23 @@ function querySidebar() {
 
 function queryOpenSidebarButton() {
   return screen.queryByRole('button', { name: OPEN_GRID_AGENT_SIDEBAR_LABEL })
+}
+
+/** The toolbar's Upload button appears once the grid's source entity has loaded */
+function findUploadButton() {
+  return screen.findByRole('button', { name: UPLOAD_BUTTON_LABEL })
+}
+
+/** Closes a dialog with its Done button. The page behind a dialog is hidden until it has closed. */
+async function closeDialog(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+) {
+  await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+  // The dialog finishes its exit transition before the rest of the page is accessible again
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  )
 }
 
 /** Renders SynapseGrid in a fresh context and loads the mocked session, resolving once the grid has loaded */
@@ -321,7 +359,9 @@ describe('SynapseGrid', () => {
   it('loads the JSON schema that a synchronization moves the session to', async () => {
     let gridJsonSchema$Id = OLD_SCHEMA_ID
     const requestedSchemaIds: string[] = []
-    registerRecordSetSourceHandlers(() => ({ gridJsonSchema$Id }))
+    registerGridSourceHandlers(sourceEntities.recordSet, () => ({
+      gridJsonSchema$Id,
+    }))
     server.use(
       ...generateAsyncJobHandlers(
         dispatchEntry(
@@ -377,7 +417,7 @@ describe('SynapseGrid', () => {
 
   describe('when the source has changes the grid has not imported', () => {
     beforeEach(() => {
-      registerRecordSetSourceHandlers()
+      registerGridSourceHandlers(sourceEntities.recordSet)
       server.use(getGridSourceStatusHandler(repoOrigin, ['DATA']))
     })
 
@@ -616,6 +656,88 @@ describe('SynapseGrid', () => {
         screen.getByRole('link', { name: 'Help and Instructions' }),
       ).toBeVisible()
     })
+
+    describe('Upload', () => {
+      beforeEach(() => {
+        // Each test starts with the sidebar closed, to check whether Upload opens it
+        localStorage.setItem(GRID_AGENT_SIDEBAR_OPEN_LOCALSTORAGE_KEY, 'false')
+      })
+
+      it('sends files to Curie directly on a file-based grid, opening the sidebar and attaching the files to its composer', async () => {
+        registerGridSourceHandlers(sourceEntities.entityView)
+        const agentSessionCreation = registerChatHandlers()
+        const { user } = await renderGridWithSession()
+
+        await user.click(await findUploadButton())
+
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        const dialog = await screen.findByRole('dialog', {
+          name: SEND_FILES_TO_CURIE_LABEL,
+        })
+        // The file input has no accessible name to query it by
+        await user.upload(
+          dialog.querySelector<HTMLInputElement>('input[type="file"]')!,
+          new File(['contents'], 'protocol.pdf', { type: 'application/pdf' }),
+        )
+        await closeDialog(user, dialog)
+
+        expect(
+          await within(getSidebar()).findByText('protocol.pdf'),
+        ).toBeInTheDocument()
+        expect(agentSessionCreation.count).toBe(0)
+      })
+
+      it('opens the CSV upload dialog from the menu on a record-set grid, without opening Curie', async () => {
+        registerGridSourceHandlers(sourceEntities.recordSet)
+        const agentSessionCreation = registerChatHandlers()
+        const { user } = await renderGridWithSession()
+
+        await user.click(await findUploadButton())
+        const menu = screen.getByRole('menu', { name: UPLOAD_BUTTON_LABEL })
+        expect(
+          within(menu).getByRole('menuitem', {
+            name: new RegExp(SEND_FILES_TO_CURIE_LABEL),
+          }),
+        ).toBeInTheDocument()
+        await user.click(
+          within(menu).getByRole('menuitem', {
+            name: new RegExp(UPLOAD_CSV_LABEL),
+          }),
+        )
+
+        expect(
+          await screen.findByRole('dialog', { name: UPLOAD_CSV_DIALOG_TITLE }),
+        ).toBeInTheDocument()
+        expect(
+          screen.queryByRole('dialog', { name: SEND_FILES_TO_CURIE_LABEL }),
+        ).not.toBeInTheDocument()
+        expect(querySidebar()).not.toBeInTheDocument()
+        expect(agentSessionCreation.count).toBe(0)
+      })
+
+      it('sends files to Curie from the menu on a record-set grid, opening the sidebar', async () => {
+        registerGridSourceHandlers(sourceEntities.recordSet)
+        registerChatHandlers()
+        const { user } = await renderGridWithSession()
+
+        await user.click(await findUploadButton())
+        await user.click(
+          screen.getByRole('menuitem', {
+            name: new RegExp(SEND_FILES_TO_CURIE_LABEL),
+          }),
+        )
+
+        const dialog = await screen.findByRole('dialog', {
+          name: SEND_FILES_TO_CURIE_LABEL,
+        })
+        expect(
+          screen.queryByRole('dialog', { name: UPLOAD_CSV_DIALOG_TITLE }),
+        ).not.toBeInTheDocument()
+        await closeDialog(user, dialog)
+
+        expect(getSidebar()).toBeInTheDocument()
+      })
+    })
   })
 
   describe('with the AI Assistant sidebar feature flag off', () => {
@@ -639,6 +761,29 @@ describe('SynapseGrid', () => {
       expect(querySidebar()).not.toBeInTheDocument()
       expect(queryOpenSidebarButton()).not.toBeInTheDocument()
       expect(agentSessionCreation.count).toBe(0)
+    })
+
+    it('opens the CSV upload dialog directly from Upload on a record-set grid', async () => {
+      registerGridSourceHandlers(sourceEntities.recordSet)
+      const { user } = await renderGridWithSession()
+
+      await user.click(await findUploadButton())
+
+      expect(
+        await screen.findByRole('dialog', { name: UPLOAD_CSV_DIALOG_TITLE }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    })
+
+    it('has no Upload button on a file-based grid', async () => {
+      registerGridSourceHandlers(sourceEntities.entityView)
+      await renderGridWithSession()
+
+      // The sync button reads the same source entity, so it appears when Upload would
+      await screen.findByRole('button', { name: 'Sync changes' })
+      expect(
+        screen.queryByRole('button', { name: UPLOAD_BUTTON_LABEL }),
+      ).not.toBeInTheDocument()
     })
   })
 })

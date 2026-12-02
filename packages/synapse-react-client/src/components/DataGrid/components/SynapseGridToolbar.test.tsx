@@ -1,6 +1,6 @@
 import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from '@/components/DataGrid/components/GridToolbar/GridToolbarOverflowMenu'
-import { UPLOAD_CSV_LABEL } from '@/components/DataGrid/components/UploadCsvToGridButton'
+import { UPLOAD_BUTTON_LABEL } from '@/components/DataGrid/components/UploadToGridButton/UploadToGridButton'
 import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
 import { SYNC_CHANGES_LABEL } from '@/components/DataGrid/SyncGridWithSourceButton'
 import { server } from '@/mocks/msw/server'
@@ -123,7 +123,7 @@ describe('SynapseGridToolbar', () => {
       REORDER_COLUMNS_LABEL,
       OPEN_CURIE_LABEL,
       EXPORT_CSV_LABEL,
-      UPLOAD_CSV_LABEL,
+      UPLOAD_BUTTON_LABEL,
       SYNC_CHANGES_LABEL,
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
@@ -170,7 +170,7 @@ describe('SynapseGridToolbar', () => {
       const { user } = await renderToolbar()
 
       expect(
-        screen.getByRole('button', { name: UPLOAD_CSV_LABEL }),
+        screen.getByRole('button', { name: UPLOAD_BUTTON_LABEL }),
       ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: SYNC_CHANGES_LABEL }),
