@@ -167,8 +167,9 @@ function decodePatch(entry: PatchUrlEntry, encodedPatch: string): Patch {
   const id = patch.getId()
   const [replicaId, sequenceNumber] = entry.id
   if (id?.sid !== replicaId || id.time !== sequenceNumber) {
+    const downloadedId = id ? `${id.sid}.${id.time}` : 'none'
     throw new PatchUnavailableError(
-      `A downloaded patch has ID ${id ? `${id.sid}.${id.time}` : 'none'}, but ${replicaId}.${sequenceNumber} was listed: ${entry.url}`,
+      `A downloaded patch has ID ${downloadedId}, but ${replicaId}.${sequenceNumber} was listed: ${entry.url}`,
     )
   }
   return patch

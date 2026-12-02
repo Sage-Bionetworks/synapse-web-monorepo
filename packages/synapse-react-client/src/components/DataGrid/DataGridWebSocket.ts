@@ -315,7 +315,7 @@ export class DataGridWebSocket {
 
   private handlePatchPayload(encodedPatch: CompactCodecPatch[]) {
     try {
-      this.applyServerPatches(encodedPatch.map(decode))
+      this.applyServerPatches(encodedPatch.map(patch => decode(patch)))
       this.sendClockSync()
     } catch (err) {
       console.error('Failed to apply patches or send clock:', err)
