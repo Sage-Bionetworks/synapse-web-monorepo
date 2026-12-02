@@ -1,13 +1,15 @@
-import { ReactComponent as CurieAvatar } from '@/assets/illustrations/curie_avatar.svg'
 import { ReactComponent as CurieAvatarHead } from '@/assets/illustrations/curie_avatar_head.svg'
 import GridAgentSidebar from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
 import DraggableDialog from '@/components/DraggableDialog/DraggableDialog'
 import SynapseChat, {
+  CURIE_EMPTY_STATE_AVATAR,
   SynapseChatProps,
 } from '@/components/SynapseChat/SynapseChat'
 import { useChatState } from '@/components/SynapseChat/useChatState'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '@/components/SynapseChat/utils/constants'
 import { ChatAttachmentPolicy } from '@/components/SynapseChat/utils/types'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   AgentSession,
   GridAgentSessionContext,
@@ -28,15 +30,7 @@ export const GRID_AGENT_ATTACHMENT_POLICY: ChatAttachmentPolicy = {
   ],
 }
 
-export const DIALOG_SUGGESTED_PROMPTS = [
-  'Help me fill this out',
-  'Help me understand this',
-  'Find missing fields',
-]
-
-// The sidebar, shown when GRID_AGENT_SIDEBAR is on, has its own welcome, prompts and placeholder;
-// the dialog is a standard chat
-export const SIDEBAR_SUGGESTED_PROMPTS = [
+export const CURIE_SUGGESTED_PROMPTS = [
   'Summarize this document',
   'Explain what each column means',
   'Fill in annotations from an uploaded document',
@@ -44,36 +38,48 @@ export const SIDEBAR_SUGGESTED_PROMPTS = [
   'Interview me to fill in missing values',
 ]
 
-export const SIDEBAR_INPUT_PLACEHOLDER =
+export const CURIE_INPUT_PLACEHOLDER =
   'Ask a question, upload a document, or describe what to change'
 
-export const SIDEBAR_WELCOME_DESCRIPTION =
+export const CURIE_ORIENTATION_TEXT =
   'I’m here to help with your annotations. Ask me questions, ask for changes, or upload documents and I’ll fill in the details.'
 
-function getSidebarChatProps(chatbotName: string): Partial<SynapseChatProps> {
+/** Curie's empty state, prompts and placeholder in the refreshed chat design */
+export function getCurieChatProps(
+  chatbotName: string,
+): Pick<SynapseChatProps, 'emptyState' | 'inputPlaceholder'> {
   return {
-    suggestedPrompts: SIDEBAR_SUGGESTED_PROMPTS,
-    inputPlaceholder: SIDEBAR_INPUT_PLACEHOLDER,
-    welcome: {
-      avatar: <CurieAvatar width={88} height="auto" aria-hidden />,
-      title: `Hi, I’m ${chatbotName}!`,
-      description: SIDEBAR_WELCOME_DESCRIPTION,
+    inputPlaceholder: CURIE_INPUT_PLACEHOLDER,
+    emptyState: {
+      avatar: CURIE_EMPTY_STATE_AVATAR,
+      greeting: `Hi, I’m ${chatbotName}!`,
+      showUploadWidget: true,
+      orientationText: CURIE_ORIENTATION_TEXT,
+      suggestedPrompts: CURIE_SUGGESTED_PROMPTS,
     },
   }
 }
 
-const DIALOG_CHAT_PROPS: Partial<SynapseChatProps> = {
-  suggestedPrompts: DIALOG_SUGGESTED_PROMPTS,
-  // The dialog's content padding sits below the composer, which sticks to the bottom
-  textboxPositionOffset: '16px',
+/** The prompts shown without the refreshed chat design, i.e. while GRID_AGENT_SIDEBAR is off */
+export const LEGACY_SUGGESTED_PROMPTS = [
+  'Help me fill this out',
+  'Help me understand this',
+  'Find missing fields',
+]
+
+const LEGACY_CHAT_PROPS: Pick<SynapseChatProps, 'emptyState'> = {
+  emptyState: { suggestedPrompts: LEGACY_SUGGESTED_PROMPTS },
 }
+
+// The dialog's content padding sits below the composer, which sticks to the bottom
+const DIALOG_TEXTBOX_POSITION_OFFSET = '16px'
 
 export type GridAgentChatProps = {
   gridSessionId: string
   usersReplicaId: number
   /**
-   * The agent's name, shown in the composer's placeholder and disclaimer, and as the title of the
-   * dialog variant. The sidebar variant is titled "AI Assistant".
+   * The agent's name, shown in the chat's greeting or placeholder and in its disclaimer, and as the
+   * title of the dialog variant. The sidebar variant is titled "AI Assistant".
    */
   chatbotName?: string
   initialMessage?: string
@@ -133,11 +139,17 @@ export const GridAgentChat = memo(function GridAgentChat({
     [gridSessionId, usersReplicaId],
   )
 
-  const isSidebar = variant === 'sidebar'
-  const variantChatProps = useMemo(
-    () => (isSidebar ? getSidebarChatProps(chatbotName) : DIALOG_CHAT_PROPS),
-    [isSidebar, chatbotName],
+  // The flag that docks the chat in the sidebar also turns on Curie's refreshed chat design
+  const isRefreshedDesign = useGetFeatureFlag(
+    FeatureFlagEnum.GRID_AGENT_SIDEBAR,
   )
+  const contentChatProps = useMemo(
+    () =>
+      isRefreshedDesign ? getCurieChatProps(chatbotName) : LEGACY_CHAT_PROPS,
+    [isRefreshedDesign, chatbotName],
+  )
+
+  const isSidebar = variant === 'sidebar'
   const chat = (
     <SynapseChat
       agentAvatar={<CurieAvatarHead width={35} height="auto" />}
@@ -154,7 +166,10 @@ export const GridAgentChat = memo(function GridAgentChat({
       externalChatState={chatState}
       allowAttachments={true}
       attachmentPolicy={GRID_AGENT_ATTACHMENT_POLICY}
-      {...variantChatProps}
+      textboxPositionOffset={
+        isSidebar ? undefined : DIALOG_TEXTBOX_POSITION_OFFSET
+      }
+      {...contentChatProps}
     />
   )
 

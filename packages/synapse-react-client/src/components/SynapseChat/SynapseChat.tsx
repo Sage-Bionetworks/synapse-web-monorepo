@@ -19,23 +19,39 @@ import { SkeletonParagraph } from '../Skeleton'
 import { displayToast } from '../ToastMessage'
 import AccessLevelMenu from './AccessLevelMenu'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './utils/constants'
-import { ChatAttachment, ChatAttachmentPolicy } from './utils/types'
+import {
+  ChatAttachment,
+  ChatAttachmentPolicy,
+  ChatEmptyState,
+} from './utils/types'
 import {
   ChatInputArea,
   ChatInputAreaHandle,
 } from './components/ChatInputArea/ChatInputArea'
 import {
   ChatWelcome,
-  ChatWelcomeContent,
+  hasChatWelcomeContent,
 } from './components/ChatWelcome/ChatWelcome'
 import { SuggestedPrompts } from './components/SuggestedPrompts/SuggestedPrompts'
 import SynapseChatMessage from './SynapseChatMessage'
 import SmartToyTwoTone from '@mui/icons-material/SmartToyTwoTone'
 import { UserCard } from '../UserCard/UserCard'
 import { useApplicationSessionContext } from '@/utils/AppUtils'
+import { ReactComponent as CurieAvatar } from '@/assets/illustrations/curie_avatar.svg'
 import { ReactComponent as CurieAvatarHead } from '@/assets/illustrations/curie_avatar_head.svg'
 
-const CURIE_GREETING = 'Hi! How can I help you today?'
+export const CURIE_GREETING = 'Hi! How can I help you today?'
+
+/** Curie's avatar at the size the empty state shows it */
+export const CURIE_EMPTY_STATE_AVATAR = (
+  <CurieAvatar width={88} height="auto" aria-hidden />
+)
+
+/** The empty state of the `curie` variant, when the caller sets none */
+export const CURIE_VARIANT_EMPTY_STATE: ChatEmptyState = {
+  avatar: CURIE_EMPTY_STATE_AVATAR,
+  greeting: CURIE_GREETING,
+}
 
 const CURIE_ACCESS_LEVEL_SUFFIX: Record<AgentAccessLevel, string> = {
   [AgentAccessLevel.PUBLICLY_ACCESSIBLE]: ' and can only read public data.',
@@ -105,8 +121,11 @@ export type SynapseChatProps = {
    * Called in the mutation onSuccess handler so it runs exactly once per response.
    */
   onChatResponse?: (responseText: string) => void
-  /** Optional list of prompt suggestions shown as clickable pills above the text input */
-  suggestedPrompts?: string[]
+  /**
+   * What the chat shows before the first message is sent. The `curie` variant shows a greeting by
+   * default.
+   */
+  emptyState?: ChatEmptyState
   /** Optional custom avatar for the chatbot agent */
   agentAvatar?: React.ReactNode
   /**
@@ -126,11 +145,6 @@ export type SynapseChatProps = {
    * error is shown inline instead.
    */
   onSessionCreationUnauthenticated?: (unsentMessage: string) => void
-  /**
-   * Introduction shown while the conversation is empty, in place of the default greeting. When
-   * attachments are allowed, it includes a card that opens the composer's file upload.
-   */
-  welcome?: ChatWelcomeContent
   /** Placeholder for the message input. Defaults to a prompt naming the chatbot. */
   inputPlaceholder?: string
 }
@@ -165,17 +179,16 @@ export function SynapseChat({
   externalChatState,
   showAccessLevelMenu = true,
   onChatResponse,
-  suggestedPrompts,
+  emptyState,
   allowAttachments = false,
   attachmentPolicy = DEFAULT_CHAT_ATTACHMENT_POLICY,
   onSessionCreationUnauthenticated,
-  welcome,
   inputPlaceholder,
 }: SynapseChatProps) {
   const { isAuthenticated } = useSynapseContext()
   const { userId } = useApplicationSessionContext()
-  // The refreshed design of the prompts and composer ships with the grid's AI Assistant sidebar,
-  // and applies to every chat
+  // The refreshed design of the empty state, prompts and composer ships with the grid's AI
+  // Assistant sidebar, and applies to every chat
   const refreshedDesign = useGetFeatureFlag(FeatureFlagEnum.GRID_AGENT_SIDEBAR)
 
   const baseDisclaimerText = chatbotName + ' can make mistakes'
@@ -217,8 +230,14 @@ export function SynapseChat({
   const { interactions, isAwaitingResponse, sendChat } = chatState
 
   const isConversationEmpty = interactions.length === 0
-  const emptyStateWelcome = isConversationEmpty ? welcome : undefined
-  const showGreeting = !welcome && variant === 'curie' && isConversationEmpty
+  // Without the refreshed design, the curie variant keeps its original greeting beside its avatar
+  const resolvedEmptyState =
+    emptyState ??
+    (refreshedDesign && variant === 'curie'
+      ? CURIE_VARIANT_EMPTY_STATE
+      : undefined)
+  const showLegacyCurieGreeting =
+    isConversationEmpty && !resolvedEmptyState && variant === 'curie'
   const chatInputAreaRef = useRef<ChatInputAreaHandle>(null)
 
   const curieAccessLevelSuffix =
@@ -240,6 +259,32 @@ export function SynapseChat({
   const [composerAttachments, setComposerAttachments] = useState<
     ChatAttachment[]
   >([])
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
+
+  const canAttachMoreFiles =
+    allowAttachments &&
+    composerAttachments.length < attachmentPolicy.maxAttachments
+  const welcomeProps = {
+    avatar: resolvedEmptyState?.avatar,
+    greeting: resolvedEmptyState?.greeting,
+    orientationText: resolvedEmptyState?.orientationText,
+    onUploadClick:
+      resolvedEmptyState?.showUploadWidget && canAttachMoreFiles
+        ? () => chatInputAreaRef.current?.openAddFilesDialog()
+        : undefined,
+  }
+  const showWelcome = isConversationEmpty && hasChatWelcomeContent(welcomeProps)
+  const suggestedPrompts = isConversationEmpty
+    ? (resolvedEmptyState?.suggestedPrompts ?? [])
+    : []
+
+  // Without the refreshed design, clicking a prompt fills in the composer instead of sending it
+  const handlePromptSelect = refreshedDesign
+    ? (prompt: string) => chatInputAreaRef.current?.sendMessage(prompt)
+    : setUserChatTextfieldValue
+  // A prompt is sent with the composer's attachments, so it waits for them to finish uploading
+  const arePromptsDisabled =
+    isCreatingAgentSession || (refreshedDesign && isUploadingAttachments)
 
   // A copy of the attachments sent with the last interaction, so it can still show rich
   // (name/type) chips after the composer's attachments are cleared. This is passed to
@@ -463,7 +508,7 @@ export function SynapseChat({
               ...(variant === 'curie' && { pt: 0, pb: 0, gap: '20px' }),
               display: 'flex',
               flexDirection: 'column',
-              ...((showGreeting || emptyStateWelcome) && {
+              ...((showLegacyCurieGreeting || showWelcome) && {
                 minHeight: '100%',
                 justifyContent: 'flex-end',
               }),
@@ -479,7 +524,7 @@ export function SynapseChat({
                 />
               )
             })} */}
-            {showGreeting && (
+            {showLegacyCurieGreeting && (
               <ListItem
                 sx={{
                   display: 'grid',
@@ -496,15 +541,10 @@ export function SynapseChat({
                 </Typography>
               </ListItem>
             )}
-            {emptyStateWelcome && (
+            {showWelcome && (
               <ListItem sx={{ p: 0 }}>
                 <ChatWelcome
-                  {...emptyStateWelcome}
-                  onUploadClick={
-                    allowAttachments
-                      ? () => chatInputAreaRef.current?.openAddFilesDialog()
-                      : undefined
-                  }
+                  {...welcomeProps}
                   attachmentPolicy={attachmentPolicy}
                 />
               </ListItem>
@@ -542,16 +582,14 @@ export function SynapseChat({
           backgroundColor: 'white',
         }}
       >
-        {suggestedPrompts &&
-          suggestedPrompts.length > 0 &&
-          isConversationEmpty && (
-            <SuggestedPrompts
-              prompts={suggestedPrompts}
-              onSelect={setUserChatTextfieldValue}
-              disabled={isCreatingAgentSession}
-              refreshedDesign={refreshedDesign}
-            />
-          )}
+        {suggestedPrompts.length > 0 && (
+          <SuggestedPrompts
+            prompts={suggestedPrompts}
+            onSelect={handlePromptSelect}
+            disabled={arePromptsDisabled}
+            refreshedDesign={refreshedDesign}
+          />
+        )}
         <Box sx={{ mt: '5px' }}>
           <ChatInputArea
             ref={chatInputAreaRef}
@@ -567,6 +605,7 @@ export function SynapseChat({
             disabled={isCreatingAgentSession || isAwaitingResponse}
             allowAttachments={allowAttachments}
             attachmentPolicy={attachmentPolicy}
+            onUploadingChange={setIsUploadingAttachments}
             refreshedDesign={refreshedDesign}
           />
         </Box>

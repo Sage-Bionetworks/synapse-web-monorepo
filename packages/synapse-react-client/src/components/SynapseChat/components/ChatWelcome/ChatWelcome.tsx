@@ -1,41 +1,50 @@
 import { ButtonBase, Typography } from '@mui/material'
-import { ReactNode } from 'react'
 import { getAttachmentLimitations } from '../../utils/attachmentLabels'
-import { ChatAttachmentPolicy } from '../../utils/types'
+import { ChatAttachmentPolicy, ChatEmptyState } from '../../utils/types'
 import styles from './ChatWelcome.module.scss'
 
 export const UPLOAD_SUPPORTING_DOCUMENTS_LABEL = 'Upload supporting documents'
 
-export type ChatWelcomeContent = {
-  avatar?: ReactNode
-  title: string
-  description: string
-}
-
-export type ChatWelcomeProps = ChatWelcomeContent & {
-  /** Shows a card that starts a file upload when clicked. Omit to hide the card (i.e. if attachments are not supported). */
+export type ChatWelcomeProps = Pick<
+  ChatEmptyState,
+  'avatar' | 'greeting' | 'orientationText'
+> & {
+  /** Shows a widget that starts a file upload when clicked. Omit to hide the widget. */
   onUploadClick?: () => void
-  /** The limits listed on the upload card */
+  /** The limits listed on the upload widget */
   attachmentPolicy: ChatAttachmentPolicy
 }
 
+/** Whether ChatWelcome has anything to show for these props */
+export function hasChatWelcomeContent({
+  avatar,
+  greeting,
+  orientationText,
+  onUploadClick,
+}: Omit<ChatWelcomeProps, 'attachmentPolicy'>): boolean {
+  return [avatar, greeting, orientationText, onUploadClick].some(Boolean)
+}
+
 /**
- * The introduction shown in an empty conversation: the agent's avatar and title, an optional
- * card for uploading supporting documents with the attachment limits, and a description.
+ * The introduction shown in an empty conversation: the agent's avatar and greeting, a widget for
+ * uploading supporting documents with the attachment limits, and orientation text. Each part is
+ * shown only when it is set.
  */
 export function ChatWelcome({
   avatar,
-  title,
-  description,
+  greeting,
+  orientationText,
   onUploadClick,
   attachmentPolicy,
 }: ChatWelcomeProps) {
   return (
     <div className={styles.welcome}>
       {avatar}
-      <Typography variant="headline3" component="p">
-        {title}
-      </Typography>
+      {greeting && (
+        <Typography variant="headline3" component="p">
+          {greeting}
+        </Typography>
+      )}
       {onUploadClick && (
         <ButtonBase className={styles.uploadCard} onClick={onUploadClick}>
           <Typography
@@ -56,7 +65,9 @@ export function ChatWelcome({
           </Typography>
         </ButtonBase>
       )}
-      <Typography variant="smallText1">{description}</Typography>
+      {orientationText && (
+        <Typography variant="smallText1">{orientationText}</Typography>
+      )}
     </div>
   )
 }

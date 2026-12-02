@@ -3,7 +3,7 @@ import {
   GRID_AGENT_SIDEBAR_TITLE,
   OPEN_GRID_AGENT_SIDEBAR_LABEL,
 } from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
-import { DIALOG_SUGGESTED_PROMPTS } from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
+import { LEGACY_SUGGESTED_PROMPTS } from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
 import createTestModel from '@/components/DataGrid/utils/createTestModel'
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
@@ -488,7 +488,7 @@ describe('SynapseGrid', () => {
       expect(
         await screen.findByPlaceholderText('Message Curie'),
       ).toBeInTheDocument()
-      DIALOG_SUGGESTED_PROMPTS.forEach(prompt => {
+      LEGACY_SUGGESTED_PROMPTS.forEach(prompt => {
         expect(screen.getByRole('button', { name: prompt })).toBeInTheDocument()
       })
       expect(
