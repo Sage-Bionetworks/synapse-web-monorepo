@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { gridSchema } from '../DataGridTypes'
 import {
   downloadPatches,
+  PatchDownloadFailedError,
   PatchUnavailableError,
   PatchUrlEntry,
   PatchUrlExpiredError,
@@ -37,12 +38,6 @@ function servePatches(patches: Patch[]) {
   )
 }
 
-function deferred() {
-  let resolve!: () => void
-  const promise = new Promise<void>(r => (resolve = r))
-  return { promise, resolve }
-}
-
 const options = () => ({
   signal: new AbortController().signal,
   retryDelayMs: 1,
@@ -51,7 +46,7 @@ const options = () => ({
 describe('downloadPatches', () => {
   it('returns the patches in list order when the downloads finish in reverse order', async () => {
     const patches = buildPatches(3)
-    const releases = patches.map(() => deferred())
+    const releases = patches.map(() => Promise.withResolvers<void>())
     const finished: number[] = []
     server.use(
       http.get(`${PATCH_URL_BASE}/:index`, async ({ params }) => {
@@ -98,7 +93,7 @@ describe('downloadPatches', () => {
     expect(mostRunning).toBe(2)
   })
 
-  it.each([500, 502, 503, 504])(
+  it.each([408, 429, 500, 502, 503, 504])(
     'retries a download that fails with HTTP %i',
     async status => {
       const [patch] = buildPatches(1)
@@ -151,8 +146,33 @@ describe('downloadPatches', () => {
 
     await expect(
       downloadPatches([entryFor(patch, 0)], { ...options(), retries: 2 }),
-    ).rejects.toBeInstanceOf(PatchUnavailableError)
+    ).rejects.toBeInstanceOf(PatchDownloadFailedError)
     expect(attempts).toBe(3)
+  })
+
+  it('retries a download whose body fails partway', async () => {
+    const [patch] = buildPatches(1)
+    let attempts = 0
+    server.use(
+      http.get(`${PATCH_URL_BASE}/0`, () => {
+        attempts += 1
+        if (attempts > 1) {
+          return HttpResponse.json(encode(patch))
+        }
+        const failingBody = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('[[['))
+            controller.error(new TypeError('connection reset'))
+          },
+        })
+        return new HttpResponse(failingBody)
+      }),
+    )
+
+    const [downloaded] = await downloadPatches([entryFor(patch, 0)], options())
+
+    expect(attempts).toBe(2)
+    expect(downloaded.getId()).toEqual(patch.getId())
   })
 
   it('reports a refused URL as expired, without retrying it', async () => {
@@ -231,9 +251,28 @@ describe('downloadPatches', () => {
     expect(requested).toEqual([0])
   })
 
+  it('downloads nothing when the signal is already aborted', async () => {
+    const [patch] = buildPatches(1)
+    let attempts = 0
+    server.use(
+      http.get(`${PATCH_URL_BASE}/0`, () => {
+        attempts += 1
+        return HttpResponse.json(encode(patch))
+      }),
+    )
+    const reason = new Error('disconnected')
+
+    await expect(
+      downloadPatches([entryFor(patch, 0)], {
+        signal: AbortSignal.abort(reason),
+      }),
+    ).rejects.toBe(reason)
+    expect(attempts).toBe(0)
+  })
+
   it('rejects with the abort reason when aborted during a download', async () => {
     const [patch] = buildPatches(1)
-    const release = deferred()
+    const release = Promise.withResolvers<void>()
     server.use(
       http.get(`${PATCH_URL_BASE}/0`, async () => {
         await release.promise

@@ -4,6 +4,7 @@ import {
   CompactCodecPatch,
   decode,
 } from 'json-joy/lib/json-crdt-patch/codec/compact'
+import pLimit from 'p-limit'
 
 /** One entry of a `patch-urls` sync reply: the ID of a stored patch and a presigned URL to its compact encoding */
 export type PatchUrlEntry = {
@@ -19,7 +20,15 @@ export class PatchUrlExpiredError extends Error {
   }
 }
 
-/** A patch can't be downloaded, or isn't the patch that was listed. Retrying won't help. */
+/** A download kept failing with network errors or retryable statuses. A later attempt can succeed. */
+export class PatchDownloadFailedError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'PatchDownloadFailedError'
+  }
+}
+
+/** A patch is missing, or isn't the patch that was listed. Retrying won't help. */
 export class PatchUnavailableError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
@@ -48,8 +57,8 @@ const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504])
  *
  * @returns the patches in the order they were listed, which may differ from the order the downloads finish
  * @throws {PatchUrlExpiredError} if a URL is refused (403)
- * @throws {PatchUnavailableError} if a patch is missing, doesn't decode, has a different ID than listed, or
- * keeps failing after every retry
+ * @throws {PatchDownloadFailedError} if a download keeps failing after every retry
+ * @throws {PatchUnavailableError} if a patch is missing, doesn't decode, or has a different ID than listed
  */
 export async function downloadPatches(
   entries: PatchUrlEntry[],
@@ -62,45 +71,39 @@ export async function downloadPatches(
     retryDelayMs = DEFAULT_RETRY_DELAY_MS,
   } = options
 
-  // One failure means the reply can't be applied, so the downloads still running are stopped too
+  signal.throwIfAborted()
+  // One failure means the reply can't be applied, so the downloads still running or queued are stopped too
   const batchController = new AbortController()
   const abortBatch = () => batchController.abort(signal.reason)
   signal.addEventListener('abort', abortBatch)
+  const limit = pLimit(maxConcurrentDownloads)
+  const downloadInBatch = async (entry: PatchUrlEntry) => {
+    batchController.signal.throwIfAborted()
+    try {
+      return await downloadPatch(
+        entry,
+        batchController.signal,
+        retries,
+        retryDelayMs,
+      )
+    } catch (error) {
+      // Aborted here, not after Promise.all rejects, so the next queued download doesn't start
+      limit.clearQueue()
+      batchController.abort(error)
+      throw error
+    }
+  }
   try {
-    return await mapWithConcurrency(
-      entries,
-      maxConcurrentDownloads,
-      batchController.signal,
-      entry =>
-        downloadPatch(entry, batchController.signal, retries, retryDelayMs),
+    const patches = await Promise.all(
+      entries.map(entry => limit(() => downloadInBatch(entry))),
     )
+    signal.throwIfAborted()
+    return patches
   } catch (error) {
-    batchController.abort(error)
     throw signal.aborted ? signal.reason : error
   } finally {
     signal.removeEventListener('abort', abortBatch)
   }
-}
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  signal: AbortSignal,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length)
-  let nextIndex = 0
-  const worker = async () => {
-    while (nextIndex < items.length && !signal.aborted) {
-      const index = nextIndex++
-      results[index] = await fn(items[index])
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, worker),
-  )
-  signal.throwIfAborted()
-  return results
 }
 
 async function downloadPatch(
@@ -120,7 +123,7 @@ async function downloadPatch(
     )
   } catch (error) {
     if (error instanceof RetryError) {
-      throw new PatchUnavailableError(
+      throw new PatchDownloadFailedError(
         `A patch could not be downloaded after ${retries} retries: ${entry.url}`,
         { cause: error },
       )
@@ -131,18 +134,16 @@ async function downloadPatch(
 }
 
 async function fetchPatchText(url: string, signal: AbortSignal) {
-  let response: Response
-  try {
-    response = await fetch(url, { signal })
-  } catch (error) {
+  // fetch, and reading the body, reject only for network failures
+  const retryOnNetworkFailure = (error: unknown): never => {
     if (signal.aborted) {
       throw error
     }
-    // fetch rejects only for network failures
     throw new RetryError(`A patch download failed: ${url}`, error)
   }
+  const response = await fetch(url, { signal }).catch(retryOnNetworkFailure)
   if (response.ok) {
-    return response.text()
+    return response.text().catch(retryOnNetworkFailure)
   }
   if (response.status === 403) {
     throw new PatchUrlExpiredError(url)

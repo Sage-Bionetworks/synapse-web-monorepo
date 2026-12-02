@@ -44,7 +44,7 @@ class MockWebSocket {
     this.sentMessages.push(msg)
   })
   public onopen: ((ev: Event) => void) | null = null
-  public onmessage: ((ev: MessageEvent) => void) | null = null
+  public onmessage: ((ev: MessageEvent) => unknown) | null = null
   public onclose: ((ev: CloseEvent) => void) | null = null
   public onerror: ((ev: Event) => void) | null = null
 
@@ -53,9 +53,9 @@ class MockWebSocket {
     this.onopen?.({} as Event)
   }
 
-  /** Simulate receiving a JSON-Rx message from the server */
-  public simulateMessage(data: unknown) {
-    this.onmessage?.({ data: JSON.stringify(data) } as MessageEvent)
+  /** Simulate receiving a JSON-Rx message from the server. Resolves once a reply handled asynchronously is done. */
+  public async simulateMessage(data: unknown) {
+    await this.onmessage?.({ data: JSON.stringify(data) } as MessageEvent)
   }
 
   /** Simulate the server closing the connection */
@@ -88,6 +88,12 @@ function createDataGridWebSocket(
 /** Parse all sent messages from the mock socket into JSON arrays */
 function parseSentMessages(mockSocket: MockWebSocket): unknown[][] {
   return mockSocket.sentMessages.map(msg => JSON.parse(msg) as unknown[])
+}
+
+function syncRequests(mockSocket: MockWebSocket) {
+  return parseSentMessages(mockSocket).filter(
+    message => message[2] === 'synchronize-clock',
+  )
 }
 
 /** Create a CRDT model with initial schema, flush the creation ops, then return it */
@@ -461,7 +467,7 @@ describe('DataGridWebSocket', () => {
       expect(onGridReady).toHaveBeenCalledTimes(1)
     })
 
-    it('does not send a second clock while a sync is unanswered', () => {
+    it('does not confirm the clock when a local edit sent during an unanswered sync is acknowledged', () => {
       const { ws, mockSocket } = createWebSocketWithUnsentEdits()
       mockSocket.simulateMessage([8, 'connected'])
       flushThrottledPatch(ws)
@@ -911,16 +917,10 @@ describe('DataGridWebSocket', () => {
       return [4, subscriptionId, { type: 'patch-urls', body }]
     }
 
-    function deferred() {
-      let resolve!: () => void
-      const promise = new Promise<void>(r => (resolve = r))
-      return { promise, resolve }
-    }
-
     /** Serves each patch at its URL once its release is resolved, recording the order downloads finish */
     function servePatchesOnRelease(patches: Patch[]) {
       const releases = new Map(
-        patches.map(patch => [urlFor(patch), deferred()]),
+        patches.map(patch => [urlFor(patch), Promise.withResolvers<void>()]),
       )
       const finished: string[] = []
       server.use(
@@ -955,12 +955,6 @@ describe('DataGridWebSocket', () => {
       return () => requests
     }
 
-    function syncRequests(mockSocket: MockWebSocket) {
-      return parseSentMessages(mockSocket).filter(
-        message => message[2] === 'synchronize-clock',
-      )
-    }
-
     /** Opens a connection with a model holding initPatch, and sends the first sync */
     function connectWithModel(
       overrides: Parameters<typeof createDataGridWebSocket>[0] = {},
@@ -974,11 +968,6 @@ describe('DataGridWebSocket', () => {
       })
       mockSocket.simulateMessage([8, 'connected'])
       return { ...history, model, ws, mockSocket }
-    }
-
-    /** Lets in-flight downloads and the promise chains after them settle */
-    async function settle() {
-      await new Promise(resolve => setTimeout(resolve, 20))
     }
 
     it('applies every patch in list order though the downloads finish in reverse, then syncs', async () => {
@@ -1064,6 +1053,21 @@ describe('DataGridWebSocket', () => {
 
       await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(3))
       expect(model.api.getSnapshot()).toEqual(serverModel.api.getSnapshot())
+    })
+
+    it('asks again with the same clock when a download keeps failing after every retry', async () => {
+      const onError = vi.fn()
+      const { laterPatches, model, mockSocket } = connectWithModel({ onError })
+      const snapshotBefore = model.api.getSnapshot()
+      const clockBefore = lastSyncClock(mockSocket)
+      serveStatus(503)
+
+      await mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+      expect(model.api.getSnapshot()).toEqual(snapshotBefore)
+      expect(lastSyncClock(mockSocket)).toEqual(clockBefore)
     })
 
     it('asks for fresh URLs 3 times in a row, then stops and reports an error', async () => {
@@ -1185,18 +1189,19 @@ describe('DataGridWebSocket', () => {
     for (const [connectionEnd, endConnection] of Object.entries(
       connectionEnds,
     )) {
-      it(`discards downloads that finish after ${connectionEnd}, and the next connection syncs again`, async () => {
+      it(`discards downloads that finish after ${connectionEnd}, and the next connection asks again with the unchanged clock`, async () => {
         const { laterPatches, model, ws, mockSocket } = connectWithModel()
         const snapshotBefore = model.api.getSnapshot()
         const clockBefore = lastSyncClock(mockSocket)
-        const { releaseAll, finished } = servePatchesOnRelease(laterPatches)
-        mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+        const { releaseAll } = servePatchesOnRelease(laterPatches)
+        const handled = mockSocket.simulateMessage(
+          patchUrlsReply(1, laterPatches),
+        )
 
         endConnection(ws, mockSocket)
         releaseAll()
-        await settle()
+        await handled
 
-        expect(finished.length).toBeLessThanOrEqual(laterPatches.length)
         expect(model.api.getSnapshot()).toEqual(snapshotBefore)
         expect(syncRequests(mockSocket)).toHaveLength(1)
 
@@ -1215,14 +1220,16 @@ describe('DataGridWebSocket', () => {
       } = connectWithModel()
       const [insertRowPatch, editRowPatch] = laterPatches
       const { release } = servePatchesOnRelease([insertRowPatch])
-      mockSocket.simulateMessage(patchUrlsReply(1, [insertRowPatch]))
+      const handled = mockSocket.simulateMessage(
+        patchUrlsReply(1, [insertRowPatch]),
+      )
 
-      mockSocket.simulateMessage([8, 'new-patch'])
-      await settle()
+      await mockSocket.simulateMessage([8, 'new-patch'])
       expect(syncRequests(mockSocket)).toHaveLength(1)
 
       release(insertRowPatch)
-      await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(2))
+      await handled
+      expect(syncRequests(mockSocket)).toHaveLength(2)
       const [, , , clockAfterDownload] = syncRequests(mockSocket)[1]
       expect(
         patchesHubResends(
@@ -1242,12 +1249,6 @@ describe('DataGridWebSocket', () => {
     beforeEach(() => {
       vi.spyOn(console, 'debug').mockImplementation(() => {})
     })
-
-    function syncRequests(mockSocket: MockWebSocket) {
-      return parseSentMessages(mockSocket).filter(
-        message => message[2] === 'synchronize-clock',
-      )
-    }
 
     it('syncs once more when a new patch arrived during a sync that completed without patches', () => {
       const { mockSocket } = createDataGridWebSocket({
