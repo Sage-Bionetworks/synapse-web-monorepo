@@ -185,7 +185,7 @@ function HomePageInternal() {
           combinationName="Intersection Size"
           onClick={handleUpsetPlotClick({
             sql: cohortBuilderSql,
-            explorePath: 'Cohort Builder/Individuals',
+            explorePath: 'Cohort Discovery/Individuals',
             columnName: 'dataTypes',
             navigate,
           })}

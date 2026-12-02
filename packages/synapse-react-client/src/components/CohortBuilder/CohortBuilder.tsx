@@ -7,7 +7,6 @@ import {
 } from '@/utils/SynapseConstants'
 import { Alert, Typography } from '@mui/material'
 import { QueryBundleRequest } from '@sage-bionetworks/synapse-types'
-import { formatQueryCount } from '@/utils/functions/queryCountUtils'
 import pluralize from 'pluralize'
 import { ReactNode, Suspense, useMemo, useState } from 'react'
 import { SignInPrompt, SynapseErrorBoundary } from '../error/ErrorBanner'
@@ -23,6 +22,7 @@ import { useSuspenseGetQueryMetadata } from '../QueryWrapper/useGetQueryMetadata
 import { QueryWrapperErrorBoundary } from '../QueryWrapperErrorBoundary'
 import PlotsContainer from '../widgets/facet-nav/PlotsContainer'
 import { AggregateDataPreviewControls } from './AggregateDataPreviewControls'
+import { CohortCount } from './CohortCount'
 import styles from './CohortBuilder.module.scss'
 import { CohortFilesPanel } from './CohortFilesPanel'
 import { CohortDiscoveryBanner } from './CohortDiscoveryBanner'
@@ -39,7 +39,7 @@ export const COHORT_BUILDER_PART_MASK =
   BUNDLE_MASK_QUERY_FACETS
 
 export const DEFAULT_COHORT_BUILDER_AUDIT_NOTICE =
-  'Queries you run in the Cohort Builder are logged to protect participant privacy.'
+  'Queries you run in Cohort Discovery are logged to protect participant privacy.'
 
 export const COHORT_BUILDER_ZERO_COUNT_TEXT = 'No data for the selected cohort'
 
@@ -241,9 +241,11 @@ function CohortResults(props: {
   }
   return (
     <>
-      <Typography variant="headline3" component="p" className={styles.count}>
-        {formatQueryCount(queryMetadata)} {pluralize(unitDescription, count)}
-      </Typography>
+      <CohortCount
+        queryMetadata={queryMetadata}
+        unitLabel={pluralize(unitDescription, count)}
+        highlighted
+      />
       {/* The Query Builder is the only way to change the cohort. */}
       <PlotsContainer
         facetsToPlot={facetsToPlot}

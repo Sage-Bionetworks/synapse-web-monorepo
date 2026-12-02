@@ -31,8 +31,7 @@ function ExploreLayout() {
           path: 'Data',
         },
         {
-          displayName: 'Cohort Discovery',
-          path: 'Cohort Builder',
+          path: 'Cohort Discovery',
         },
         {
           path: 'Publications',

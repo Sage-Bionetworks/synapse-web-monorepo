@@ -82,7 +82,7 @@ export const navbarConfig: NavbarConfig = {
         { name: 'Files', path: '/Explore/Data' },
         {
           name: 'Cohort Discovery',
-          path: '/Explore/Cohort Builder/Individuals',
+          path: '/Explore/Cohort Discovery/Individuals',
         },
         { name: 'Publications', path: '/Explore/Publications' },
         { name: 'Tools', path: '/Explore/Computational Tools' },
