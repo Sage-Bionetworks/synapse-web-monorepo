@@ -8,7 +8,7 @@ import { ReactNode, useState } from 'react'
 import styles from './GridToolbar.module.scss'
 import { GridToolbarAction } from './GridToolbarAction'
 import { GridToolbarOverflowMenu } from './GridToolbarOverflowMenu'
-import { useCollapseToFit } from './useCollapseToFit'
+import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 
 export const GRID_HELP_LABEL = 'Help and Instructions'
 export const GRID_HELP_URL =

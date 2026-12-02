@@ -4,10 +4,16 @@ import userEvent from '@testing-library/user-event'
 import { GRID_HELP_LABEL, GRID_HELP_URL, GridToolbar } from './GridToolbar'
 import { GridToolbarAction } from './GridToolbarAction'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from './GridToolbarOverflowMenu'
-import { useCollapseToFit } from './useCollapseToFit'
+import {
+  reportResizedNow,
+  stubResizeObserver,
+} from '@/testutils/FakeResizeObserver'
+import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 
 // jsdom has no layout to measure, so each test chooses whether the toolbar is collapsed
-vi.mock(import('./useCollapseToFit'), () => ({ useCollapseToFit: vi.fn() }))
+vi.mock(import('@/utils/hooks/useCollapseToFit'), () => ({
+  useCollapseToFit: vi.fn(),
+}))
 
 const PRIMARY_ACTION_LABEL = 'Sync changes'
 const START_CONTENT_TEXT = '3 Errors'
@@ -262,6 +268,72 @@ describe('GridToolbar', () => {
 
     it('has no overflow menu without secondary actions', () => {
       renderToolbar([])
+
+      expect(queryOverflowMenuButton()).not.toBeInTheDocument()
+    })
+  })
+
+  // The other tests choose whether the toolbar is collapsed. These measure, to check which of its
+  // elements the toolbar measures.
+  describe('measuring', () => {
+    const CONTENT_WIDTH = 1000
+    let toolbarWidth: number
+
+    /**
+     * Renders the toolbar with `toolbarWidth` available and content that needs `CONTENT_WIDTH`.
+     * Returns the toolbar's outer element, whose width is the width available to its row.
+     */
+    function renderMeasuredToolbar() {
+      const root = document.body.appendChild(document.createElement('div'))
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          const toolbar = root.firstElementChild
+          const row = toolbar?.firstElementChild
+          if (this === toolbar) {
+            return new DOMRect(0, 0, toolbarWidth, 36)
+          }
+          if (this === row) {
+            return new DOMRect(0, 0, Math.max(CONTENT_WIDTH, toolbarWidth), 36)
+          }
+          return new DOMRect()
+        },
+      )
+      render(
+        <GridToolbar isSyncing={false} secondaryActions={[createAction()]} />,
+        { container: root },
+      )
+      return root.firstElementChild!
+    }
+
+    beforeAll(() => {
+      stubResizeObserver()
+    })
+
+    afterAll(() => {
+      vi.unstubAllGlobals()
+    })
+
+    beforeEach(async () => {
+      const actual = await vi.importActual<
+        typeof import('@/utils/hooks/useCollapseToFit')
+      >('@/utils/hooks/useCollapseToFit')
+      vi.mocked(useCollapseToFit).mockImplementation(actual.useCollapseToFit)
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('collapses when the toolbar is narrower than its content, and expands once it is as wide', () => {
+      toolbarWidth = CONTENT_WIDTH - 200
+      const toolbar = renderMeasuredToolbar()
+
+      expect(queryOverflowMenuButton()).toBeInTheDocument()
+
+      toolbarWidth = CONTENT_WIDTH
+      reportResizedNow(toolbar)
 
       expect(queryOverflowMenuButton()).not.toBeInTheDocument()
     })

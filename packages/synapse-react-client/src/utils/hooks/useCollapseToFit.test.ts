@@ -1,9 +1,9 @@
 import {
-  reportResized,
+  reportResizedNow,
   stubResizeObserver,
 } from '@/testutils/FakeResizeObserver'
-import { act, renderHook } from '@testing-library/react'
-import { useCollapseToFit } from './useCollapseToFit'
+import { renderHook } from '@testing-library/react'
+import { getNextExpandedWidth, useCollapseToFit } from './useCollapseToFit'
 
 const CONTENT_WIDTH = 1000
 
@@ -16,15 +16,6 @@ function createElementWithWidth(width: number) {
   return { element, resizeTo }
 }
 
-/** Reports that `element` resized, and runs what the report triggers */
-function reportResizedNow(element: Element) {
-  reportResized(element)
-  // @react-hookz/web passes each resize report on in a timeout
-  act(() => {
-    vi.runOnlyPendingTimers()
-  })
-}
-
 /**
  * A toolbar whose content needs `CONTENT_WIDTH` on one line. While expanded, the row is as wide as
  * the wider of its content and the container, as the hook requires.
@@ -34,6 +25,60 @@ function createToolbar(containerWidth: number) {
   const row = createElementWithWidth(Math.max(CONTENT_WIDTH, containerWidth))
   return { container, row }
 }
+
+describe('getNextExpandedWidth', () => {
+  it.each([
+    {
+      when: 'expanded content fits',
+      expandedWidth: null,
+      availableWidth: 1000,
+      rowWidth: 1000,
+      next: null,
+    },
+    {
+      when: 'expanded content does not fit',
+      expandedWidth: null,
+      availableWidth: 999,
+      rowWidth: 1000,
+      next: 1000,
+    },
+    {
+      when: 'collapsed, the container is narrower than the content needed',
+      expandedWidth: 1000,
+      availableWidth: 999,
+      rowWidth: 999,
+      next: 1000,
+    },
+    {
+      when: 'collapsed, the container is as wide as the content needed',
+      expandedWidth: 1000,
+      availableWidth: 1000,
+      rowWidth: 1000,
+      next: null,
+    },
+    {
+      when: 'expanded, the container has no width',
+      expandedWidth: null,
+      availableWidth: 0,
+      rowWidth: 1000,
+      next: null,
+    },
+    {
+      when: 'collapsed, the container has no width',
+      expandedWidth: 1000,
+      availableWidth: 0,
+      rowWidth: 0,
+      next: 1000,
+    },
+  ])(
+    'is $next when $when',
+    ({ expandedWidth, availableWidth, rowWidth, next }) => {
+      expect(
+        getNextExpandedWidth(expandedWidth, availableWidth, rowWidth),
+      ).toBe(next)
+    },
+  )
+})
 
 describe('useCollapseToFit', () => {
   beforeAll(() => {
@@ -79,7 +124,7 @@ describe('useCollapseToFit', () => {
     expect(result.current).toBe(true)
   })
 
-  it('stays expanded while the container has no width, such as when it is hidden', () => {
+  it('starts expanded while the container has no width, such as when it is hidden', () => {
     const { container, row } = createToolbar(0)
 
     const { result } = renderHook(() =>
@@ -140,6 +185,29 @@ describe('useCollapseToFit', () => {
     // Expanded, the content now needs more than when the toolbar collapsed
     row.resizeTo(CONTENT_WIDTH + 80)
     container.resizeTo(CONTENT_WIDTH)
+    reportResizedNow(container.element)
+
+    expect(result.current).toBe(true)
+
+    // It now expands only at the width the grown content needs
+    container.resizeTo(CONTENT_WIDTH + 79)
+    reportResizedNow(container.element)
+    expect(result.current).toBe(true)
+
+    container.resizeTo(CONTENT_WIDTH + 80)
+    reportResizedNow(container.element)
+    expect(result.current).toBe(false)
+  })
+
+  it('stays collapsed while the container is hidden', () => {
+    const { container, row } = createToolbar(800)
+    const { result } = renderHook(() =>
+      useCollapseToFit(container.element, row.element),
+    )
+    expect(result.current).toBe(true)
+
+    container.resizeTo(0)
+    row.resizeTo(0)
     reportResizedNow(container.element)
 
     expect(result.current).toBe(true)

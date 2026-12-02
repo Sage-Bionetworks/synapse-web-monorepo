@@ -1,4 +1,4 @@
-import { useCollapseToFit } from '@/components/DataGrid/components/GridToolbar/useCollapseToFit'
+import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from '@/components/DataGrid/components/GridToolbar/GridToolbarOverflowMenu'
 import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
 import { server } from '@/mocks/msw/server'
@@ -22,12 +22,9 @@ import {
 } from './SynapseGridToolbar'
 
 // jsdom has no layout to measure, so each test chooses whether the toolbar is collapsed
-vi.mock(
-  import('@/components/DataGrid/components/GridToolbar/useCollapseToFit'),
-  () => ({
-    useCollapseToFit: vi.fn(),
-  }),
-)
+vi.mock(import('@/utils/hooks/useCollapseToFit'), () => ({
+  useCollapseToFit: vi.fn(),
+}))
 
 const repoOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
