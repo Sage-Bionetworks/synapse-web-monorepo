@@ -67,4 +67,37 @@ describe('ErrorBanner', () => {
     })
     expect(onError).toHaveBeenCalledTimes(1)
   })
+
+  it('shows an aggregate-only notice without reporting the error', async () => {
+    const error = new SynapseClientError(
+      403,
+      'Row results are withheld because the query projects a quasi-identifier column.',
+      'https://repo-prod.prod.sagebase.org/repo/v1/entity/syn1/table/query/async/get/1',
+      {
+        concreteType:
+          'org.sagebionetworks.repo.model.table.RowSuppressionErrorResponse',
+        reason:
+          'Row results are withheld because the query projects a quasi-identifier column.',
+        errorCode: 'ROW_SUPPRESSED',
+        rowSuppressionReasonCode: 'QID_PROJECTED',
+      },
+    )
+    const onError = vi.fn()
+    function ThrowError(): never {
+      throw error
+    }
+
+    render(
+      <SynapseErrorBoundary onError={onError}>
+        <ThrowError />
+      </SynapseErrorBoundary>,
+      { wrapper: createWrapper() },
+    )
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Individual records are not available',
+    )
+    expect(logClientError).not.toHaveBeenCalled()
+    expect(onError).toHaveBeenCalledWith(error, expect.anything())
+  })
 })

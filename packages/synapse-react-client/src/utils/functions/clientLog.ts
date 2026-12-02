@@ -13,6 +13,7 @@ export const ErrorBoundaryName = {
   QUERY_WRAPPER: 'QueryWrapperErrorBoundary',
   ROUTER: 'RouterProvider',
   COHORT_FILES: 'CohortFilesErrorBoundary',
+  SHOW_DOWNLOAD: 'ShowDownloadV2',
 } as const
 
 type LogAttributes = Record<string, string | number | boolean | undefined>

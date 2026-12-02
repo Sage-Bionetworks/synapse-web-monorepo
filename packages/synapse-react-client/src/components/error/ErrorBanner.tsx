@@ -197,9 +197,11 @@ export const SynapseErrorBoundary = (
       FallbackComponent={ErrorFallbackComponent}
       {...errorBoundaryProps}
       onError={(error, info) => {
-        void logClientError(error, {
-          'error.boundary': ErrorBoundaryName.SYNAPSE,
-        })
+        if (!getAggregateQueryError(error)) {
+          void logClientError(error, {
+            'error.boundary': ErrorBoundaryName.SYNAPSE,
+          })
+        }
         onError?.(error, info)
       }}
     />
