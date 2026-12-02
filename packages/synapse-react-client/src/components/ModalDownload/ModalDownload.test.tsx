@@ -1,3 +1,4 @@
+import { ColumnSingleValueFilterOperator } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MOCK_CONTEXT_VALUE } from '../../mocks/MockSynapseContext'
@@ -6,6 +7,7 @@ import { createWrapper } from '../../testutils/TestingLibraryUtils'
 import ModalDownload, { ModalDownloadProps } from './ModalDownload'
 import {
   csvOption,
+  includeRowIdAndRowVersionOption,
   tsvOption,
   writeHeaderOption,
 } from './ModalDownload.FormSchema'
@@ -17,6 +19,9 @@ const renderComponent = (props: ModalDownloadProps) => {
 }
 
 describe('it performs the expected functionality', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
   const mockClose = vi.fn()
   const mockGetDownloadFromTableRequest = vi
     .spyOn(SynapseClient, 'createTableCsvForDownload')
@@ -98,5 +103,86 @@ describe('it performs the expected functionality', () => {
     await userEvent.click(downloadButton)
     await waitFor(() => expect(mockGetFile).toHaveBeenCalled())
     await waitFor(() => expect(mockClose).toHaveBeenCalled())
+  })
+  test('renders the options as radio and checkbox groups and sends the whole request', async () => {
+    renderComponent({
+      ...props,
+      queryBundleRequest: {
+        ...props.queryBundleRequest!,
+        query: {
+          sql: 'SELECT * FROM syn123.4',
+          selectedFacets: [
+            {
+              concreteType:
+                'org.sagebionetworks.repo.model.table.FacetColumnValuesRequest',
+              columnName: 'study',
+              facetValues: ['a'],
+            },
+          ],
+          additionalFilters: [
+            {
+              concreteType:
+                'org.sagebionetworks.repo.model.table.ColumnSingleValueQueryFilter',
+              columnName: 'age',
+              operator: ColumnSingleValueFilterOperator.EQUAL,
+              values: ['1'],
+            },
+          ],
+        },
+      },
+    })
+
+    expect(screen.getByRole('radio', { name: csvOption })).toBeChecked()
+    expect(screen.getByRole('radio', { name: tsvOption })).not.toBeChecked()
+    expect(
+      screen.getByRole('checkbox', { name: writeHeaderOption }),
+    ).toBeChecked()
+    const rowMetadata = screen.getByRole('checkbox', {
+      name: includeRowIdAndRowVersionOption,
+    })
+    expect(rowMetadata).toBeChecked()
+
+    await userEvent.click(screen.getByRole('radio', { name: tsvOption }))
+    await userEvent.click(rowMetadata)
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    await screen.findByRole('button', { name: 'Download' })
+    expect(mockGetDownloadFromTableRequest).toHaveBeenCalledTimes(1)
+    expect(mockGetDownloadFromTableRequest.mock.calls[0])
+      .toMatchInlineSnapshot(`
+      [
+        {
+          "additionalFilters": [
+            {
+              "columnName": "age",
+              "concreteType": "org.sagebionetworks.repo.model.table.ColumnSingleValueQueryFilter",
+              "operator": "EQUAL",
+              "values": [
+                "1",
+              ],
+            },
+          ],
+          "cohorts": undefined,
+          "concreteType": "org.sagebionetworks.repo.model.table.DownloadFromTableRequest",
+          "csvTableDescriptor": {
+            "separator": "	",
+          },
+          "entityId": "syn123",
+          "includeRowIdAndRowVersion": false,
+          "selectedFacets": [
+            {
+              "columnName": "study",
+              "concreteType": "org.sagebionetworks.repo.model.table.FacetColumnValuesRequest",
+              "facetValues": [
+                "a",
+              ],
+            },
+          ],
+          "sql": "SELECT * FROM syn123.4",
+          "writeHeader": true,
+        },
+        "mock-access-token",
+      ]
+    `)
   })
 })

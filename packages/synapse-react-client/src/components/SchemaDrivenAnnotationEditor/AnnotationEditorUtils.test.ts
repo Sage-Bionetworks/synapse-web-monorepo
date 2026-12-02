@@ -5,7 +5,7 @@ import {
 } from '@/components/JsonSchemaForm/JsonSchemaFormValidator'
 import {
   dropNullishArrayValues,
-  dropNullValues,
+  dropNullishValues,
   getFriendlyPropertyName,
   getSchemaIdForConcreteType,
   transformErrors,
@@ -15,8 +15,8 @@ import { JSONSchema7 } from 'json-schema'
 import { test } from 'vitest'
 
 describe('AnnotationEditorUtils tests', () => {
-  describe('dropNullValues', () => {
-    it('removes null values only', () => {
+  describe('dropNullishValues', () => {
+    it('removes null and undefined values only', () => {
       const formData = {
         a: 'foo',
         b: {},
@@ -25,8 +25,8 @@ describe('AnnotationEditorUtils tests', () => {
         e: undefined,
         f: null,
       }
-      const expected = { a: 'foo', b: {}, c: [], d: '', e: undefined }
-      expect(dropNullValues(formData)).toEqual(expected)
+      const expected = { a: 'foo', b: {}, c: [], d: '' }
+      expect(dropNullishValues(formData)).toStrictEqual(expected)
     })
   })
 

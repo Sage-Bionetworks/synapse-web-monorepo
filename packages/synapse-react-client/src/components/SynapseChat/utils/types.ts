@@ -10,3 +10,16 @@ export type ChatAttachment = {
   contentType: string
   sizeBytes: number
 }
+
+/** Limits on the files a user can attach to one chat message */
+export type ChatAttachmentPolicy = {
+  maxAttachments: number
+  maxFileSizeBytes: number
+  /** MIME types the user may attach */
+  acceptedContentTypes: readonly string[]
+  /**
+   * The accepted types named to the user, in the order they are listed. Defaults to all of
+   * `acceptedContentTypes`.
+   */
+  listedContentTypes?: readonly string[]
+}

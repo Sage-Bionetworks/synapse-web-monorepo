@@ -3,6 +3,7 @@ import {
   GRID_AGENT_SIDEBAR_TITLE,
   OPEN_GRID_AGENT_SIDEBAR_LABEL,
 } from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
+import { DIALOG_SUGGESTED_PROMPTS } from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
 import createTestModel from '@/components/DataGrid/utils/createTestModel'
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
@@ -478,7 +479,7 @@ describe('SynapseGrid', () => {
   })
 
   describe('with the AI Assistant sidebar feature flag off', () => {
-    it('opens the chat in a dialog from the Open Curie button, with no sidebar', async () => {
+    it('opens the chat in a dialog from the Open Curie button, with no sidebar and the original chat design', async () => {
       const agentSessionCreation = registerChatHandlers()
       const { user } = await renderGridWithSession()
 
@@ -486,6 +487,14 @@ describe('SynapseGrid', () => {
 
       expect(
         await screen.findByPlaceholderText('Message Curie'),
+      ).toBeInTheDocument()
+      DIALOG_SUGGESTED_PROMPTS.forEach(prompt => {
+        expect(screen.getByRole('button', { name: prompt })).toBeInTheDocument()
+      })
+      expect(
+        within(
+          screen.getByRole('button', { name: 'Send message' }),
+        ).getByTestId('ArrowUpwardIcon'),
       ).toBeInTheDocument()
       expect(querySidebar()).not.toBeInTheDocument()
       expect(queryOpenSidebarButton()).not.toBeInTheDocument()
