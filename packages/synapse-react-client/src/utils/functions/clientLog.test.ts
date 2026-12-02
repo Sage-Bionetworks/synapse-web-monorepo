@@ -1,6 +1,6 @@
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, server } from '@/mocks/msw/server'
 import {
   CLIENT_ERROR_EVENT_NAME,
@@ -21,20 +21,35 @@ type ClientLogRecord = {
 describe('logClientError', () => {
   let logClientError: typeof import('./clientLog').logClientError
   let logRecords: ClientLogRecord[]
+  let logUrls: string[]
+  const originalLocation = window.location
 
   beforeEach(async () => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new URL('https://www.synapse.org/'),
+    })
     sessionStorage.clear()
     vi.resetModules()
     logClientError = (await import('./clientLog')).logClientError
     logRecords = []
+    logUrls = []
 
     server.use(
       http.post(LOG_ENDPOINT_PATTERN, async ({ request }) => {
         const requestBody: unknown = await request.json()
         logRecords.push(requestBody as ClientLogRecord)
+        logUrls.push(request.url)
         return new HttpResponse(null, { status: 204 })
       }),
     )
+  })
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: originalLocation,
+    })
   })
 
   it('posts a scrubbed and truncated error record to the Portal log endpoint', async () => {
@@ -45,6 +60,7 @@ describe('logClientError', () => {
     await logClientError(error, { 'error.boundary': 'synapse' })
 
     expect(logRecords).toHaveLength(1)
+    expect(logUrls).toEqual(['https://www.synapse.org/Portal/log'])
     expect(logRecords[0]).toMatchObject({
       severityText: 'ERROR',
       eventName: CLIENT_ERROR_EVENT_NAME,
@@ -95,6 +111,33 @@ describe('logClientError', () => {
     ).toEqual([400, 503])
   })
 
+  it.each(['localhost', '127.0.0.1'])(
+    'does not report errors from %s but still reports on the dev stack',
+    async hostname => {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: new URL(`http://${hostname}/`),
+      })
+
+      await logClientError(new Error('Development error'))
+
+      expect(logRecords).toHaveLength(0)
+      expect(sessionStorage.getItem('srcClientErrorCounts')).toBeNull()
+
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: new URL('https://dev.synapse.org/'),
+      })
+
+      await logClientError(new Error('Development error'))
+
+      expect(logRecords).toHaveLength(1)
+      expect(logRecords[0].body.message).toBe('Development error')
+      expect(logRecords[0].attributes['url.domain']).toBe('dev.synapse.org')
+      expect(logUrls).toEqual(['https://dev.synapse.org/Portal/log'])
+    },
+  )
+
   it('deduplicates matching messages and caps reports per event', async () => {
     const reports = [
       logClientError(new Error('Repeated error')),
@@ -118,4 +161,12 @@ describe('logClientError', () => {
       logClientError(new Error('Reporting failed')),
     ).resolves.toBeUndefined()
   })
+})
+
+it('provides a default mock response for client logs', async () => {
+  const response = await fetch(`https://example.test/${LOG_SERVLET_PATH}`, {
+    method: 'POST',
+  })
+
+  expect(response.status).toBe(204)
 })

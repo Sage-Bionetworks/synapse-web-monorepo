@@ -8,7 +8,7 @@ import { HttpResponse } from 'msw'
 import { render, screen, waitFor } from '@testing-library/react'
 import { http, server } from '@/mocks/msw/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 
 type ClientLogRecord = {
@@ -18,8 +18,13 @@ type ClientLogRecord = {
 
 describe('logRouterError', () => {
   let logRecords: ClientLogRecord[]
+  const originalLocation = window.location
 
   beforeEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new URL('https://www.synapse.org/'),
+    })
     sessionStorage.clear()
     logRecords = []
     server.use(
@@ -29,6 +34,13 @@ describe('logRouterError', () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
+  })
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: originalLocation,
+    })
   })
 
   it('reports a route error passed to RouterProvider onError while RouteErrorBoundary shows the fallback', async () => {
