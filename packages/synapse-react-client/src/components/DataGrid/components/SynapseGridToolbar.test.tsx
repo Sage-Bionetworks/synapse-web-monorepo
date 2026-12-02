@@ -1,6 +1,8 @@
 import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from '@/components/DataGrid/components/GridToolbar/GridToolbarOverflowMenu'
+import { UPLOAD_CSV_LABEL } from '@/components/DataGrid/components/UploadCsvToGridButton'
 import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
+import { SYNC_CHANGES_LABEL } from '@/components/DataGrid/SyncGridWithSourceButton'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { ENTITY_ID, ENTITY_SCHEMA_BINDING } from '@/utils/APIConstants'
@@ -9,7 +11,7 @@ import {
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
 import { Entity, GridSession } from '@sage-bionetworks/synapse-client'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import {
@@ -41,9 +43,6 @@ const mockGridSession: GridSession = {
   sourceEntityVersionNumber: mockRecordSet.versionNumber,
 }
 
-const UPLOAD_LABEL = 'Upload'
-const SYNC_LABEL = 'Sync changes'
-
 function registerSourceEntityHandlers() {
   server.use(
     http.get(`${repoOrigin}${ENTITY_ID(mockRecordSet.id)}`, () =>
@@ -55,9 +54,10 @@ function registerSourceEntityHandlers() {
   )
 }
 
-async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
-  const user = userEvent.setup()
-  const allProps: SynapseGridToolbarProps = {
+function createProps(
+  props: Partial<SynapseGridToolbarProps> = {},
+): SynapseGridToolbarProps {
+  return {
     gridSession: mockGridSession,
     isSyncing: false,
     canUndo: true,
@@ -72,11 +72,16 @@ async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
     },
     ...props,
   }
+}
+
+async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
+  const user = userEvent.setup()
+  const allProps = createProps(props)
   const result = render(<SynapseGridToolbar {...allProps} />, {
     wrapper: createWrapper(),
   })
   // The primary actions render once the source entity has loaded
-  await screen.findByRole('button', { name: SYNC_LABEL })
+  await screen.findByRole('button', { name: SYNC_CHANGES_LABEL })
   return {
     user,
     props: allProps,
@@ -117,8 +122,8 @@ describe('SynapseGridToolbar', () => {
       REORDER_COLUMNS_LABEL,
       OPEN_CURIE_LABEL,
       EXPORT_CSV_LABEL,
-      UPLOAD_LABEL,
-      SYNC_LABEL,
+      UPLOAD_CSV_LABEL,
+      SYNC_CHANGES_LABEL,
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
@@ -138,6 +143,23 @@ describe('SynapseGridToolbar', () => {
     expect(screen.getByRole('button', { name: REDO_LABEL })).toBeDisabled()
   })
 
+  it('offers Export CSV only with a session id', () => {
+    vi.mocked(useCollapseToFit).mockReturnValue(false)
+    render(
+      <SynapseGridToolbar
+        {...createProps({
+          gridSession: { ...mockGridSession, sessionId: undefined },
+        })}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    expect(screen.getByRole('button', { name: UNDO_LABEL })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: EXPORT_CSV_LABEL }),
+    ).not.toBeInTheDocument()
+  })
+
   describe('collapsed', () => {
     beforeEach(() => {
       vi.mocked(useCollapseToFit).mockReturnValue(true)
@@ -147,10 +169,10 @@ describe('SynapseGridToolbar', () => {
       const { user } = await renderToolbar()
 
       expect(
-        screen.getByRole('button', { name: UPLOAD_LABEL }),
+        screen.getByRole('button', { name: UPLOAD_CSV_LABEL }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: SYNC_LABEL }),
+        screen.getByRole('button', { name: SYNC_CHANGES_LABEL }),
       ).toBeInTheDocument()
       for (const name of [
         UNDO_LABEL,
@@ -229,10 +251,15 @@ describe('SynapseGridToolbar', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
 
-    it('starts the CSV export from the overflow menu, and disables its item while the export runs', async () => {
+    it("exports the grid session's CSV from the overflow menu, and disables its item while the export runs", async () => {
+      let exportRequest: unknown
       server.use(
-        http.post(`${repoOrigin}/repo/v1/grid/download/csv/async/start`, () =>
-          delay('infinite'),
+        http.post(
+          `${repoOrigin}/repo/v1/grid/download/csv/async/start`,
+          async ({ request }) => {
+            exportRequest = await request.json()
+            await delay('infinite')
+          },
         ),
       )
       const { user } = await renderToolbar()
@@ -250,6 +277,11 @@ describe('SynapseGridToolbar', () => {
       expect(
         within(menu).getByRole('progressbar', { name: EXPORT_CSV_LABEL }),
       ).toBeInTheDocument()
+      await waitFor(() => {
+        expect(exportRequest).toMatchObject({
+          sessionId: mockGridSession.sessionId,
+        })
+      })
     })
   })
 })

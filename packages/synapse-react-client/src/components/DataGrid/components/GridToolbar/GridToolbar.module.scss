@@ -1,7 +1,11 @@
-.row {
+@mixin inline-row {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.row {
+  @include inline-row;
 }
 
 // As wide as its content, and at least as wide as the toolbar, so its width shows whether the
@@ -18,14 +22,10 @@
 
 // Pushes the actions to the end of the toolbar
 .start {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  @include inline-row;
   margin-right: auto;
 }
 
 .syncingIndicator {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  @include inline-row;
 }

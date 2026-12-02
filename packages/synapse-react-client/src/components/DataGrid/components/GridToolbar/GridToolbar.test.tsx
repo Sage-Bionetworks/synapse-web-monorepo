@@ -1,6 +1,13 @@
 import UndoIcon from '@mui/icons-material/Undo'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  EXPORT_CSV_LABEL,
+  OPEN_CURIE_LABEL,
+  UNDO_LABEL,
+} from '@/components/DataGrid/components/SynapseGridToolbar'
+import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
+import { SYNC_CHANGES_LABEL } from '@/components/DataGrid/SyncGridWithSourceButton'
 import { GRID_HELP_LABEL, GRID_HELP_URL, GridToolbar } from './GridToolbar'
 import { GridToolbarAction } from './GridToolbarAction'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from './GridToolbarOverflowMenu'
@@ -15,13 +22,12 @@ vi.mock(import('@/utils/hooks/useCollapseToFit'), () => ({
   useCollapseToFit: vi.fn(),
 }))
 
-const PRIMARY_ACTION_LABEL = 'Sync changes'
 const START_CONTENT_TEXT = '3 Errors'
 
 function createAction(
   overrides: Partial<GridToolbarAction> = {},
 ): GridToolbarAction {
-  const label = overrides.label ?? 'Reorder Columns'
+  const label = overrides.label ?? REORDER_COLUMNS_LABEL
   return {
     id: label,
     label,
@@ -38,7 +44,7 @@ function renderToolbar(secondaryActions: GridToolbarAction[]) {
       isSyncing={false}
       startContent={<span>{START_CONTENT_TEXT}</span>}
       secondaryActions={secondaryActions}
-      primaryActions={<button>{PRIMARY_ACTION_LABEL}</button>}
+      primaryActions={<button>{SYNC_CHANGES_LABEL}</button>}
     />,
   )
   return { user }
@@ -117,7 +123,7 @@ describe('GridToolbar', () => {
         screen.getByRole('button', { name: action.label }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: PRIMARY_ACTION_LABEL }),
+        screen.getByRole('button', { name: SYNC_CHANGES_LABEL }),
       ).toBeInTheDocument()
       expect(queryOverflowMenuButton()).not.toBeInTheDocument()
     })
@@ -168,8 +174,8 @@ describe('GridToolbar', () => {
 
     it('moves the secondary actions into the overflow menu, and keeps the start content and primary actions', async () => {
       const actions = [
-        createAction({ label: 'Undo' }),
-        createAction({ label: 'Export CSV' }),
+        createAction({ label: UNDO_LABEL }),
+        createAction({ label: EXPORT_CSV_LABEL }),
       ]
       const { user } = renderToolbar(actions)
 
@@ -180,7 +186,7 @@ describe('GridToolbar', () => {
       }
       expect(screen.getByText(START_CONTENT_TEXT)).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: PRIMARY_ACTION_LABEL }),
+        screen.getByRole('button', { name: SYNC_CHANGES_LABEL }),
       ).toBeInTheDocument()
 
       const menu = await openOverflowMenu(user)
@@ -207,23 +213,23 @@ describe('GridToolbar', () => {
 
     it('focuses the first enabled menu item when the menu opens, and moves focus past disabled items', async () => {
       const actions = [
-        createAction({ label: 'Undo', disabled: true }),
-        createAction({ label: 'Reorder Columns' }),
-        createAction({ label: 'Open Curie', disabled: true }),
-        createAction({ label: 'Export CSV' }),
+        createAction({ label: UNDO_LABEL, disabled: true }),
+        createAction({ label: REORDER_COLUMNS_LABEL }),
+        createAction({ label: OPEN_CURIE_LABEL, disabled: true }),
+        createAction({ label: EXPORT_CSV_LABEL }),
       ]
       const { user } = renderToolbar(actions)
 
       const menu = await openOverflowMenu(user)
 
       expect(
-        within(menu).getByRole('menuitem', { name: 'Reorder Columns' }),
+        within(menu).getByRole('menuitem', { name: REORDER_COLUMNS_LABEL }),
       ).toHaveFocus()
 
       await user.keyboard('{ArrowDown}')
 
       expect(
-        within(menu).getByRole('menuitem', { name: 'Export CSV' }),
+        within(menu).getByRole('menuitem', { name: EXPORT_CSV_LABEL }),
       ).toHaveFocus()
     })
 

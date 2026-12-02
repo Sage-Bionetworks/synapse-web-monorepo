@@ -6,7 +6,9 @@ import {
   REDO_LABEL,
   UNDO_LABEL,
 } from '@/components/DataGrid/components/SynapseGridToolbar'
+import { UPLOAD_CSV_LABEL } from '@/components/DataGrid/components/UploadCsvToGridButton'
 import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
+import { SYNC_CHANGES_LABEL } from '@/components/DataGrid/SyncGridWithSourceButton'
 import CloudSyncTwoTone from '@mui/icons-material/CloudSyncTwoTone'
 import DownloadTwoTone from '@mui/icons-material/DownloadTwoTone'
 import RedoIcon from '@mui/icons-material/Redo'
@@ -63,10 +65,10 @@ function getSecondaryActions(isExporting: boolean): GridToolbarAction[] {
 const primaryActions = (
   <>
     <GridMenuButton variant="outlined" startIcon={<UploadTwoTone />}>
-      Upload
+      {UPLOAD_CSV_LABEL}
     </GridMenuButton>
     <GridMenuButton variant="contained" startIcon={<CloudSyncTwoTone />}>
-      Sync changes
+      {SYNC_CHANGES_LABEL}
     </GridMenuButton>
   </>
 )
