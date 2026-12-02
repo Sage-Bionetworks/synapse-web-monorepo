@@ -29,3 +29,12 @@
 .syncingIndicator {
   @include inline-row;
 }
+
+// Hidden but still laid out, so the spinner inside would otherwise keep animating while idle
+.idle {
+  visibility: hidden;
+
+  * {
+    animation-play-state: paused;
+  }
+}

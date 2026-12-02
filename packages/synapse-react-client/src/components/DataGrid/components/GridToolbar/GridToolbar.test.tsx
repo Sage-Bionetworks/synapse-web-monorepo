@@ -1,5 +1,11 @@
 import UndoIcon from '@mui/icons-material/Undo'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  isInaccessible,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   EXPORT_CSV_LABEL,
@@ -72,38 +78,18 @@ describe('GridToolbar', () => {
     vi.clearAllMocks()
   })
 
-  it('shows the syncing indicator only while syncing', () => {
+  // Syncing starts and stops with every edit, so the indicator keeps its space while idle, and the
+  // toolbar's width doesn't change with it
+  it('shows the syncing indicator only while syncing, and keeps it in the layout while idle', () => {
+    // jsdom doesn't apply the module's styles, so this checks what assistive technology can reach
     const { rerender } = render(
       <GridToolbar isSyncing={false} secondaryActions={[]} />,
     )
-    expect(screen.queryByText('Syncing…')).not.toBeInTheDocument()
+    expect(isInaccessible(screen.getByText('Syncing…'))).toBe(true)
 
     rerender(<GridToolbar isSyncing secondaryActions={[]} />)
 
-    expect(screen.getByText('Syncing…')).toBeInTheDocument()
-  })
-
-  // The indicator comes and goes while the user edits, so nothing should follow it in the toolbar's
-  // start, where it would shift
-  it('shows the syncing indicator after the help link and the start content', () => {
-    render(
-      <GridToolbar
-        isSyncing
-        startContent={<span>{START_CONTENT_TEXT}</span>}
-        secondaryActions={[]}
-      />,
-    )
-
-    const indicator = screen.getByText('Syncing…')
-    for (const element of [
-      getHelpLink(),
-      screen.getByText(START_CONTENT_TEXT),
-    ]) {
-      expect(
-        element.compareDocumentPosition(indicator) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
-    }
+    expect(isInaccessible(screen.getByText('Syncing…'))).toBe(false)
   })
 
   describe('expanded', () => {

@@ -15,7 +15,7 @@ export const GRID_HELP_URL =
   'https://docs.synapse.org/synapse-docs/managing-metadata-with-curator'
 
 export type GridToolbarProps = {
-  /** Shows a syncing indicator after the help link and `startContent` */
+  /** Shows a syncing indicator after the help link and `startContent`, in space kept for it while idle */
   isSyncing: boolean
   /** Shown beside the help link, such as a summary of the grid's state */
   startContent?: ReactNode
@@ -53,8 +53,7 @@ export function GridToolbar({
         <div className={styles.start}>
           <HelpLink iconOnly={isCollapsed} />
           {startContent}
-          {/* Last at the start, so its coming and going moves nothing a user might be about to click */}
-          {isSyncing && <SyncingIndicator />}
+          <SyncingIndicator isSyncing={isSyncing} />
         </div>
         {isCollapsed
           ? secondaryActions.length > 0 && (
@@ -69,9 +68,14 @@ export function GridToolbar({
   )
 }
 
-function SyncingIndicator() {
+function SyncingIndicator({ isSyncing }: { isSyncing: boolean }) {
+  // Syncing starts and stops with every edit. Keeping the indicator's space while idle means that
+  // never shifts the toolbar's content or changes whether it fits on one line.
   return (
-    <div className={styles.syncingIndicator}>
+    <div
+      className={classNames(styles.syncingIndicator, !isSyncing && styles.idle)}
+      aria-hidden={!isSyncing}
+    >
       <SynapseSpinner size={16} margin="0" />
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
         Syncing…
