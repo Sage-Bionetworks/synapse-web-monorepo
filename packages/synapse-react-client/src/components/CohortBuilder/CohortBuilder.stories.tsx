@@ -73,10 +73,29 @@ const eliteWithFilesArgs = {
   filesTableId: ELITE_MOCK_PROFILE.dataVirtualTableId,
 }
 
-/** ELITE, unapproved user, with the Files/Datasets panel: no filters, so every file and dataset is listed. */
+/**
+ * ELITE, unapproved user, with the Files/Datasets panel: no filters, so every file and dataset is listed. Files and
+ * datasets with fewer than 20 participants are excluded from the rows, and each `individualCount` is rounded down to a
+ * multiple of 5 and shows as its bin, e.g. a count of 20 as "20–24".
+ */
 export const EliteWithFiles: Story = {
   args: eliteWithFilesArgs,
   parameters: getMockParameters(ELITE_MOCK_PROFILE, 'AGGREGATE_ONLY'),
+}
+
+/** ELITE, unapproved user, masking: an `individualCount` below the suppression threshold of 20 shows as "< 20". */
+export const EliteWithFilesMaskedCounts: Story = {
+  args: eliteWithFilesArgs,
+  parameters: getMockParameters(ELITE_MASKING_MOCK_PROFILE, 'AGGREGATE_ONLY'),
+}
+
+/** ADKP, unapproved user, with the Files/Datasets panel: each `individualCount` is noised and shows as "≈ n". */
+export const AdkpWithFiles: Story = {
+  args: {
+    participantsTableId: ADKP_MOCK_PROFILE.participantsVirtualTableId,
+    filesTableId: ADKP_MOCK_PROFILE.dataVirtualTableId,
+  },
+  parameters: getMockParameters(ADKP_MOCK_PROFILE, 'AGGREGATE_ONLY'),
 }
 
 /** ELITE, unapproved user: the files and datasets of the cohort "Race is Black or African American". */

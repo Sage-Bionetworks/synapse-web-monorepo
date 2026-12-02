@@ -1,4 +1,5 @@
 import {
+  ADKP_MOCK_PROFILE,
   CohortBuilderMockProfile,
   ELITE_MOCK_PROFILE,
   withMaskedCounts,
@@ -1248,6 +1249,76 @@ describe('CohortBuilder', () => {
 
       expect(downloadListRequests).toEqual([selectedBatch, selectedBatch])
       expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
+    })
+
+    describe('individualCount, a count the files VirtualTable computes', () => {
+      /** The text of every individualCount cell in the files table, once its rows have loaded. */
+      async function getIndividualCountCells(): Promise<string[]> {
+        const filesPanel = await screen.findByRole('region', {
+          name: COHORT_FILES_TITLE,
+        })
+        const table = await within(filesPanel).findByRole('table')
+        await within(table).findAllByRole('checkbox', { name: 'Select row' })
+        const columnIndex = within(table)
+          .getAllByRole('columnheader')
+          .findIndex(header => header.textContent === 'Individual Count')
+        expect(columnIndex).toBeGreaterThan(-1)
+        return within(table)
+          .getAllByRole('row')
+          .slice(1)
+          .map(
+            row =>
+              within(row).getAllByRole('cell')[columnIndex].textContent ?? '',
+          )
+      }
+
+      it('shows each rounded count as its bin', async () => {
+        renderWithFiles()
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          const [, binMin, binMax] = /^([\d,]+)–([\d,]+)$/.exec(cell) ?? []
+          const roundTo = 5
+          expect(Number(binMin.replaceAll(',', '')) % roundTo).toBe(0)
+          expect(
+            Number(binMax.replaceAll(',', '')) -
+              Number(binMin.replaceAll(',', '')),
+          ).toBe(roundTo - 1)
+        }
+      })
+
+      it('shows a masked count as below the suppression threshold', async () => {
+        renderWithFiles({ profile: maskingEliteProfile })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).toContain(`< ${maskingEliteProfile.suppressionThreshold}`)
+        for (const cell of cells.filter(cell => !cell.startsWith('<'))) {
+          expect(cell).toMatch(/^[\d,]+–[\d,]+$/)
+        }
+      })
+
+      it('shows each noised count as approximate', async () => {
+        renderWithFiles({ profile: ADKP_MOCK_PROFILE })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          expect(cell).toMatch(/^≈ [\d,]+$/)
+        }
+      })
+
+      it('shows the exact counts of a full-access read', async () => {
+        renderWithFiles({ access: 'FULL' })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          expect(cell).toMatch(/^[\d,]+$/)
+        }
+        // Full access releases the counts below the suppression threshold too.
+        expect(cells).toContain('1')
+      })
     })
   })
 })

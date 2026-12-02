@@ -1,4 +1,5 @@
 import { mockTableEntity } from '@/mocks/entity/mockTableEntity'
+import { AggregateResultSummary } from '@sage-bionetworks/synapse-client'
 import { ColumnTypeEnum } from '@sage-bionetworks/synapse-types'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryContextProvider } from '@/components/QueryContext/QueryContext'
@@ -41,6 +42,60 @@ export const Integer: Story = {
   args: {
     columnType: ColumnTypeEnum.INTEGER,
     columnValue: '1000',
+  },
+}
+
+const roundingSummary: AggregateResultSummary = {
+  postProcessingApplied: true,
+  aggregateDataConfiguration: {
+    suppressionThreshold: 20,
+    facetPostProcessingConfig: {
+      algorithm: 'ROUNDING',
+      parameters: {
+        concreteType: 'org.sagebionetworks.repo.model.FacetRoundingParameters',
+        roundTo: 5,
+      },
+    },
+  },
+}
+
+/** A post-processed count rounded to bins of 5 holds its bin's lower bound and shows as the bin. */
+export const RoundedPostProcessedCount: Story = {
+  args: {
+    columnType: ColumnTypeEnum.INTEGER,
+    columnValue: '25',
+    postProcessedCountSummary: roundingSummary,
+  },
+}
+
+/** A post-processed count below the suppression threshold is masked as -1. */
+export const MaskedPostProcessedCount: Story = {
+  args: {
+    columnType: ColumnTypeEnum.INTEGER,
+    columnValue: '-1',
+    postProcessedCountSummary: roundingSummary,
+  },
+}
+
+/** A noised post-processed count is approximate. */
+export const NoisedPostProcessedCount: Story = {
+  args: {
+    columnType: ColumnTypeEnum.INTEGER,
+    columnValue: '27',
+    postProcessedCountSummary: {
+      postProcessingApplied: true,
+      aggregateDataConfiguration: {
+        suppressionThreshold: 20,
+        facetPostProcessingConfig: {
+          algorithm: 'NOISE',
+          parameters: {
+            concreteType: 'org.sagebionetworks.repo.model.FacetNoiseParameters',
+            binSize: 5,
+            epsilon: 1,
+          },
+        },
+      },
+    },
   },
 }
 

@@ -19834,22 +19834,27 @@
             },
             "description": "The first 50 actions required to download the files that are part of the query. Use mask = 0x200 to include them in the bundle."
           },
-          "facetPostProcessingApplied": {
-            "type": "boolean",
-            "description": "True when a facet post-processing algorithm (e.g. rounding or noise) was applied to the returned facets, indicating the facet counts are approximate. Absent or false when the facet counts are exact."
-          },
-          "queryCountPostProcessingApplied": {
-            "type": "boolean",
-            "description": "True when the facet post-processing algorithm (e.g. rounding or noise) was applied to the queryCount, indicating the count is approximate. With rounding, the queryCount is the inclusive lower bound of its bin. Absent or false when the queryCount is exact."
-          },
-          "suppressionThreshold": {
-            "type": "integer",
-            "description": "The suppression threshold (k) of an aggregate-only read or an aggregate data preview. A facet count, or a count cell in the query results, of -1 is a non-zero count below this threshold that has been masked. Absent when the read is not aggregate-only.",
-            "format": "int32"
+          "aggregateResultSummary": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.table.AggregateResultSummary",
+            "description": "How the counts of an aggregate-only read or an aggregate data preview were protected, including the configuration the read was held to. Present only for an aggregate-only read or an aggregate data preview."
           }
         },
         "description": "A bundle of information about a query result.",
         "required": ["concreteType"]
+      },
+      "org.sagebionetworks.repo.model.table.AggregateResultSummary": {
+        "type": "object",
+        "properties": {
+          "aggregateDataConfiguration": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.AggregateDataConfiguration",
+            "description": "The configuration the read was held to: the configuration bound to the source for a caller with aggregate-only access, or the configuration supplied by the request for an aggregate data preview."
+          },
+          "postProcessingApplied": {
+            "type": "boolean",
+            "description": "True when the post-processing of the configuration's facetPostProcessingConfig (e.g. rounding or noise) was applied to every count the response releases: the queryCount, the facet counts, and the values of each SelectColumn whose isPostProcessed is true. Those counts are approximate. With rounding, such a count is the inclusive lower bound of its bin. A count of -1 is a non-zero count below the configuration's suppressionThreshold that has been masked, and is not post-processed."
+          }
+        },
+        "description": "Describes how the results of an aggregate-only read, or of an aggregate data preview, were protected."
       },
       "org.sagebionetworks.repo.model.migration.MigrationTypeNames": {
         "type": "object",
@@ -26667,6 +26672,10 @@
           "id": {
             "type": "string",
             "description": "The optional ID of the select column, if this is a direct column selected"
+          },
+          "isPostProcessed": {
+            "type": "boolean",
+            "description": "True when every value of this column is a count protected by an aggregate-only read or an aggregate data preview: a non-zero count below the suppression threshold is masked as -1 or its row is excluded, and every other count is post-processed as described by the QueryResultBundle's aggregateResultSummary. Absent otherwise."
           }
         },
         "description": "A column model contains the metadata of a single column of a TableEntity"
@@ -34775,12 +34784,17 @@
             "description": "The full class name that identifies the concrete parameters type.",
             "enum": ["org.sagebionetworks.repo.model.FacetNoiseParameters"]
           },
+          "binSize": {
+            "type": "integer",
+            "description": "The width of the bins a count is released from. Must be a positive value.",
+            "format": "int32"
+          },
           "epsilon": {
             "type": "number",
-            "description": "The differential-privacy budget used to derive the Laplace scale (1/epsilon). Lower values add more noise. Must be a positive value."
+            "description": "Determines the Laplace scale (1/epsilon) of the noise around the midpoint of the bin. Lower values spread the released values more widely within the bin. Must be a positive value."
           }
         },
-        "description": "Parameters for the NOISE facet post-processing algorithm.",
+        "description": "Parameters for the NOISE facet post-processing algorithm. Each count is released as a single value from the fixed-width bin of binSize that contains it: the midpoint of the bin plus Laplace noise with scale 1/epsilon, kept within the bin and never below the suppression threshold. The noise is drawn on each request, so a repeated request may release a different value from the same bin. The released value always lies in the count's own bin, so it reveals the bin and nothing finer, the same as ROUNDING with the same binSize, however often it is requested.",
         "required": ["concreteType"]
       },
       "org.sagebionetworks.repo.model.docker.DockerCommit": {
