@@ -71,6 +71,29 @@ describe('GridToolbar', () => {
     expect(screen.getByText('Syncing…')).toBeInTheDocument()
   })
 
+  // The indicator comes and goes while the user edits, so nothing should follow it in the toolbar's
+  // start, where it would shift
+  it('shows the syncing indicator after the help link and the start content', () => {
+    render(
+      <GridToolbar
+        isSyncing
+        startContent={<span>{START_CONTENT_TEXT}</span>}
+        secondaryActions={[]}
+      />,
+    )
+
+    const indicator = screen.getByText('Syncing…')
+    for (const element of [
+      getHelpLink(),
+      screen.getByText(START_CONTENT_TEXT),
+    ]) {
+      expect(
+        element.compareDocumentPosition(indicator) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
+  })
+
   describe('expanded', () => {
     beforeEach(() => {
       vi.mocked(useCollapseToFit).mockReturnValue(false)

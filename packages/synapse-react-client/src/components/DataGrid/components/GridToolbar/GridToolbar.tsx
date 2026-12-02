@@ -15,7 +15,7 @@ export const GRID_HELP_URL =
   'https://docs.synapse.org/synapse-docs/managing-metadata-with-curator'
 
 export type GridToolbarProps = {
-  /** Shows a syncing indicator at the start of the toolbar */
+  /** Shows a syncing indicator after the help link and `startContent` */
   isSyncing: boolean
   /** Shown beside the help link, such as a summary of the grid's state */
   startContent?: ReactNode
@@ -50,11 +50,11 @@ export function GridToolbar({
           isCollapsed ? styles.collapsed : styles.expanded,
         )}
       >
-        {/* First, so its coming and going moves only the start of the toolbar, not the actions */}
-        {isSyncing && <SyncingIndicator />}
         <div className={styles.start}>
           <HelpLink iconOnly={isCollapsed} />
           {startContent}
+          {/* Last at the start, so its coming and going moves nothing a user might be about to click */}
+          {isSyncing && <SyncingIndicator />}
         </div>
         {isCollapsed
           ? secondaryActions.length > 0 && (
