@@ -53,7 +53,12 @@ export function FieldTemplate<
   >('WrapIfAdditionalTemplate', registry, uiOptions)
 
   if (hidden) {
-    return <div className="hidden">{children}</div>
+    // The `hidden` attribute hides the field on pages without Bootstrap 3, which styles the `hidden` class
+    return (
+      <div className="hidden" hidden>
+        {children}
+      </div>
+    )
   }
   const classNamesList: string[] = ['form-group', props.classNames || '']
   if (!hideError && rawErrors && rawErrors.length > 0) {

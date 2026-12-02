@@ -1,9 +1,21 @@
-.jsonSchemaForm {
+.errorListBelowFields {
   display: grid;
   // We can't rearrange the order of the HTML elements, so we use grid rows to reorder them.
   grid-template-rows: auto auto auto auto auto;
   // An `auto` column grows to fit its widest child, overflowing the form's container
   grid-template-columns: minmax(0, 1fr);
+
+  > :global(.form-group) {
+    grid-row-start: 1;
+  }
+
+  > hr {
+    grid-row-start: 4;
+    width: 100%;
+  }
+}
+
+.jsonSchemaForm {
   margin-bottom: 15px;
 
   :global(.react-select-container) > :global(.form-control) {
@@ -23,17 +35,14 @@
     display: flex;
   }
 
-  :global(.rjsf-array-item) :global(.LabelContainer) {
-    display: none !important;
-  }
-
-  > :global(.form-group) {
-    grid-row-start: 1;
-  }
-
-  > hr {
-    grid-row-start: 4;
-    width: 100%;
+  // A primitive array item's label, description, and help button repeat the array's, so they are
+  // hidden. The fields of an object item keep theirs.
+  :global(.rjsf-array-item) > * > * > :global(.form-group) {
+    > :global(.LabelContainer),
+    > :global(.field-description),
+    > :global(.field-description-inline) {
+      display: none !important;
+    }
   }
 
   :global(.row) {
@@ -50,15 +59,6 @@
   }
 
   :global(.rjsf-array-item) {
-    :global(.field-description),
-    :global(.field-description-inline) {
-      display: none;
-    }
-
-    :global(.HelpButton) {
-      display: none;
-    }
-
     :global(.form-control),
     :global(.react-select-container) {
       grid-row-start: widget;

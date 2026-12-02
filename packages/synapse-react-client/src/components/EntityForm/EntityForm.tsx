@@ -12,9 +12,12 @@ import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { isFileEntity } from '@/utils/types/IsType'
 import { Alert, Stack, Typography } from '@mui/material'
+import { CustomFormContext } from '@/components/JsonSchemaForm/CustomFormContext'
+import { JsonSchemaForm } from '@/components/JsonSchemaForm/JsonSchemaForm'
+import SynapseFormCheckboxesWidget from '@/components/SynapseForm/SynapseFormCheckboxesWidget'
+import SynapseFormRadioWidget from '@/components/SynapseForm/SynapseFormRadioWidget'
 import Form from '@rjsf/core'
 import { RJSFSchema, UiSchema } from '@rjsf/utils'
-import validator from '@rjsf/validator-ajv8'
 import {
   FILE_ENTITY_CONCRETE_TYPE_VALUE,
   FileEntity,
@@ -29,6 +32,20 @@ import { Ref, useImperativeHandle, useRef } from 'react'
  * Module-level so its identity is stable: RJSF recomputes its state from props when they change.
  */
 const HOST_SUBMITS_ONLY = <button type="submit" disabled hidden />
+
+/**
+ * The schemas are written by challenge organizers for RJSF's default theme: booleans are checkboxes, and an array
+ * starts empty, as an optional list the user adds items to.
+ */
+const ENTITY_FORM_CONTEXT: CustomFormContext = {
+  booleanWidget: 'checkbox',
+  allowRemovingLastItemInArray: true,
+}
+
+const ENTITY_FORM_WIDGETS = {
+  CheckboxesWidget: SynapseFormCheckboxesWidget,
+  RadioWidget: SynapseFormRadioWidget,
+}
 
 export type EntityFormHandle = {
   /** Validates the form and, if valid, saves the user's answers. Does nothing while a save is in progress. */
@@ -255,17 +272,18 @@ export default function EntityForm(props: EntityFormProps) {
       <ErrorBanner error={saveError} />
       {isSaving && <LoadingIndicator text="Saving" />}
       {/* Stay mounted while saving so the answers survive a failed save and can be resubmitted */}
-      <Form
-        ref={formRef}
-        validator={validator}
+      <JsonSchemaForm
+        formRef={formRef}
         schema={formSchemaQuery.data}
         uiSchema={uiSchemaQuery.data}
         formData={existingFileContentQuery.data}
+        formContext={ENTITY_FORM_CONTEXT}
+        widgets={ENTITY_FORM_WIDGETS}
         disabled={isSaving}
         onSubmit={({ formData }) => saveFormData(formData)}
       >
         {HOST_SUBMITS_ONLY}
-      </Form>
+      </JsonSchemaForm>
     </>
   )
 }

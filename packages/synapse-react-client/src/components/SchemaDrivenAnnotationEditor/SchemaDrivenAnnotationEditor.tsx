@@ -28,7 +28,7 @@ import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
 import { collectTopLevelProperties } from '@/utils/jsonschema/collectTopLevelProperties'
 import {
   dropNullishArrayValues,
-  dropNullValues,
+  dropNullishValues,
   getFriendlyPropertyName,
   getJsonSchemaForForm,
   getSchemaIdForConcreteType,
@@ -72,7 +72,7 @@ function cleanFormData(
   formData: Record<string, unknown> | undefined,
   dropNullishValuesInArrays: boolean,
 ) {
-  let cleanedFormData = dropNullValues(formData)
+  let cleanedFormData = dropNullishValues(formData)
   if (dropNullishValuesInArrays) {
     cleanedFormData = dropNullishArrayValues(cleanedFormData)
   }
