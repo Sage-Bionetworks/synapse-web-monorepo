@@ -4,12 +4,14 @@ import useGridAgentSidebarOpen from '@/components/DataGrid/components/GridAgentS
 import GridLoadingState from '@/components/DataGrid/components/GridLoadingState'
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
 import SynapseGridToolbar from '@/components/DataGrid/components/SynapseGridToolbar'
+import { SEND_FILES_TO_CURIE_LABEL } from '@/components/DataGrid/components/UploadToGridButton/UploadToGridButton'
 import useGetSchemaForGrid from '@/components/DataGrid/hooks/useGetSchemaForGrid'
 import { useGridRows } from '@/components/DataGrid/hooks/useGridRows'
 import computeReplicaSelectionModel from '@/components/DataGrid/utils/computeReplicaSelectionModel'
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
 import { GRID_SOURCE_POLL_INTERVAL_MS } from '@/components/DataGrid/utils/gridSourceStatus'
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
+import { SynapseChatHandle } from '@/components/SynapseChat/SynapseChat'
 import { useGetCurrentUserBundle } from '@/synapse-queries'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import {
@@ -126,6 +128,13 @@ function SynapseGridInner({
     openSidebar: openAgentSidebar,
     closeSidebar: closeAgentSidebar,
   } = useGridAgentSidebarOpen()
+  const agentSidebarChatRef = useRef<SynapseChatHandle>(null)
+  const sendFilesToCurie = useCallback(() => {
+    openAgentSidebar()
+    agentSidebarChatRef.current?.openAddFilesDialog({
+      title: SEND_FILES_TO_CURIE_LABEL,
+    })
+  }, [openAgentSidebar])
   // The "Open Curie" dialog, used while the sidebar's feature flag is off
   const [chatOpen, setChatOpen] = useState(false)
   const openChat = useCallback(() => setChatOpen(true), [])
@@ -453,6 +462,7 @@ function SynapseGridInner({
     session &&
     hasCompletedInitialLoad && (
       <GridAgentChat
+        ref={agentSidebarChatRef}
         variant="sidebar"
         agentRegistrationId={agentRegistrationId}
         open={isAgentSidebarOpen}
@@ -594,6 +604,10 @@ function SynapseGridInner({
                   reorderColumns={reorderColumns}
                   onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
                   canPromptSourceImport={hasCompletedInitialSync}
+                  // Files for Curie go to the sidebar's composer, so they need the sidebar
+                  onSendFilesToCurie={
+                    isAgentSidebarEnabled ? sendFilesToCurie : undefined
+                  }
                 />
                 {!isAgentSidebarEnabled && (
                   <GridAgentChat

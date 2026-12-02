@@ -1,0 +1,8 @@
+.menu {
+  max-width: 360px;
+}
+
+// Each option's description wraps within the menu, instead of widening it to fit on one line
+.option:global(.MuiMenuItem-root) {
+  white-space: normal;
+}

@@ -14,7 +14,14 @@ import {
 } from '@sage-bionetworks/synapse-client'
 import { AgentAccessLevel } from '@sage-bionetworks/synapse-types'
 import { useIsMounted } from '@react-hookz/web'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { SkeletonParagraph } from '../Skeleton'
 import { displayToast } from '../ToastMessage'
 import AccessLevelMenu from './AccessLevelMenu'
@@ -159,6 +166,15 @@ export type SynapseChatProps = {
   onSessionCreationUnauthenticated?: (unsentMessage: string) => void
   /** Placeholder for the message input. Defaults to a prompt naming the chatbot. */
   inputPlaceholder?: string
+  ref?: Ref<SynapseChatHandle>
+}
+
+export type SynapseChatHandle = {
+  /**
+   * Opens the composer's Add files dialog, attaching uploaded files to the next message. Does
+   * nothing unless `allowAttachments` is on.
+   */
+  openAddFilesDialog: ChatInputAreaHandle['openAddFilesDialog']
 }
 
 type OutgoingMessage = {
@@ -197,6 +213,7 @@ export function SynapseChat({
   attachmentPolicy = DEFAULT_CHAT_ATTACHMENT_POLICY,
   onSessionCreationUnauthenticated,
   inputPlaceholder,
+  ref,
 }: SynapseChatProps) {
   const { isAuthenticated } = useSynapseContext()
   const { userId } = useApplicationSessionContext()
@@ -252,6 +269,14 @@ export function SynapseChat({
   const showLegacyCurieGreeting =
     isConversationEmpty && !resolvedEmptyState && variant === 'curie'
   const chatInputAreaRef = useRef<ChatInputAreaHandle>(null)
+  useImperativeHandle(
+    ref,
+    () => ({
+      openAddFilesDialog: options =>
+        chatInputAreaRef.current?.openAddFilesDialog(options),
+    }),
+    [],
+  )
 
   const curieAccessLevelSuffix =
     variant === 'curie' ? CURIE_ACCESS_LEVEL_SUFFIX[agentAccessLevel] : ''

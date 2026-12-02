@@ -86,6 +86,14 @@ describe('AddFilesDialog', () => {
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
   })
 
+  it('uses the given title', () => {
+    renderComponent({ title: 'Send Files to Curie' })
+
+    expect(
+      screen.getByRole('dialog', { name: 'Send Files to Curie' }),
+    ).toBeInTheDocument()
+  })
+
   it('configures BasicFileHandleUpload with the attachment policy', () => {
     renderComponent({ currentAttachmentCount: 3 })
 

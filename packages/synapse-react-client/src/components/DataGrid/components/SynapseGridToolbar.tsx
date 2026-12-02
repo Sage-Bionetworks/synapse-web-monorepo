@@ -1,7 +1,7 @@
 import CurieAvatarHead from '@/assets/mui_components/CurieAvatarHead'
 import { GridToolbar } from '@/components/DataGrid/components/GridToolbar/GridToolbar'
 import { GridToolbarAction } from '@/components/DataGrid/components/GridToolbar/GridToolbarAction'
-import UploadCsvToGridButton from '@/components/DataGrid/components/UploadCsvToGridButton'
+import UploadToGridButton from '@/components/DataGrid/components/UploadToGridButton/UploadToGridButton'
 import { useExportDataGridToCsv } from '@/components/DataGrid/hooks/useExportDataGridToCsv'
 import {
   useReorderColumnsAction,
@@ -33,6 +33,8 @@ export type SynapseGridToolbarProps = {
   onOpenCurie?: () => void
   /** Whether Sync can prompt the user to import source changes yet, such as once the grid has loaded */
   canPromptSourceImport: boolean
+  /** Lets Upload send supporting documents to Curie, which calls this */
+  onSendFilesToCurie?: () => void
 }
 
 /**
@@ -50,6 +52,7 @@ export function SynapseGridToolbar({
   reorderColumns,
   onOpenCurie,
   canPromptSourceImport,
+  onSendFilesToCurie,
 }: SynapseGridToolbarProps) {
   const { sessionId, sourceEntityId } = gridSession
   const { action: reorderColumnsAction, dialog: reorderColumnsDialog } =
@@ -115,18 +118,20 @@ export function SynapseGridToolbar({
         startContent={startContent}
         secondaryActions={secondaryActions}
         primaryActions={
-          sessionId &&
-          sourceEntityId && (
+          sessionId && (
             <>
-              <UploadCsvToGridButton
-                sourceEntityId={sourceEntityId}
+              <UploadToGridButton
                 gridSessionId={sessionId}
+                sourceEntityId={sourceEntityId}
+                onSendFilesToCurie={onSendFilesToCurie}
               />
-              <SyncGridWithSourceButton
-                key={sessionId}
-                gridSession={gridSession}
-                canPrompt={canPromptSourceImport}
-              />
+              {sourceEntityId && (
+                <SyncGridWithSourceButton
+                  key={sessionId}
+                  gridSession={gridSession}
+                  canPrompt={canPromptSourceImport}
+                />
+              )}
             </>
           )
         }
