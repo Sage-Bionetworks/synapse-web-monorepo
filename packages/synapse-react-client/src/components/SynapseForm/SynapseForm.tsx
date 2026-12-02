@@ -25,8 +25,6 @@ import Header from './Header'
 import { NavButtons, NextStepLink } from './NavButtons'
 import StepsSideNav from './StepsSideNav'
 import SummaryTable from './SummaryTable'
-import SynapseFormCheckboxesWidget from './SynapseFormCheckboxesWidget'
-import SynapseFormRadioWidget from './SynapseFormRadioWidget'
 import {
   FormSchema,
   IRulesNavigationEvent,
@@ -40,18 +38,13 @@ import WarningDialog from './WarningDialog'
 
 /**
  * Booleans are checkboxes, arrays may be empty (an optional list of experiments is left empty
- * until the user adds one), and descriptions are shown under each field's label.
+ * until the user adds one), and descriptions are shown under each field's label. A module constant,
+ * since RJSF compares its props shallowly.
  */
 const SYNAPSE_FORM_CONTEXT: CustomFormContext = {
   booleanWidget: 'checkbox',
   allowRemovingLastItemInArray: true,
   descriptionVariant: 'inline',
-}
-
-// RJSF compares its props shallowly, so the form context, widgets and templates keep their identity across renders
-const SYNAPSE_FORM_WIDGETS = {
-  CheckboxesWidget: SynapseFormCheckboxesWidget,
-  RadioWidget: SynapseFormRadioWidget,
 }
 
 export interface IFormData {
@@ -1018,7 +1011,6 @@ export default class SynapseForm extends Component<
                     disabled={
                       this.state.currentStep.excluded || this.state.isSubmitted
                     }
-                    widgets={SYNAPSE_FORM_WIDGETS}
                   >
                     <div style={{ display: 'none' }}>
                       <button type="submit" ref={this.submitButtonRef}></button>

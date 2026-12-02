@@ -12,8 +12,6 @@ import {
 import { Component, ContextType, CSSProperties, Fragment } from 'react'
 import { DialogBase } from '../DialogBase'
 import { JsonSchemaForm } from '../JsonSchemaForm/JsonSchemaForm'
-import SynapseFormCheckboxesWidget from '../SynapseForm/SynapseFormCheckboxesWidget'
-import SynapseFormRadioWidget from '../SynapseForm/SynapseFormRadioWidget'
 import {
   csvOption,
   formSchemaArray,
@@ -30,11 +28,6 @@ type ModalDownloadFormData = {
 const INITIAL_FORM_DATA: ModalDownloadFormData = {
   'File Type': csvOption,
   Contents: [writeHeaderOption, includeRowIdAndRowVersionOption],
-}
-
-const MODAL_DOWNLOAD_WIDGETS = {
-  CheckboxesWidget: SynapseFormCheckboxesWidget,
-  RadioWidget: SynapseFormRadioWidget,
 }
 
 type ModalDownloadState = {
@@ -150,7 +143,6 @@ export class ModalDownload extends Component<
               uiSchema={formSchemaUIArray[this.state.step]}
               initialFormData={INITIAL_FORM_DATA}
               onSubmit={this.handleSubmit}
-              widgets={MODAL_DOWNLOAD_WIDGETS}
             >
               {this.state.isLoading && (
                 <div className="SRC-centerAndJustifyContent">

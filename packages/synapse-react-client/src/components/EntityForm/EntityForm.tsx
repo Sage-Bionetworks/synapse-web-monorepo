@@ -14,8 +14,6 @@ import { isFileEntity } from '@/utils/types/IsType'
 import { Alert, Stack, Typography } from '@mui/material'
 import { CustomFormContext } from '@/components/JsonSchemaForm/CustomFormContext'
 import { JsonSchemaForm } from '@/components/JsonSchemaForm/JsonSchemaForm'
-import SynapseFormCheckboxesWidget from '@/components/SynapseForm/SynapseFormCheckboxesWidget'
-import SynapseFormRadioWidget from '@/components/SynapseForm/SynapseFormRadioWidget'
 import { FormRef } from '@rjsf/core'
 import { RJSFSchema, UiSchema } from '@rjsf/utils'
 import {
@@ -40,11 +38,6 @@ const HOST_SUBMITS_ONLY = <button type="submit" disabled hidden />
 const ENTITY_FORM_CONTEXT: CustomFormContext = {
   booleanWidget: 'checkbox',
   allowRemovingLastItemInArray: true,
-}
-
-const ENTITY_FORM_WIDGETS = {
-  CheckboxesWidget: SynapseFormCheckboxesWidget,
-  RadioWidget: SynapseFormRadioWidget,
 }
 
 export type EntityFormHandle = {
@@ -278,7 +271,6 @@ export default function EntityForm(props: EntityFormProps) {
         uiSchema={uiSchemaQuery.data}
         initialFormData={existingFileContentQuery.data}
         formContext={ENTITY_FORM_CONTEXT}
-        widgets={ENTITY_FORM_WIDGETS}
         disabled={isSaving}
         onSubmit={({ formData }) => saveFormData(formData)}
       >
