@@ -97,7 +97,11 @@ function ArrayFieldTemplate<
         registry={registry}
       >
         {(!items || isEmpty(items)) && (
-          <Button variant={'outlined'} onClick={props.onAddClick}>
+          <Button
+            variant={'outlined'}
+            onClick={props.onAddClick}
+            disabled={props.disabled || props.readonly || !props.canAdd}
+          >
             Add item
           </Button>
         )}
@@ -115,12 +119,14 @@ function ArrayFieldTemplate<
                   {...itemProps}
                   buttonsProps={{
                     ...itemProps.buttonsProps,
-                    // Override hasRemove to prevent removing the last item in an array (except additional properties),
-                    // unless overridden by formContext
+                    // Also prevent removing the last item in an array (except additional properties),
+                    // unless overridden by formContext. RJSF's own hasRemove still applies, so
+                    // `ui:options.removable: false` and `minItems` hide the button.
                     hasRemove:
-                      isAdditionalProperty ||
-                      items.length > 1 ||
-                      Boolean(formContext?.allowRemovingLastItemInArray),
+                      itemProps.buttonsProps.hasRemove &&
+                      (isAdditionalProperty ||
+                        items.length > 1 ||
+                        Boolean(formContext?.allowRemovingLastItemInArray)),
                     onDropIndexClick:
                       isAdditionalProperty &&
                       items.length == 1 &&

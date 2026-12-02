@@ -135,7 +135,9 @@ export const SelectWidget: Widget = (props: SelectWidgetProps) => {
         } else if (typeof newValue === 'string') {
           onChange(newValue)
         } else {
-          onChange(newValue)
+          // Cleared. `null` would fail a `type: 'string'` schema, so an optional field is left out
+          // unless its `ui:emptyValue` says otherwise, as in RJSF's own select widgets.
+          onChange(options.emptyValue)
         }
       }}
       renderInput={params => (
