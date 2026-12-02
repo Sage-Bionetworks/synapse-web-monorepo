@@ -638,6 +638,50 @@ function getPerspective(
   })
 }
 
+/**
+ * Rejects a preview the way the backend's request parsing and AggregateDataConfigurationValidator do (PLFM-10146): it
+ * needs a sourceTableId in the queried VirtualTable's lineage, and a facet post-processing config whose NOISE
+ * parameters include a positive binSize.
+ */
+function assertValidPreview(
+  profile: CohortBuilderMockProfile,
+  entityId: string,
+  preview: AggregateDataConfiguration,
+): void {
+  const { sourceTableId, facetPostProcessingConfig } = preview
+  if (!sourceTableId) {
+    throw invalidQuery(
+      "Property: 'sourceTableId' is required and cannot be null",
+    )
+  }
+  // Both mock VirtualTables derive from the participant source table.
+  if (
+    sourceTableId !== entityId &&
+    sourceTableId !== profile.participantsSourceTableId
+  ) {
+    throw invalidQuery(
+      `aggregateDataConfiguration.sourceTableId must be the queried object or one of its dependencies: ${sourceTableId}`,
+    )
+  }
+  if (!facetPostProcessingConfig) {
+    throw invalidQuery(
+      'aggregateDataConfiguration.facetPostProcessingConfig is required.',
+    )
+  }
+  const { parameters } = facetPostProcessingConfig
+  if (
+    parameters?.concreteType ===
+    'org.sagebionetworks.repo.model.FacetNoiseParameters'
+  ) {
+    if (parameters.binSize === undefined) {
+      throw invalidQuery('binSize is required.')
+    }
+    if (parameters.binSize <= 0) {
+      throw invalidQuery('binSize must be a positive value')
+    }
+  }
+}
+
 function getAggregateConfig(
   profile: CohortBuilderMockProfile,
   request: QueryBundleRequest,
@@ -645,9 +689,14 @@ function getAggregateConfig(
 ): AggregateDataConfiguration | undefined {
   // A data manager's preview applies only to callers who already have full access.
   if (access === 'FULL') {
-    return request.aggregateDataPreview
+    const preview = request.aggregateDataPreview
+    if (preview) {
+      assertValidPreview(profile, request.entityId, preview)
+    }
+    return preview
   }
   return {
+    sourceTableId: profile.participantsSourceTableId,
     suppressionThreshold: profile.suppressionThreshold,
     countSuppressionStrategy: profile.countSuppressionStrategy,
     approvedVirtualTableIds: [

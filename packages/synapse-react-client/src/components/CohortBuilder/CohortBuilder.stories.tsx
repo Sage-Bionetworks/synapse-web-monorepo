@@ -212,15 +212,7 @@ export const ElitePreview: Story = {
       canvas.getByRole('spinbutton', { name: /^Suppression threshold/ }),
       String(ELITE_MOCK_PROFILE.suppressionThreshold),
     )
-    await userEvent.click(
-      canvas.getByRole('combobox', { name: 'Facet post-processing' }),
-    )
-    // The select's options render in a popover outside the story's canvas.
-    await userEvent.click(
-      within(canvasElement.ownerDocument.body).getByRole('option', {
-        name: 'Rounding',
-      }),
-    )
+    // Rounding is the default facet post-processing.
     await userEvent.type(
       canvas.getByRole('spinbutton', { name: /^Round to/ }),
       '5',

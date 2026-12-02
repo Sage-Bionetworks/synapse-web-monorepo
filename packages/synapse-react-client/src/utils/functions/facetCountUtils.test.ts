@@ -18,7 +18,7 @@ function displayOptions(
       aggregateDataConfiguration:
         suppressionThreshold === undefined
           ? undefined
-          : { suppressionThreshold },
+          : { sourceTableId: 'syn123', suppressionThreshold },
     },
   }
 }

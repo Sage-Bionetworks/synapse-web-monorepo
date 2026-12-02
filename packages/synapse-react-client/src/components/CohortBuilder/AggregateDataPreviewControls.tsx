@@ -28,17 +28,11 @@ import { COHORT_PARTICIPANT_ID_COLUMN_NAME } from './cohortHandOff'
 export const AGGREGATE_DATA_PREVIEW_TITLE = 'Preview aggregate-only results'
 export const APPLY_PREVIEW_BUTTON_TEXT = 'Apply preview'
 export const STOP_PREVIEW_BUTTON_TEXT = 'Stop preview'
-const NO_FACET_POST_PROCESSING = 'NONE'
-
-type FacetAlgorithmOption =
-  | FacetPostProcessingConfigAlgorithmEnum
-  | typeof NO_FACET_POST_PROCESSING
 
 const FACET_ALGORITHM_OPTIONS: {
-  value: FacetAlgorithmOption
+  value: FacetPostProcessingConfigAlgorithmEnum
   label: string
 }[] = [
-  { value: NO_FACET_POST_PROCESSING, label: 'None (exact counts)' },
   { value: FacetPostProcessingConfigAlgorithmEnum.ROUNDING, label: 'Rounding' },
   { value: FacetPostProcessingConfigAlgorithmEnum.NOISE, label: 'Noise' },
 ]
@@ -62,8 +56,9 @@ type PreviewForm = {
   suppressionThreshold: string
   quasiIdentifierColumnNames: string[]
   countSuppressionStrategy: AggregateDataConfigurationCountSuppressionStrategyEnum
-  facetAlgorithm: FacetAlgorithmOption
+  facetAlgorithm: FacetPostProcessingConfigAlgorithmEnum
   roundTo: string
+  binSize: string
   epsilon: string
 }
 
@@ -73,8 +68,9 @@ const DEFAULT_PREVIEW_FORM: PreviewForm = {
   quasiIdentifierColumnNames: [COHORT_PARTICIPANT_ID_COLUMN_NAME],
   countSuppressionStrategy:
     AggregateDataConfigurationCountSuppressionStrategyEnum.EXCLUDE_ROW,
-  facetAlgorithm: NO_FACET_POST_PROCESSING,
+  facetAlgorithm: FacetPostProcessingConfigAlgorithmEnum.ROUNDING,
   roundTo: '',
+  binSize: '',
   epsilon: '',
 }
 
@@ -92,17 +88,18 @@ function parsePositiveNumber(value: string): number | undefined {
     : undefined
 }
 
-/** Returns the facet post-processing the form describes, or null when its parameter is invalid. */
+/**
+ * Returns the facet post-processing the form describes, or undefined when its parameters are invalid. The server
+ * requires one: every count an aggregate-only read releases must be obscured.
+ */
 function toFacetPostProcessingConfig(
   form: PreviewForm,
-): FacetPostProcessingConfig | undefined | null {
+): FacetPostProcessingConfig | undefined {
   switch (form.facetAlgorithm) {
-    case NO_FACET_POST_PROCESSING:
-      return undefined
     case FacetPostProcessingConfigAlgorithmEnum.ROUNDING: {
       const roundTo = parsePositiveInteger(form.roundTo)
       return roundTo === undefined
-        ? null
+        ? undefined
         : {
             algorithm: form.facetAlgorithm,
             parameters: {
@@ -113,14 +110,16 @@ function toFacetPostProcessingConfig(
           }
     }
     case FacetPostProcessingConfigAlgorithmEnum.NOISE: {
+      const binSize = parsePositiveInteger(form.binSize)
       const epsilon = parsePositiveNumber(form.epsilon)
-      return epsilon === undefined
-        ? null
+      return binSize === undefined || epsilon === undefined
+        ? undefined
         : {
             algorithm: form.facetAlgorithm,
             parameters: {
               concreteType:
                 FacetNoiseParametersConcreteTypeEnum.org_sagebionetworks_repo_model_FacetNoiseParameters,
+              binSize,
               epsilon,
             },
           }
@@ -139,17 +138,19 @@ function toColumnNames(names: string[]): string[] {
 /** Returns the configuration the form describes, or undefined when the form is invalid. */
 function toAggregateDataConfiguration(
   form: PreviewForm,
+  sourceTableId: string,
   approvedVirtualTableIds: string[],
 ): AggregateDataConfiguration | undefined {
   const suppressionThreshold = parsePositiveInteger(form.suppressionThreshold)
   const facetPostProcessingConfig = toFacetPostProcessingConfig(form)
   if (
     suppressionThreshold === undefined ||
-    facetPostProcessingConfig === null
+    facetPostProcessingConfig === undefined
   ) {
     return undefined
   }
   return {
+    sourceTableId,
     suppressionThreshold,
     quasiIdentifierColumnNames:
       form.quasiIdentifierColumnNames.length > 0
@@ -162,7 +163,10 @@ function toAggregateDataConfiguration(
 }
 
 export type AggregateDataPreviewControlsProps = {
-  /** The AGGREGATE_DATA source table whose administrators may preview its aggregate-only results. */
+  /**
+   * The AGGREGATE_DATA source table whose administrators may preview its aggregate-only results. The preview stands in
+   * for this table's bound configuration.
+   */
   sourceTableId: string
   /** The VirtualTables the preview approves for aggregate-only reads; the server refuses a previewed read of any other. */
   approvedVirtualTableIds: string[]
@@ -181,21 +185,16 @@ export function AggregateDataPreviewControls(
   if (!permissions?.canChangePermissions) {
     return null
   }
-  return (
-    <AggregateDataPreviewForm
-      approvedVirtualTableIds={props.approvedVirtualTableIds}
-    />
-  )
+  return <AggregateDataPreviewForm {...props} />
 }
 
-function AggregateDataPreviewForm(props: {
-  approvedVirtualTableIds: string[]
-}) {
-  const { approvedVirtualTableIds } = props
+function AggregateDataPreviewForm(props: AggregateDataPreviewControlsProps) {
+  const { sourceTableId, approvedVirtualTableIds } = props
   const { currentQueryRequest, executeQueryRequest } = useQueryContext()
   const [form, setForm] = useState<PreviewForm>(DEFAULT_PREVIEW_FORM)
   const configuration = toAggregateDataConfiguration(
     form,
+    sourceTableId,
     approvedVirtualTableIds,
   )
   const isPreviewing = currentQueryRequest.aggregateDataPreview !== undefined
@@ -217,6 +216,8 @@ function AggregateDataPreviewForm(props: {
     parsePositiveInteger(form.suppressionThreshold) === undefined
   const isRoundToInvalid =
     form.roundTo !== '' && parsePositiveInteger(form.roundTo) === undefined
+  const isBinSizeInvalid =
+    form.binSize !== '' && parsePositiveInteger(form.binSize) === undefined
   const isEpsilonInvalid =
     form.epsilon !== '' && parsePositiveNumber(form.epsilon) === undefined
 
@@ -285,11 +286,13 @@ function AggregateDataPreviewForm(props: {
           </TextField>
           <TextField
             select
+            required
             label="Facet post-processing"
             value={form.facetAlgorithm}
             onChange={e =>
               updateForm({
-                facetAlgorithm: e.target.value as FacetAlgorithmOption,
+                facetAlgorithm: e.target
+                  .value as FacetPostProcessingConfigAlgorithmEnum,
               })
             }
           >
@@ -314,16 +317,28 @@ function AggregateDataPreviewForm(props: {
           )}
           {form.facetAlgorithm ===
             FacetPostProcessingConfigAlgorithmEnum.NOISE && (
-            <TextField
-              required
-              label="Epsilon"
-              type="number"
-              value={form.epsilon}
-              onChange={e => updateForm({ epsilon: e.target.value })}
-              error={isEpsilonInvalid}
-              helperText="Privacy budget, a positive number; lower adds more noise"
-              slotProps={{ htmlInput: { min: 0, step: 'any' } }}
-            />
+            <>
+              <TextField
+                required
+                label="Bin size"
+                type="number"
+                value={form.binSize}
+                onChange={e => updateForm({ binSize: e.target.value })}
+                error={isBinSizeInvalid}
+                helperText="Width of the bin each count is released from, a positive whole number"
+                slotProps={{ htmlInput: { min: 1, step: 1 } }}
+              />
+              <TextField
+                required
+                label="Epsilon"
+                type="number"
+                value={form.epsilon}
+                onChange={e => updateForm({ epsilon: e.target.value })}
+                error={isEpsilonInvalid}
+                helperText="Spread of the noise within the bin, a positive number; lower spreads it more"
+                slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+              />
+            </>
           )}
         </div>
         <div className={styles.previewActions}>

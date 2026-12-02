@@ -78,6 +78,7 @@ describe('formatPostProcessedCellCount', () => {
           aggregateResultSummary: {
             postProcessingApplied: true,
             aggregateDataConfiguration: {
+              sourceTableId: 'syn123',
               suppressionThreshold: suppressionThreshold ?? 20,
               facetPostProcessingConfig,
             },

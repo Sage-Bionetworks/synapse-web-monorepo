@@ -421,6 +421,7 @@ export const ADKP_MOCK_PROFILE: CohortBuilderMockProfile = {
     algorithm: 'NOISE',
     parameters: {
       concreteType: 'org.sagebionetworks.repo.model.FacetNoiseParameters',
+      binSize: 5,
       epsilon: 1.0,
     },
   },

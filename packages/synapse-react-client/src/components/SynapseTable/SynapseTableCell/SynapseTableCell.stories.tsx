@@ -48,6 +48,7 @@ export const Integer: Story = {
 const roundingSummary: AggregateResultSummary = {
   postProcessingApplied: true,
   aggregateDataConfiguration: {
+    sourceTableId: 'syn123',
     suppressionThreshold: 20,
     facetPostProcessingConfig: {
       algorithm: 'ROUNDING',
@@ -85,6 +86,7 @@ export const NoisedPostProcessedCount: Story = {
     postProcessedCountSummary: {
       postProcessingApplied: true,
       aggregateDataConfiguration: {
+        sourceTableId: 'syn123',
         suppressionThreshold: 20,
         facetPostProcessingConfig: {
           algorithm: 'NOISE',

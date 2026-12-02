@@ -348,7 +348,10 @@ describe('extractPlotDataArray', () => {
       undefined,
       {
         aggregateResultSummary: {
-          aggregateDataConfiguration: { suppressionThreshold: 20 },
+          aggregateDataConfiguration: {
+            sourceTableId: 'syn123',
+            suppressionThreshold: 20,
+          },
         },
       },
     )

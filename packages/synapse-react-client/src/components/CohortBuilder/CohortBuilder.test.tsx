@@ -116,6 +116,15 @@ function renderCohortBuilder(
   )
 }
 
+/** Fills the aggregate data preview's required fields, previewing the default rounding to bins of 5. */
+async function fillPreviewForm(user: UserEvent, suppressionThreshold: number) {
+  await user.type(
+    screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+    String(suppressionThreshold),
+  )
+  await user.type(screen.getByRole('spinbutton', { name: /^Round to/ }), '5')
+}
+
 describe('CohortBuilder', () => {
   beforeEach(() => {
     sentRequests = []
@@ -706,10 +715,7 @@ describe('CohortBuilder', () => {
     await user.click(
       await screen.findByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
     )
-    await user.type(
-      screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-      String(ELITE_MOCK_PROFILE.suppressionThreshold),
-    )
+    await fillPreviewForm(user, ELITE_MOCK_PROFILE.suppressionThreshold)
     const requestsBeforePreview = sentRequests.length
     await user.click(
       screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
@@ -800,7 +806,7 @@ describe('CohortBuilder', () => {
         String(ELITE_MOCK_PROFILE.suppressionThreshold),
       )
       await user.click(
-        screen.getByRole('combobox', { name: 'Facet post-processing' }),
+        screen.getByRole('combobox', { name: /^Facet post-processing/ }),
       )
       await user.click(screen.getByRole('option', { name: 'Rounding' }))
       // Rounding needs its bin width.
@@ -821,6 +827,7 @@ describe('CohortBuilder', () => {
         screen.getByText(COHORT_BUILDER_PREVIEW_NOTICE),
       ).toBeInTheDocument()
       const expectedPreview: AggregateDataConfiguration = {
+        sourceTableId: ELITE_MOCK_PROFILE.participantsSourceTableId,
         suppressionThreshold: ELITE_MOCK_PROFILE.suppressionThreshold,
         quasiIdentifierColumnNames: ['individualId'],
         countSuppressionStrategy: 'EXCLUDE_ROW',
@@ -862,6 +869,70 @@ describe('CohortBuilder', () => {
       }
     })
 
+    it('previews with noise, sending its bin size and epsilon', async () => {
+      const user = userEvent.setup()
+      renderWithFiles(
+        { access: 'FULL', isSourceAdministrator: true },
+        {
+          participantsSourceTableId:
+            ELITE_MOCK_PROFILE.participantsSourceTableId,
+        },
+      )
+      await screen.findByText(`${allParticipantsCount} participants`)
+      await user.click(
+        await screen.findByRole('button', {
+          name: AGGREGATE_DATA_PREVIEW_TITLE,
+        }),
+      )
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+        String(ELITE_MOCK_PROFILE.suppressionThreshold),
+      )
+      await user.click(
+        screen.getByRole('combobox', { name: /^Facet post-processing/ }),
+      )
+      // The server requires every previewed count to be obscured, so there is no option for exact counts.
+      expect(
+        screen.getAllByRole('option').map(option => option.textContent),
+      ).toEqual(['Rounding', 'Noise'])
+      await user.click(screen.getByRole('option', { name: 'Noise' }))
+      const applyButton = screen.getByRole('button', {
+        name: APPLY_PREVIEW_BUTTON_TEXT,
+      })
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Epsilon/ }),
+        '0.5',
+      )
+      // Noise also needs the width of the bins its counts are released from.
+      expect(applyButton).toBeDisabled()
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Bin size/ }),
+        '5',
+      )
+      const requestsBeforePreview = sentRequests.length
+      await user.click(applyButton)
+
+      expect(
+        await screen.findByText(COHORT_BUILDER_PREVIEW_NOTICE),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(sentRequests.length).toBeGreaterThan(requestsBeforePreview),
+      )
+      for (const request of sentRequests.slice(requestsBeforePreview)) {
+        expect(request.aggregateDataPreview?.facetPostProcessingConfig).toEqual(
+          {
+            algorithm: 'NOISE',
+            parameters: {
+              concreteType:
+                'org.sagebionetworks.repo.model.FacetNoiseParameters',
+              binSize: 5,
+              epsilon: 0.5,
+            },
+          },
+        )
+      }
+    })
+
     async function openPreviewAsSourceAdministrator() {
       const user = userEvent.setup()
       renderWithFiles(
@@ -883,10 +954,7 @@ describe('CohortBuilder', () => {
     it('brings the Query Builder back when a preview that withheld its values is stopped', async () => {
       const user = await openPreviewAsSourceAdministrator()
       // Above the source's 2,700 participants, so even the Query Builder's unfiltered value query is withheld.
-      await user.type(
-        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-        '5000',
-      )
+      await fillPreviewForm(user, 5000)
       await user.click(
         screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
       )
@@ -914,10 +982,7 @@ describe('CohortBuilder', () => {
       await user.keyboard('{Backspace}')
       await user.type(quasiIdentifierInput, ' individualId {Enter}')
       await user.type(quasiIdentifierInput, '   {Enter}')
-      await user.type(
-        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-        String(ELITE_MOCK_PROFILE.suppressionThreshold),
-      )
+      await fillPreviewForm(user, ELITE_MOCK_PROFILE.suppressionThreshold)
       const requestsBeforePreview = sentRequests.length
       await user.click(
         screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),

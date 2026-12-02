@@ -35929,6 +35929,10 @@
       "org.sagebionetworks.repo.model.AggregateDataConfiguration": {
         "type": "object",
         "properties": {
+          "sourceTableId": {
+            "type": "string",
+            "description": "The ID of the source table this configuration applies to, for example 'syn123', without a version. When the configuration is bound, it must be the ID of the object it is bound to. When the configuration is supplied as a query preview, it must be the queried object or one of its dependencies, and the preview stands in for that table's binding."
+          },
           "suppressionThreshold": {
             "type": "integer",
             "description": "The minimum number of matching rows required before an aggregate result is returned. An aggregate query that matches a non-zero row count below this threshold is suppressed. Must be a positive value. This is also the k value enforced by cell-level k-anonymity: a participant-count cell whose value is non-zero but below this threshold is suppressed.",
@@ -35955,7 +35959,7 @@
           }
         },
         "description": "The configuration the ACT binds to a source when its DataType is AGGREGATE_DATA. It controls the minimum number of matching rows required before an aggregate result is returned and how facet counts are post-processed.",
-        "required": ["suppressionThreshold"]
+        "required": ["sourceTableId", "suppressionThreshold"]
       },
       "org.sagebionetworks.repo.model.oauth.OIDCClaimName": {
         "type": "string",
