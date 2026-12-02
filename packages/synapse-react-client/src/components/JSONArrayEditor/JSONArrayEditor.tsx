@@ -10,11 +10,10 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { useForkRef } from '@mui/material/utils'
 import { FormRef } from '@rjsf/core'
 import { JSONSchema7, JSONSchema7Definition } from 'json-schema'
 import type { ParseError } from 'papaparse'
-import { Ref, useCallback, useMemo, useRef, useState } from 'react'
+import { Ref, useCallback, useMemo, useState } from 'react'
 import { transformErrors } from '../SchemaDrivenAnnotationEditor/AnnotationEditorUtils'
 import useParseCsv, { UseParseCsvError } from './useParseCsv'
 
@@ -59,8 +58,6 @@ function JSONArrayEditor<T = unknown>(props: JSONArrayEditorProps<T>) {
     formRef,
   } = props
   const [showPasteNewValuesForm, setShowPasteNewValuesForm] = useState(false)
-  const localFormRef = useRef<FormRef<T[]>>(null)
-  const handleFormRef = useForkRef(localFormRef, formRef)
   const [pastedValues, setPastedValues] = useState('')
   const [parseErrors, setParseErrors] = useState<ParseError[]>([])
   const schema = useMemo(
@@ -72,12 +69,10 @@ function JSONArrayEditor<T = unknown>(props: JSONArrayEditorProps<T>) {
     jsonSchemaDefinition: arrayItemDefinition,
   })
   const addPastedValuesToArray = useCallback(async () => {
-    const form = localFormRef.current
-    if (pastedValues && form) {
+    if (pastedValues) {
       try {
         const parsedValues = (await parse(pastedValues)) as T[]
-        // The form owns its data, so the values are appended there, which reports the change through `onChange`
-        form.setFieldValue('', [...(form.getFormData() ?? []), ...parsedValues])
+        onChange([...value, ...parsedValues])
         setParseErrors([])
         setPastedValues('')
         setShowPasteNewValuesForm(false)
@@ -89,7 +84,7 @@ function JSONArrayEditor<T = unknown>(props: JSONArrayEditorProps<T>) {
         }
       }
     }
-  }, [pastedValues, parse])
+  }, [onChange, pastedValues, value, parse])
 
   return (
     <Box
@@ -102,10 +97,10 @@ function JSONArrayEditor<T = unknown>(props: JSONArrayEditorProps<T>) {
       }}
     >
       <JsonSchemaForm<T[]>
-        formRef={handleFormRef}
+        formRef={formRef}
         schema={schema}
         uiSchema={UI_SCHEMA}
-        initialFormData={value}
+        formData={value}
         formContext={FORM_CONTEXT}
         onChange={({ formData }) => onChange(formData ?? [])}
         onSubmit={({ formData }) => onSubmit(formData ?? [])}

@@ -114,8 +114,7 @@ export default function SchemaStepForm(props: SchemaStepFormProps) {
       formRef={formRef}
       schema={step.jsonSchema}
       uiSchema={step.uiSchema}
-      // Read on mount only: the form owns its data after that
-      initialFormData={getStepData(schemaData, step)}
+      formData={getStepData(schemaData, step)}
       formContext={formContext}
       widgets={WIDGETS}
       defaultFormStateBehavior={DEFAULT_FORM_STATE_BEHAVIOR}
