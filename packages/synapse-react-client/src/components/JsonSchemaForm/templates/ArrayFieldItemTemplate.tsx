@@ -22,19 +22,18 @@ export default function ArrayFieldItemTemplate<
   S extends StrictRJSFSchema = RJSFSchema,
   F extends FormContextType = any,
 >(props: ArrayFieldItemTemplateProps<T, S, F>) {
-  const { children, hasToolbar, uiSchema, registry, buttonsProps, totalItems } =
-    props
+  const { children, hasToolbar, uiSchema, registry, buttonsProps } = props
   const uiOptions = getUiOptions<T, S, F>(uiSchema, registry.globalUiOptions)
   const { ArrayFieldItemButtonsTemplate } = getTemplates<T, S, F>(
     registry,
     uiOptions,
   )
-  const { removeProperty } = useArrayFieldParentContext()
+  const { itemCount, removeProperty } = useArrayFieldParentContext()
   const allowRemovingLastItem = Boolean(
     (registry.formContext as CustomFormContext | undefined)
       ?.allowRemovingLastItemInArray,
   )
-  const removesProperty = removeProperty !== undefined && totalItems === 1
+  const removesProperty = removeProperty !== undefined && itemCount === 1
 
   return (
     <Grid
@@ -70,7 +69,7 @@ export default function ArrayFieldItemTemplate<
             hasRemove={
               removesProperty ||
               (buttonsProps.hasRemove &&
-                (totalItems > 1 || allowRemovingLastItem))
+                (itemCount > 1 || allowRemovingLastItem))
             }
             onRemoveItem={
               removesProperty ? removeProperty : buttonsProps.onRemoveItem

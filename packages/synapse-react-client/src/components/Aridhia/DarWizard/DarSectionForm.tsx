@@ -27,10 +27,6 @@ export const SCHEMA_ERROR_MESSAGE =
 const FIELDS = { fairLabel: FairLabelField }
 const WIDGETS = { DateWidget, PhoneWidget }
 const FORM_CONTEXT = { booleanWidget: 'checkbox' } as const
-// A `list` field is a `oneOf` of option consts. By default RJSF would pre-fill an
-// unanswered list with its first option, which the user never chose. Only a default FAIR
-// declares (`default_options` or `defaultValue`) should pre-select one.
-const DEFAULT_FORM_STATE_BEHAVIOR = { constAsDefaults: 'skipOneOf' } as const
 
 /** `formData` with each unanswered field's schema default, as RJSF fills them in on mount. */
 function withSchemaDefaults(
@@ -117,7 +113,6 @@ export function DarSectionForm(props: DarFormSectionStepProps) {
         fields={FIELDS}
         widgets={WIDGETS}
         formContext={FORM_CONTEXT}
-        defaultFormStateBehavior={DEFAULT_FORM_STATE_BEHAVIOR}
         onChange={({ formData: next }) => onChange(next ?? {})}
         onBlur={id => {
           const name = id.startsWith(FIELD_ID_PREFIX)

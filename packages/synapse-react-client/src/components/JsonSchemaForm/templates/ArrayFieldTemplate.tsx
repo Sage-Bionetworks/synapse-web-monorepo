@@ -47,8 +47,8 @@ function ArrayFieldTemplate<
     ? additionalPropertyContext?.dropProperty
     : undefined
   const parentContext = useMemo<ArrayFieldParentContextType>(
-    () => ({ removeProperty }),
-    [removeProperty],
+    () => ({ itemCount: items.length, removeProperty }),
+    [items.length, removeProperty],
   )
 
   /**

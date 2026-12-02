@@ -4,6 +4,12 @@ packages:
 minimumReleaseAge: 4320 # 3 days
 minimumReleaseAgeExclude:
   - '@sage-bionetworks/*'
+  # @rjsf 7 beta.2 and its fast-equals are newer than the release-age window
+  - '@rjsf/core@7.0.0-beta.2'
+  - '@rjsf/mui@7.0.0-beta.2'
+  - '@rjsf/utils@7.0.0-beta.2'
+  - '@rjsf/validator-ajv8@7.0.0-beta.2'
+  - 'fast-equals@6.4.2' # needed by @rjsf/utils 7.0.0-beta.2
 catalog:
   "@tanstack/query-core": 5.105.2
   "@tanstack/react-query": 5.105.2
