@@ -1,6 +1,6 @@
+import { ArrayFieldItemButtonsTemplate as CoreArrayFieldItemButtonsTemplate } from '@rjsf/core'
 import {
   ArrayFieldItemButtonsTemplateProps,
-  buttonId,
   FormContextType,
   RJSFSchema,
   StrictRJSFSchema,
@@ -16,73 +16,12 @@ export default function ArrayFieldItemButtonsTemplate<
   S extends StrictRJSFSchema = RJSFSchema,
   F extends FormContextType = any,
 >(props: ArrayFieldItemButtonsTemplateProps<T, S, F>) {
-  const {
-    canAdd,
-    disabled,
-    hasCopy,
-    hasMoveDown,
-    hasMoveUp,
-    hasRemove,
-    id,
-    itemButtonProps,
-    onAddItem,
-    onCopyItem,
-    onRemoveItem,
-    onMoveDownItem,
-    onMoveUpItem,
-    readonly,
-    registry,
-    uiSchema,
-  } = props
-  const { CopyButton, MoveDownButton, MoveUpButton, RemoveButton, AddButton } =
-    registry.templates.ButtonTemplates
+  const { canAdd, disabled, onAddItem, readonly, registry, uiSchema } = props
+  const { AddButton } = registry.templates.ButtonTemplates
 
   return (
     <>
-      {(hasMoveUp || hasMoveDown) && (
-        <MoveUpButton
-          {...itemButtonProps?.moveUp}
-          id={buttonId(id, 'moveUp')}
-          className="rjsf-array-item-move-up"
-          disabled={disabled || readonly || !hasMoveUp}
-          onClick={onMoveUpItem}
-          uiSchema={uiSchema}
-          registry={registry}
-        />
-      )}
-      {(hasMoveUp || hasMoveDown) && (
-        <MoveDownButton
-          {...itemButtonProps?.moveDown}
-          id={buttonId(id, 'moveDown')}
-          className="rjsf-array-item-move-down"
-          disabled={disabled || readonly || !hasMoveDown}
-          onClick={onMoveDownItem}
-          uiSchema={uiSchema}
-          registry={registry}
-        />
-      )}
-      {hasCopy && (
-        <CopyButton
-          {...itemButtonProps?.copy}
-          id={buttonId(id, 'copy')}
-          className="rjsf-array-item-copy"
-          disabled={disabled || readonly}
-          onClick={onCopyItem}
-          uiSchema={uiSchema}
-          registry={registry}
-        />
-      )}
-      {hasRemove && (
-        <RemoveButton
-          {...itemButtonProps?.remove}
-          id={buttonId(id, 'remove')}
-          className="rjsf-array-item-remove"
-          disabled={disabled || readonly}
-          onClick={onRemoveItem}
-          uiSchema={uiSchema}
-          registry={registry}
-        />
-      )}
+      <CoreArrayFieldItemButtonsTemplate {...props} />
       <AddButton
         disabled={disabled || readonly || !canAdd}
         uiSchema={uiSchema}

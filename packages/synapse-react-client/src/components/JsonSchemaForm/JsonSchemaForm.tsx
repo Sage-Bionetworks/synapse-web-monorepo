@@ -1,4 +1,3 @@
-import ArrayFieldDescriptionTemplate from '@/components/JsonSchemaForm/templates/ArrayFieldDescriptionTemplate'
 import ArrayFieldItemButtonsTemplate from '@/components/JsonSchemaForm/templates/ArrayFieldItemButtonTemplate'
 import ArrayFieldItemTemplate from '@/components/JsonSchemaForm/templates/ArrayFieldItemTemplate'
 import ArrayFieldTemplate from '@/components/JsonSchemaForm/templates/ArrayFieldTemplate'
@@ -8,7 +7,6 @@ import ButtonTemplate from '@/components/JsonSchemaForm/templates/ButtonTemplate
 import { CustomFormContext } from '@/components/JsonSchemaForm/CustomFormContext'
 import DescriptionFieldTemplate from '@/components/JsonSchemaForm/templates/DescriptionFieldTemplate'
 import ErrorListTemplate from '@/components/JsonSchemaForm/templates/ErrorListTemplate'
-import FieldErrorTemplate from '@/components/JsonSchemaForm/templates/FieldErrorTemplate'
 import { FieldTemplate } from '@/components/JsonSchemaForm/templates/FieldTemplate'
 import { isMustCheckBoolean } from '@/components/JsonSchemaForm/mustCheckBoolean'
 import { BooleanWidget } from '@/components/JsonSchemaForm/widgets/BooleanWidget'
@@ -50,13 +48,11 @@ const BOOLEAN_WIDGETS: Record<BooleanWidgetMode, Widget | undefined> = {
 }
 
 const TEMPLATES: PartialTemplatesType = {
-  ArrayFieldDescriptionTemplate: ArrayFieldDescriptionTemplate,
   ArrayFieldItemTemplate: ArrayFieldItemTemplate,
   ArrayFieldItemButtonsTemplate: ArrayFieldItemButtonsTemplate,
   ArrayFieldTemplate: ArrayFieldTemplate,
   ArrayFieldTitleTemplate: ArrayFieldTitleTemplate,
   BaseInputTemplate: BaseInputTemplate,
-  FieldErrorTemplate: FieldErrorTemplate,
   FieldTemplate: FieldTemplate,
   ButtonTemplates: ButtonTemplate,
   DescriptionFieldTemplate: DescriptionFieldTemplate,

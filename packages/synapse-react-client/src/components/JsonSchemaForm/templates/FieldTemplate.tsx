@@ -79,7 +79,12 @@ export function FieldTemplate<
         registry={registry}
       >
         {children}
-        <Grid size={12}>{errors}</Grid>
+        <Grid
+          size={12}
+          sx={{ '& .MuiFormHelperText-root': { color: 'error.main' } }}
+        >
+          {errors}
+        </Grid>
       </RJSFInputLabelWrapper>
       {help}
     </WrapIfAdditionalTemplate>
