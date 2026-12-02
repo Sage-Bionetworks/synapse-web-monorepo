@@ -1,10 +1,4 @@
-import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/GridMenuButton'
-import { GridToolbarAction } from '@/components/DataGrid/components/GridToolbar/GridToolbarAction'
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
-import RedoIcon from '@mui/icons-material/Redo'
-import UndoIcon from '@mui/icons-material/Undo'
-import { Menu, MenuItem } from '@mui/material'
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { DataGridRow, Operation } from '../DataGridTypes'
 import { ModelChange } from '../utils/applyModelChange'
 import { convertActionToModelChange } from '../utils/convertActionToModelChange'
@@ -48,16 +42,6 @@ export function batchGridActions(
 const MAX_UNDO_STEPS = 100
 const MAX_REDO_STEPS = 100
 
-/** Names the action that `verb` would apply next, or just `verb` if there is none */
-function getNextActionLabel(
-  verb: 'Undo' | 'Redo',
-  preview: { lastType: string } | null,
-) {
-  return preview
-    ? `${verb} last ${preview.lastType.toLowerCase()} action`
-    : verb
-}
-
 /**
  * Hook to manage undo/redo functionality for a grid backed by a CRDT model. For the keyboard
  * shortcuts, pass `handleUndo` and `handleRedo` to the grid's `onUndo` and `onRedo`.
@@ -71,24 +55,7 @@ export function useGridUndoRedo(
   const undoStack = useStack<GridAction>([], MAX_UNDO_STEPS)
   const redoStack = useStack<GridAction>([], MAX_REDO_STEPS)
 
-  // Separate state for undo and redo menus
-  const [undoAnchorEl, setUndoAnchorEl] = useState<null | HTMLElement>(null)
-  const [redoAnchorEl, setRedoAnchorEl] = useState<null | HTMLElement>(null)
-  const undoOpen = Boolean(undoAnchorEl)
-  const redoOpen = Boolean(redoAnchorEl)
-
-  const handleUndoClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    setUndoAnchorEl(event.currentTarget)
-  }
-
-  const handleRedoClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    setRedoAnchorEl(event.currentTarget)
-  }
-
-  const handleUndoClose = () => setUndoAnchorEl(null)
-  const handleRedoClose = () => setRedoAnchorEl(null)
-
-  // Generate preview information for the undo menu
+  // Generate preview information for the undo stack
   const getUndoPreview = useCallback(() => {
     const lastAction = undoStack.peek()
     if (lastAction === undefined) return null
@@ -124,7 +91,7 @@ export function useGridUndoRedo(
     }
   }, [undoStack])
 
-  // Generate preview information for the redo menu
+  // Generate preview information for the redo stack
   const getRedoPreview = useCallback(() => {
     const lastAction = redoStack.peek()
     if (lastAction === undefined) return null
@@ -186,7 +153,6 @@ export function useGridUndoRedo(
         redoStack.push(actionToUndo)
       }
     }
-    handleUndoClose()
   }, [onApplyModelChange, undoStack, redoStack])
 
   /**
@@ -219,7 +185,6 @@ export function useGridUndoRedo(
         undoStack.push(actionToRedo)
       }
     }
-    handleRedoClose()
   }, [redoStack, undoStack, onApplyModelChange])
 
   const addToUndoStack = (action: GridAction) => {
@@ -289,84 +254,6 @@ export function useGridUndoRedo(
     }
   }
 
-  const undoUI = (
-    <>
-      <GridMenuButton
-        variant={'outlined'}
-        aria-controls={undoOpen ? 'undo-menu' : undefined}
-        aria-haspopup="true"
-        onClick={handleUndoClick}
-        disabled={!undoPreview}
-        endIcon={<KeyboardArrowDownIcon />}
-      >
-        Undo {undoPreview && `(${undoPreview.totalActions})`}
-      </GridMenuButton>
-      <Menu
-        id="undo-menu"
-        anchorEl={undoAnchorEl}
-        open={undoOpen}
-        onClose={handleUndoClose}
-      >
-        {undoPreview ? (
-          <MenuItem key="lastAction" onClick={handleUndo}>
-            {getNextActionLabel('Undo', undoPreview)}
-          </MenuItem>
-        ) : (
-          <MenuItem disabled>No actions to undo</MenuItem>
-        )}
-      </Menu>
-    </>
-  )
-
-  const redoUI = (
-    <>
-      <GridMenuButton
-        variant={'outlined'}
-        aria-controls={redoOpen ? 'redo-menu' : undefined}
-        aria-haspopup="true"
-        onClick={handleRedoClick}
-        disabled={!redoPreview}
-        endIcon={<KeyboardArrowDownIcon />}
-      >
-        Redo {redoPreview && `(${redoPreview.totalActions})`}
-      </GridMenuButton>
-      <Menu
-        id="redo-menu"
-        anchorEl={redoAnchorEl}
-        open={redoOpen}
-        onClose={handleRedoClose}
-      >
-        {redoPreview ? (
-          <MenuItem key="lastAction" onClick={handleRedo}>
-            {getNextActionLabel('Redo', redoPreview)}
-          </MenuItem>
-        ) : (
-          <MenuItem disabled>No actions to redo</MenuItem>
-        )}
-      </Menu>
-    </>
-  )
-
-  // The toolbar's button opens a menu that names the next action before undoing it. In the
-  // toolbar's overflow menu, the item names that action itself and undoes it, without a nested menu.
-  const undoAction: GridToolbarAction = {
-    id: 'undo',
-    label: getNextActionLabel('Undo', undoPreview),
-    icon: <UndoIcon />,
-    onClick: handleUndo,
-    disabled: !undoPreview,
-    button: undoUI,
-  }
-
-  const redoAction: GridToolbarAction = {
-    id: 'redo',
-    label: getNextActionLabel('Redo', redoPreview),
-    icon: <RedoIcon />,
-    onClick: handleRedo,
-    disabled: !redoPreview,
-    button: redoUI,
-  }
-
   return {
     // Undo
     undoPreview,
@@ -374,14 +261,10 @@ export function useGridUndoRedo(
     addToUndoStack,
     clearUndoStack,
     addOperationsToUndoStack,
-    /** The toolbar action for undo, with the button that opens the undo menu */
-    undoAction,
     undoTotalActions: undoPreview ? undoPreview.totalActions : 0,
 
     // Redo
     redoPreview,
-    /** The toolbar action for redo, with the button that opens the redo menu */
-    redoAction,
     redoTotalActions: redoPreview ? redoPreview.totalActions : 0,
     handleRedo,
     clearRedoStack,

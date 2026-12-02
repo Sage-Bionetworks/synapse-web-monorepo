@@ -1,9 +1,14 @@
 import GridAgentSidebar from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
 import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/GridMenuButton'
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
+import {
+  EXPORT_CSV_LABEL,
+  REDO_LABEL,
+  UNDO_LABEL,
+} from '@/components/DataGrid/components/SynapseGridToolbar'
+import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
 import CloudSyncTwoTone from '@mui/icons-material/CloudSyncTwoTone'
 import DownloadTwoTone from '@mui/icons-material/DownloadTwoTone'
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import RedoIcon from '@mui/icons-material/Redo'
 import SwapHoriz from '@mui/icons-material/SwapHoriz'
 import UndoIcon from '@mui/icons-material/Undo'
@@ -28,40 +33,26 @@ function getSecondaryActions(isExporting: boolean): GridToolbarAction[] {
   return [
     {
       id: 'undo',
-      label: 'Undo last update action',
+      label: UNDO_LABEL,
       icon: <UndoIcon />,
       onClick: fn(),
-      button: (
-        <GridMenuButton variant="outlined" endIcon={<KeyboardArrowDownIcon />}>
-          Undo (3)
-        </GridMenuButton>
-      ),
     },
     {
       id: 'redo',
-      label: 'Redo',
+      label: REDO_LABEL,
       icon: <RedoIcon />,
       onClick: fn(),
       disabled: true,
-      button: (
-        <GridMenuButton
-          variant="outlined"
-          endIcon={<KeyboardArrowDownIcon />}
-          disabled
-        >
-          Redo
-        </GridMenuButton>
-      ),
     },
     {
       id: 'reorderColumns',
-      label: 'Reorder Columns',
+      label: REORDER_COLUMNS_LABEL,
       icon: <SwapHoriz />,
       onClick: fn(),
     },
     {
       id: 'exportCsv',
-      label: 'Export CSV',
+      label: EXPORT_CSV_LABEL,
       icon: <DownloadTwoTone />,
       onClick: fn(),
       loading: isExporting,

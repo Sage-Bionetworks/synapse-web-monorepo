@@ -1,5 +1,5 @@
 import UndoIcon from '@mui/icons-material/Undo'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GRID_HELP_LABEL, GRID_HELP_URL, GridToolbar } from './GridToolbar'
 import { GridToolbarAction } from './GridToolbarAction'
@@ -139,21 +139,6 @@ describe('GridToolbar', () => {
       expect(screen.getByRole('button', { name: action.label })).toBeDisabled()
       expect(screen.getByRole('progressbar')).toBeInTheDocument()
     })
-
-    it("shows an action's own button in place of the default one", () => {
-      const action = createAction({
-        label: 'Undo last update action',
-        button: <button>Undo (3)</button>,
-      })
-      renderToolbar([action])
-
-      expect(
-        screen.getByRole('button', { name: 'Undo (3)' }),
-      ).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: action.label }),
-      ).not.toBeInTheDocument()
-    })
   })
 
   describe('collapsed', () => {
@@ -261,21 +246,18 @@ describe('GridToolbar', () => {
       ).toBeInTheDocument()
     })
 
-    it("shows an action's label in the menu, not its own button", async () => {
-      const action = createAction({
-        label: 'Undo last update action',
-        button: <button>Undo (3)</button>,
+    it('closes the menu on Escape and returns focus to its button', async () => {
+      const { user } = renderToolbar([createAction()])
+
+      await openOverflowMenu(user)
+      await user.keyboard('{Escape}')
+
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
       })
-      const { user } = renderToolbar([action])
-
-      const menu = await openOverflowMenu(user)
-
       expect(
-        within(menu).getByRole('menuitem', { name: action.label }),
-      ).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Undo (3)' }),
-      ).not.toBeInTheDocument()
+        screen.getByRole('button', { name: GRID_TOOLBAR_OVERFLOW_MENU_LABEL }),
+      ).toHaveFocus()
     })
 
     it('has no overflow menu without secondary actions', () => {

@@ -1,5 +1,4 @@
 import { useCollapseToFit } from '@/components/DataGrid/components/GridToolbar/useCollapseToFit'
-import { GridToolbarAction } from '@/components/DataGrid/components/GridToolbar/GridToolbarAction'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from '@/components/DataGrid/components/GridToolbar/GridToolbarOverflowMenu'
 import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
 import { server } from '@/mocks/msw/server'
@@ -12,14 +11,14 @@ import {
 import { Entity, GridSession } from '@sage-bionetworks/synapse-client'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import UndoIcon from '@mui/icons-material/Undo'
-import RedoIcon from '@mui/icons-material/Redo'
 import { delay, http, HttpResponse } from 'msw'
 import {
   EXPORT_CSV_LABEL,
   OPEN_CURIE_LABEL,
+  REDO_LABEL,
   SynapseGridToolbar,
   SynapseGridToolbarProps,
+  UNDO_LABEL,
 } from './SynapseGridToolbar'
 
 // jsdom has no layout to measure, so each test chooses whether the toolbar is collapsed
@@ -48,23 +47,6 @@ const mockGridSession: GridSession = {
 const UPLOAD_LABEL = 'Upload'
 const SYNC_LABEL = 'Sync changes'
 
-const undoAction: GridToolbarAction = {
-  id: 'undo',
-  label: 'Undo last update action',
-  icon: <UndoIcon />,
-  onClick: vi.fn(),
-  button: <button>Undo (1)</button>,
-}
-
-const redoAction: GridToolbarAction = {
-  id: 'redo',
-  label: 'Redo',
-  icon: <RedoIcon />,
-  onClick: vi.fn(),
-  disabled: true,
-  button: <button disabled>Redo</button>,
-}
-
 function registerSourceEntityHandlers() {
   server.use(
     http.get(`${repoOrigin}${ENTITY_ID(mockRecordSet.id)}`, () =>
@@ -81,8 +63,10 @@ async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
   const allProps: SynapseGridToolbarProps = {
     gridSession: mockGridSession,
     isSyncing: false,
-    undoAction,
-    redoAction,
+    canUndo: true,
+    onUndo: vi.fn(),
+    canRedo: false,
+    onRedo: vi.fn(),
     reorderColumns: {
       columnNames: ['a', 'b'],
       columnOrder: [0, 1],
@@ -98,6 +82,7 @@ async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
   await screen.findByRole('button', { name: SYNC_LABEL })
   return {
     user,
+    props: allProps,
     rerender: (newProps: Partial<SynapseGridToolbarProps> = {}) =>
       result.rerender(<SynapseGridToolbar {...allProps} {...newProps} />),
   }
@@ -130,8 +115,8 @@ describe('SynapseGridToolbar', () => {
     await renderToolbar({ onOpenCurie: vi.fn() })
 
     for (const name of [
-      'Undo (1)',
-      'Redo',
+      UNDO_LABEL,
+      REDO_LABEL,
       REORDER_COLUMNS_LABEL,
       OPEN_CURIE_LABEL,
       EXPORT_CSV_LABEL,
@@ -143,6 +128,17 @@ describe('SynapseGridToolbar', () => {
     expect(
       screen.queryByRole('button', { name: GRID_TOOLBAR_OVERFLOW_MENU_LABEL }),
     ).not.toBeInTheDocument()
+  })
+
+  it('undoes in one click, and disables Redo while there is nothing to redo', async () => {
+    vi.mocked(useCollapseToFit).mockReturnValue(false)
+    const { user, props } = await renderToolbar()
+
+    await user.click(screen.getByRole('button', { name: UNDO_LABEL }))
+
+    expect(props.onUndo).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: REDO_LABEL })).toBeDisabled()
   })
 
   describe('collapsed', () => {
@@ -160,8 +156,8 @@ describe('SynapseGridToolbar', () => {
         screen.getByRole('button', { name: SYNC_LABEL }),
       ).toBeInTheDocument()
       for (const name of [
-        'Undo (1)',
-        'Redo',
+        UNDO_LABEL,
+        REDO_LABEL,
         REORDER_COLUMNS_LABEL,
         EXPORT_CSV_LABEL,
       ]) {
@@ -171,11 +167,25 @@ describe('SynapseGridToolbar', () => {
       const menu = await openOverflowMenu(user)
 
       expect(getMenuItemLabels(menu)).toEqual([
-        undoAction.label,
-        redoAction.label,
+        UNDO_LABEL,
+        REDO_LABEL,
         REORDER_COLUMNS_LABEL,
         EXPORT_CSV_LABEL,
       ])
+    })
+
+    it('undoes from the overflow menu, and disables Redo there while there is nothing to redo', async () => {
+      const { user, props } = await renderToolbar()
+
+      const menu = await openOverflowMenu(user)
+
+      expect(
+        within(menu).getByRole('menuitem', { name: REDO_LABEL }),
+      ).toHaveAttribute('aria-disabled', 'true')
+
+      await user.click(within(menu).getByRole('menuitem', { name: UNDO_LABEL }))
+
+      expect(props.onUndo).toHaveBeenCalledTimes(1)
     })
 
     it('puts Open Curie in the overflow menu, which opens the chat', async () => {

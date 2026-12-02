@@ -302,8 +302,8 @@ function SynapseGridInner({
   )
 
   const {
-    undoAction,
-    redoAction,
+    undoPreview,
+    redoPreview,
     handleUndo,
     handleRedo,
     addOperationsToUndoStack,
@@ -384,6 +384,25 @@ function SynapseGridInner({
       ])
     },
     [model, applyAndCommitChanges],
+  )
+
+  const reorderColumns = useMemo(
+    () => ({
+      columnNames,
+      columnOrder,
+      jsonSchema,
+      upsertKey,
+      canRemoveColumns: isRecordSet,
+      onReorder: handleReorderColumns,
+    }),
+    [
+      columnNames,
+      columnOrder,
+      jsonSchema,
+      upsertKey,
+      isRecordSet,
+      handleReorderColumns,
+    ],
   )
 
   if (!isLoading && !userBundle?.isCertified) {
@@ -532,16 +551,11 @@ function SynapseGridInner({
                         />
                       )
                     }
-                    undoAction={undoAction}
-                    redoAction={redoAction}
-                    reorderColumns={{
-                      columnNames,
-                      columnOrder,
-                      jsonSchema,
-                      upsertKey,
-                      canRemoveColumns: isRecordSet,
-                      onReorder: handleReorderColumns,
-                    }}
+                    canUndo={undoPreview !== null}
+                    onUndo={handleUndo}
+                    canRedo={redoPreview !== null}
+                    onRedo={handleRedo}
+                    reorderColumns={reorderColumns}
                     onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
                   />
                   {!isAgentSidebarEnabled && (

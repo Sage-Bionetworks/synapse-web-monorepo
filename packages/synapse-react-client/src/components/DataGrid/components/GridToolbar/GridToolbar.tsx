@@ -4,7 +4,7 @@ import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined'
 import Typography from '@mui/material/Typography'
 import classNames from 'classnames'
-import { Fragment, ReactNode, useState } from 'react'
+import { ReactNode, useState } from 'react'
 import styles from './GridToolbar.module.scss'
 import { GridToolbarAction } from './GridToolbarAction'
 import { GridToolbarOverflowMenu } from './GridToolbarOverflowMenu'
@@ -61,9 +61,7 @@ export function GridToolbar({
               <GridToolbarOverflowMenu actions={secondaryActions} />
             )
           : secondaryActions.map(action => (
-              <Fragment key={action.id}>
-                {action.button ?? <GridToolbarActionButton action={action} />}
-              </Fragment>
+              <GridToolbarActionButton key={action.id} action={action} />
             ))}
         {primaryActions}
       </div>

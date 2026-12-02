@@ -2,7 +2,7 @@ import { GridToolbarAction } from '@/components/DataGrid/components/GridToolbar/
 import ReorderColumnsDialog from '@/components/DataGrid/components/ReorderColumnsDialog'
 import SwapHoriz from '@mui/icons-material/SwapHoriz'
 import { JSONSchema7 } from 'json-schema'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 export const REORDER_COLUMNS_LABEL = 'Reorder Columns'
 
@@ -30,13 +30,17 @@ export function useReorderColumnsAction({
 }: UseReorderColumnsActionOptions) {
   const [showDialog, setShowDialog] = useState(false)
 
-  const action: GridToolbarAction = {
-    id: 'reorderColumns',
-    label: REORDER_COLUMNS_LABEL,
-    icon: <SwapHoriz />,
-    onClick: () => setShowDialog(true),
-    disabled: columnOrder.length < 2,
-  }
+  const isDisabled = columnOrder.length < 2
+  const action = useMemo<GridToolbarAction>(
+    () => ({
+      id: 'reorderColumns',
+      label: REORDER_COLUMNS_LABEL,
+      icon: <SwapHoriz />,
+      onClick: () => setShowDialog(true),
+      disabled: isDisabled,
+    }),
+    [isDisabled],
+  )
 
   const dialog = showDialog && (
     // Explicitly unmount the dialog when it is closed so its working order resets
