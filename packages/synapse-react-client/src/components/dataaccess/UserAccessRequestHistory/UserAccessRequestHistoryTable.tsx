@@ -15,7 +15,7 @@ import {
 import dayjs from 'dayjs'
 import { upperFirst } from 'lodash-es'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { FeatureLink as Link } from '@/utils/navigation/FeatureRoutes'
 import ColumnHeader from '../../TanStackTable/ColumnHeader'
 import StyledTanStackTable from '../../TanStackTable/StyledTanStackTable'
 import { USER_ACCESS_HISTORY_SUBMISSION_SUBPATH } from './RouteConstants'

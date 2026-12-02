@@ -19,7 +19,7 @@ import {
 import dayjs from 'dayjs'
 import { upperFirst } from 'lodash-es'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { FeatureLink } from '@/utils/navigation/FeatureRoutes'
 import ColumnHeader from '../TanStackTable/ColumnHeader'
 import StyledTanStackTable from '../TanStackTable/StyledTanStackTable'
 import { UserBadge } from '../UserCard/UserBadge'
@@ -32,7 +32,9 @@ const columns = [
     header: props => <ColumnHeader {...props} title={'Request'} />,
     enableSorting: false,
     cell: ctx => (
-      <Link to={`/Submissions/${ctx.getValue()}`}>{ctx.getValue()}</Link>
+      <FeatureLink to={`/Submissions/${ctx.getValue()}`}>
+        {ctx.getValue()}
+      </FeatureLink>
     ),
   }),
   columnHelper.accessor('accessRequirementName', {

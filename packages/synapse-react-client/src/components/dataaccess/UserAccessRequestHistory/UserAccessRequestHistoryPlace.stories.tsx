@@ -13,16 +13,18 @@ import {
 import { SubmissionState } from '@sage-bionetworks/synapse-types'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { http, HttpResponse } from 'msw'
-import { UserAccessRequestHistoryPlace } from './UserAccessRequestHistoryPlace'
+import { useRoutes } from 'react-router'
+import { userAccessRequestHistoryRoutes } from './UserAccessRequestHistoryPlace'
+
+function UserAccessRequestHistoryPlace() {
+  return useRoutes(userAccessRequestHistoryRoutes)
+}
 
 const meta = {
   title: 'Governance/UserAccessRequestHistoryPlace',
   component: UserAccessRequestHistoryPlace,
-  args: {
-    useMemoryRouter: true,
-    routerBaseName: '/',
-  },
   parameters: {
+    withRouter: true,
     stack: 'mock',
     msw: {
       handlers: [
