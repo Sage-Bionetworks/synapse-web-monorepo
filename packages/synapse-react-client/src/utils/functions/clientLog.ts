@@ -70,7 +70,7 @@ function getErrorRecord(error: unknown): ErrorRecord {
 // replaces route tokens with {token}. Matches SWC's client log scrub, plus relative URLs.
 function scrub(value: string): string {
   return value
-    .replaceAll(/(https?:\/\/[^\s?#'")]+)[?#][^\s'")]*/g, '$1')
+    .replaceAll(/https?:\/\/[^\s'")]+/g, url => url.replace(/[?#].*/, ''))
     .replaceAll(/((?:^|[\s'"(])\/[^\s?#'")]*)[?#][^\s'")]*/g, '$1')
     .replaceAll(/(https?:\/\/[^\s/]+\/[A-Za-z]+:)[^\s'")]*/g, '$1{token}')
 }
