@@ -9,7 +9,7 @@ import {
   ErrorBoundaryPropsWithComponent,
   FallbackProps,
 } from 'react-error-boundary'
-import { logClientError } from '@/utils/functions/clientLog'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import FullWidthAlert from '../FullWidthAlert'
 import SignInButton from '../SignInButton'
 import { AlertButtonConfig } from '../FullWidthAlert/FullWidthAlert'
@@ -198,7 +198,7 @@ export const SynapseErrorBoundary = (
       {...errorBoundaryProps}
       onError={(error, info) => {
         void logClientError(error, {
-          'error.boundary': 'SynapseErrorBoundary',
+          'error.boundary': ErrorBoundaryName.SYNAPSE,
         })
         onError?.(error, info)
       }}

@@ -1,5 +1,5 @@
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { logClientError } from '@/utils/functions/clientLog'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +9,8 @@ import {
   YOU_ARE_NOT_AUTHORIZED_MESSAGE,
 } from './ErrorBanner'
 
-vi.mock('@/utils/functions/clientLog', () => ({
+vi.mock('@/utils/functions/clientLog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/functions/clientLog')>()),
   logClientError: vi.fn(),
 }))
 
@@ -61,7 +62,7 @@ describe('ErrorBanner', () => {
     expect(await screen.findByText(error.message)).toBeInTheDocument()
     await waitFor(() => {
       expect(logClientError).toHaveBeenCalledWith(error, {
-        'error.boundary': 'SynapseErrorBoundary',
+        'error.boundary': ErrorBoundaryName.SYNAPSE,
       })
     })
     expect(onError).toHaveBeenCalledTimes(1)

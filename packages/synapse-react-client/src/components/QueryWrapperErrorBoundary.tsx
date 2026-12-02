@@ -4,7 +4,7 @@ import {
   ErrorBoundary,
   ErrorBoundaryPropsWithComponent,
 } from 'react-error-boundary'
-import { logClientError } from '@/utils/functions/clientLog'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import { EntityActionsRequired } from './AccessRequirement/EntityActionsRequired'
 import { ErrorBanner } from './error/ErrorBanner'
 import { useQueryContext } from './QueryContext/QueryContext'
@@ -61,11 +61,12 @@ export function QueryWrapperErrorBoundary({
   return (
     <ErrorBoundary
       FallbackComponent={FallbackComponent}
-      onError={error =>
+      onError={error => {
+        if (getAggregateQueryError(error)) return
         void logClientError(error, {
-          'error.boundary': 'QueryWrapperErrorBoundary',
+          'error.boundary': ErrorBoundaryName.QUERY_WRAPPER,
         })
-      }
+      }}
       resetKeys={[currentQueryRequest]}
     >
       {children}

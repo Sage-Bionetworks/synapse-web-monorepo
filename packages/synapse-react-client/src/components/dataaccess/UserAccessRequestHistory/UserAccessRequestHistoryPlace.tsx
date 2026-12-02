@@ -5,6 +5,7 @@ import {
 import { useListAllUserDataAccessRequests } from '@/synapse-queries'
 import { useGetAccessRequirements } from '@/synapse-queries/dataaccess/useAccessRequirements'
 import { AuthenticationGuard } from '@/utils/AppUtils'
+import { logRouterError } from '@/utils/functions/clientLog'
 import { Box } from '@mui/material'
 import { ManagedACTAccessRequirement } from '@sage-bionetworks/synapse-types'
 import { useMemo } from 'react'
@@ -225,10 +226,10 @@ export function UserAccessRequestHistoryPlace(props: ReviewerDashboardProps) {
   }, [useMemoryRouter, routerBaseName])
 
   if (useMemoryRouter) {
-    return <RouterProvider router={router} />
+    return <RouterProvider router={router} onError={logRouterError} />
   }
 
-  return <DOMRouterProvider router={router} />
+  return <DOMRouterProvider router={router} onError={logRouterError} />
 }
 
 export default UserAccessRequestHistoryPlace

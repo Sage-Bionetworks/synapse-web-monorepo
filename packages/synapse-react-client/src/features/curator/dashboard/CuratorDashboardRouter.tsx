@@ -1,10 +1,11 @@
 import EditCurationTaskPage from '@/features/entity/metadata-task/create-task/EditCurationTaskPage'
+import { logRouterError } from '@/utils/functions/clientLog'
 import CuratorDashboardContent from './CuratorDashboard'
 import { PropsWithChildren, useMemo } from 'react'
-import { Outlet } from 'react-router'
 import {
   createBrowserRouter,
   createMemoryRouter,
+  Outlet,
   RouteObject,
   RouterProvider,
   ScrollRestoration,
@@ -63,8 +64,8 @@ export default function CuratorDashboardRouter(
   }, [useMemoryRouter, routes, routerBaseName])
 
   if (useMemoryRouter) {
-    return <RouterProvider router={router} />
+    return <RouterProvider router={router} onError={logRouterError} />
   }
 
-  return <DOMRouterProvider router={router} />
+  return <DOMRouterProvider router={router} onError={logRouterError} />
 }

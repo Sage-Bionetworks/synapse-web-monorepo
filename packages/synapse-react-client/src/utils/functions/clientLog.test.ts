@@ -2,6 +2,13 @@ import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/Synaps
 import { HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, server } from '@/mocks/msw/server'
+import {
+  CLIENT_ERROR_EVENT_NAME,
+  LOG_SERVLET_PATH,
+  MAX_CLIENT_ERRORS_PER_EVENT,
+} from './clientLog'
+
+const LOG_ENDPOINT_PATTERN = new RegExp(`/${LOG_SERVLET_PATH}$`)
 
 type ClientLogRecord = {
   timestamp: string
@@ -22,7 +29,7 @@ describe('logClientError', () => {
     logRecords = []
 
     server.use(
-      http.post(/\/Portal\/log$/, async ({ request }) => {
+      http.post(LOG_ENDPOINT_PATTERN, async ({ request }) => {
         const requestBody: unknown = await request.json()
         logRecords.push(requestBody as ClientLogRecord)
         return new HttpResponse(null, { status: 204 })
@@ -40,7 +47,7 @@ describe('logClientError', () => {
     expect(logRecords).toHaveLength(1)
     expect(logRecords[0]).toMatchObject({
       severityText: 'ERROR',
-      eventName: 'src.error_boundary',
+      eventName: CLIENT_ERROR_EVENT_NAME,
       body: {
         message: expect.stringContaining(
           'https://www.synapse.org/Synapse:{token}',
@@ -63,6 +70,21 @@ describe('logClientError', () => {
     expect(JSON.stringify(logRecords[0])).not.toContain('signature=secret')
   })
 
+  it('drops the query and fragment from relative URLs', async () => {
+    const message =
+      'Request to /repo/v1/entity?access_token=secret-1#frag failed'
+    const error = new Error(message)
+    error.stack = `Error: ${message}\n at (/assets/index.js?v=secret-2)`
+
+    await logClientError(error)
+
+    const serializedRecord = JSON.stringify(logRecords[0])
+    for (const secret of ['secret-1', 'secret-2']) {
+      expect(serializedRecord).not.toContain(secret)
+    }
+    expect(logRecords[0].body.message).toBe('Request to /repo/v1/entity failed')
+  })
+
   it('reports 4xx and 5xx errors with status context', async () => {
     await logClientError(new SynapseClientError(400, 'Bad request', '/entity'))
     await logClientError(new SynapseClientError(503, 'Unavailable', '/entity'))
@@ -77,20 +99,20 @@ describe('logClientError', () => {
     const reports = [
       logClientError(new Error('Repeated error')),
       logClientError(new Error('Repeated error')),
-      ...Array.from({ length: 25 }, (_, index) =>
+      ...Array.from({ length: MAX_CLIENT_ERRORS_PER_EVENT }, (_, index) =>
         logClientError(new Error(`Unique error ${index}`)),
       ),
     ]
     await Promise.all(reports)
 
-    expect(logRecords).toHaveLength(25)
+    expect(logRecords).toHaveLength(MAX_CLIENT_ERRORS_PER_EVENT)
     expect(
       logRecords.filter(record => record.body.message === 'Repeated error'),
     ).toHaveLength(1)
   })
 
   it('does not throw when the log request fails', async () => {
-    server.use(http.post(/\/Portal\/log$/, () => HttpResponse.error()))
+    server.use(http.post(LOG_ENDPOINT_PATTERN, () => HttpResponse.error()))
 
     await expect(
       logClientError(new Error('Reporting failed')),

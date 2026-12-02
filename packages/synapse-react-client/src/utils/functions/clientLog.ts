@@ -1,11 +1,19 @@
 import { BackendDestinationEnum, getEndpoint } from './getEndpoint'
 
-const EVENT_NAME = 'src.error_boundary'
-const LOG_SERVLET_PATH = 'Portal/log'
+export const CLIENT_ERROR_EVENT_NAME = 'src.error_boundary'
+export const LOG_SERVLET_PATH = 'Portal/log'
 const CLIENT_ERROR_COUNTS_KEY = 'srcClientErrorCounts'
-const MAX_CLIENT_ERRORS_PER_EVENT = 25
+export const MAX_CLIENT_ERRORS_PER_EVENT = 25
 const MAX_MESSAGE_LENGTH = 1000
 const MAX_STACKTRACE_LENGTH = 8000
+
+/** Values for the `error.boundary` log attribute, identifying which boundary caught the error. */
+export const ErrorBoundaryName = {
+  SYNAPSE: 'SynapseErrorBoundary',
+  QUERY_WRAPPER: 'QueryWrapperErrorBoundary',
+  ROUTER: 'RouterProvider',
+  COHORT_FILES: 'CohortFilesErrorBoundary',
+} as const
 
 type LogAttributes = Record<string, string | number | boolean | undefined>
 
@@ -58,9 +66,12 @@ function getErrorRecord(error: unknown): ErrorRecord {
   return { message: 'An unknown error occurred' }
 }
 
+// Removes secrets from URLs in error text: drops the query and fragment (e.g. S3 signatures, access tokens) and
+// replaces route tokens with {token}. Matches SWC's client log scrub, plus relative URLs.
 function scrub(value: string): string {
   return value
     .replaceAll(/(https?:\/\/[^\s?#'")]+)[?#][^\s'")]*/g, '$1')
+    .replaceAll(/((?:^|[\s'"(])\/[^\s?#'")]*)[?#][^\s'")]*/g, '$1')
     .replaceAll(/(https?:\/\/[^\s/]+\/[A-Za-z]+:)[^\s'")]*/g, '$1{token}')
 }
 
@@ -109,7 +120,7 @@ export async function logClientError(
 
   const errorRecord = getErrorRecord(error)
   const scrubbedMessage = scrub(errorRecord.message)
-  const deduplicationKey = `${EVENT_NAME}|${scrubbedMessage}`
+  const deduplicationKey = `${CLIENT_ERROR_EVENT_NAME}|${scrubbedMessage}`
   const eventCount = getClientErrorCount()
 
   if (
@@ -151,7 +162,7 @@ export async function logClientError(
       body: JSON.stringify({
         timestamp: new Date().toISOString(),
         severityText: 'ERROR',
-        eventName: EVENT_NAME,
+        eventName: CLIENT_ERROR_EVENT_NAME,
         body: { message },
         attributes: logAttributes,
       }),
@@ -162,5 +173,5 @@ export async function logClientError(
 }
 
 export function logRouterError(error: unknown): void {
-  void logClientError(error, { 'error.boundary': 'RouterProvider' })
+  void logClientError(error, { 'error.boundary': ErrorBoundaryName.ROUTER })
 }

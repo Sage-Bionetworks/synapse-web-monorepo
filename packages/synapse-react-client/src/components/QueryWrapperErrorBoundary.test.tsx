@@ -13,7 +13,7 @@ import {
   ColumnSingleValueFilterOperator,
   QueryBundleRequest,
 } from '@sage-bionetworks/synapse-types'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { Suspense } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryContextType, useQueryContext } from './QueryContext/QueryContext'
@@ -22,7 +22,8 @@ import { QueryWrapper } from './QueryWrapper/QueryWrapper'
 import { useSuspenseGetQueryMetadata } from './QueryWrapper/useGetQueryMetadata'
 import { QueryWrapperErrorBoundary } from './QueryWrapperErrorBoundary'
 
-vi.mock('@/utils/functions/clientLog', () => ({
+vi.mock('@/utils/functions/clientLog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/functions/clientLog')>()),
   logClientError: vi.fn(),
 }))
 
@@ -79,7 +80,7 @@ describe('QueryWrapperErrorBoundary', () => {
     )
   })
 
-  it('shows a below-threshold notice instead of the access-requirement UI for a BELOW_THRESHOLD 403, and clears it when the query changes', async () => {
+  it('shows a below-threshold notice without reporting it, and clears it when the query changes', async () => {
     render(
       <QueryWrapper initQueryRequest={belowThresholdRequest}>
         <QueryVisualizationWrapper unitDescription="participant">
@@ -97,11 +98,7 @@ describe('QueryWrapperErrorBoundary', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'A minimum of 20 participants is required',
     )
-    await waitFor(() => {
-      expect(logClientError).toHaveBeenCalledWith(expect.anything(), {
-        'error.boundary': 'QueryWrapperErrorBoundary',
-      })
-    })
+    expect(logClientError).not.toHaveBeenCalled()
 
     act(() => {
       queryContext!.executeQueryRequest(allParticipantsRequest)

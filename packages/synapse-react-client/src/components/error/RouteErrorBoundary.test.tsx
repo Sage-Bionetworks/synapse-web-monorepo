@@ -1,4 +1,9 @@
-import { logRouterError } from '@/utils/functions/clientLog'
+import {
+  CLIENT_ERROR_EVENT_NAME,
+  ErrorBoundaryName,
+  LOG_SERVLET_PATH,
+  logRouterError,
+} from '@/utils/functions/clientLog'
 import { HttpResponse } from 'msw'
 import { render, screen, waitFor } from '@testing-library/react'
 import { http, server } from '@/mocks/msw/server'
@@ -11,14 +16,14 @@ type ClientLogRecord = {
   attributes: Record<string, string | number | undefined>
 }
 
-describe('RouteErrorBoundary', () => {
+describe('logRouterError', () => {
   let logRecords: ClientLogRecord[]
 
   beforeEach(() => {
     sessionStorage.clear()
     logRecords = []
     server.use(
-      http.post(/\/Portal\/log$/, async ({ request }) => {
+      http.post(new RegExp(`/${LOG_SERVLET_PATH}$`), async ({ request }) => {
         const requestBody: unknown = await request.json()
         logRecords.push(requestBody as ClientLogRecord)
         return new HttpResponse(null, { status: 204 })
@@ -26,7 +31,7 @@ describe('RouteErrorBoundary', () => {
     )
   })
 
-  it('reports a route error and still shows the route fallback', async () => {
+  it('reports a route error passed to RouterProvider onError while RouteErrorBoundary shows the fallback', async () => {
     const error = new Error('Route loading failed')
     const router = createMemoryRouter(
       [
@@ -52,8 +57,8 @@ describe('RouteErrorBoundary', () => {
       expect(logRecords).toHaveLength(1)
     })
     expect(logRecords[0]).toMatchObject({
-      eventName: 'src.error_boundary',
-      attributes: { 'error.boundary': 'RouterProvider' },
+      eventName: CLIENT_ERROR_EVENT_NAME,
+      attributes: { 'error.boundary': ErrorBoundaryName.ROUTER },
     })
     router.dispose()
   })

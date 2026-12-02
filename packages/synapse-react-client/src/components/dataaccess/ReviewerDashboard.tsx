@@ -1,6 +1,7 @@
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
-import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { useGetCurrentUserBundle } from '@/synapse-queries/user/useUserBundle'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { logRouterError } from '@/utils/functions/clientLog'
 import DynamicFormOutlined from '@mui/icons-material/DynamicFormOutlined'
 import { Box, Typography } from '@mui/material'
 import { ReactNode, useMemo } from 'react'
@@ -203,10 +204,10 @@ export function ReviewerDashboard(props: ReviewerDashboardProps) {
   }
 
   if (useMemoryRouter) {
-    return <RouterProvider router={router} />
+    return <RouterProvider router={router} onError={logRouterError} />
   }
 
-  return <DOMRouterProvider router={router} />
+  return <DOMRouterProvider router={router} onError={logRouterError} />
 }
 
 function SubmissionPageRouteRenderer() {

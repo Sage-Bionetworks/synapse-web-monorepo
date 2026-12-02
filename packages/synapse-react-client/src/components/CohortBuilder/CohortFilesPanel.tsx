@@ -7,6 +7,7 @@ import {
   BUNDLE_MASK_QUERY_SELECT_COLUMNS,
   DEFAULT_PAGE_SIZE,
 } from '@/utils/SynapseConstants'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import { formatQueryCount } from '@/utils/functions/queryCountUtils'
 import { Typography } from '@mui/material'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
@@ -139,13 +140,17 @@ export function CohortFilesPanel(props: CohortFilesPanelProps) {
   )
 }
 
-function CohortFilesErrorFallback({ error }: FallbackProps) {
-  if (
+function isCohortTooLargeError(error: unknown) {
+  return (
     error instanceof SynapseClientError &&
-    error.errorResponse &&
+    error.errorResponse !== undefined &&
     'errorCode' in error.errorResponse &&
     error.errorResponse.errorCode === 'COHORT_TOO_LARGE'
-  ) {
+  )
+}
+
+function CohortFilesErrorFallback({ error }: FallbackProps) {
+  if (isCohortTooLargeError(error)) {
     return (
       <Typography variant="body1" className={styles.state}>
         {COHORT_TOO_LARGE_TEXT}
@@ -171,6 +176,15 @@ function CohortFilesErrorBoundary(props: PropsWithChildren) {
   return (
     <ErrorBoundary
       FallbackComponent={CohortFilesErrorFallback}
+      onError={error => {
+        // These are expected states with their own messages, not failures.
+        if (isCohortTooLargeError(error) || getAggregateQueryError(error)) {
+          return
+        }
+        void logClientError(error, {
+          'error.boundary': ErrorBoundaryName.COHORT_FILES,
+        })
+      }}
       resetKeys={[currentQueryRequest]}
     >
       {props.children}
