@@ -1,5 +1,9 @@
 import { Link as MuiLink } from '@mui/material'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useParams } from 'react-router'
+import {
+  FeatureLink,
+  useFeatureNavigate,
+} from '@/utils/navigation/FeatureRoutes'
 import { FormTemplateEditor } from '../FormTemplateEditor/FormTemplateEditor'
 import { FORM_TEMPLATES_PATH } from './FormTemplateTable'
 
@@ -9,13 +13,13 @@ import { FORM_TEMPLATES_PATH } from './FormTemplateTable'
  */
 export function FormTemplateEditorRoute() {
   const { templateId } = useParams<{ templateId: string }>()
-  const navigate = useNavigate()
+  const navigate = useFeatureNavigate()
   const goToList = () => void navigate(FORM_TEMPLATES_PATH)
 
   return (
     <>
       <MuiLink
-        component={Link}
+        component={FeatureLink}
         to={FORM_TEMPLATES_PATH}
         sx={{ display: 'block', mb: 2 }}
       >

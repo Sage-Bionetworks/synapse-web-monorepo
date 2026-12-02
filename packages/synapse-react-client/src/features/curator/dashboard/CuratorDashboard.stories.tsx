@@ -1,17 +1,19 @@
 import { Meta, StoryObj } from '@storybook/react-vite'
-import CuratorDashboardRouter from './CuratorDashboardRouter'
+import { useRoutes } from 'react-router'
+import { curatorDashboardRoutes } from './curatorDashboardRoutes'
+
+function CuratorDashboard() {
+  return useRoutes(curatorDashboardRoutes)
+}
 
 const meta = {
   title: 'Curator/Dashboard',
-  component: CuratorDashboardRouter,
+  component: CuratorDashboard,
   parameters: {
+    withRouter: true,
     requireLogin: true,
   },
-  args: {
-    useMemoryRouter: true,
-    routerBaseName: '/',
-  },
-} satisfies Meta<typeof CuratorDashboardRouter>
+} satisfies Meta<typeof CuratorDashboard>
 export default meta
 type Story = StoryObj<typeof meta>
 

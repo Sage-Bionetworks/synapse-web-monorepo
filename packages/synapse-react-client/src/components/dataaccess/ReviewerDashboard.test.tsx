@@ -12,43 +12,34 @@ import { UserBundle } from '@sage-bionetworks/synapse-types'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import * as UserAccessHistoryDashboardModule from './AccessHistoryDashboard'
-import * as AccessRequirementDashboardModule from './AccessRequirementDashboard'
-import * as AccessRequestSubmissionDashboardModule from './AccessSubmissionDashboard'
-import * as FormTemplateTableModule from './FormTemplateTable'
-import ReviewerDashboard from './ReviewerDashboard'
+import { createTestRouter } from '@/testutils/RouterTestUtils'
+import { RouterProvider } from 'react-router'
+import { reviewerDashboardRoutes } from './ReviewerDashboard'
 
 const AR_DASHBOARD_TEST_ID = 'AccessRequirementDashboardTestId'
 const SUBMISSION_DASHBOARD_TEST_ID = 'SubmissionDashboardTestId'
 const HISTORY_DASHBOARD_TEST_ID = 'HistoryDashboardTestId'
 const FORM_TEMPLATE_TABLE_TEST_ID = 'FormTemplateTableTestId'
 
-vi.spyOn(
-  AccessRequirementDashboardModule,
-  'AccessRequirementDashboard',
-).mockImplementation(() => {
-  return <div data-testid={AR_DASHBOARD_TEST_ID}></div>
-})
-
-vi.spyOn(
-  AccessRequestSubmissionDashboardModule,
-  'DataAccessSubmissionDashboard',
-).mockImplementation(() => {
-  return <div data-testid={SUBMISSION_DASHBOARD_TEST_ID}></div>
-})
-
-vi.spyOn(
-  UserAccessHistoryDashboardModule,
-  'UserHistoryDashboard',
-).mockImplementation(() => {
-  return <div data-testid={HISTORY_DASHBOARD_TEST_ID}></div>
-})
-
-vi.spyOn(FormTemplateTableModule, 'FormTemplateTable').mockImplementation(
-  () => {
-    return <div data-testid={FORM_TEMPLATE_TABLE_TEST_ID}></div>
-  },
-)
+// The dashboard's route table is built when its module loads, so its pages are replaced with vi.mock, not spies.
+vi.mock(import('./AccessRequirementDashboard'), async importOriginal => ({
+  ...(await importOriginal()),
+  AccessRequirementDashboard: () => <div data-testid={AR_DASHBOARD_TEST_ID} />,
+}))
+vi.mock(import('./AccessSubmissionDashboard'), async importOriginal => ({
+  ...(await importOriginal()),
+  DataAccessSubmissionDashboard: () => (
+    <div data-testid={SUBMISSION_DASHBOARD_TEST_ID} />
+  ),
+}))
+vi.mock(import('./AccessHistoryDashboard'), async importOriginal => ({
+  ...(await importOriginal()),
+  UserHistoryDashboard: () => <div data-testid={HISTORY_DASHBOARD_TEST_ID} />,
+}))
+vi.mock(import('./FormTemplateTable'), async importOriginal => ({
+  ...(await importOriginal()),
+  FormTemplateTable: () => <div data-testid={FORM_TEMPLATE_TABLE_TEST_ID} />,
+}))
 
 // By default, ensure the user has permission to see all tabs before trying to render them
 function renderComponent(
@@ -77,7 +68,7 @@ function renderComponent(
   )
 
   return render(
-    <ReviewerDashboard useMemoryRouter={true} routerBaseName={'/'} />,
+    <RouterProvider router={createTestRouter(reviewerDashboardRoutes)} />,
     {
       wrapper: createWrapper(),
     },

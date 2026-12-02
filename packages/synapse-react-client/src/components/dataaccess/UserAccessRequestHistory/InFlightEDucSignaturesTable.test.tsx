@@ -15,6 +15,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { featureRoutes } from '@/utils/navigation/FeatureRoutes'
+import { createTestRouter } from '@/testutils/RouterTestUtils'
 import { RequestDataStep } from '@/components/AccessRequirementList/RequestDataStep'
 import {
   JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
@@ -38,6 +40,16 @@ function renderWithRouter() {
   const router = createMemoryRouter(
     [{ path: '/', element: <InFlightEDucSignaturesTable /> }],
     { initialEntries: ['/'] },
+  )
+  return render(<RouterProvider router={router} />, {
+    wrapper: createWrapper(),
+  })
+}
+
+function renderInFeature(basePath: string) {
+  const router = createTestRouter(
+    featureRoutes([{ index: true, element: <InFlightEDucSignaturesTable /> }]),
+    { basePath },
   )
   return render(<RouterProvider router={router} />, {
     wrapper: createWrapper(),
@@ -156,6 +168,16 @@ describe('InFlightEDucSignaturesTable', () => {
       expect.objectContaining({ isEDuc: true }),
     )
     await waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+
+  it('links to the signature page under the feature base path', async () => {
+    mockRequestList([IN_FLIGHT_SUMMARY])
+    renderInFeature('/Feature:x')
+
+    const link = await screen.findByRole('link', {
+      name: 'Review Signatures and Submit',
+    })
+    expect(link.getAttribute('href')).toMatch(/^\/Feature:x\/.+\/10\//)
   })
 
   it('renders a row for each in-flight eDUC request with the expected columns', async () => {

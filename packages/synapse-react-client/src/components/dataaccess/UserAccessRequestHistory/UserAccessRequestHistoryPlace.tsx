@@ -7,19 +7,15 @@ import { useGetAccessRequirements } from '@/synapse-queries/dataaccess/useAccess
 import { AuthenticationGuard } from '@/utils/AppUtils'
 import { Box } from '@mui/material'
 import { ManagedACTAccessRequirement } from '@sage-bionetworks/synapse-types'
-import { useMemo } from 'react'
+import { featureRoutes, useFeaturePath } from '@/utils/navigation/FeatureRoutes'
 import {
-  createBrowserRouter,
-  createMemoryRouter,
   Navigate,
   Outlet,
   RouteObject,
-  RouterProvider,
   useLocation,
   useNavigate,
   useParams,
 } from 'react-router'
-import { RouterProvider as DOMRouterProvider } from 'react-router/dom'
 import AccessRequirementList from '../../AccessRequirementList/AccessRequirementList'
 import { RequestDataStep } from '../../AccessRequirementList/RequestDataStep'
 import SubmissionPage from '../SubmissionPage/SubmissionPage'
@@ -32,17 +28,11 @@ import {
 } from './RouteConstants'
 import { UserAccessRequestHistoryPage } from './UserAccessRequestHistoryPage'
 
-type ReviewerDashboardProps = {
-  /** Used to determine the base path for the component. Default is RequestHistory:default */
-  routerBaseName?: string
-  /** If true use a MemoryRouter, which prevents the browser URL from updating. For demo/test purposes only. */
-  useMemoryRouter?: boolean
-}
-
 function UserSubmissionPageRouteRenderer() {
   const { submissionId } = useParams<{ [SUBMISSION_ID_PARAM]: string }>()
+  const toPath = useFeaturePath()
   if (!submissionId) {
-    return <Navigate to="/" />
+    return <Navigate to={toPath('/')} />
   }
   return <SubmissionPage submissionId={submissionId} isReviewer={false} />
 }
@@ -57,6 +47,7 @@ function UserSubmissionPageRouteRenderer() {
 function RequestSignatureRouteRenderer() {
   const { requestId } = useParams<{ [REQUEST_ID_PARAM]: string }>()
   const navigate = useNavigate()
+  const toPath = useFeaturePath()
 
   const { data: summaries, isLoading: isLoadingSummaries } =
     useListAllUserDataAccessRequests({ isEDuc: true })
@@ -77,14 +68,14 @@ function RequestSignatureRouteRenderer() {
 
   // Summary not found in the user's own requests, or its access requirement failed to load.
   if (!summary || !accessRequirementId || !accessRequirement) {
-    return <Navigate to="/" replace />
+    return <Navigate to={toPath('/')} replace />
   }
 
   return (
     <AccessRequirementList
       renderAsModal
       onHide={() => {
-        void navigate('/')
+        void navigate(toPath('/'))
       }}
       initialWizardEntry={{
         step: RequestDataStep.SIGNATURE_STATUS,
@@ -119,16 +110,19 @@ function UserAccessRequestHistoryPageLayout() {
 function UserAccessRequestHistoryBreadcrumbLayout() {
   const { submissionId } = useParams<{ [SUBMISSION_ID_PARAM]: string }>()
   const location = useLocation()
+  const toPath = useFeaturePath()
 
   const breadcrumbItems: BreadcrumbItem[] = [
     {
       text: 'Access Request History',
-      to: '/',
-      current: location.pathname === '/',
+      to: toPath('/'),
+      current: location.pathname === toPath('/'),
     },
   ]
   if (submissionId) {
-    const submissionPath = `/${USER_ACCESS_HISTORY_SUBMISSION_SUBPATH}/${submissionId}`
+    const submissionPath = toPath(
+      `/${USER_ACCESS_HISTORY_SUBMISSION_SUBPATH}/${submissionId}`,
+    )
     breadcrumbItems.push({
       text: `Request #${submissionId}`,
       to: submissionPath,
@@ -160,12 +154,12 @@ function UserAccessRequestHistoryBreadcrumbLayout() {
   )
 }
 
-const routes: RouteObject[] = [
+/** The routes of the user's access request history and their submission pages. */
+export const userAccessRequestHistoryRoutes: RouteObject[] = featureRoutes([
   {
     element: <UserAccessRequestHistoryPageLayout />,
     children: [
       {
-        path: '/',
         children: [
           {
             // Keep the history page mounted across the index ↔ signature-deep-link transition.
@@ -201,34 +195,4 @@ const routes: RouteObject[] = [
       },
     ],
   },
-]
-
-/**
- * Component that renders User Access Request history table & submission page. Handles routing internally.
- */
-export function UserAccessRequestHistoryPlace(props: ReviewerDashboardProps) {
-  const {
-    routerBaseName = '/RequestHistory:default',
-    useMemoryRouter = false,
-  } = props
-
-  const router = useMemo(() => {
-    if (useMemoryRouter) {
-      return createMemoryRouter(routes, {
-        basename: routerBaseName,
-      })
-    } else {
-      return createBrowserRouter(routes, {
-        basename: routerBaseName,
-      })
-    }
-  }, [useMemoryRouter, routerBaseName])
-
-  if (useMemoryRouter) {
-    return <RouterProvider router={router} />
-  }
-
-  return <DOMRouterProvider router={router} />
-}
-
-export default UserAccessRequestHistoryPlace
+])

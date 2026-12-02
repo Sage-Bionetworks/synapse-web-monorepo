@@ -14,6 +14,7 @@ import {
   useNavigate,
   useParams,
 } from 'react-router'
+import { useFeatureNavigate } from '@/utils/navigation/FeatureRoutes'
 import ComputeTaskForm from './ComputeTaskForm'
 import CreateTaskCategoryPicker from './CreateTaskCategoryPicker'
 import CreateTaskConfirmation from './CreateTaskConfirmation'
@@ -26,9 +27,9 @@ export type GetCurationTaskFlowRoutesOptions = {
    */
   projectId?: string
   /**
-   * Path (relative to the host router) to navigate to when the user exits the flow -- via "Back to
-   * All Tasks" on the category picker/compute/curate forms, or "Back to All Tasks" on the
-   * confirmation screen. Typically the host's own index route (`'/'`).
+   * Path inside the feature (see `useFeatureNavigate`) to navigate to when the user exits the flow -- via
+   * "Back to All Tasks" on the category picker/compute/curate forms, or "Back to All Tasks" on the
+   * confirmation screen. Typically the feature's root (`'/'`).
    */
   exitPath: string
 }
@@ -62,8 +63,10 @@ function CreateTaskLayout(props: { onExit?: () => void }) {
 }
 
 function CategoryPickerLayoutRoute(props: { exitPath: string }) {
-  const navigate = useNavigate()
-  return <CreateTaskLayout onExit={() => void navigate(props.exitPath)} />
+  const navigateInFeature = useFeatureNavigate()
+  return (
+    <CreateTaskLayout onExit={() => void navigateInFeature(props.exitPath)} />
+  )
 }
 
 function CategoryPickerRoute() {
@@ -77,6 +80,7 @@ function CategoryPickerRoute() {
 }
 
 function ComputeFormRoute(props: { projectId?: string; exitPath: string }) {
+  const navigateInFeature = useFeatureNavigate()
   const navigate = useNavigate()
   return (
     <ComputeTaskForm
@@ -84,13 +88,14 @@ function ComputeFormRoute(props: { projectId?: string; exitPath: string }) {
       pageTitle={CREATE_COMPUTE_TASK_PAGE_TITLE}
       pageDescription={FILL_IN_COMPUTE_TASK_DETAILS_DESCRIPTION}
       onBack={() => void navigate(-1)}
-      onExit={() => void navigate(props.exitPath)}
+      onExit={() => void navigateInFeature(props.exitPath)}
       onCreated={task => void navigate(`../confirmation/${task.taskId}`)}
     />
   )
 }
 
 function CurateFormRoute(props: { projectId?: string; exitPath: string }) {
+  const navigateInFeature = useFeatureNavigate()
   const navigate = useNavigate()
   return (
     <CurateTaskForm
@@ -98,15 +103,15 @@ function CurateFormRoute(props: { projectId?: string; exitPath: string }) {
       pageTitle={CREATE_CURATE_TASK_PAGE_TITLE}
       pageDescription={FILL_IN_CURATE_TASK_DETAILS_DESCRIPTION}
       onBack={() => void navigate(-1)}
-      onExit={() => void navigate(props.exitPath)}
+      onExit={() => void navigateInFeature(props.exitPath)}
       onCreated={task => void navigate(`../confirmation/${task.taskId}`)}
     />
   )
 }
 
 function ConfirmationRoute(props: { exitPath: string }) {
+  const navigateInFeature = useFeatureNavigate()
   const { taskId } = useParams<{ taskId: string }>()
-  const navigate = useNavigate()
   const parsedTaskId = taskId ? Number(taskId) : undefined
   if (!parsedTaskId) {
     return <Navigate to=".." replace />
@@ -114,7 +119,7 @@ function ConfirmationRoute(props: { exitPath: string }) {
   return (
     <CreateTaskConfirmation
       taskId={parsedTaskId}
-      onDone={() => void navigate(props.exitPath)}
+      onDone={() => void navigateInFeature(props.exitPath)}
     />
   )
 }

@@ -1,9 +1,6 @@
 import { useSearchParams } from 'react-router'
 import { SEARCH_PAGE_QUERY_PARAM } from '@/utils/SynapseConstants'
 import { SynapseSearchPageResults } from './SynapseSearchPageResults'
-import SynapseSearchPageRouter, {
-  SynapseSearchPageRouterProps,
-} from './SynapseSearchPageRouter'
 import { SearchQuery } from '@sage-bionetworks/synapse-types'
 import { DEFAULT_SEARCH_QUERY } from '@/utils/searchDefaults'
 import { useEffect, useMemo } from 'react'
@@ -64,15 +61,9 @@ function SearchPageInternal() {
   return <SynapseSearchPageResults query={query} setQuery={handleQueryChange} />
 }
 
-export type SynapseSearchPageProps = Omit<
-  SynapseSearchPageRouterProps,
-  'children'
->
-
-export default function SynapseSearchPage(props: SynapseSearchPageProps) {
-  return (
-    <SynapseSearchPageRouter {...props}>
-      <SearchPageInternal />
-    </SynapseSearchPageRouter>
-  )
+/**
+ * Synapse search. It keeps the query in the URL with react-router, so it must be rendered inside the host app's router.
+ */
+export default function SynapseSearchPage() {
+  return <SearchPageInternal />
 }

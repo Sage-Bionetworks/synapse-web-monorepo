@@ -48,6 +48,7 @@ import { SubmissionSchemaAnswers } from './SubmissionSchemaAnswers'
 import styles from './SubmissionPage.module.scss'
 import RejectDataAccessRequestModal from '../RejectDataAccessRequestModal'
 import { DiscussionThread } from '@/components/Forum'
+import { useFeaturePath } from '@/utils/navigation/FeatureRoutes'
 
 dayjs.extend(duration)
 
@@ -175,6 +176,7 @@ export default function SubmissionPage(props: SubmissionPageProps) {
     useState(false)
 
   const navigate = useNavigate()
+  const toPath = useFeaturePath()
 
   const reviewerIds = acl?.resourceAccess
     .filter(ra => ra.accessType.includes(ACCESS_TYPE.REVIEW_SUBMISSIONS))
@@ -241,7 +243,7 @@ export default function SubmissionPage(props: SubmissionPageProps) {
               primaryButtonConfig: {
                 text: 'View Request',
                 onClick: () => {
-                  navigate('/submissions/' + submissionId)
+                  void navigate(toPath('/submissions/' + submissionId))
                 },
               },
             })

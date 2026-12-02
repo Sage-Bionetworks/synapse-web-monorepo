@@ -33,7 +33,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { useEffect, useMemo, useState } from 'react'
-import { Link as RouterLink } from 'react-router'
+import { FeatureLink } from '@/utils/navigation/FeatureRoutes'
 import {
   USER_ACCESS_HISTORY_REQUEST_SIGNATURE_SUBPATH,
   USER_ACCESS_HISTORY_REQUEST_SUBPATH,
@@ -110,7 +110,7 @@ function buildColumns(actions: ActionCallbacks) {
             direction={'column'}
             sx={{ alignItems: 'flex-start', gap: 0.5 }}
           >
-            <MuiLink component={RouterLink} to={signatureDeepLink(requestId)}>
+            <MuiLink component={FeatureLink} to={signatureDeepLink(requestId)}>
               Review Signatures and Submit
             </MuiLink>
             <MuiLink
