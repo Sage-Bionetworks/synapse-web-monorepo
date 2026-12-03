@@ -63,7 +63,20 @@ export function QueryWrapperErrorBoundary({
       FallbackComponent={FallbackComponent}
       onError={error => {
         if (getAggregateQueryError(error)) return
-        void logClientError(error, {
+        // only the status and error type are reported.
+        const reportedError =
+          error instanceof SynapseClientError
+            ? {
+                name: 'SynapseClientError',
+                status: error.status,
+                message: `${error.status} ${
+                  error.errorResponse && 'concreteType' in error.errorResponse
+                    ? error.errorResponse.concreteType
+                    : 'SynapseClientError'
+                }`,
+              }
+            : error
+        void logClientError(reportedError, {
           'error.boundary': ErrorBoundaryName.QUERY_WRAPPER,
         })
       }}

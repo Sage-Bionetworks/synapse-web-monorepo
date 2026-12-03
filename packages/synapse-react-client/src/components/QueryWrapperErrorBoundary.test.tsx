@@ -13,9 +13,10 @@ import {
   ColumnSingleValueFilterOperator,
   QueryBundleRequest,
 } from '@sage-bionetworks/synapse-types'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { Suspense } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SynapseClientError } from '@/utils'
 import { QueryContextType, useQueryContext } from './QueryContext/QueryContext'
 import { QueryVisualizationWrapper } from './QueryVisualizationWrapper/QueryVisualizationWrapper'
 import { QueryWrapper } from './QueryWrapper/QueryWrapper'
@@ -106,5 +107,35 @@ describe('QueryWrapperErrorBoundary', () => {
 
     await screen.findByText('2700 matching')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('reports only the status and error type of a query error, not its SQL', async () => {
+    const sql = `SELECT * FROM ${participantsTableId} WHERE name = 'Jane Doe'`
+    function ThrowsQueryError(): never {
+      throw new SynapseClientError(400, `Invalid SQL: ${sql}`, '/query', {
+        concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+        reason: `Invalid SQL: ${sql}`,
+      })
+    }
+
+    render(
+      <QueryWrapper initQueryRequest={allParticipantsRequest}>
+        <QueryVisualizationWrapper unitDescription="participant">
+          <QueryWrapperErrorBoundary>
+            <ThrowsQueryError />
+          </QueryWrapperErrorBoundary>
+        </QueryVisualizationWrapper>
+      </QueryWrapper>,
+      { wrapper: createWrapper() },
+    )
+
+    await waitFor(() => expect(logClientError).toHaveBeenCalledTimes(1))
+    const [reportedError] = vi.mocked(logClientError).mock.calls[0]
+    expect(reportedError).toEqual({
+      name: 'SynapseClientError',
+      status: 400,
+      message: '400 org.sagebionetworks.repo.model.ErrorResponse',
+    })
+    expect(JSON.stringify(reportedError)).not.toContain('Jane Doe')
   })
 })

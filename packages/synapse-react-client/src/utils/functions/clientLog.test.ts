@@ -104,6 +104,22 @@ describe('logClientError', () => {
     expect(logRecords[0].body.message).toBe('Request to /repo/v1/entity failed')
   })
 
+  it('replaces emails and JWTs in the message and stack trace', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl'
+    const message = `User jane.doe+test@example.org sent Bearer ${jwt} and ${jwt}`
+    const error = new Error(message)
+    error.stack = `Error: ${message}`
+
+    await logClientError(error)
+
+    expect(logRecords[0].body.message).toBe(
+      'User {email} sent {token} and {token}',
+    )
+    const serializedRecord = JSON.stringify(logRecords[0])
+    expect(serializedRecord).not.toContain('jane.doe')
+    expect(serializedRecord).not.toContain(jwt)
+  })
+
   it('reports 4xx and 5xx errors with status context', async () => {
     await logClientError(new SynapseClientError(400, 'Bad request', '/entity'))
     await logClientError(new SynapseClientError(503, 'Unavailable', '/entity'))

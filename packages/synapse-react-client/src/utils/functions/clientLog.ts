@@ -69,13 +69,16 @@ function getErrorRecord(error: unknown): ErrorRecord {
   return { message: 'An unknown error occurred' }
 }
 
-// Removes secrets from URLs in error text: drops the query and fragment (e.g. S3 signatures, access tokens) and
-// replaces route tokens with {token}. Matches SWC's client log scrub, plus relative URLs.
+// Removes secrets and PII from error text: drops URL queries and fragments (e.g. S3 signatures, access tokens),
+// replaces route tokens and JWTs with {token}, and replaces emails with {email}. Matches SWC's client log scrub,
+// plus relative URLs.
 function scrub(value: string): string {
   return value
     .replaceAll(/https?:\/\/[^\s'")]+/g, url => url.replace(/[?#].*/, ''))
     .replaceAll(/((?:^|[\s'"(])\/[^\s?#'")]*)[?#][^\s'")]*/g, '$1')
     .replaceAll(/(https?:\/\/[^\s/]+\/[A-Za-z]+:)[^\s'")]*/g, '$1{token}')
+    .replaceAll(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '{email}')
+    .replaceAll(/\b(Bearer\s+)?eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '{token}')
 }
 
 function truncate(value: string | undefined, maxLength: number) {
