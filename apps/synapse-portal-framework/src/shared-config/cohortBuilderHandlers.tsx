@@ -11,6 +11,10 @@ import {
   COHORT_DISCOVERY_DESCRIPTION,
   COHORT_DISCOVERY_TITLE,
 } from 'synapse-react-client/components/CohortBuilder/CohortDiscoveryBanner'
+import {
+  COHORT_DISCOVERY_DATA_PATH,
+  COHORT_DISCOVERY_INDIVIDUALS_PATH,
+} from './cohortDiscoveryRoutes'
 
 const getAllIDs = async (event: CustomControlCallbackData) => {
   const selectedFacets = event.request?.query.selectedFacets
@@ -71,7 +75,7 @@ const getAllIndividualIDs = async (event: CustomControlCallbackData) => {
 
 export const handleSelectedFilesToParticipants = async (
   event: CustomControlCallbackData,
-  individualsPath: string = '/Explore/Cohort Builder/Individuals',
+  individualsPath: string = COHORT_DISCOVERY_INDIVIDUALS_PATH,
 ) => {
   // add filter for files perspective, to show participants associated to the selected files only.
   const idColIndex = event.queryMetadata?.columnModels?.findIndex(
@@ -112,7 +116,7 @@ export const handleSelectedFilesToParticipants = async (
 
 export const handleSelectedParticipantsToFiles = async (
   event: CustomControlCallbackData,
-  filesPath: string = '/Explore/Cohort Builder/Data',
+  filesPath: string = COHORT_DISCOVERY_DATA_PATH,
 ) => {
   // add filter for files perspective, to show files associated to the selected participants only.
   const idColIndex = event.queryMetadata?.columnModels?.findIndex(
@@ -153,10 +157,10 @@ export const handleSelectedParticipantsToFiles = async (
 
 /**
  * Factory function to create a custom control for viewing associated participants.
- * @param individualsPath - The path to navigate to when viewing participants (default: '/Explore/Cohort Builder/Individuals')
+ * @param individualsPath - The path to navigate to when viewing participants (default: {@link COHORT_DISCOVERY_INDIVIDUALS_PATH})
  */
 export const createViewAssociatedParticipantsCustomControl = (
-  individualsPath: string = '/Explore/Cohort Builder/Individuals',
+  individualsPath: string = COHORT_DISCOVERY_INDIVIDUALS_PATH,
 ): CustomControl => ({
   buttonText: 'View associated participants',
   onClick: event => {
@@ -169,10 +173,10 @@ export const createViewAssociatedParticipantsCustomControl = (
 
 /**
  * Factory function to create a custom control for viewing associated files.
- * @param filesPath - The path to navigate to when viewing files (default: '/Explore/Cohort Builder/Data')
+ * @param filesPath - The path to navigate to when viewing files (default: {@link COHORT_DISCOVERY_DATA_PATH})
  */
 export const createViewAssociatedFilesCustomControl = (
-  filesPath: string = '/Explore/Cohort Builder/Data',
+  filesPath: string = COHORT_DISCOVERY_DATA_PATH,
 ): CustomControl => ({
   buttonText: 'View associated files',
   onClick: event => {

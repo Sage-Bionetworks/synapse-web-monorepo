@@ -20,13 +20,11 @@ const goToExploreTab = async (page: Page, exploreTab: string) => {
         page.getByRole('heading', { name: 'Explore', exact: true }),
       ).toBeVisible()
       await expect(page.getByLabel('Explore Sections')).toBeVisible()
-      // Extract the main tab name from paths like "Cohort Builder/Individuals"
+      // Extract the main tab name from paths like "Cohort Discovery/Individuals"
       const tabName = exploreTab.split('/')[0]
       let expectedTabLabel = tabName
       if (getPortal() === 'eliteportal') {
         if (tabName === 'Data') expectedTabLabel = 'Files'
-        else if (tabName === 'Cohort Builder')
-          expectedTabLabel = 'Cohort Discovery'
         else if (tabName === 'Computational Tools') expectedTabLabel = 'Tools'
       }
       await expect(
@@ -85,23 +83,21 @@ const expectTopLevelControls = async (
     const header = page.getByTestId('TopLevelControls')
 
     // Wait for the TopLevelControls to be visible
-    // Increase timeout for data-loading pages like Cohort Builder
+    // Increase timeout for data-loading pages like Cohort Discovery
     await expect(header).toBeVisible({ timeout: 30000 })
 
     await test.step('confirm heading', async () => {
-      // Extract the main tab name from paths like "Cohort Builder/Individuals"
+      // Extract the main tab name from paths like "Cohort Discovery/Individuals"
       const tabName = exploreTab.split('/')[0]
       let exploreTabHeading = tabName
       if (getPortal() === 'arkportal' && tabName === 'All Data') {
         exploreTabHeading = 'Data'
       } else if (getPortal() === 'eliteportal') {
         if (tabName === 'Data') exploreTabHeading = 'Files'
-        else if (tabName === 'Cohort Builder')
-          exploreTabHeading = 'Cohort Discovery'
         else if (tabName === 'Computational Tools') exploreTabHeading = 'Tools'
       } else if (
         getPortal() === 'adknowledgeportal' &&
-        tabName === 'Cohort Builder'
+        tabName === 'Cohort Discovery'
       ) {
         exploreTabHeading = 'Participants'
       }
