@@ -27,9 +27,5 @@ export const defaultSearchTabIndex = searchPageTabs.findIndex(
 export const portalSearchPageConfigs = [
   studiesSearch,
   publicationsSearch,
-  {
-    ...metadataPlotNavProps,
-    showQueryBuilderControl: true,
-    defaultShowQueryBuilder: true,
-  },
+  metadataPlotNavProps,
 ]
