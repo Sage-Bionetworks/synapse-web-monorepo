@@ -20,7 +20,7 @@ export const navbarConfig: NavbarConfig = {
       path: '/People',
       children: [
         {
-          name: 'MPI Leadership',
+          name: 'NAMHub MPI Leadership',
           path: 'https://nhdcc.wpenginepowered.com/mpi-leadership/',
         },
         {

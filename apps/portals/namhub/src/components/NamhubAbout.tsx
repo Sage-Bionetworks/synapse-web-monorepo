@@ -11,7 +11,7 @@ function NamhubAbout() {
       </div>
       <Stack className={styles.textContainer}>
         <div className={styles.title}>
-          <SectionLayout title="About New Approach Methodologies Hub" />
+          <SectionLayout title="About the NAMHub Portal" />
         </div>
         <Typography variant="body1">
           Researchers developing new drugs or studying human diseases often rely
@@ -22,10 +22,10 @@ function NamhubAbout() {
           reliable tools for modeling human health and disease.
         </Typography>
         <Typography variant="body1">
-          The NAM Hub will enable the standardization, harmonization, and
+          The NAMHub Portal will enable the standardization, harmonization, and
           sharing of datasets - from molecular tests to 3D cultures to simulated
-          population outcomes - using a cloud architecture. The hub will serve
-          as the consortium’s backbone for data, metadata, code, and
+          population outcomes - using a cloud architecture. The NAMHub Portal
+          will serve as the consortium’s backbone for data, metadata, code, and
           computational models; provide AI-augmented data curation and a
           framework for harmonizing NAMs data across the consortium; and be a
           source of analytical tools to help researchers work with datasets.
