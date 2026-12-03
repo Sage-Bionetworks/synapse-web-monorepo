@@ -1,4 +1,5 @@
 import ExploreWrapper from '@sage-bionetworks/synapse-portal-framework/components/Explore/ExploreWrapper'
+import { COHORT_DISCOVERY_SEGMENT } from '@sage-bionetworks/synapse-portal-framework/shared-config/cohortDiscoveryRoutes'
 import { useGetFeatureFlag } from 'synapse-react-client/synapse-queries/index'
 import { FeatureFlagEnum } from 'synapse-react-client/utils/featureflag/FeatureFlags'
 
@@ -31,8 +32,7 @@ function ExploreLayout() {
           path: 'Data',
         },
         {
-          displayName: 'Cohort Discovery',
-          path: 'Cohort Builder',
+          path: COHORT_DISCOVERY_SEGMENT,
         },
         {
           path: 'Publications',

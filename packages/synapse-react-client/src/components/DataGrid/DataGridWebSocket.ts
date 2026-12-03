@@ -8,6 +8,7 @@ import JsonRxResponseComplete from '@/components/DataGrid/utils/json-rx/JsonRxRe
 import MessageCounter from '@/components/DataGrid/utils/MessageCounter'
 import { splitPatch } from '@/components/DataGrid/utils/splitPatch'
 import { Model } from 'json-joy/lib/json-crdt'
+import { Patch } from 'json-joy/lib/json-crdt-patch'
 import {
   CompactCodecPatch,
   decode,
@@ -21,11 +22,18 @@ import {
   toHubClock,
 } from '@/components/DataGrid/utils/hubClock'
 import { fetchWithExponentialTimeout } from '@sage-bionetworks/synapse-client'
+import {
+  downloadPatches,
+  PatchDownloadFailedError,
+  PatchUrlEntry,
+  PatchUrlExpiredError,
+} from '@/components/DataGrid/utils/downloadPatches'
 
 enum SynapseGridWebSocketMessagePayloadType {
   PATCH = 'patch',
   SNAPSHOT = 'snapshot',
   PATCHES = 'patches',
+  PATCH_URLS = 'patch-urls',
 }
 
 type SynapseGridWebSocketMessagePayload =
@@ -36,6 +44,10 @@ type SynapseGridWebSocketMessagePayload =
   | {
       type: SynapseGridWebSocketMessagePayloadType.PATCHES
       body: CompactCodecPatch[]
+    }
+  | {
+      type: SynapseGridWebSocketMessagePayloadType.PATCH_URLS
+      body: PatchUrlEntry[]
     }
   | { type: SynapseGridWebSocketMessagePayloadType.SNAPSHOT; body: string }
 
@@ -57,6 +69,8 @@ type DataGridWebSocketConstructorArgs = {
   /** Patches the previous connection never saw acknowledged, resent in order ahead of new ones */
   pendingPatches?: CompactCodecPatch[]
   patchAckTimeoutMs?: number
+  /** Initial delay before retrying a failed patch download */
+  patchDownloadRetryDelayMs?: number
 }
 
 // API Gateway WebSocket payload size limit is 32 KB per message
@@ -66,6 +80,10 @@ const DEFAULT_MAX_PAYLOAD_SIZE_BYTES = 30 * 1024 // 30 KB
 const DEFAULT_PATCH_THROTTLE_MS = 250
 // A patch is acknowledged only after the server has stored it, so a missing acknowledgement means the connection is unusable
 const DEFAULT_PATCH_ACK_TIMEOUT_MS = 15 * 1000
+// Patch download URLs that keep being refused won't start working, so the client stops asking for new ones
+const MAX_CONSECUTIVE_PATCH_URL_REFRESHES = 3
+export const SYNC_STOPPED_ERROR_MESSAGE =
+  'The grid stopped receiving changes from the server. Reload the page to continue.'
 
 export class DataGridWebSocket {
   private readonly socket: WebSocket
@@ -82,7 +100,17 @@ export class DataGridWebSocket {
   private patchAckTimer: number | null = null
   // Set once disconnect() has been requested: the socket closes when the last patch is acknowledged
   private isClosing = false
+  // A sync exchange runs from a synchronize-clock request until the server answers that the clocks match. Only
+  // one runs at a time, so a 'new-patch' that arrives during one is remembered and handled when it ends.
   private isSyncExchangeOpen = false
+  private hasNewPatchDuringSync = false
+  // Set when a sync reply was answered with local patches instead of a clock, which is sent once they are stored
+  private isClockConfirmationPending = false
+  private hasStoppedSyncing = false
+  private consecutivePatchUrlRefreshes = 0
+  private readonly patchDownloadRetryDelayMs: number | undefined
+  // Aborted when this connection ends, so downloads that finish later are discarded
+  private readonly connectionController = new AbortController()
 
   private onModelCreate: (model: GridModel) => void
   private onGridReady: () => void
@@ -111,6 +139,7 @@ export class DataGridWebSocket {
       patchThrottleMs,
       pendingPatches,
       patchAckTimeoutMs,
+      patchDownloadRetryDelayMs,
     } = args
     this.messageCounter = new MessageCounter()
     this.replicaId = replicaId
@@ -119,6 +148,7 @@ export class DataGridWebSocket {
     this.socket = socket ?? new WebSocket(url)
     this.unacknowledgedPatches = [...(pendingPatches ?? [])]
     this.patchAckTimeoutMs = patchAckTimeoutMs ?? DEFAULT_PATCH_ACK_TIMEOUT_MS
+    this.patchDownloadRetryDelayMs = patchDownloadRetryDelayMs
 
     // Assign callbacks, falling back to no-ops
     this.onModelCreate = onModelCreate ?? noop
@@ -152,14 +182,16 @@ export class DataGridWebSocket {
 
     this.socket.onmessage = (event: MessageEvent) => {
       if (typeof event.data === 'string') {
-        this.handleMessage(event.data)
-      } else {
-        console.error('Received non-string message data:', event.data)
+        // Returned so tests can wait for replies that are handled asynchronously; browsers ignore it
+        return this.handleMessage(event.data)
       }
+      console.error('Received non-string message data:', event.data)
+      return undefined
     }
 
     this.socket.onclose = () => {
       console.debug('Disconnected from the WebSocket server')
+      this.connectionController.abort()
       this.stopWaitingForPatchAck()
       // Edits not yet flushed stay in the model for the replacement connection to send
       this.throttledSendPatch.cancel()
@@ -186,6 +218,7 @@ export class DataGridWebSocket {
     this.throttledSendPatch.flush()
     this.throttledSendPatch.cancel()
     this.isClosing = true
+    this.connectionController.abort()
     this.onModelCreate = noop
     this.onGridReady = noop
     this.onStatusChange = noop
@@ -223,19 +256,21 @@ export class DataGridWebSocket {
     }
 
     const patchesWereSent = this.sendPatchImmediate()
-    if (!patchesWereSent) {
+    if (patchesWereSent) {
+      this.isClockConfirmationPending = true
+    } else {
       // We've flushed all of our changes, so now we can receive changes from the server
-      this.sendSyncMessage(toHubClock(this.model.clock))
+      this.sendCurrentClock()
     }
   }
 
-  private handleMessage(rawMessage: string) {
+  private handleMessage(rawMessage: string): Promise<void> | undefined {
     const message = JsonRx.fromJson(JSON.parse(rawMessage))
     if (this.isClosing && !(message instanceof JsonRxResponseComplete)) {
       return
     }
     if (message instanceof JsonRxResponse) {
-      this.handleResponse(
+      return this.handleResponse(
         message as JsonRxResponse<SynapseGridWebSocketMessagePayload>,
       )
     } else if (message instanceof JsonRxResponseComplete) {
@@ -245,11 +280,15 @@ export class DataGridWebSocket {
     } else {
       console.warn('Unexpected WebSocket message format:', message)
     }
+    return undefined
   }
 
   private handleResponse(
     message: JsonRxResponse<SynapseGridWebSocketMessagePayload>,
-  ) {
+  ): Promise<void> | undefined {
+    if (this.hasStoppedSyncing) {
+      return
+    }
     const payload = message.getPayload()
 
     switch (payload.type) {
@@ -258,39 +297,103 @@ export class DataGridWebSocket {
         break
 
       case SynapseGridWebSocketMessagePayloadType.PATCHES:
-        void this.handlePatchPayload(payload.body)
+        this.handlePatchPayload(payload.body)
         break
 
+      case SynapseGridWebSocketMessagePayloadType.PATCH_URLS:
+        return this.handlePatchUrlsPayload(payload.body)
+
       case SynapseGridWebSocketMessagePayloadType.SNAPSHOT:
-        void this.handleSnapshotPayload(payload.body)
-        break
+        return this.handleSnapshotPayload(payload.body)
 
       default:
         console.warn('Unknown payload type:', payload)
         break
     }
+    return undefined
   }
 
   private handlePatchPayload(encodedPatch: CompactCodecPatch[]) {
     try {
-      const patches = encodedPatch.map(decode)
-      if (!this.model) {
-        // Not Model.fromPatches, which writes as the first patch's replica: switching to this replica afterwards
-        // records that one at the newest time in the patches, past its own operations
-        const model = Model.create(
-          undefined,
-          this.replicaId,
-        ) as unknown as GridModel
-        model.applyBatch(patches)
-        this.model = model
-        this.onModelCreate(this.model)
-      } else {
-        this.model.applyBatch(patches)
-      }
+      this.applyServerPatches(encodedPatch.map(patch => decode(patch)))
       this.sendClockSync()
     } catch (err) {
       console.error('Failed to apply patches or send clock:', err)
+      this.endSyncExchange()
     }
+  }
+
+  /**
+   * Applies the patches in order. When the model already exists, patches applied before one that throws stay
+   * applied.
+   */
+  private applyServerPatches(patches: Patch[]) {
+    if (!this.model) {
+      // Not Model.fromPatches, which writes as the first patch's replica: switching to this replica afterwards
+      // records that one at the newest time in the patches, past its own operations
+      const model = Model.create(
+        undefined,
+        this.replicaId,
+      ) as unknown as GridModel
+      model.applyBatch(patches)
+      this.model = model
+      this.onModelCreate(this.model)
+    } else {
+      this.model.applyBatch(patches)
+    }
+  }
+
+  private async handlePatchUrlsPayload(entries: PatchUrlEntry[]) {
+    const signal = this.connectionController.signal
+    let patches: Patch[]
+    try {
+      // Every patch is downloaded before any is applied: the list is in the server's order, and a patch can
+      // depend on an earlier one
+      patches = await downloadPatches(entries, {
+        signal,
+        retryDelayMs: this.patchDownloadRetryDelayMs,
+      })
+    } catch (err) {
+      if (signal.aborted) {
+        return
+      }
+      const canRetryWithFreshUrls =
+        err instanceof PatchUrlExpiredError ||
+        err instanceof PatchDownloadFailedError
+      if (
+        canRetryWithFreshUrls &&
+        this.consecutivePatchUrlRefreshes < MAX_CONSECUTIVE_PATCH_URL_REFRESHES
+      ) {
+        console.warn('Patch downloads failed. Requesting new URLs.', err)
+        this.consecutivePatchUrlRefreshes += 1
+        // The clock is unchanged, so the server replies with fresh URLs for the same patches
+        this.sendCurrentClock()
+        return
+      }
+      this.stopSyncing(err)
+      return
+    }
+    if (signal.aborted) {
+      return
+    }
+    this.consecutivePatchUrlRefreshes = 0
+
+    try {
+      this.applyServerPatches(patches)
+    } catch (err) {
+      this.stopSyncing(err)
+      return
+    }
+    this.sendClockSync()
+  }
+
+  /**
+   * Stops applying changes from the server, and reports an error that asks the user to reload.
+   */
+  private stopSyncing(cause: unknown) {
+    console.error('Stopped syncing with the server:', cause)
+    this.hasStoppedSyncing = true
+    this.onError(new Error(SYNC_STOPPED_ERROR_MESSAGE, { cause }))
   }
 
   private async handleSnapshotPayload(snapshotUrl: string) {
@@ -302,6 +405,15 @@ export class DataGridWebSocket {
       this.sendClockSync()
     } catch (err) {
       console.error('Failed to fetch or decode snapshot', err)
+      this.endSyncExchange()
+    }
+  }
+
+  private endSyncExchange() {
+    this.isSyncExchangeOpen = false
+    if (this.hasNewPatchDuringSync && this.model) {
+      // The server may have answered before storing the patch it notified about
+      this.sendCurrentClock()
     }
   }
 
@@ -310,13 +422,12 @@ export class DataGridWebSocket {
       this.handlePatchAcknowledged()
       return
     }
-    this.isSyncExchangeOpen = false
-    // Clocks are in sync, no further action needed
     this.onGridReady()
     this.onSyncEnd()
     console.debug(
       'Clocks synchronized with server. Incrementing sequence number.',
     )
+    this.endSyncExchange()
   }
 
   private handlePatchAcknowledged() {
@@ -326,10 +437,10 @@ export class DataGridWebSocket {
       this.sendNextPatch()
     } else if (this.isClosing) {
       this.closeSocket()
-    } else if (this.isSyncExchangeOpen && this.model) {
+    } else if (this.isClockConfirmationPending && this.model) {
       // The sync was answered with local patches instead of a clock. Now that they are stored,
       // confirm the clock so the server can complete the exchange.
-      this.sendSyncMessage(toHubClock(this.model.clock))
+      this.sendCurrentClock()
     }
   }
 
@@ -344,7 +455,7 @@ export class DataGridWebSocket {
 
       case 'connected':
         console.debug('Server ready to receive patches')
-        this.sendSyncMessage(this.model ? toHubClock(this.model.clock) : [])
+        this.sendCurrentClock()
         // Resend patches an earlier connection never saw acknowledged
         this.sendNextPatch()
         break
@@ -361,11 +472,16 @@ export class DataGridWebSocket {
           )
           break
         }
-        {
-          const clock = toHubClock(this.model.clock)
-          console.debug('New patch received, syncing data:', clock)
-          this.sendSyncMessage(clock)
+        if (this.hasStoppedSyncing) {
+          break
         }
+        if (this.isSyncExchangeOpen) {
+          // The clock sent after the current reply is applied asks for this patch too
+          this.hasNewPatchDuringSync = true
+          break
+        }
+        console.debug('New patch received, syncing data')
+        this.sendCurrentClock()
         break
 
       case 'replica-connected':
@@ -462,10 +578,16 @@ export class DataGridWebSocket {
     this.socket.onmessage = null
     this.socket.onclose = null
     this.socket.onerror = null
+    this.connectionController.abort()
     this.throttledSendPatch.cancel()
     this.stopWaitingForPatchAck()
     this.socket.close()
     this.onStatusChange(false, this)
+  }
+
+  /** Without a model the clock is empty, which asks the server for a snapshot */
+  private sendCurrentClock() {
+    this.sendSyncMessage(this.model ? toHubClock(this.model.clock) : [])
   }
 
   private sendSyncMessage(clock: HubClockEntry[]) {
@@ -475,6 +597,8 @@ export class DataGridWebSocket {
       clock,
     )
     this.isSyncExchangeOpen = true
+    this.hasNewPatchDuringSync = false
+    this.isClockConfirmationPending = false
     this.onSyncStart()
     this.sendMessage(message)
   }
