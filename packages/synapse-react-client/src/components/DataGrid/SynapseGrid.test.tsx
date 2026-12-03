@@ -4,6 +4,10 @@ import {
   OPEN_GRID_AGENT_SIDEBAR_LABEL,
 } from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
 import { LEGACY_SUGGESTED_PROMPTS } from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
+import {
+  IMPORT_LATEST_CHANGES_TEXT,
+  SOURCE_UPDATED_TITLE,
+} from '@/components/DataGrid/components/GridSourceUpdatedNotification'
 import createTestModel from '@/components/DataGrid/utils/createTestModel'
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import {
@@ -12,6 +16,7 @@ import {
 } from '@/mocks/msw/handlers/asyncJobHandlers'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
+import { getGridSourceStatusHandler } from '@/mocks/msw/handlers/gridHandlers'
 import { getCurrentUserCertifiedValidatedHandler } from '@/mocks/msw/handlers/userProfileHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
@@ -368,6 +373,43 @@ describe('SynapseGrid', () => {
     await waitFor(() =>
       expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID, NEW_SCHEMA_ID]),
     )
+  })
+
+  describe('when the source has changes the grid has not imported', () => {
+    beforeEach(() => {
+      registerRecordSetSourceHandlers()
+      server.use(getGridSourceStatusHandler(repoOrigin, ['DATA']))
+    })
+
+    it('prompts to import them once the grid has synchronized', async () => {
+      mockConnectedWebSocket({ hasCompletedInitialSync: false })
+      const { ref, rerender } = await renderGridWithSession()
+      await screen.findByRole('button', { name: IMPORT_LATEST_CHANGES_TEXT })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      mockConnectedWebSocket()
+      rerender(<SynapseGrid ref={ref} />)
+
+      expect(
+        await screen.findByRole('dialog', { name: SOURCE_UPDATED_TITLE }),
+      ).toBeInTheDocument()
+    })
+
+    it('prompts again when another session loads after the dialog was dismissed', async () => {
+      const { user, ref } = await renderGridWithSession()
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+
+      act(() => {
+        ref.current!.loadExistingSession(OTHER_SESSION_ID)
+      })
+
+      expect(
+        await screen.findByRole('dialog', { name: SOURCE_UPDATED_TITLE }),
+      ).toBeInTheDocument()
+    })
   })
 
   it('keeps the banner hidden when another session loads', async () => {
