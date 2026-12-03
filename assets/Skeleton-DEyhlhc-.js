@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{n as t}from"./SkeletonButton-Y0UF98y7.js";import{n}from"./SkeletonInlineBlock-CWepzFLS.js";import{n as r}from"./SkeletonTable-CbxGe3Nr.js";import{n as i}from"./SkeletonParagraph-CcmlypRJ.js";function a(){return(a=e((()=>{t(),n(),r(),i()})))()}export{a as t};
