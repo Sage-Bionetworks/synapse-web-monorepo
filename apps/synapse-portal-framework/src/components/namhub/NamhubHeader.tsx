@@ -31,8 +31,7 @@ function NamhubHomePageHeader() {
   )
   const description = (
     <>
-      Explore datasets, models, and more shared on the New Approach
-      Methodologies Hub.
+      Explore datasets, models, and more shared on the NAMHub Portal.
       <br /> <br />{' '}
       <Link
         href="https://commonfund.nih.gov/complementarie"
