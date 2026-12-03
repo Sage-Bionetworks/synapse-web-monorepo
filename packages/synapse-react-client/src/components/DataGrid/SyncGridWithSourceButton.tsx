@@ -1,8 +1,14 @@
 import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/GridMenuButton'
+import GridSourceUpdatedNotification, {
+  IMPORT_LATEST_CHANGES_TEXT,
+} from '@/components/DataGrid/components/GridSourceUpdatedNotification'
 import useMergeGridWithSource, {
   MergeGridWithSource,
 } from '@/components/DataGrid/useMergeGridWithSource'
-import { hasImportableChanges } from '@/components/DataGrid/utils/gridSourceStatus'
+import {
+  getPrompt,
+  hasImportableChanges,
+} from '@/components/DataGrid/utils/gridSourceStatus'
 import { displayToast } from '@/components/index'
 import { useGetEntity } from '@/synapse-queries'
 import { useGetGridSourceStatus } from '@/synapse-queries/grid/useGridSession'
@@ -21,17 +27,28 @@ import {
   TableUpdateTransactionResponse,
 } from '@sage-bionetworks/synapse-client'
 import { SyncType } from '@sage-bionetworks/synapse-client/generated/models/SyncType'
+import { useState } from 'react'
 
 export const SYNC_CHANGES_LABEL = 'Sync changes'
 
 export type SyncGridWithSourceButtonProps = {
   gridSession: GridSession
+  /** Whether the user can be prompted to import source changes yet, e.g. once the grid has loaded. Defaults to true. */
+  canPrompt?: boolean
 }
 
+/**
+ * Merges a grid session with its source. When the source has changes the grid has not imported,
+ * offers to import them instead, and prompts the user to do so with a dialog, then a banner in the
+ * lower right of the nearest positioned ancestor.
+ *
+ * Holds the prompt's state for one session, so give it a `key` of the session ID.
+ */
 export default function SyncGridWithSourceButton(
   props: SyncGridWithSourceButtonProps,
 ) {
-  const { gridSession } = props
+  const { gridSession, canPrompt = true } = props
+  const [isDialogClosed, setIsDialogClosed] = useState(false)
 
   const { data: entity, isLoading: entityLoading } = useGetEntity(
     gridSession.sourceEntityId,
@@ -61,6 +78,9 @@ export default function SyncGridWithSourceButton(
         default:
           result satisfies never
       }
+      if (variables.syncType === 'PULL') {
+        setIsDialogClosed(true)
+      }
     },
     onError: e => displayToast(e.message, 'danger'),
   })
@@ -84,21 +104,44 @@ export default function SyncGridWithSourceButton(
     return <Skeleton width="100px" />
   }
 
+  const importChanges = () => {
+    mergeGrid(buildMergeGridVariables(gridSession, sourceEntityType, true))
+  }
+
   return (
-    <Tooltip title={tooltipText} describeChild>
-      <GridMenuButton
-        startIcon={shouldPull ? <CloudDownloadTwoTone /> : <CloudSyncTwoTone />}
-        loading={isPending}
-        onClick={() => {
-          mergeGrid(
-            buildMergeGridVariables(gridSession, sourceEntityType, shouldPull),
-          )
-        }}
-        variant="contained"
-      >
-        {buttonText}
-      </GridMenuButton>
-    </Tooltip>
+    <>
+      <Tooltip title={tooltipText} describeChild>
+        <GridMenuButton
+          startIcon={
+            shouldPull ? <CloudDownloadTwoTone /> : <CloudSyncTwoTone />
+          }
+          loading={isPending}
+          onClick={() => {
+            mergeGrid(
+              buildMergeGridVariables(
+                gridSession,
+                sourceEntityType,
+                shouldPull,
+              ),
+            )
+          }}
+          variant="contained"
+        >
+          {buttonText}
+        </GridMenuButton>
+      </Tooltip>
+      <GridSourceUpdatedNotification
+        prompt={getPrompt({
+          canPrompt,
+          hasImportableChanges: shouldPull,
+          isDialogClosed,
+        })}
+        changes={sourceStatus?.changes ?? []}
+        isPending={isPending}
+        onImport={importChanges}
+        onDismiss={() => setIsDialogClosed(true)}
+      />
+    </>
   )
 }
 
@@ -112,7 +155,7 @@ export function getSyncButtonLabels(
 ): { buttonText: string; tooltipText: string } {
   if (shouldPull) {
     return {
-      buttonText: 'Import latest changes',
+      buttonText: IMPORT_LATEST_CHANGES_TEXT,
       tooltipText:
         'Imports any recent changes into this Curator session. Your changes will not yet be applied.',
     }

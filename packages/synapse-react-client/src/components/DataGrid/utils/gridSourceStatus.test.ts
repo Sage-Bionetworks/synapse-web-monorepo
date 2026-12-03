@@ -1,5 +1,5 @@
 import { GridSourceStatusChangesEnum } from '@sage-bionetworks/synapse-client'
-import { hasImportableChanges } from './gridSourceStatus'
+import { getPrompt, hasImportableChanges } from './gridSourceStatus'
 
 describe('hasImportableChanges', () => {
   test.each(Object.values(GridSourceStatusChangesEnum))(
@@ -16,4 +16,52 @@ describe('hasImportableChanges', () => {
   it('returns false when the changes are omitted', () => {
     expect(hasImportableChanges({})).toBe(false)
   })
+})
+
+describe('getPrompt', () => {
+  it('opens the dialog when the source has changes and the dialog has not been closed', () => {
+    expect(
+      getPrompt({
+        canPrompt: true,
+        hasImportableChanges: true,
+        isDialogClosed: false,
+      }),
+    ).toBe('dialog')
+  })
+
+  it('shows the banner once the dialog has been closed', () => {
+    expect(
+      getPrompt({
+        canPrompt: true,
+        hasImportableChanges: true,
+        isDialogClosed: true,
+      }),
+    ).toBe('banner')
+  })
+
+  test.each([true, false])(
+    'shows nothing when the source has no changes, whether or not the dialog was closed (%s)',
+    isDialogClosed => {
+      expect(
+        getPrompt({
+          canPrompt: true,
+          hasImportableChanges: false,
+          isDialogClosed,
+        }),
+      ).toBe('hidden')
+    },
+  )
+
+  test.each([true, false])(
+    'shows nothing before prompting is allowed, whether or not the dialog was closed (%s)',
+    isDialogClosed => {
+      expect(
+        getPrompt({
+          canPrompt: false,
+          hasImportableChanges: true,
+          isDialogClosed,
+        }),
+      ).toBe('hidden')
+    },
+  )
 })
