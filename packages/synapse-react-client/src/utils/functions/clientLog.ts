@@ -1,3 +1,4 @@
+import { isRouteErrorResponse } from 'react-router'
 import { BackendDestinationEnum, getEndpoint } from './getEndpoint'
 import { getFeatureFlags } from '@/synapse-client/SynapseClient'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
@@ -197,5 +198,7 @@ export async function logClientError(
 }
 
 export function logRouterError(error: unknown): void {
+  // A URL that matches no route (e.g. a broken link) is not an application error.
+  if (isRouteErrorResponse(error) && error.status === 404) return
   void logClientError(error, { 'error.boundary': ErrorBoundaryName.ROUTER })
 }

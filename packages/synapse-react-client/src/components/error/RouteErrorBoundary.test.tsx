@@ -5,7 +5,7 @@ import {
   logRouterError,
 } from '@/utils/functions/clientLog'
 import { HttpResponse } from 'msw'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { http, server } from '@/mocks/msw/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -13,6 +13,7 @@ import { RouteErrorBoundary } from './RouteErrorBoundary'
 
 type ClientLogRecord = {
   eventName: string
+  body: { message: string }
   attributes: Record<string, string | number | undefined>
 }
 
@@ -73,6 +74,41 @@ describe('logRouterError', () => {
       eventName: CLIENT_ERROR_EVENT_NAME,
       attributes: { 'error.boundary': ErrorBoundaryName.ROUTER },
     })
+    router.dispose()
+  })
+
+  it('does not report a 404 when navigating to a URL that matches no route', async () => {
+    const routeError = new Error('Route loading failed after a 404')
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          element: <div>Home</div>,
+          errorElement: <RouteErrorBoundary />,
+        },
+        {
+          path: '/broken',
+          loader: () => {
+            throw routeError
+          },
+          element: <div>Broken</div>,
+          errorElement: <RouteErrorBoundary />,
+        },
+      ],
+      { initialEntries: ['/'] },
+    )
+    render(<RouterProvider router={router} onError={logRouterError} />)
+    await screen.findByText('Home')
+
+    await act(() => router.navigate('/mistyped-url'))
+    // A real route error afterwards is still reported; once it arrives, any earlier 404 report would have too.
+    await act(() => router.navigate('/broken'))
+    await waitFor(() => {
+      expect(logRecords.map(record => record.body.message)).toContain(
+        routeError.message,
+      )
+    })
+    expect(logRecords).toHaveLength(1)
     router.dispose()
   })
 })
