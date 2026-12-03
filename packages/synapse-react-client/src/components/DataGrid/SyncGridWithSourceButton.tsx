@@ -3,6 +3,7 @@ import GridSourceUpdatedNotification, {
   IMPORT_LATEST_CHANGES_TEXT,
 } from '@/components/DataGrid/components/GridSourceUpdatedNotification'
 import useMergeGridWithSource, {
+  GridSourceOutdatedError,
   MergeGridWithSource,
 } from '@/components/DataGrid/useMergeGridWithSource'
 import {
@@ -82,7 +83,14 @@ export default function SyncGridWithSourceButton(
         setIsDialogClosed(true)
       }
     },
-    onError: e => displayToast(e.message, 'danger'),
+    onError: e => {
+      if (e instanceof GridSourceOutdatedError) {
+        // The re-check updated the cached status, so the button now offers the import as well
+        setIsDialogClosed(false)
+        return
+      }
+      displayToast(e.message, 'danger')
+    },
   })
 
   // If the source has changes the grid has not imported, we have the user PULL them before
