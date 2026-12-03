@@ -164,6 +164,22 @@ describe('logClientError', () => {
     expect(logRecords).toHaveLength(0)
   })
 
+  it('requests the feature flags only once per page load', async () => {
+    let featureFlagRequests = 0
+    server.use(
+      http.get(FEATURE_FLAGS_PATTERN, () => {
+        featureFlagRequests++
+        return HttpResponse.json({})
+      }),
+    )
+
+    await logClientError(new Error('First error'))
+    await logClientError(new Error('Second error'))
+
+    expect(logRecords).toHaveLength(2)
+    expect(featureFlagRequests).toBe(1)
+  })
+
   it.each(['localhost', '127.0.0.1'])(
     'does not report errors from %s but still reports on the dev stack',
     async hostname => {

@@ -1,7 +1,7 @@
 import { isRouteErrorResponse } from 'react-router'
 import { BackendDestinationEnum, getEndpoint } from './getEndpoint'
 import { getFeatureFlags } from '@/synapse-client/SynapseClient'
-import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { FeatureFlagEnum, FeatureFlags } from '@/utils/featureflag/FeatureFlags'
 
 export const CLIENT_ERROR_EVENT_NAME = 'src.error_boundary'
 export const LOG_SERVLET_PATH = 'Portal/log'
@@ -29,6 +29,7 @@ type ErrorRecord = {
 }
 
 const seenClientErrors = new Set<string>()
+let featureFlagsPromise: Promise<FeatureFlags> | undefined
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -134,15 +135,6 @@ export async function logClientError(
     return
   }
 
-  try {
-    const featureFlags = await getFeatureFlags()
-    if (featureFlags[FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING] === true) {
-      return
-    }
-  } catch {
-    // Keep reporting if the feature flag endpoint is unavailable.
-  }
-
   const errorRecord = getErrorRecord(error)
   const scrubbedMessage = scrub(errorRecord.message)
   const deduplicationKey = `${CLIENT_ERROR_EVENT_NAME}|${scrubbedMessage}`
@@ -157,6 +149,11 @@ export async function logClientError(
 
   seenClientErrors.add(deduplicationKey)
   saveClientErrorCount(eventCount + 1)
+
+  const flags = await (featureFlagsPromise ??= getFeatureFlags().catch(
+    () => ({}) as FeatureFlags,
+  ))
+  if (flags[FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING] === true) return
 
   const message = truncate(scrubbedMessage, MAX_MESSAGE_LENGTH) ?? ''
   const stacktrace = truncate(
