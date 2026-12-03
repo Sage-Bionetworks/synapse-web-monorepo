@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";function t(e){let t=e.activeElement;for(;t?.shadowRoot?.activeElement!=null;)t=t.shadowRoot.activeElement;return t}function n(){return(n=e((()=>{})))()}var r;function i(){return(i=e((()=>{r=t})))()}export{n as i,i as n,t as r,r as t};

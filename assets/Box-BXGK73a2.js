@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{T as t,v as n,w as r,y as i}from"./createTheme-5irkBp3H.js";import{i as a,r as o}from"./Box-DUdPsYpv.js";var s;function c(){return(c=e((()=>{i(),s=n(`MuiBox`,[`root`])})))()}var l;function u(){return(u=e((()=>{t(),a(),c(),l=o({defaultClassName:s.root,generateClassName:r.generate})})))()}export{u as n,l as t};

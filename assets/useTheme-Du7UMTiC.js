@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{t}from"./react-DNOQmUAz.js";import{ut as n}from"./createTheme-5irkBp3H.js";import{n as r,t as i}from"./useTheme-CeHKQW8H.js";import{m as a,p as o}from"./capitalize-BoacvcEl.js";function s(){let e=r(o);return e.$$material||e}function c(){return(c=e((()=>{t(),i(),a(),n()})))()}export{s as n,c as t};
