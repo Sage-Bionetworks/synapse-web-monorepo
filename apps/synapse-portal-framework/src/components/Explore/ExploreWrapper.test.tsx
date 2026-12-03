@@ -49,4 +49,14 @@ describe('ExploreWrapper', () => {
     screen.getByText(props.explorePaths[0].path)
     screen.getByText(props.explorePaths[1].path)
   })
+
+  it('centers the tabs in their row', async () => {
+    render(
+      <PortalContextProvider value={mockPortalContext}>
+        <RouterProvider router={router} />
+      </PortalContextProvider>,
+    )
+    const tabList = await screen.findByRole('tablist')
+    expect(tabList).toHaveStyle({ alignItems: 'center' })
+  })
 })

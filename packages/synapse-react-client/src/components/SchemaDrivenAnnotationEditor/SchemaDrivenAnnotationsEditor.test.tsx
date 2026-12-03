@@ -53,14 +53,20 @@ const defaultProps: SchemaDrivenAnnotationEditorProps = {
   onChange: mockOnChange,
 }
 
-async function renderComponent(wrapperProps?: SynapseContextType) {
+async function renderComponent(
+  wrapperProps?: SynapseContextType,
+  props?: Partial<SchemaDrivenAnnotationEditorProps>,
+) {
   let result: RenderResult
   // We must await asynchronous events for our assertions to pass
   // oxlint-disable-next-line @typescript-eslint/require-await
   await act(async () => {
-    result = render(<SchemaDrivenAnnotationEditor {...defaultProps} />, {
-      wrapper: createWrapper(wrapperProps),
-    })
+    result = render(
+      <SchemaDrivenAnnotationEditor {...defaultProps} {...props} />,
+      {
+        wrapper: createWrapper(wrapperProps),
+      },
+    )
   })
   return result!
 }
@@ -466,6 +472,29 @@ describe('SchemaDrivenAnnotationEditor tests', () => {
     await clickSaveAndConfirm()
 
     await waitFor(() => expect(mockOnSuccessFn).toHaveBeenCalled())
+  })
+
+  it('Shows the errors of non-conformant existing annotations when it loads them with live validation', async () => {
+    // The schema requires a state when the country is USA
+    const missingStateHandler = http.get(
+      `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${ENTITY_JSON(
+        ':entityId',
+      )}`,
+      () => {
+        const response = cloneDeep(mockFileEntity).json
+        delete response.myStringKey
+        delete response.myIntegerKey
+        delete response.myFloatKey
+        response.country = 'USA'
+        return HttpResponse.json(response, { status: 200 })
+      },
+    )
+    server.use(missingStateHandler, ...schemaHandlers)
+    await renderComponent(undefined, { liveValidate: true })
+
+    await screen.findByText(/Validation errors found/)
+    // Validating what it loaded is not a submit, so it asks nothing
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('Handles a failed update request', async () => {
