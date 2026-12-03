@@ -1,4 +1,6 @@
 import { BackendDestinationEnum, getEndpoint } from './getEndpoint'
+import { getFeatureFlags } from '@/synapse-client/SynapseClient'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 
 export const CLIENT_ERROR_EVENT_NAME = 'src.error_boundary'
 export const LOG_SERVLET_PATH = 'Portal/log'
@@ -123,6 +125,15 @@ export async function logClientError(
     window.location.hostname === '127.0.0.1'
   ) {
     return
+  }
+
+  try {
+    const featureFlags = await getFeatureFlags()
+    if (featureFlags[FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING] === true) {
+      return
+    }
+  } catch {
+    // Keep reporting if the feature flag endpoint is unavailable.
   }
 
   const errorRecord = getErrorRecord(error)

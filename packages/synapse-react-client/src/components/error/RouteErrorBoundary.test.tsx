@@ -28,6 +28,7 @@ describe('logRouterError', () => {
     sessionStorage.clear()
     logRecords = []
     server.use(
+      http.get(/\/featureflags$/, () => HttpResponse.json({})),
       http.post(new RegExp(`/${LOG_SERVLET_PATH}$`), async ({ request }) => {
         const requestBody: unknown = await request.json()
         logRecords.push(requestBody as ClientLogRecord)

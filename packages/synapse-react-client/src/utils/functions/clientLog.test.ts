@@ -2,6 +2,7 @@ import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/Synaps
 import { HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, server } from '@/mocks/msw/server'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   CLIENT_ERROR_EVENT_NAME,
   LOG_SERVLET_PATH,
@@ -9,6 +10,7 @@ import {
 } from './clientLog'
 
 const LOG_ENDPOINT_PATTERN = new RegExp(`/${LOG_SERVLET_PATH}$`)
+const FEATURE_FLAGS_PATTERN = /\/featureflags$/
 
 type ClientLogRecord = {
   timestamp: string
@@ -36,6 +38,7 @@ describe('logClientError', () => {
     logUrls = []
 
     server.use(
+      http.get(FEATURE_FLAGS_PATTERN, () => HttpResponse.json({})),
       http.post(LOG_ENDPOINT_PATTERN, async ({ request }) => {
         const requestBody: unknown = await request.json()
         logRecords.push(requestBody as ClientLogRecord)
@@ -109,6 +112,20 @@ describe('logClientError', () => {
     expect(
       logRecords.map(record => record.attributes['http.response.status_code']),
     ).toEqual([400, 503])
+  })
+
+  it('does not send logs when DISABLE_ERROR_BOUNDARY_LOGGING is true', async () => {
+    server.use(
+      http.get(FEATURE_FLAGS_PATTERN, () =>
+        HttpResponse.json({
+          [FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING]: true,
+        }),
+      ),
+    )
+
+    await logClientError(new Error('Logging is disabled'))
+
+    expect(logRecords).toHaveLength(0)
   })
 
   it.each(['localhost', '127.0.0.1'])(

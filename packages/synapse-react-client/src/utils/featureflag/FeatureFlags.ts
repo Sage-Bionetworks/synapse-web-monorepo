@@ -46,6 +46,9 @@ export enum FeatureFlagEnum {
   // If enabled, the ADKP and ELITE portals' Cohort Builder pages show the Cohort Builder 2.0 (CohortBuilder component)
   COHORT_BUILDER_V2 = 'COHORT_BUILDER_V2',
 
+  // If enabled, do not send client error-boundary logs to the Portal log endpoint
+  DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
+
   // Reserved for unit tests. Not configured in Stack Builder; do not use in production code.
   TEST_ONLY = 'TEST_ONLY',
   TEST_ONLY_2 = 'TEST_ONLY_2',
@@ -103,6 +106,7 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
     displayName: 'Query Builder for Tables and Views',
   },
   [FeatureFlagEnum.COHORT_BUILDER_V2]: { scopes: [] },
+  [FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY_2]: { scopes: ['TEST'] },
   [FeatureFlagEnum.TEST_ONLY_ACT_MEMBERS]: {
