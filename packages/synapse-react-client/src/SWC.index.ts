@@ -98,6 +98,9 @@ const SynapseComponents = {
   DownloadCartPage: lazy(
     () => import('./components/DownloadCart/DownloadCartPage'),
   ),
+  RequestListPage: lazy(
+    () => import('./components/RequestList/RequestListPage'),
+  ),
   EntityAclEditorModal: lazy(
     () => import('./components/EntityAclEditor/EntityAclEditorModal'),
   ),

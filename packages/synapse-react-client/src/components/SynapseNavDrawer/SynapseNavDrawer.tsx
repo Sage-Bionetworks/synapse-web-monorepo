@@ -31,6 +31,7 @@ import { CreateProjectModal } from '../CreateProjectModal/CreateProjectModal'
 import IconSvg, { IconName } from '../IconSvg/IconSvg'
 import { PLANS_LINK } from '../SynapseHomepageV2/SynapseHomepageNavBar'
 import UserCard from '../UserCard/UserCard'
+import { useRequestList } from '../RequestList/RequestListStore'
 import { DEFAULT_SEARCH_QUERY } from '@/utils/searchDefaults'
 import { useGetCurationTasksInfinite } from '@/synapse-queries/curation/task/useCurationTask'
 
@@ -177,6 +178,8 @@ export function SynapseNavDrawer({
   })
 
   const numberOfFilesInDownloadList = downloadListStatistics?.totalNumberOfFiles
+  const { items: requestListItems } = useRequestList()
+  const numberOfItemsInRequestList = requestListItems.length
 
   const { data: openSubmissionData } = useSearchAccessSubmissionsInfinite(
     {
@@ -307,6 +310,14 @@ export function SynapseNavDrawer({
                   iconName="download"
                   onClickGoToPlace={() => gotoPlace('/DownloadCart:0')}
                   badgeContent={numberOfFilesInDownloadList}
+                  handleDrawerClose={handleDrawerClose}
+                  handleDrawerOpen={handleDrawerOpen}
+                />
+                <NavDrawerListItem
+                  tooltip="Request List"
+                  iconName="clipboardCheck"
+                  onClickGoToPlace={() => gotoPlace('/RequestList:0')}
+                  badgeContent={numberOfItemsInRequestList || undefined}
                   handleDrawerClose={handleDrawerClose}
                   handleDrawerOpen={handleDrawerOpen}
                 />
