@@ -120,6 +120,16 @@ describe('logClientError', () => {
     expect(serializedRecord).not.toContain(jwt)
   })
 
+  it('replaces route tokens in relative URLs', async () => {
+    await logClientError(
+      new Error('No route matches URL "/PasswordResetSignedToken:abc"'),
+    )
+
+    expect(logRecords[0].body.message).toBe(
+      'No route matches URL "/PasswordResetSignedToken:{token}"',
+    )
+  })
+
   it('reports 4xx and 5xx errors with status context', async () => {
     await logClientError(new SynapseClientError(400, 'Bad request', '/entity'))
     await logClientError(new SynapseClientError(503, 'Unavailable', '/entity'))
