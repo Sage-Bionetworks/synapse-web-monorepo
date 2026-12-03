@@ -10,9 +10,6 @@ import { useMemo } from 'react'
 import AddCircleTwoTone from '@mui/icons-material/AddCircleTwoTone'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { useNavigate } from 'react-router'
-import MetadataTasksPageRouter, {
-  MetadataTasksPageRouterProps,
-} from './MetadataTasksPageRouter'
 
 export type MetadataTaskTableProps = {
   projectId: string
@@ -100,17 +97,6 @@ function MetadataTasksPageInternal(props: MetadataTaskTableProps) {
       />
     </Stack>
   )
-}
-
-export type MetadataTasksPageProps = MetadataTaskTableProps &
-  Omit<MetadataTasksPageRouterProps, 'projectId'>
-
-/**
- * A page that displays a project's metadata curation tasks, with included routing logic for the
- * create/edit task pages.
- */
-export default function MetadataTasksPage(props: MetadataTasksPageProps) {
-  return <MetadataTasksPageRouter {...props} />
 }
 
 export { MetadataTasksPageInternal }

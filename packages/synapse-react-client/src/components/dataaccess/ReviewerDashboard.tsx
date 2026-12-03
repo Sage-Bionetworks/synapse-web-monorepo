@@ -3,18 +3,9 @@ import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { useGetCurrentUserBundle } from '@/synapse-queries/user/useUserBundle'
 import DynamicFormOutlined from '@mui/icons-material/DynamicFormOutlined'
 import { Box, Typography } from '@mui/material'
-import { ReactNode, useMemo } from 'react'
-import {
-  createBrowserRouter,
-  createMemoryRouter,
-  Navigate,
-  NavLink,
-  Outlet,
-  RouteObject,
-  RouterProvider,
-  useParams,
-} from 'react-router'
-import { RouterProvider as DOMRouterProvider } from 'react-router/dom'
+import { featureRoutes, useFeaturePath } from '@/utils/navigation/FeatureRoutes'
+import { ReactNode } from 'react'
+import { Navigate, NavLink, Outlet, RouteObject, useParams } from 'react-router'
 import { SynapseErrorBoundary } from '../error/ErrorBanner'
 import IconSvg from '../IconSvg/IconSvg'
 import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
@@ -52,162 +43,182 @@ function LinkTab(props: {
   )
 }
 
-type ReviewerDashboardProps = {
-  /** Used to determine the base path for the component. Default is DataAccessManagement:default */
-  routerBaseName?: string
-  /** If true use a MemoryRouter, which prevents the browser URL from updating. For demo purposes only. */
-  useMemoryRouter?: boolean
-}
+type DashboardAccess = 'act' | 'reviewer' | 'formTemplates'
 
-export function ReviewerDashboard(props: ReviewerDashboardProps) {
-  const {
-    routerBaseName = '/DataAccessManagement:default',
-    useMemoryRouter = false,
-  } = props
-
+/** Which of the dashboard's pages the current user may see. */
+function useDashboardAccess() {
   const { data: userBundle, isLoading } = useGetCurrentUserBundle()
-
-  const hasActPermissions = userBundle?.isACTMember
-  const hasReviewerPermissions =
-    userBundle?.isACTMember || userBundle?.isARReviewer
   const isFormTemplatesFeatureEnabled = useGetFeatureFlag(
     FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES,
   )
-  const showFormTemplates = hasActPermissions && isFormTemplatesFeatureEnabled
+  const act = Boolean(userBundle?.isACTMember)
+  const access: Record<DashboardAccess, boolean> = {
+    act,
+    reviewer: act || Boolean(userBundle?.isARReviewer),
+    formTemplates: act && isFormTemplatesFeatureEnabled,
+  }
+  return { isLoading, access }
+}
 
-  const routes: RouteObject[] = useMemo(
-    () => [
-      {
-        path: '/',
-        element: (
-          <div className="ReviewerDashboard">
-            <div className="Tabs" role="tablist">
-              {hasActPermissions && (
-                <LinkTab
-                  href="/AccessRequirements"
-                  icon={<IconSvg icon="accessClosed" />}
-                >
-                  Access Requirements
-                </LinkTab>
-              )}
-              {hasActPermissions && (
-                <LinkTab
-                  href="/EDucTemplates"
-                  icon={<IconSvg icon="fileOutlined" />}
-                >
-                  eDUC Templates
-                </LinkTab>
-              )}
-              {showFormTemplates && (
-                <LinkTab
-                  href={FORM_TEMPLATES_PATH}
-                  icon={<DynamicFormOutlined />}
-                >
-                  Form Templates
-                </LinkTab>
-              )}
-              {hasReviewerPermissions && (
-                <LinkTab
-                  href="/Submissions"
-                  icon={<IconSvg icon="discussion" />}
-                >
-                  Submissions
-                </LinkTab>
-              )}
-              {hasReviewerPermissions && (
-                <LinkTab
-                  href="/UserAccessHistory"
-                  icon={<IconSvg icon="history" />}
-                >
-                  User Access History
-                </LinkTab>
-              )}
-            </div>
-            <div className="TabContentContainer">
-              <SynapseErrorBoundary>
-                <Outlet />
-              </SynapseErrorBoundary>
-            </div>
-          </div>
-        ),
-        children: [
-          {
-            path: 'AccessRequirements',
-            element: hasActPermissions ? <AccessRequirementDashboard /> : null,
-          },
-          {
-            path: 'EDucTemplates',
-            element: hasActPermissions ? <EDucTemplateTable /> : null,
-          },
-          {
-            path: FORM_TEMPLATES_ROUTE,
-            element: showFormTemplates ? <FormTemplateTable /> : null,
-          },
-          {
-            path: NEW_FORM_TEMPLATE_ROUTE,
-            element: showFormTemplates ? <FormTemplateEditorRoute /> : null,
-          },
-          {
-            path: FORM_TEMPLATE_ROUTE,
-            element: showFormTemplates ? <FormTemplateEditorRoute /> : null,
-          },
-          {
-            path: 'Submissions',
-            element: hasReviewerPermissions ? (
-              <>
-                {!hasActPermissions && (
-                  <OrientationBanner
-                    name="DataAccessManagement"
-                    title="Getting Started With Data Access Management"
-                    text="When someone requests access to data, that request will show up here. Clicking on the Request ID will take you to a page where you can review the request."
-                    sx={{
-                      margin: '-20px -30px 20px -30px',
-                      width: 'auto',
-                    }}
-                  />
-                )}
-                <DataAccessSubmissionDashboard />
-              </>
-            ) : null,
-          },
-          {
-            path: 'Submissions/:id',
-            element: hasReviewerPermissions ? (
-              <SubmissionPageRouteRenderer />
-            ) : null,
-          },
-          {
-            path: 'UserAccessHistory',
-            element: <UserHistoryDashboard />,
-          },
-        ],
-      },
-    ],
-    [hasActPermissions, hasReviewerPermissions, showFormTemplates],
-  )
+/** Shows a dashboard page only to users with the given access. */
+function RequireAccess(props: {
+  access: DashboardAccess
+  children: ReactNode
+}) {
+  const { access } = useDashboardAccess()
+  return access[props.access] ? props.children : null
+}
 
-  const router = useMemo(() => {
-    if (useMemoryRouter) {
-      return createMemoryRouter(routes, {
-        basename: routerBaseName,
-      })
-    } else {
-      return createBrowserRouter(routes, {
-        basename: routerBaseName,
-      })
-    }
-  }, [useMemoryRouter, routes, routerBaseName])
+function ReviewerDashboardLayout() {
+  const { isLoading, access } = useDashboardAccess()
+  const toPath = useFeaturePath()
 
   if (isLoading) {
     return <SynapseSpinner size={50} />
   }
 
-  if (useMemoryRouter) {
-    return <RouterProvider router={router} />
-  }
-
-  return <DOMRouterProvider router={router} />
+  return (
+    <div className="ReviewerDashboard">
+      <div className="Tabs" role="tablist">
+        {access.act && (
+          <LinkTab
+            href={toPath('/AccessRequirements')}
+            icon={<IconSvg icon="accessClosed" />}
+          >
+            Access Requirements
+          </LinkTab>
+        )}
+        {access.act && (
+          <LinkTab
+            href={toPath('/EDucTemplates')}
+            icon={<IconSvg icon="fileOutlined" />}
+          >
+            eDUC Templates
+          </LinkTab>
+        )}
+        {access.formTemplates && (
+          <LinkTab
+            href={toPath(FORM_TEMPLATES_PATH)}
+            icon={<DynamicFormOutlined />}
+          >
+            Form Templates
+          </LinkTab>
+        )}
+        {access.reviewer && (
+          <LinkTab
+            href={toPath('/Submissions')}
+            icon={<IconSvg icon="discussion" />}
+          >
+            Submissions
+          </LinkTab>
+        )}
+        {access.reviewer && (
+          <LinkTab
+            href={toPath('/UserAccessHistory')}
+            icon={<IconSvg icon="history" />}
+          >
+            User Access History
+          </LinkTab>
+        )}
+      </div>
+      <div className="TabContentContainer">
+        <SynapseErrorBoundary>
+          <Outlet />
+        </SynapseErrorBoundary>
+      </div>
+    </div>
+  )
 }
+
+function SubmissionsPage() {
+  const { access } = useDashboardAccess()
+  return (
+    <>
+      {!access.act && (
+        <OrientationBanner
+          name="DataAccessManagement"
+          title="Getting Started With Data Access Management"
+          text="When someone requests access to data, that request will show up here. Clicking on the Request ID will take you to a page where you can review the request."
+          sx={{
+            margin: '-20px -30px 20px -30px',
+            width: 'auto',
+          }}
+        />
+      )}
+      <DataAccessSubmissionDashboard />
+    </>
+  )
+}
+
+/** The Data Access Management dashboard's routes. SWC mounts them at `/DataAccessManagement:default`. */
+export const reviewerDashboardRoutes: RouteObject[] = featureRoutes([
+  {
+    element: <ReviewerDashboardLayout />,
+    children: [
+      { index: true },
+      {
+        path: 'AccessRequirements',
+        element: (
+          <RequireAccess access="act">
+            <AccessRequirementDashboard />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: 'EDucTemplates',
+        element: (
+          <RequireAccess access="act">
+            <EDucTemplateTable />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: FORM_TEMPLATES_ROUTE,
+        element: (
+          <RequireAccess access="formTemplates">
+            <FormTemplateTable />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: NEW_FORM_TEMPLATE_ROUTE,
+        element: (
+          <RequireAccess access="formTemplates">
+            <FormTemplateEditorRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: FORM_TEMPLATE_ROUTE,
+        element: (
+          <RequireAccess access="formTemplates">
+            <FormTemplateEditorRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: 'Submissions',
+        element: (
+          <RequireAccess access="reviewer">
+            <SubmissionsPage />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: 'Submissions/:id',
+        element: (
+          <RequireAccess access="reviewer">
+            <SubmissionPageRouteRenderer />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: 'UserAccessHistory',
+        element: <UserHistoryDashboard />,
+      },
+    ],
+  },
+])
 
 function SubmissionPageRouteRenderer() {
   const { id } = useParams<{ id: string }>()
@@ -216,5 +227,3 @@ function SubmissionPageRouteRenderer() {
   }
   return <SubmissionPage submissionId={id} isReviewer={true} />
 }
-
-export default ReviewerDashboard

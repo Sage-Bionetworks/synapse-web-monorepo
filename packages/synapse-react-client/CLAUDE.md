@@ -45,6 +45,7 @@ src/
     hooks/          Reusable custom hooks
     functions/      Pure utility functions
     navigation/     featureRoutes and the path helpers for a feature's pages
+  swc/              What SWC renders: each routed feature mounted where GWT shows it, in a router whose history is GWT's
   theme/            MUI theme definitions and palette
   style/            Legacy global SCSS (prefer CSS Modules in new components)
   mocks/            Mock data and MSW request handlers for tests/Storybook
@@ -109,6 +110,7 @@ onSuccess: async (data, variables, ...rest) => {
 ### Routing
 
 - Routing belongs to the host app. A feature with several pages exports its routes as data, wrapped in `featureRoutes(...)`, and never creates a router. The host mounts them in its router (SWC: `src/swc/`; Storybook: `withRouter`; tests: `createTestRouter`).
+- In SWC, GWT owns the URL and history. `GwtHostedRoutes` mounts a feature's routes at the path GWT shows it, in `GwtRouter`: a declarative router whose navigations are GWT place changes, so GWT asks about unsaved changes and handles Back/Forward.
 - Paths inside a feature are written from the feature's root, wherever the host mounts it. Build them with `useFeaturePath`, `useFeatureNavigate` or `FeatureLink`, or navigate relatively. A react-router `Link` or `navigate` with a bare absolute path leaves the feature.
 - Report unsaved changes with `useGlobalIsEditingContext().setIsEditing`; the host asks before leaving (SWC: GWT's `mayStop`). Features must not use APIs that need a data router (`useBlocker`, `ScrollRestoration`, `useMatches`, loaders): SWC mounts them in a declarative router.
 

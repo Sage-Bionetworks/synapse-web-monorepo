@@ -3,9 +3,9 @@ import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouteObject, RouterProvider, createMemoryRouter } from 'react-router'
-import MetadataTasksPage, {
-  MetadataTasksPageInternal,
-} from './MetadataTasksPage'
+import { createTestRouter } from '@/testutils/RouterTestUtils'
+import { MetadataTasksPageInternal } from './MetadataTasksPage'
+import { getMetadataTasksRoutes } from './metadataTasksRoutes'
 
 import { useGetCurationTasksInfinite } from '@/synapse-queries/curation/task/useCurationTask'
 import { useGetEntityPermissions } from '@/synapse-queries/entity/useEntity'
@@ -125,10 +125,8 @@ beforeEach(async () => {
 
 function renderComponent() {
   return render(
-    <MetadataTasksPage
-      projectId={MOCK_PROJECT_ID}
-      useMemoryRouter
-      routerBaseName="/"
+    <RouterProvider
+      router={createTestRouter(getMetadataTasksRoutes(MOCK_PROJECT_ID))}
     />,
     { wrapper: createWrapper() },
   )

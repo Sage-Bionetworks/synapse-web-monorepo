@@ -85,7 +85,7 @@ beforeEach(() => {
 
 /**
  * Builds a host router that reproduces the real mounting structure used by
- * `MetadataTasksPageRouter`: an index route (the task list) as a sibling of a `create` route whose
+ * `getMetadataTasksRoutes`: an index route (the task list) as a sibling of a `create` route whose
  * children are the create-task-flow routes.
  */
 function renderHostRouter(initialPath = '/create') {

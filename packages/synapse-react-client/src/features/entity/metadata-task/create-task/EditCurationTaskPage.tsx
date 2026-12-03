@@ -12,7 +12,7 @@ import CurateTaskForm from './CurateTaskForm'
 
 /**
  * Page for editing an existing curation task, reached via `edit/:taskId` on a host page's router (see
- * `MetadataTasksPageRouter`/`CuratorDashboardRouter`). Fetches the task and dispatches to either
+ * `getMetadataTasksRoutes`/`curatorDashboardRoutes`). Fetches the task and dispatches to either
  * `ComputeTaskForm` or `CurateTaskForm` based on the task's category (falling back to `ComputeTaskForm`,
  * which handles the "unrecognized category" case, for any task that is neither).
  */

@@ -20,7 +20,10 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import {
+  FeatureLink,
+  useFeatureNavigate,
+} from '@/utils/navigation/FeatureRoutes'
 import ColumnHeader from '../TanStackTable/ColumnHeader'
 import StyledTanStackTable from '../TanStackTable/StyledTanStackTable'
 import { keepPreviousData } from '@tanstack/react-query'
@@ -43,7 +46,9 @@ const columns = [
     header: props => <ColumnHeader {...props} title={'Name'} />,
     cell: ({ row, getValue }) =>
       row.original.id ? (
-        <Link to={getFormTemplatePath(row.original.id)}>{getValue()}</Link>
+        <FeatureLink to={getFormTemplatePath(row.original.id)}>
+          {getValue()}
+        </FeatureLink>
       ) : (
         getValue()
       ),
@@ -62,7 +67,7 @@ const columns = [
 ]
 
 export function FormTemplateTable() {
-  const navigate = useNavigate()
+  const navigate = useFeatureNavigate()
   const [name, setName] = useDebouncedState<string>(
     '',
     NAME_SEARCH_DEBOUNCE_DELAY_MS,
