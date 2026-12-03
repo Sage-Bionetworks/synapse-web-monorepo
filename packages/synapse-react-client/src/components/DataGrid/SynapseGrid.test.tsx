@@ -108,6 +108,31 @@ function registerGridSessionHandlers() {
   )
 }
 
+/**
+ * Serves the mocked session with a RecordSet source, merging in what `getSessionOverrides` returns
+ * at the time of each request.
+ */
+function registerRecordSetSourceHandlers(
+  getSessionOverrides: () => Partial<GridSession> = () => ({}),
+) {
+  server.use(
+    http.get(`${repoOrigin}/repo/v1/grid/session/:sessionId`, ({ params }) =>
+      HttpResponse.json({
+        ...mockGridSession,
+        sessionId: String(params.sessionId),
+        sourceEntityId: SOURCE_ENTITY_ID,
+        ...getSessionOverrides(),
+      } satisfies GridSession),
+    ),
+    http.get(`${repoOrigin}${ENTITY_ID(SOURCE_ENTITY_ID)}`, () =>
+      HttpResponse.json({
+        id: SOURCE_ENTITY_ID,
+        concreteType: 'org.sagebionetworks.repo.model.RecordSet',
+      } satisfies Entity),
+    ),
+  )
+}
+
 /** Registers the chat handlers, counting how many agent sessions are created */
 function registerChatHandlers() {
   const agentSessionCreation = { count: 0 }
@@ -291,20 +316,8 @@ describe('SynapseGrid', () => {
   it('loads the JSON schema that a synchronization moves the session to', async () => {
     let gridJsonSchema$Id = OLD_SCHEMA_ID
     const requestedSchemaIds: string[] = []
+    registerRecordSetSourceHandlers(() => ({ gridJsonSchema$Id }))
     server.use(
-      http.get(`${repoOrigin}/repo/v1/grid/session/:sessionId`, () =>
-        HttpResponse.json({
-          ...mockGridSession,
-          sourceEntityId: SOURCE_ENTITY_ID,
-          gridJsonSchema$Id,
-        } satisfies GridSession),
-      ),
-      http.get(`${repoOrigin}${ENTITY_ID(SOURCE_ENTITY_ID)}`, () =>
-        HttpResponse.json({
-          id: SOURCE_ENTITY_ID,
-          concreteType: 'org.sagebionetworks.repo.model.RecordSet',
-        } satisfies Entity),
-      ),
       ...generateAsyncJobHandlers(
         dispatchEntry(
           'org.sagebionetworks.repo.model.schema.GetValidationSchemaRequest',
