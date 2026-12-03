@@ -120,6 +120,16 @@ describe('logClientError', () => {
     expect(serializedRecord).not.toContain(jwt)
   })
 
+  it.each(['url=/x?code=secret', '`/x?sig=secret`', ':/x?token=secret'])(
+    'drops the query from a relative URL in %s',
+    async text => {
+      await logClientError(new Error(`Request failed: ${text}`))
+
+      expect(logRecords[0].body.message).not.toContain('secret')
+      expect(logRecords[0].body.message).toContain('/x')
+    },
+  )
+
   it('replaces route tokens in relative URLs', async () => {
     await logClientError(
       new Error('No route matches URL "/PasswordResetSignedToken:abc"'),

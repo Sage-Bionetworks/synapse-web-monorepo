@@ -76,7 +76,7 @@ function getErrorRecord(error: unknown): ErrorRecord {
 function scrub(value: string): string {
   return value
     .replaceAll(/https?:\/\/[^\s'")]+/g, url => url.replace(/[?#].*/, ''))
-    .replaceAll(/((?:^|[\s'"(])\/[^\s?#'")]*)[?#][^\s'")]*/g, '$1')
+    .replaceAll(/(\/[^\s?#'")]*)[?#][^\s'"`)<>]*/g, '$1')
     .replaceAll(
       /((?:https?:\/\/[^\s/]+|(?:^|(?<=[\s'"(])))\/[A-Za-z]+:)[^\s'")]*/g,
       '$1{token}',
