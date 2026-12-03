@@ -198,7 +198,7 @@
     "https-browserify": "^1.0.0",
     "identity-obj-proxy": "^3.0.0",
     "jest-environment-jsdom": "^29.7.0",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.0.1",
     "memfs": "^3.5.3",
     "moment": "^2.31.0",
     "msw": "^2.14.6",
