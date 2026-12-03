@@ -88,6 +88,21 @@ describe('logClientError', () => {
       'token=secret',
     )
     expect(JSON.stringify(logRecords[0])).not.toContain('signature=secret')
+    expect(JSON.stringify(logRecords[0])).not.toContain('secret-token')
+  })
+
+  it.each([
+    ['https://www.synapse.org/Synapse:syn123/files?x=1', '/Synapse:{token}'],
+    ['https://www.synapse.org/Search', '/Search'],
+  ])('records the page %s as %s', async (pageUrl, expectedTemplate) => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new URL(pageUrl),
+    })
+
+    await logClientError(new Error('Page context'))
+
+    expect(logRecords[0].attributes['url.template']).toBe(expectedTemplate)
   })
 
   it('drops the query and fragment from relative URLs', async () => {
