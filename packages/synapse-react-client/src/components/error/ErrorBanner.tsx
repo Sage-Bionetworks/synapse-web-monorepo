@@ -9,14 +9,16 @@ import {
   ErrorBoundaryPropsWithComponent,
   FallbackProps,
 } from 'react-error-boundary'
-import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
+import {
+  ErrorBoundaryName,
+  isExpectedClientError,
+  logClientError,
+} from '@/utils/functions/clientLog'
 import FullWidthAlert from '../FullWidthAlert'
 import SignInButton from '../SignInButton'
 import { AlertButtonConfig } from '../FullWidthAlert/FullWidthAlert'
-import {
-  AggregateQueryErrorNotice,
-  getAggregateQueryError,
-} from '../QueryWrapper/AggregateQueryErrorNotice'
+import { AggregateQueryErrorNotice } from '../QueryWrapper/AggregateQueryErrorNotice'
+import { getAggregateQueryError } from '@/utils/functions/getAggregateQueryError'
 
 type ErrorBannerProps = {
   error?: string | Error | SynapseClientError | null
@@ -197,7 +199,7 @@ export const SynapseErrorBoundary = (
       FallbackComponent={ErrorFallbackComponent}
       {...errorBoundaryProps}
       onError={(error, info) => {
-        if (!getAggregateQueryError(error)) {
+        if (!isExpectedClientError(error)) {
           void logClientError(error, {
             'error.boundary': ErrorBoundaryName.SYNAPSE,
           })

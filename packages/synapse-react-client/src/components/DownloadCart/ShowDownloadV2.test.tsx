@@ -36,4 +36,24 @@ describe('ShowDownloadV2', () => {
     )
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
+
+  it('does not report a 401 from an expired sign-in', async () => {
+    const statisticsSpy = vi
+      .spyOn(SynapseClient, 'getDownloadListStatistics')
+      .mockRejectedValue(
+        new SynapseClientError(
+          401,
+          'Unauthorized',
+          '/download/list/query/async/start',
+        ),
+      )
+
+    render(<ShowDownloadV2 to="/DownloadCart" />, { wrapper: createWrapper() })
+
+    await waitFor(() => expect(statisticsSpy).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(screen.queryByRole('link')).not.toBeInTheDocument(),
+    )
+    expect(logClientError).not.toHaveBeenCalled()
+  })
 })

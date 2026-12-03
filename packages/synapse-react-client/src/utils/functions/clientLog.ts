@@ -1,5 +1,7 @@
 import { isRouteErrorResponse } from 'react-router'
+import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { BackendDestinationEnum, getEndpoint } from './getEndpoint'
+import { getAggregateQueryError } from './getAggregateQueryError'
 import { getFeatureFlags } from '@/synapse-client/SynapseClient'
 import { FeatureFlagEnum, FeatureFlags } from '@/utils/featureflag/FeatureFlags'
 
@@ -122,6 +124,11 @@ function getPageUrlTemplate(): string {
     ? `/${firstPathSegment}`
     : `/${firstPathSegment.slice(0, tokenSeparator)}:{token}`
 }
+
+/** Errors with their own normal UI (aggregate-only results, sign-in and access prompts), so they aren't reported. */
+export const isExpectedClientError = (e: unknown) =>
+  !!getAggregateQueryError(e) ||
+  (e instanceof SynapseClientError && (e.status === 401 || e.status === 403))
 
 export async function logClientError(
   error: unknown,

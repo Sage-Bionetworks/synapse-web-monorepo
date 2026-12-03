@@ -5,6 +5,7 @@ import { http, server } from '@/mocks/msw/server'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   CLIENT_ERROR_EVENT_NAME,
+  isExpectedClientError,
   LOG_SERVLET_PATH,
   MAX_CLIENT_ERRORS_PER_EVENT,
 } from './clientLog'
@@ -238,4 +239,28 @@ it('provides a default mock response for client logs', async () => {
   })
 
   expect(response.status).toBe(204)
+})
+
+describe('isExpectedClientError', () => {
+  const aggregateOnlyError = new SynapseClientError(
+    403,
+    'Below threshold',
+    '/query',
+    {
+      concreteType:
+        'org.sagebionetworks.repo.model.table.BelowThresholdErrorResponse',
+      reason: 'Below threshold',
+    } as unknown as SynapseClientError['errorResponse'],
+  )
+
+  it.each([
+    ['a 401', new SynapseClientError(401, 'Unauthorized', '/entity'), true],
+    ['a 403', new SynapseClientError(403, 'Forbidden', '/entity'), true],
+    ['an aggregate-only query result', aggregateOnlyError, true],
+    ['a 404', new SynapseClientError(404, 'Not found', '/entity'), false],
+    ['a 500', new SynapseClientError(500, 'Server error', '/entity'), false],
+    ['a non-Synapse error', new Error('Render failed'), false],
+  ])('treats %s as expected: %s', (_, error, expected) => {
+    expect(isExpectedClientError(error)).toBe(expected)
+  })
 })

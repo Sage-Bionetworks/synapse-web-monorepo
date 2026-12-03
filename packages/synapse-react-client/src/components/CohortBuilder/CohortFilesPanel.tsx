@@ -7,7 +7,11 @@ import {
   BUNDLE_MASK_QUERY_SELECT_COLUMNS,
   DEFAULT_PAGE_SIZE,
 } from '@/utils/SynapseConstants'
-import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
+import {
+  ErrorBoundaryName,
+  isExpectedClientError,
+  logClientError,
+} from '@/utils/functions/clientLog'
 import { formatQueryCount } from '@/utils/functions/queryCountUtils'
 import { Typography } from '@mui/material'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
@@ -19,10 +23,8 @@ import { ErrorBanner, SynapseErrorBoundary } from '../error/ErrorBanner'
 import { useQueryContext } from '../QueryContext/QueryContext'
 import { useQueryVisualizationContext } from '../QueryVisualizationWrapper/QueryVisualizationContext'
 import { QueryVisualizationWrapper } from '../QueryVisualizationWrapper/QueryVisualizationWrapper'
-import {
-  AggregateQueryErrorNotice,
-  getAggregateQueryError,
-} from '../QueryWrapper/AggregateQueryErrorNotice'
+import { AggregateQueryErrorNotice } from '../QueryWrapper/AggregateQueryErrorNotice'
+import { getAggregateQueryError } from '@/utils/functions/getAggregateQueryError'
 import { QueryWrapper } from '../QueryWrapper/QueryWrapper'
 import QueryWrapperLoadingScreen from '../QueryWrapper/QueryWrapperLoadingScreen'
 import { WaitForQueryRestoreFromUrl } from '../QueryWrapper/WaitForQueryRestoreFromUrl'
@@ -178,7 +180,7 @@ function CohortFilesErrorBoundary(props: PropsWithChildren) {
       FallbackComponent={CohortFilesErrorFallback}
       onError={error => {
         // These are expected states with their own messages, not failures.
-        if (isCohortTooLargeError(error) || getAggregateQueryError(error)) {
+        if (isCohortTooLargeError(error) || isExpectedClientError(error)) {
           return
         }
         void logClientError(error, {
