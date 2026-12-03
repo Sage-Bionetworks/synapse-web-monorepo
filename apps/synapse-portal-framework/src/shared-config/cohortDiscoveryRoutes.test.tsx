@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   COHORT_DISCOVERY_DATA_PATH,
   COHORT_DISCOVERY_INDIVIDUALS_PATH,
+  COHORT_DISCOVERY_SEGMENT,
   legacyCohortBuilderRedirectRoute,
 } from './cohortDiscoveryRoutes'
 
@@ -19,7 +20,10 @@ function renderAt(url: string) {
         path: 'Explore',
         children: [
           legacyCohortBuilderRedirectRoute,
-          { path: 'Cohort Discovery/*', element: <CurrentLocation /> },
+          {
+            path: `${COHORT_DISCOVERY_SEGMENT}/*`,
+            element: <CurrentLocation />,
+          },
         ],
       },
     ],

@@ -9,7 +9,10 @@ import { convertModuleToRouteObject } from '@sage-bionetworks/synapse-portal-fra
 import RedirectWithQuery from '@sage-bionetworks/synapse-portal-framework/components/RedirectWithQuery'
 import { getDoiRedirectRoute } from '@sage-bionetworks/synapse-portal-framework/shared-config/DoiRedirectRoute'
 import {
+  COHORT_DISCOVERY_DATA_SEGMENT,
   COHORT_DISCOVERY_INDIVIDUALS_PATH,
+  COHORT_DISCOVERY_INDIVIDUALS_SEGMENT,
+  COHORT_DISCOVERY_SEGMENT,
   legacyCohortBuilderRedirectRoute,
 } from '@sage-bionetworks/synapse-portal-framework/shared-config/cohortDiscoveryRoutes'
 import { doiRedirector, doiSerializer } from '@/config/doiRedirector'
@@ -86,7 +89,7 @@ const routes: RouteObject[] = [
               import('@/pages/Explore/data').then(convertModuleToRouteObject),
           },
           {
-            path: 'Cohort Discovery',
+            path: COHORT_DISCOVERY_SEGMENT,
             children: [
               {
                 index: true,
@@ -95,14 +98,14 @@ const routes: RouteObject[] = [
                 ),
               },
               {
-                path: 'Individuals',
+                path: COHORT_DISCOVERY_INDIVIDUALS_SEGMENT,
                 lazy: () =>
                   import('@/pages/Explore/cohortBuilder').then(
                     convertModuleToRouteObject,
                   ),
               },
               {
-                path: 'Data',
+                path: COHORT_DISCOVERY_DATA_SEGMENT,
                 lazy: () =>
                   import('@/pages/Explore/cohortBuilderData').then(
                     convertModuleToRouteObject,

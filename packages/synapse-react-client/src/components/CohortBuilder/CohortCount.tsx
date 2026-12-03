@@ -1,15 +1,11 @@
 import { formatQueryCount } from '@/utils/functions/queryCountUtils'
 import { Typography } from '@mui/material'
-import { QueryResultBundle } from '@sage-bionetworks/synapse-types'
 import styles from './CohortBuilder.module.scss'
 
 export const COHORT_COUNT_INDICATOR_PREFIX = 'Matching'
 
 export type CohortCountProps = {
-  queryMetadata: Pick<
-    QueryResultBundle,
-    'queryCount' | 'queryCountPostProcessingApplied'
-  >
+  queryMetadata: Parameters<typeof formatQueryCount>[0]
   /** The noun for the counted rows, already pluralized for the count, e.g. "participants". */
   unitLabel: string
   /**

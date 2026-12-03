@@ -3,7 +3,10 @@ import RedirectWithQuery from '@sage-bionetworks/synapse-portal-framework/compon
 import { RouteObject } from 'react-router'
 import { ExplorePageRoute } from '@sage-bionetworks/synapse-portal-framework/components/Explore/ExploreWrapperProps'
 import {
+  COHORT_DISCOVERY_DATA_SEGMENT,
   COHORT_DISCOVERY_INDIVIDUALS_PATH,
+  COHORT_DISCOVERY_INDIVIDUALS_SEGMENT,
+  COHORT_DISCOVERY_SEGMENT,
   legacyCohortBuilderRedirectRoute,
 } from '@sage-bionetworks/synapse-portal-framework/shared-config/cohortDiscoveryRoutes'
 
@@ -21,7 +24,7 @@ export const explorePaths: ExplorePageRoute[] = [
     path: 'Data',
   },
   {
-    path: 'Cohort Discovery',
+    path: COHORT_DISCOVERY_SEGMENT,
   },
   {
     path: 'Publications',
@@ -100,21 +103,21 @@ export const explorePageRoutes: RouteObject[] = [
       import('@/pages/Explore/results').then(convertModuleToRouteObject),
   },
   {
-    path: 'Cohort Discovery',
+    path: COHORT_DISCOVERY_SEGMENT,
     children: [
       {
         index: true,
         element: <RedirectWithQuery to={COHORT_DISCOVERY_INDIVIDUALS_PATH} />,
       },
       {
-        path: 'Individuals',
+        path: COHORT_DISCOVERY_INDIVIDUALS_SEGMENT,
         lazy: () =>
           import('@/pages/Explore/cohortBuilder').then(
             convertModuleToRouteObject,
           ),
       },
       {
-        path: 'Data',
+        path: COHORT_DISCOVERY_DATA_SEGMENT,
         lazy: () =>
           import('@/pages/Explore/cohortBuilderData').then(
             convertModuleToRouteObject,
