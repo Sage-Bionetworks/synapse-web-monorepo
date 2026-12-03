@@ -7,6 +7,7 @@ import {
   CreateReplicaResponse,
   GridReplicaInfo,
   GridSession,
+  GridSourceStatus,
   ListGridSessionsRequest,
   ListGridSessionsResponse,
   PostRepoV1GridSessionSessionIdReplicaRequest,
@@ -165,6 +166,40 @@ export function useGetGridSession(
   })
 }
 
+export function getGridSourceStatusQuery(
+  sessionId: string,
+  context: Pick<SynapseQueriesContext, 'keyFactory' | 'synapseClient'>,
+) {
+  const { keyFactory, synapseClient } = context
+  return queryOptions<GridSourceStatus, SynapseClientError>({
+    queryKey: keyFactory.getGridSourceStatusKey(sessionId),
+    queryFn: () =>
+      synapseClient.gridServicesClient.getRepoV1GridSessionSessionIdSourceStatus(
+        { sessionId },
+      ),
+  })
+}
+
+/**
+ * Reports whether the source of a grid session has changes that the grid has not imported yet.
+ *
+ * Only grid sessions sourced from a RecordSet are supported; the request fails for any other
+ * source type, so enable this only once the source is known to be a RecordSet.
+ *
+ * @see {@link https://rest-docs.synapse.org/rest/GET/grid/session/sessionId/source/status.html}
+ */
+export function useGetGridSourceStatus(
+  sessionId: string,
+  options?: Partial<UseQueryOptions<GridSourceStatus, SynapseClientError>>,
+) {
+  const synapseContext = useSynapseContext()
+
+  return useQuery<GridSourceStatus, SynapseClientError>({
+    ...options,
+    ...getGridSourceStatusQuery(sessionId, synapseContext),
+  })
+}
+
 export const useCreateGridSession = (
   options?: Partial<
     UseMutationOptions<
@@ -212,7 +247,8 @@ export function useSynchronizeGridSession(
     'mutationFn'
   >,
 ) {
-  const { synapseClient } = useSynapseContext()
+  const queryClient = useQueryClient()
+  const { keyFactory, synapseClient } = useSynapseContext()
 
   return useMutation<
     SynchronizeGridResponse,
@@ -220,6 +256,16 @@ export function useSynchronizeGridSession(
     Omit<SynchronizeGridRequest, 'concreteType'>
   >({
     ...options,
+    onSuccess: async (data, variables, ...rest) => {
+      // A synchronization moves the session to a new source baseline, which changes both the
+      // session itself and its source status. Both keys share the session's key as a prefix.
+      if (variables.gridSessionId) {
+        await queryClient.invalidateQueries({
+          queryKey: keyFactory.getGridSessionKey(variables.gridSessionId),
+        })
+      }
+      await options?.onSuccess?.(data, variables, ...rest)
+    },
     mutationFn: async request => {
       const synchronizeGridRequest: SynchronizeGridRequest = {
         ...request,
