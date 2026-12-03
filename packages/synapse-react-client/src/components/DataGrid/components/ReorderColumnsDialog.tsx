@@ -3,7 +3,7 @@ import { computeDefaultColumnOrder } from '@/components/DataGrid/utils/computeDe
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
 import { moveItem } from '@/utils/functions/ArrayUtils'
 import { collectTopLevelProperties } from '@/utils/jsonschema/collectTopLevelProperties'
-import DeleteOutline from '@mui/icons-material/DeleteOutline'
+import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined'
 import North from '@mui/icons-material/North'
 import RestartAlt from '@mui/icons-material/RestartAlt'
 import RestoreFromTrash from '@mui/icons-material/RestoreFromTrash'
@@ -91,7 +91,13 @@ export default function ReorderColumnsDialog(props: ReorderColumnsDialogProps) {
       content={
         <Box>
           {canRemoveColumns && (
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+                mb: 1,
+              }}
+            >
               Only columns that are not part of the schema can be removed.
             </Typography>
           )}
@@ -145,7 +151,7 @@ export default function ReorderColumnsDialog(props: ReorderColumnsDialogProps) {
                                 ])
                               }
                             >
-                              <DeleteOutline fontSize="small" />
+                              <DeleteOutlineOutlined fontSize="small" />
                             </IconButton>
                           )
                         ))}

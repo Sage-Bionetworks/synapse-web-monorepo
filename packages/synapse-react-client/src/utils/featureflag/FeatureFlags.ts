@@ -12,9 +12,6 @@ export enum FeatureFlagEnum {
   // If enabled, account settings will link to a page to manage webhooks
   WEBHOOKS_UI = 'WEBHOOKS_UI',
 
-  // If enabled, load the Crisp chat widget
-  CRISP_CHAT = 'CRISP_CHAT',
-
   // If enabled, show the SynapseChat dialog in portals
   PORTAL_CHAT = 'PORTAL_CHAT',
 
@@ -46,6 +43,11 @@ export enum FeatureFlagEnum {
   // If enabled, the ADKP and ELITE portals' Cohort Builder pages show the Cohort Builder 2.0 (CohortBuilder component)
   COHORT_BUILDER_V2 = 'COHORT_BUILDER_V2',
 
+  // If enabled, the Curator grid docks Curie in a resizable AI Assistant sidebar instead of the "Open Curie" dialog,
+  // and every SynapseChat uses the refreshed design for its suggested prompts and composer buttons.
+  // Removing the flag removes the grid's dialog path and the chats' original design.
+  GRID_AGENT_SIDEBAR = 'GRID_AGENT_SIDEBAR',
+
   // If enabled, do not send client error-boundary logs to the Portal log endpoint
   DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
 
@@ -76,7 +78,6 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
   [FeatureFlagEnum.PORTAL_SEARCH_HEADER]: { scopes: [] },
   [FeatureFlagEnum.HOMEPAGE_CHATBOT]: { scopes: [] },
   [FeatureFlagEnum.WEBHOOKS_UI]: { scopes: ['ACCOUNTS'] },
-  [FeatureFlagEnum.CRISP_CHAT]: { scopes: [] },
   [FeatureFlagEnum.PORTAL_CHAT]: { scopes: [] },
   [FeatureFlagEnum.CURIE_CHAT_WIDGET]: { scopes: [] },
   [FeatureFlagEnum.CURATION_TASK_PAGE_SHOW_NEW_TASK_BUTTON]: {
@@ -106,6 +107,10 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
     displayName: 'Query Builder for Tables and Views',
   },
   [FeatureFlagEnum.COHORT_BUILDER_V2]: { scopes: [] },
+  [FeatureFlagEnum.GRID_AGENT_SIDEBAR]: {
+    scopes: ['SYNAPSE'],
+    displayName: 'Curator AI Assistant Sidebar',
+  },
   [FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY_2]: { scopes: ['TEST'] },

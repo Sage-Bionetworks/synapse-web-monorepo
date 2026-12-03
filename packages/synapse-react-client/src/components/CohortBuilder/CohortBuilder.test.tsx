@@ -1,6 +1,7 @@
 import {
   CohortBuilderMockProfile,
   ELITE_MOCK_PROFILE,
+  withMaskedCounts,
 } from '@/mocks/cohortBuilder/cohortBuilderMockProfiles'
 import {
   CohortBuilderAccess,
@@ -92,6 +93,7 @@ const participantsTableId = ELITE_MOCK_PROFILE.participantsVirtualTableId
 const allParticipantsCount = (2700).toLocaleString()
 // An aggregate-only caller's counts are obscured. ELITE rounds them down to a multiple of 5, which keeps 2,700.
 const approximateAllParticipantsCount = `≈ ${allParticipantsCount}`
+const maskingEliteProfile = withMaskedCounts(ELITE_MOCK_PROFILE)
 
 let sentRequests: QueryBundleRequest[]
 const recordQueryRequest = async ({ request }: { request: Request }) => {
@@ -213,9 +215,38 @@ describe('CohortBuilder', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
+  it('shows a facet value count below the suppression threshold as below it', async () => {
+    const user = userEvent.setup()
+    server.use(...getCohortBuilderHandlers({ profile: maskingEliteProfile }))
+    render(
+      <CohortBuilder
+        participantsTableId={participantsTableId}
+        facetsToPlot={['race']}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    // The collapsed legend lists only the most frequent values, so expand it to see the rarest.
+    await user.click(
+      await within(await screen.findByRole('figure')).findByRole('button', {
+        name: 'Expand to large graph',
+      }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    // 7 participants: fewer than the suppression threshold of 20.
+    const rareValue = await within(dialog).findByText(
+      'American Indian or Alaska Native',
+    )
+    expect(within(rareValue.parentElement!).getByText('< 20')).toBeVisible()
+  })
+
   it('replaces only the results with a below-threshold notice, and keeps the cohort editable', async () => {
     const user = userEvent.setup()
-    renderCohortBuilder()
+    // Masking, rather than excluding, keeps the rare value listed so it can be selected.
+    server.use(...getCohortBuilderHandlers({ profile: maskingEliteProfile }))
+    render(<CohortBuilder participantsTableId={participantsTableId} />, {
+      wrapper: createWrapper(),
+    })
     await screen.findByText(`${approximateAllParticipantsCount} participants`)
 
     // 7 participants: fewer than the suppression threshold of 20.
@@ -664,6 +695,47 @@ describe('CohortBuilder', () => {
     }
   })
 
+  it('approves only the participant VirtualTable in the preview when there is no Files/Datasets VirtualTable', async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...getCohortBuilderHandlers({
+        profile: ELITE_MOCK_PROFILE,
+        access: 'FULL',
+        isSourceAdministrator: true,
+      }),
+    )
+    render(
+      <CohortBuilder
+        participantsTableId={participantsTableId}
+        participantsSourceTableId={ELITE_MOCK_PROFILE.participantsSourceTableId}
+      />,
+      { wrapper: createWrapper() },
+    )
+    await screen.findByText(`${allParticipantsCount} participants`)
+
+    await user.click(
+      await screen.findByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
+    )
+    await user.type(
+      screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+      String(ELITE_MOCK_PROFILE.suppressionThreshold),
+    )
+    const requestsBeforePreview = sentRequests.length
+    await user.click(
+      screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
+    )
+
+    await screen.findByText(COHORT_BUILDER_PREVIEW_NOTICE)
+    await waitFor(() =>
+      expect(sentRequests.length).toBeGreaterThan(requestsBeforePreview),
+    )
+    for (const request of sentRequests.slice(requestsBeforePreview)) {
+      expect(request.aggregateDataPreview?.approvedVirtualTableIds).toEqual([
+        participantsTableId,
+      ])
+    }
+  })
+
   // Each test builds a cohort with the Query Builder, then each result waits on chained async query jobs (participants,
   // then files). When the whole suite is running, a single wait can exceed Testing Library's default and a whole test
   // can exceed the suite's per-test timeout.
@@ -762,6 +834,10 @@ describe('CohortBuilder', () => {
         suppressionThreshold: ELITE_MOCK_PROFILE.suppressionThreshold,
         quasiIdentifierColumnNames: ['individualId'],
         countSuppressionStrategy: 'EXCLUDE_ROW',
+        approvedVirtualTableIds: [
+          profile.participantsVirtualTableId,
+          profile.dataVirtualTableId,
+        ],
         facetPostProcessingConfig: ELITE_MOCK_PROFILE.facetPostProcessingConfig,
       }
       const previewRequests = sentRequests.slice(requestsBeforePreview)

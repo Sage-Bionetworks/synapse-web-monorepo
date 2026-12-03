@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@mui/icons-material": "^7.3.11",
-    "@mui/material": "^7.3.11",
+    "@mui/icons-material": "catalog:",
+    "@mui/material": "catalog:",
     "@react-router/node": "catalog:",
     "@sage-bionetworks/synapse-portal-framework": "workspace:*",
     "@sage-bionetworks/synapse-types": "workspace:*",
@@ -14,8 +14,8 @@
     "jsdom": "^28.1.0",
     "katex": "^0.18.2",
     "pluralize": "^8.0.0",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "react-router": "catalog:",
     "synapse-react-client": "workspace:*",
     "vite": "catalog:"

@@ -12,7 +12,6 @@ import {
 import { Alert, Box, Divider, Link, Typography } from '@mui/material'
 import RJSF from '@rjsf/core'
 import { RJSFValidationError } from '@rjsf/utils'
-import validator from '@rjsf/validator-ajv8'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { EntityJson } from '@sage-bionetworks/synapse-types'
 import { JSONSchema7 } from 'json-schema'
@@ -29,7 +28,7 @@ import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
 import { collectTopLevelProperties } from '@/utils/jsonschema/collectTopLevelProperties'
 import {
   dropNullishArrayValues,
-  dropNullValues,
+  dropNullishValues,
   getFriendlyPropertyName,
   getJsonSchemaForForm,
   getSchemaIdForConcreteType,
@@ -73,7 +72,7 @@ function cleanFormData(
   formData: Record<string, unknown> | undefined,
   dropNullishValuesInArrays: boolean,
 ) {
-  let cleanedFormData = dropNullValues(formData)
+  let cleanedFormData = dropNullishValues(formData)
   if (dropNullishValuesInArrays) {
     cleanedFormData = dropNullishArrayValues(cleanedFormData)
   }
@@ -274,9 +273,7 @@ export function SchemaDrivenAnnotationEditor(
             </Alert>
           )}
           <JsonSchemaForm
-            validator={validator}
             liveValidate={liveValidate}
-            noHtml5Validate={true}
             formRef={ref}
             disabled={updateIsPending}
             translateString={customTranslateString}

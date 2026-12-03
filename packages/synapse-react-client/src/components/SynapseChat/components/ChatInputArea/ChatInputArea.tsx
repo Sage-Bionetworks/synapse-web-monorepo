@@ -1,35 +1,61 @@
 import Add from '@mui/icons-material/Add'
 import ArrowUpward from '@mui/icons-material/ArrowUpward'
+import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined'
+import SendOutlined from '@mui/icons-material/SendOutlined'
 import { Box, IconButton, TextareaAutosize, Tooltip } from '@mui/material'
 import {
+  Dispatch,
   FormEventHandler,
   KeyboardEventHandler,
+  Ref,
+  SetStateAction,
+  useImperativeHandle,
   useMemo,
   useState,
 } from 'react'
-import {
-  AddFilesDialog,
-  ALLOWED_FILE_TYPES_LABEL,
-} from '../AddFilesDialog/AddFilesDialog'
+import { getAllowedFileTypesLabel } from '../../utils/attachmentLabels'
+import { AddFilesDialog } from '../AddFilesDialog/AddFilesDialog'
 import {
   AttachmentStripItem,
   ChatAttachmentStrip,
 } from '../ChatAttachmentStrip/ChatAttachmentStrip'
 import styles from './ChatInputArea.module.scss'
-import { ChatAttachment } from '../../utils/types'
+import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 
 /** Max number of visible rows the textarea grows to before it scrolls internally. */
 export const MAX_CHAT_INPUT_ROWS = 6
 
+export type ChatInputAreaHandle = {
+  /** Opens the Add files dialog, attaching uploaded files to the next message. */
+  openAddFilesDialog: () => void
+}
+
 export type ChatInputAreaProps = {
   value: string
   onValueChange: (value: string) => void
+  attachments: ChatAttachment[]
+  onAttachmentsChange: Dispatch<SetStateAction<ChatAttachment[]>>
+  /** The caller clears `value` and `attachments` once the message has been sent. */
   onSend: (message: string, attachments: ChatAttachment[]) => void
   placeholder?: string
-  /** No session yet, or a response is in flight. */
+  /** A session is being created, or a response is in flight. */
   disabled?: boolean
   /** @default false */
   allowAttachments?: boolean
+  /** The limits on the files the user can attach, when `allowAttachments` is on */
+  attachmentPolicy: ChatAttachmentPolicy
+  /**
+   * Uses upload and send icons for the composer's buttons, instead of add and arrow icons.
+   * @default false
+   */
+  refreshedDesign?: boolean
+  ref?: Ref<ChatInputAreaHandle>
+}
+
+const ORIGINAL_ACTION_ICONS = { attach: <Add />, send: <ArrowUpward /> }
+const REFRESHED_ACTION_ICONS = {
+  attach: <FileUploadOutlined />,
+  send: <SendOutlined />,
 }
 
 const actionButtonSx = {
@@ -43,22 +69,36 @@ const actionButtonSx = {
 /**
  * The chat composer: a bordered card containing a conditional attachment strip, an
  * auto-growing borderless text input, and a right-aligned row of actions (attach + send).
- * Owns attachment upload state end-to-end; the message text itself is controlled by the
- * caller since it can also be set from outside the card (e.g. suggested-prompt pills).
+ * Owns attachment upload progress. The message text and attachments are controlled by the caller,
+ * which sets the text from outside the card (e.g. suggested-prompt pills) and clears both only
+ * once a send goes through, so a failed send keeps them.
  */
 export function ChatInputArea({
   value,
   onValueChange,
+  attachments,
+  onAttachmentsChange,
   onSend,
   placeholder,
   disabled = false,
   allowAttachments = false,
+  attachmentPolicy,
+  refreshedDesign = false,
+  ref,
 }: ChatInputAreaProps) {
-  const [pendingAttachments, setPendingAttachments] = useState<
-    ChatAttachment[]
-  >([])
+  const actionIcons = refreshedDesign
+    ? REFRESHED_ACTION_ICONS
+    : ORIGINAL_ACTION_ICONS
   const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
+  // Each message gets a new Add files dialog, so it lists only that message's uploads
+  const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
+
+  useImperativeHandle(
+    ref,
+    () => ({ openAddFilesDialog: () => setIsAddFilesDialogOpen(true) }),
+    [],
+  )
 
   const isSendDisabled = disabled || !value.trim() || isUploadingAttachments
 
@@ -66,8 +106,8 @@ export function ChatInputArea({
     if (isSendDisabled) {
       return
     }
-    onSend(value.trim(), pendingAttachments)
-    setPendingAttachments([])
+    onSend(value.trim(), attachments)
+    setAddFilesDialogKey(key => key + 1)
   }
 
   const handleFormSubmit: FormEventHandler<HTMLFormElement> = event => {
@@ -86,12 +126,12 @@ export function ChatInputArea({
 
   const attachmentItems: AttachmentStripItem[] = useMemo(
     () =>
-      pendingAttachments.map(attachment => ({
+      attachments.map(attachment => ({
         fileHandleId: attachment.fileHandleId,
         label: attachment.fileName,
         contentType: attachment.contentType,
       })),
-    [pendingAttachments],
+    [attachments],
   )
 
   return (
@@ -100,10 +140,14 @@ export function ChatInputArea({
         {allowAttachments && (
           <ChatAttachmentStrip
             items={attachmentItems}
-            onRemove={fileHandleId =>
-              setPendingAttachments(prev =>
-                prev.filter(a => a.fileHandleId !== fileHandleId),
-              )
+            // While disabled, the attachments may already be on their way with a message
+            onRemove={
+              disabled
+                ? undefined
+                : fileHandleId =>
+                    onAttachmentsChange(prev =>
+                      prev.filter(a => a.fileHandleId !== fileHandleId),
+                    )
             }
           />
         )}
@@ -119,7 +163,7 @@ export function ChatInputArea({
         <div className={styles.actions}>
           {allowAttachments && (
             <Tooltip
-              title={`Upload files (${ALLOWED_FILE_TYPES_LABEL})`}
+              title={`Upload files (${getAllowedFileTypesLabel(attachmentPolicy)})`}
               placement="left"
             >
               <IconButton
@@ -129,7 +173,7 @@ export function ChatInputArea({
                 onClick={() => setIsAddFilesDialogOpen(true)}
                 sx={actionButtonSx}
               >
-                <Add />
+                {actionIcons.attach}
               </IconButton>
             </Tooltip>
           )}
@@ -139,17 +183,19 @@ export function ChatInputArea({
             disabled={isSendDisabled}
             sx={actionButtonSx}
           >
-            <ArrowUpward />
+            {actionIcons.send}
           </IconButton>
         </div>
       </Box>
       {allowAttachments && (
         <AddFilesDialog
+          key={addFilesDialogKey}
           open={isAddFilesDialogOpen}
           onClose={() => setIsAddFilesDialogOpen(false)}
-          currentAttachmentCount={pendingAttachments.length}
+          currentAttachmentCount={attachments.length}
+          attachmentPolicy={attachmentPolicy}
           onAttachmentUploaded={attachment =>
-            setPendingAttachments(prev => [...prev, attachment])
+            onAttachmentsChange(prev => [...prev, attachment])
           }
           onUploadStateChange={state =>
             setIsUploadingAttachments(state === 'UPLOADING')

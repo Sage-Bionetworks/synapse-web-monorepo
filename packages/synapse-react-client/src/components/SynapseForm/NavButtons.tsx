@@ -1,3 +1,4 @@
+import { Button, IconButton, Stack } from '@mui/material'
 import IconSvg from '../IconSvg/IconSvg'
 import { Step, NavActionEnum } from './types'
 export interface NavButtonsProps {
@@ -26,47 +27,39 @@ export function NavButtons(props: NavButtonsProps) {
     }
   }
 
-  const previousButton = canGoBack(props) ? (
-    <button
-      type="button"
-      onClick={e => props.onNavAction(NavActionEnum.PREVIOUS)}
-      className="btn btn-link nav-link prev"
-    >
-      <IconSvg icon="chevronLeft" />
-    </button>
-  ) : (
-    <></>
-  )
-
-  const nextButton = !props.currentStep.final ? (
-    <button
-      type="button"
-      onClick={e => props.onNavAction(NavActionEnum.NEXT)}
-      className="btn btn-link nav-link next"
-    >
-      <IconSvg icon="chevronRight" />
-    </button>
-  ) : (
-    <></>
-  )
-
-  const saveButton = (
-    <button
-      type="button"
-      className="btn btn-action save"
-      disabled={props.isFormSubmitted}
-      onClick={e => props.onNavAction(NavActionEnum.SAVE)}
-    >
-      SAVE
-    </button>
-  )
-
   return (
     <div>
       <hr></hr>
-      <div className="buttonWrapper pull-right">
-        {previousButton} {nextButton} {saveButton}
-      </div>
+      <Stack
+        direction="row"
+        sx={{ justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}
+      >
+        {canGoBack(props) && (
+          <IconButton
+            aria-label="Previous step"
+            color="primary"
+            onClick={() => props.onNavAction(NavActionEnum.PREVIOUS)}
+          >
+            <IconSvg icon="chevronLeft" />
+          </IconButton>
+        )}
+        {!props.currentStep.final && (
+          <IconButton
+            aria-label="Next step"
+            color="primary"
+            onClick={() => props.onNavAction(NavActionEnum.NEXT)}
+          >
+            <IconSvg icon="chevronRight" />
+          </IconButton>
+        )}
+        <Button
+          variant="contained"
+          disabled={props.isFormSubmitted}
+          onClick={() => props.onNavAction(NavActionEnum.SAVE)}
+        >
+          SAVE
+        </Button>
+      </Stack>
     </div>
   )
 }
