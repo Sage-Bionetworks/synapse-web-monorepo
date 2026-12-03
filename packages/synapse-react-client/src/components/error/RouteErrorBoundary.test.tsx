@@ -7,7 +7,7 @@ import {
 import { HttpResponse } from 'msw'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { http, server } from '@/mocks/msw/server'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, data, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 
@@ -111,4 +111,59 @@ describe('logRouterError', () => {
     expect(logRecords).toHaveLength(1)
     router.dispose()
   })
+
+  it.each([
+    [401, 0],
+    [403, 0],
+    [404, 0],
+    [500, 1],
+  ])(
+    'reports a route loader response with status %i %i time(s)',
+    async (status, expectedReports) => {
+      const routeError = new Error(
+        `Route loading failed after status ${status}`,
+      )
+      const router = createMemoryRouter(
+        [
+          {
+            path: '/',
+            element: <div>Home</div>,
+            errorElement: <RouteErrorBoundary />,
+          },
+          {
+            path: '/status',
+            loader: () => {
+              // React Router represents an HTTP error response from a loader as a thrown `data()` value.
+              // oxlint-disable-next-line @typescript-eslint/only-throw-error
+              throw data(null, { status, statusText: `Status ${status}` })
+            },
+            element: <div>Status</div>,
+            errorElement: <RouteErrorBoundary />,
+          },
+          {
+            path: '/broken',
+            loader: () => {
+              throw routeError
+            },
+            element: <div>Broken</div>,
+            errorElement: <RouteErrorBoundary />,
+          },
+        ],
+        { initialEntries: ['/'] },
+      )
+      render(<RouterProvider router={router} onError={logRouterError} />)
+      await screen.findByText('Home')
+
+      await act(() => router.navigate('/status'))
+      // A real route error afterwards is always reported; once it arrives, an earlier report would have too.
+      await act(() => router.navigate('/broken'))
+      await waitFor(() => {
+        expect(logRecords.map(record => record.body.message)).toContain(
+          routeError.message,
+        )
+      })
+      expect(logRecords).toHaveLength(expectedReports + 1)
+      router.dispose()
+    },
+  )
 })

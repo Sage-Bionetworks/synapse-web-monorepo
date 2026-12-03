@@ -201,7 +201,9 @@ export async function logClientError(
 }
 
 export function logRouterError(error: unknown): void {
-  // A URL that matches no route (e.g. a broken link) is not an application error.
-  if (isRouteErrorResponse(error) && error.status === 404) return
+  // Unmatched URLs (e.g. a broken link) and sign-in or access responses have their own normal UI.
+  if (isRouteErrorResponse(error) && [401, 403, 404].includes(error.status)) {
+    return
+  }
   void logClientError(error, { 'error.boundary': ErrorBoundaryName.ROUTER })
 }
