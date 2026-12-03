@@ -134,11 +134,10 @@ export async function logClientError(
   error: unknown,
   attributes: LogAttributes = {},
 ): Promise<void> {
-  if (
-    typeof window === 'undefined' ||
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1'
-  ) {
+  if (typeof window === 'undefined') return
+  const { hostname } = window.location
+  // Only deployed Synapse sites (www, staging, dev and portals) report; local and other hosts don't.
+  if (!(hostname === 'synapse.org' || hostname.endsWith('.synapse.org'))) {
     return
   }
 

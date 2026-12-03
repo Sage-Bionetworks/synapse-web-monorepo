@@ -196,32 +196,44 @@ describe('logClientError', () => {
     expect(featureFlagRequests).toBe(1)
   })
 
-  it.each(['localhost', '127.0.0.1'])(
-    'does not report errors from %s but still reports on the dev stack',
-    async hostname => {
-      Object.defineProperty(window, 'location', {
-        configurable: true,
-        value: new URL(`http://${hostname}/`),
-      })
+  it.each([
+    'localhost',
+    '127.0.0.1',
+    '[::1]',
+    '0.0.0.0',
+    'app.localhost',
+    '192.168.1.20',
+    'example.org',
+    'notsynapse.org',
+    'synapse.org.example.com',
+  ])('does not report errors from %s', async hostname => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new URL(`http://${hostname}/`),
+    })
 
-      await logClientError(new Error('Development error'))
+    await logClientError(new Error('Development error'))
 
-      expect(logRecords).toHaveLength(0)
-      expect(sessionStorage.getItem('srcClientErrorCounts')).toBeNull()
+    expect(logRecords).toHaveLength(0)
+    expect(sessionStorage.getItem('srcClientErrorCounts')).toBeNull()
+  })
 
-      Object.defineProperty(window, 'location', {
-        configurable: true,
-        value: new URL('https://dev.synapse.org/'),
-      })
+  it.each([
+    ['www.synapse.org', 'https://www.synapse.org/Portal/log'],
+    ['dev.synapse.org', 'https://dev.synapse.org/Portal/log'],
+    ['staging.synapse.org', 'https://staging.synapse.org/Portal/log'],
+    ['ampals.synapse.org', 'https://www.synapse.org/Portal/log'],
+  ])('reports errors from %s to %s', async (hostname, logUrl) => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new URL(`https://${hostname}/`),
+    })
 
-      await logClientError(new Error('Development error'))
+    await logClientError(new Error('Deployed error'))
 
-      expect(logRecords).toHaveLength(1)
-      expect(logRecords[0].body.message).toBe('Development error')
-      expect(logRecords[0].attributes['url.domain']).toBe('dev.synapse.org')
-      expect(logUrls).toEqual(['https://dev.synapse.org/Portal/log'])
-    },
-  )
+    expect(logUrls).toEqual([logUrl])
+    expect(logRecords[0].attributes['url.domain']).toBe(hostname)
+  })
 
   it('deduplicates matching messages and caps reports per event', async () => {
     const reports = [
@@ -269,13 +281,37 @@ describe('isExpectedClientError', () => {
   )
 
   it.each([
-    ['a 401', new SynapseClientError(401, 'Unauthorized', '/entity'), true],
-    ['a 403', new SynapseClientError(403, 'Forbidden', '/entity'), true],
-    ['an aggregate-only query result', aggregateOnlyError, true],
-    ['a 404', new SynapseClientError(404, 'Not found', '/entity'), false],
-    ['a 500', new SynapseClientError(500, 'Server error', '/entity'), false],
-    ['a non-Synapse error', new Error('Render failed'), false],
-  ])('treats %s as expected: %s', (_, error, expected) => {
+    {
+      name: 'a 401',
+      expected: true,
+      error: new SynapseClientError(401, 'Unauthorized', '/entity'),
+    },
+    {
+      name: 'a 403',
+      expected: true,
+      error: new SynapseClientError(403, 'Forbidden', '/entity'),
+    },
+    {
+      name: 'an aggregate-only query result',
+      expected: true,
+      error: aggregateOnlyError,
+    },
+    {
+      name: 'a 404',
+      expected: false,
+      error: new SynapseClientError(404, 'Not found', '/entity'),
+    },
+    {
+      name: 'a 500',
+      expected: false,
+      error: new SynapseClientError(500, 'Server error', '/entity'),
+    },
+    {
+      name: 'a non-Synapse error',
+      expected: false,
+      error: new Error('Render failed'),
+    },
+  ])('returns $expected for $name', ({ expected, error }) => {
     expect(isExpectedClientError(error)).toBe(expected)
   })
 })
