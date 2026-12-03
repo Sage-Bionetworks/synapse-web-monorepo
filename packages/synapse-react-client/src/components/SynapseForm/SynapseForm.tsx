@@ -415,12 +415,12 @@ export default class SynapseForm extends Component<
   triggerAction = async (navAction: NavActionEnum) => {
     // we don't need to validate on save so bypassing submit
     if (navAction === NavActionEnum.SAVE) {
-      return this.props.onSave(this.state.formData)
+      return this.props.onSave(this.getCurrentFormData())
     } else {
       this.navAction = navAction
       // first run whatever custom validaton we have
       this.extraErrors = await this.runCustomValidation(
-        this.state.formData,
+        this.getCurrentFormData(),
         this.state.currentStep,
         this.state.steps,
       )
@@ -442,18 +442,19 @@ export default class SynapseForm extends Component<
       hasValidated: false,
     })
     if (this.navAction === NavActionEnum.VALIDATE) {
+      const formData = this.getCurrentFormData()
       const modifiedSteps = this.setStepStatusForFailedValidation(
         args.props,
         this.state.steps,
         !!this.props.isWizardMode,
-        this.state.formData,
+        formData,
         this.getSchema(this.state.currentStep).properties ||
           this.getSchema(this.state.currentStep),
       )
       this.setState({ steps: modifiedSteps })
       this.formDivRef.current.scrollTo(0, 0)
       if (this.state.isLoadingSaved) {
-        this.moveStep(this.state.formData, modifiedSteps[0].id, true)
+        this.moveStep(formData, modifiedSteps[0].id, true)
         this.setState({ isLoadingSaved: false })
       }
     }
@@ -499,14 +500,23 @@ export default class SynapseForm extends Component<
     return updatedSteps
   }
 
+  // The submit screen, an excluded step and a submitted form keep the data they were given
+  acceptsFormChanges = (): boolean =>
+    !this.isSubmitScreen() &&
+    !this.state.currentStep.excluded &&
+    !this.state.isSubmitted
+
+  // The form fills in the schema's defaults without reporting them as a change, so its own data is the current data
+  getCurrentFormData = (): IFormData => {
+    const formData = this.formRef.current?.getFormData()
+    return formData && this.acceptsFormChanges()
+      ? formData
+      : this.state.formData
+  }
+
   //we are constantly saving form data. Needed to overwrite on-error behavior
   handleOnChange({ formData }: any) {
-    //this is just for form updates. submit screen goes different route
-    if (
-      !this.isSubmitScreen() &&
-      !this.state.currentStep.excluded &&
-      !this.state.isSubmitted
-    ) {
+    if (this.acceptsFormChanges()) {
       const hasUnsavedChanges = !isEqual(this.state.formData, formData)
       this.setState({ formData, hasUnsavedChanges })
     }
@@ -543,7 +553,7 @@ export default class SynapseForm extends Component<
           [],
           this.state.steps,
           !!this.props.isWizardMode,
-          this.state.formData,
+          formData,
           this.getSchema(this.state.currentStep).properties ||
             this.getSchema(this.state.currentStep),
         )
@@ -554,7 +564,7 @@ export default class SynapseForm extends Component<
 
         this.setState({ hasValidated: true, currentStep, steps })
         if (this.state.isLoadingSaved) {
-          this.moveStep(this.state.formData, steps[0].id, false)
+          this.moveStep(formData, steps[0].id, false)
           this.setState({ isLoadingSaved: false })
         }
         return undefined

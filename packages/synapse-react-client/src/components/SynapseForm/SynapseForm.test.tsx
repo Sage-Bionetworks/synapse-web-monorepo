@@ -115,6 +115,21 @@ describe('SynapseForm', () => {
   })
 
   describe('action tests', () => {
+    test('saves the defaults the form shows before any edit', async () => {
+      await renderComponent(props)
+
+      await userEvent.click(screen.getByRole('button', { name: 'SAVE' }))
+
+      expect(mock.saveFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          naming: expect.objectContaining({
+            data_sharing: false,
+            is_off_label: false,
+          }),
+        }),
+      )
+    })
+
     test('go to next step', async () => {
       await renderComponent(props)
 
