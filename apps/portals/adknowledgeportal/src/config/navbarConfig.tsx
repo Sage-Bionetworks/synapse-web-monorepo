@@ -1,4 +1,5 @@
 import { NavbarConfig } from '@sage-bionetworks/synapse-portal-framework/components/navbar/Navbar'
+import { COHORT_DISCOVERY_INDIVIDUALS_PATH } from '@sage-bionetworks/synapse-portal-framework/shared-config/cohortDiscoveryRoutes'
 import { autocompleteSuggestionsSearchIndexConfig } from '@/config/searchConfig'
 
 export const navbarConfig: NavbarConfig = {
@@ -11,7 +12,10 @@ export const navbarConfig: NavbarConfig = {
         { name: 'Projects', path: '/Explore/Projects' },
         { name: 'Studies', path: '/Explore/Studies' },
         { name: 'Data', path: '/Explore/Data' },
-        { name: 'Cohort Builder', path: '/Explore/Cohort Builder/Individuals' },
+        {
+          name: 'Cohort Discovery',
+          path: COHORT_DISCOVERY_INDIVIDUALS_PATH,
+        },
         { name: 'Publications', path: '/Explore/Publications' },
         { name: 'People', path: '/Explore/People' },
         {

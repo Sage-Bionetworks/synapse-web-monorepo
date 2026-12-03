@@ -14,6 +14,31 @@
   font-weight: 700;
 }
 
+.countIndicator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  width: fit-content;
+  margin: 16px 0;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background-color: var(--synapse-primary-action-color-alpha-10);
+}
+
+.countIndicatorValue {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--synapse-primary-action-color);
+}
+
+.countIndicatorLabel {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--synapse-v2-gray-700);
+  text-transform: capitalize;
+}
+
 .filesHeader {
   display: flex;
   flex-direction: column;

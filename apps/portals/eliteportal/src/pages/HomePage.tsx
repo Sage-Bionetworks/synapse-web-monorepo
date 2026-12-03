@@ -2,6 +2,10 @@ import analyzetheclouds from '@/assets/analyzetheclouds.png'
 import computationaltools from '@/assets/computationaltools.png'
 import headerbackgroundvideo from '@/assets/header-video.mp4'
 import { handleUpsetPlotClick } from '@sage-bionetworks/synapse-portal-framework/utils/handleUpsetPlotClick'
+import {
+  COHORT_DISCOVERY_INDIVIDUALS_SEGMENT,
+  COHORT_DISCOVERY_SEGMENT,
+} from '@sage-bionetworks/synapse-portal-framework/shared-config/cohortDiscoveryRoutes'
 import { Box, Link, Typography, useTheme } from '@mui/material'
 import ELContributeYourData from '@sage-bionetworks/synapse-portal-framework/components/eliteportal/ELContributeYourData'
 import ELGettingStarted from '@sage-bionetworks/synapse-portal-framework/components/eliteportal/ELGettingStarted'
@@ -185,7 +189,7 @@ function HomePageInternal() {
           combinationName="Intersection Size"
           onClick={handleUpsetPlotClick({
             sql: cohortBuilderSql,
-            explorePath: 'Cohort Builder/Individuals',
+            explorePath: `${COHORT_DISCOVERY_SEGMENT}/${COHORT_DISCOVERY_INDIVIDUALS_SEGMENT}`,
             columnName: 'dataTypes',
             navigate,
           })}

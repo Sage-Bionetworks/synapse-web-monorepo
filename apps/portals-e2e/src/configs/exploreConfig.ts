@@ -17,8 +17,8 @@ const exploreConfig: ExploreConfig = {
       'Data',
       'Experimental Models',
       'Target Enabling Resources',
-      // Commented out until ADKP Cohort Builder tables are made public
-      // 'Cohort Builder',
+      // Commented out until ADKP Cohort Discovery tables are made public
+      // 'Cohort Discovery',
     ],
     cards: ['Programs'],
     cards_charts: [
@@ -54,7 +54,7 @@ const exploreConfig: ExploreConfig = {
     table_charts: ['Data'],
   },
   eliteportal: {
-    table_charts: ['Data', 'Cohort Builder/Individuals'],
+    table_charts: ['Data', 'Cohort Discovery/Individuals'],
     cards_charts: [
       'Projects',
       'Studies',
