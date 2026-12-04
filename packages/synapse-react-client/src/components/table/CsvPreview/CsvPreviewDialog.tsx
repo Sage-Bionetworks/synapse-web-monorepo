@@ -1,25 +1,32 @@
 import { DialogBase } from '@/components/DialogBase'
-import { ErrorBanner } from '@/components/index'
 import CsvUploadPreviewContent from '@/components/table/CsvPreview/CsvUploadPreviewContent'
 import useCsvUploadPreview, {
   CsvUploadPreviewStep,
 } from '@/components/table/CsvPreview/useCsvUploadPreview'
+import Alert from '@mui/material/Alert'
+import AlertTitle from '@mui/material/AlertTitle'
 import Button from '@mui/material/Button'
 import {
   ColumnModel,
   CsvTableDescriptor,
 } from '@sage-bionetworks/synapse-client'
-import { useCallback } from 'react'
+import { ReactNode, useCallback } from 'react'
 
 export type CsvPreviewDialogProps = {
   /** Whether the dialog is open */
   open: boolean
+  /** @default 'Upload CSV' */
+  title?: string
+  /** Shown below the file picker, until a file is uploaded */
+  uploadInstructions?: ReactNode
   /** Callback when the dialog is closed */
   onClose: () => void
   /** Whether the confirm action is pending */
   confirmIsPending?: boolean
-  /** An optional error message to display */
+  /** An optional error message to display above the dialog's content */
   errorMessage?: string
+  /** A summary shown as the title of the error message */
+  errorTitle?: string
   /** Callback when the user confirms the column models
    * @param dataFileHandleId - The file handle ID of the uploaded CSV
    * @param columnModels - The confirmed column models
@@ -32,7 +39,16 @@ export type CsvPreviewDialogProps = {
 }
 
 export default function CsvPreviewDialog(props: CsvPreviewDialogProps) {
-  const { open, onClose, onConfirm, confirmIsPending, errorMessage } = props
+  const {
+    open,
+    title = 'Upload CSV',
+    uploadInstructions,
+    onClose,
+    onConfirm,
+    confirmIsPending,
+    errorMessage,
+    errorTitle,
+  } = props
 
   const csvUploadPreviewWorkflow = useCsvUploadPreview()
 
@@ -60,13 +76,20 @@ export default function CsvPreviewDialog(props: CsvPreviewDialogProps) {
   return (
     <DialogBase
       maxWidth={'lg'}
-      title={'Upload CSV'}
+      title={title}
       onCancel={onClose}
       open={open}
       content={
         <>
+          {errorMessage && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {errorTitle && <AlertTitle>{errorTitle}</AlertTitle>}
+              {errorMessage}
+            </Alert>
+          )}
           <CsvUploadPreviewContent workflow={csvUploadPreviewWorkflow} />
-          {errorMessage && <ErrorBanner error={errorMessage} />}
+          {csvUploadPreviewWorkflow.step === CsvUploadPreviewStep.UPLOAD_CSV &&
+            uploadInstructions}
         </>
       }
       actions={

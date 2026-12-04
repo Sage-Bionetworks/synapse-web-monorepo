@@ -81,6 +81,9 @@ function renderChatInputArea(
     onSend,
     sendMessage: (message: string) =>
       act(() => handleRef.current!.sendMessage(message)),
+    openAddFilesDialog: (
+      ...args: Parameters<ChatInputAreaHandle['openAddFilesDialog']>
+    ) => act(() => handleRef.current!.openAddFilesDialog(...args)),
   }
 }
 
@@ -303,6 +306,26 @@ describe('ChatInputArea', () => {
       mockUploadedAttachment,
     ])
     expect(screen.getByRole('textbox')).toHaveValue('a draft')
+  })
+
+  it('opens the Add files dialog from openAddFilesDialog with the given title, and with its own title from the Add files button', async () => {
+    const { user, openAddFilesDialog } = renderChatInputArea({
+      allowAttachments: true,
+    })
+
+    openAddFilesDialog({ title: 'Send Files to Curie' })
+
+    expect(screen.getByText('Add files dialog')).toBeInTheDocument()
+    expect(mockAddFilesDialog.mock.lastCall![0]).toMatchObject({
+      open: true,
+      title: 'Send Files to Curie',
+    })
+
+    act(() => mockAddFilesDialog.mock.lastCall![0].onClose())
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+    expect(mockAddFilesDialog.mock.lastCall![0].open).toBe(true)
+    expect(mockAddFilesDialog.mock.lastCall![0].title).toBeUndefined()
   })
 
   it('does not send a message from sendMessage while disabled', () => {

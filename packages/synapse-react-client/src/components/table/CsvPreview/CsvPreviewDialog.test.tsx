@@ -1,23 +1,23 @@
+import {
+  BasicFileHandleUpload,
+  BasicFileHandleUploadProps,
+} from '@/components/file/upload/BasicFileHandleUpload'
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
-import { useGetCsvPreview } from '@/synapse-queries/table/useGetCsvPreview'
+import {
+  getCsvPreviewHandlers,
+  MOCK_CSV_PREVIEW_COLUMNS,
+} from '@/mocks/msw/handlers/csvUploadHandlers'
+import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { BasicFileHandleUpload } from '@/components/file/upload/BasicFileHandleUpload'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CsvPreviewDialog, { CsvPreviewDialogProps } from './CsvPreviewDialog'
 
 vi.mock('@/components/file/upload/BasicFileHandleUpload', () => ({
   BasicFileHandleUpload: vi.fn(),
 }))
-vi.mock('@/synapse-queries/table/useGetCsvPreview', () => ({
-  useGetCsvPreview: vi.fn(),
-}))
 
 const MOCK_FILE_HANDLE_ID = 'mock-file-handle-id'
-const MOCK_SUGGESTED_COLUMNS = [
-  { name: 'age', columnType: 'STRING' },
-  { name: 'name', columnType: 'STRING' },
-]
 const MOCK_CSV_DESCRIPTOR = {
   separator: ',',
   quoteCharacter: '"',
@@ -25,30 +25,44 @@ const MOCK_CSV_DESCRIPTOR = {
   lineEnd: '\n',
   isFirstLineHeader: true,
 }
+const UPLOAD_INSTRUCTIONS = 'Upload one CSV file'
+const ERROR_TITLE = 'The import failed'
+const ERROR_MESSAGE = 'A column is missing'
 
 vi.mocked(BasicFileHandleUpload).mockImplementation(
-  ({ onFileUploadComplete }: any) => (
-    <button onClick={() => onFileUploadComplete(MOCK_FILE_HANDLE_ID)}>
+  ({ onFileUploadComplete }: BasicFileHandleUploadProps) => (
+    <button
+      onClick={() =>
+        onFileUploadComplete?.(
+          MOCK_FILE_HANDLE_ID,
+          new File(['name,age'], 'data.csv', { type: 'text/csv' }),
+        )
+      }
+    >
       Upload
     </button>
   ),
 )
 
-vi.mocked(useGetCsvPreview).mockReturnValue({
-  data: { suggestedColumns: MOCK_SUGGESTED_COLUMNS },
-  isLoading: false,
-  error: null,
-} as any)
-
 describe('CsvPreviewDialog', () => {
-  function renderComponent(props: CsvPreviewDialogProps) {
+  function renderComponent(props: Partial<CsvPreviewDialogProps> = {}) {
     return {
       user: userEvent.setup(),
-      ...render(<CsvPreviewDialog {...props} />, {
-        wrapper: createWrapper(MOCK_CONTEXT_VALUE),
-      }),
+      ...render(
+        <CsvPreviewDialog
+          open={true}
+          onClose={vi.fn()}
+          onConfirm={vi.fn()}
+          {...props}
+        />,
+        { wrapper: createWrapper(MOCK_CONTEXT_VALUE) },
+      ),
     }
   }
+
+  beforeEach(() => {
+    server.use(...getCsvPreviewHandlers())
+  })
 
   afterEach(() => {
     vi.clearAllMocks()
@@ -57,24 +71,65 @@ describe('CsvPreviewDialog', () => {
   async function simulateFileUpload(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole('button', { name: 'Upload' }))
     // Wait for COLUMN_PREVIEW step
-    await screen.findByRole('button', { name: 'Confirm' })
+    const confirmButton = await screen.findByRole('button', { name: 'Confirm' })
+    // Confirm is enabled once the preview has loaded
+    await waitFor(() => expect(confirmButton).toBeEnabled())
   }
 
   it('delegates to onConfirm with the uploaded file handle, suggested columns, and csv descriptor', async () => {
     const onConfirm = vi.fn()
-    const { user } = renderComponent({
-      open: true,
-      onClose: vi.fn(),
-      onConfirm,
-    })
+    const { user } = renderComponent({ onConfirm })
 
     await simulateFileUpload(user)
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
 
     expect(onConfirm).toHaveBeenCalledWith(
       MOCK_FILE_HANDLE_ID,
-      MOCK_SUGGESTED_COLUMNS,
+      MOCK_CSV_PREVIEW_COLUMNS,
       MOCK_CSV_DESCRIPTOR,
     )
+  })
+
+  it('is titled "Upload CSV" by default, or with the given title', () => {
+    const { rerender } = renderComponent()
+    expect(
+      screen.getByRole('dialog', { name: 'Upload CSV' }),
+    ).toBeInTheDocument()
+
+    rerender(
+      <CsvPreviewDialog
+        open={true}
+        title="Upload a CSV"
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Upload a CSV' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the upload instructions only until a file is uploaded', async () => {
+    const { user } = renderComponent({
+      uploadInstructions: <p>{UPLOAD_INSTRUCTIONS}</p>,
+    })
+    expect(screen.getByText(UPLOAD_INSTRUCTIONS)).toBeInTheDocument()
+
+    await simulateFileUpload(user)
+
+    expect(screen.queryByText(UPLOAD_INSTRUCTIONS)).not.toBeInTheDocument()
+  })
+
+  it('shows an error message under its title, above the content', () => {
+    renderComponent({ errorMessage: ERROR_MESSAGE, errorTitle: ERROR_TITLE })
+
+    const alert = screen.getByRole('alert')
+    expect(within(alert).getByText(ERROR_TITLE)).toBeInTheDocument()
+    expect(within(alert).getByText(ERROR_MESSAGE)).toBeInTheDocument()
+    expect(
+      alert.compareDocumentPosition(
+        screen.getByRole('button', { name: 'Upload' }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 })
