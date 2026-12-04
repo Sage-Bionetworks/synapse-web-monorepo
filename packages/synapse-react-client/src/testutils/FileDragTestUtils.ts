@@ -25,6 +25,17 @@ export function createFileDragEventInit(files: File[]): {
   }
 }
 
+/** A file that reports `sizeBytes` as its size, without holding that much content */
+export function createFileOfSize(
+  name: string,
+  type: string,
+  sizeBytes: number,
+): File {
+  const file = new File([''], name, { type })
+  Object.defineProperty(file, 'size', { value: sizeBytes })
+  return file
+}
+
 /** The event init of a drag of text, such as a selection dragged within the page */
 export function createTextDragEventInit(): { dataTransfer: FakeDataTransfer } {
   return {
