@@ -11,7 +11,7 @@
     "@sage-bionetworks/synapse-types": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "isbot": "^5.1.42",
-    "jsdom": "^28.1.0",
+    "jsdom": "^31.0.1",
     "katex": "^0.18.2",
     "pluralize": "^8.0.0",
     "react": "catalog:",

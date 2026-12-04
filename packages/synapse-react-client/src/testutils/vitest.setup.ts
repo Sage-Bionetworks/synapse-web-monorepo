@@ -2,6 +2,7 @@
 // pnpm hoists, which need not be the one running the tests; a second copy re-registers its matchers on the shared chai
 // and breaks `rejects.toThrow(message)`.
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { createMockLocation } from 'vite-config/mockLocation'
 import './ComponentToBePassedPropsCustomMatcher'
 import './muiDatePickerMock'
 import { setupIntersectionMocking } from 'react-intersection-observer/test-utils'
@@ -34,17 +35,6 @@ if (typeof window !== 'undefined') {
 
   const oldWindowLocation = window.location
   const oldWindowOpen = window.open
-  const locationUrlProperties = [
-    'href',
-    'protocol',
-    'host',
-    'hostname',
-    'port',
-    'pathname',
-    'search',
-    'hash',
-  ] as const
-
   /**
    * Mock `window.location` so we can verify interactions in tests
    * See https://www.benmvp.com/blog/mocking-window-location-methods-jest-jsdom/
@@ -53,47 +43,11 @@ if (typeof window !== 'undefined') {
     // @ts-expect-error - TS doesn't allow us to delete location. Not an issue because we're immediately replacing it with the mock
     delete window.location
     // @ts-expect-error - TS 5.8.3 broke reassigning `window.location` - https://github.com/microsoft/TypeScript/issues/61335
-    window.location = Object.defineProperties(
-      {},
-      {
-        // jsdom's Location accessors only accept a real Location as `this`, so each one forwards to the original.
-        ...Object.fromEntries(
-          locationUrlProperties.map(property => [
-            property,
-            {
-              configurable: true,
-              enumerable: true,
-              get: () => oldWindowLocation[property],
-              set: (value: string) => {
-                oldWindowLocation[property] = value
-              },
-            },
-          ]),
-        ),
-        origin: {
-          configurable: true,
-          enumerable: true,
-          get: () => oldWindowLocation.origin,
-        },
-        toString: {
-          configurable: true,
-          value: () => oldWindowLocation.toString(),
-        },
-        // Each method must be manually mocked
-        assign: {
-          configurable: true,
-          value: vi.fn(),
-        },
-        replace: {
-          configurable: true,
-          value: vi.fn(),
-        },
-        reload: {
-          configurable: true,
-          value: vi.fn(),
-        },
-      },
-    ) as Location
+    window.location = createMockLocation(oldWindowLocation, {
+      assign: vi.fn(),
+      replace: vi.fn(),
+      reload: vi.fn(),
+    })
 
     // @ts-expect-error - `delete` is not allowed on a required property
     delete window.open
