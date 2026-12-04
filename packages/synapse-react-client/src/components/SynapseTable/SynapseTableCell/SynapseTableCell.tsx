@@ -1,3 +1,5 @@
+import { formatPostProcessedCellCount } from '@/utils/functions/aggregateCountUtils'
+import { AggregateResultSummary } from '@sage-bionetworks/synapse-client'
 import { CardLink } from '@/components/CardContainer/CardLink'
 import { useGetEntity } from '@/synapse-queries'
 import { formatDate } from '@/utils/functions/DateFormatter'
@@ -53,6 +55,11 @@ export type SynapseTableCellProps = {
   rowId?: string
   rowVersionNumber?: number
   isRowEntityColumn?: boolean
+  /**
+   * Set when the cell's column holds post-processed counts (`SelectColumn.isPostProcessed`): how the aggregate-only
+   * read or aggregate data preview protected them.
+   */
+  postProcessedCountSummary?: AggregateResultSummary
 }
 
 function getDisplayTextFieldForEntityIdColumn(
@@ -79,6 +86,7 @@ function SynapseTableCell(props: SynapseTableCellProps) {
     rowId,
     rowVersionNumber,
     isRowEntityColumn,
+    postProcessedCountSummary,
   } = props
   const { entityId, versionNumber } = useQueryContext()
   const { data: entity } = useGetEntity<Table>(entityId, versionNumber)
@@ -291,7 +299,11 @@ function SynapseTableCell(props: SynapseTableCellProps) {
             sx={{ textAlign: 'right' }}
             className={isBold}
           >
-            {parseInt(columnValue).toLocaleString()}
+            {postProcessedCountSummary
+              ? formatPostProcessedCellCount(Number.parseInt(columnValue), {
+                  aggregateResultSummary: postProcessedCountSummary,
+                })
+              : Number.parseInt(columnValue).toLocaleString()}
           </Typography>
         </div>
       )
@@ -303,7 +315,7 @@ function SynapseTableCell(props: SynapseTableCellProps) {
             sx={{ textAlign: 'right' }}
             className={isBold}
           >
-            {parseFloat(columnValue).toLocaleString()}
+            {Number.parseFloat(columnValue).toLocaleString()}
           </Typography>
         </div>
       )

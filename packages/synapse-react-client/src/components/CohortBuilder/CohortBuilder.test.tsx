@@ -1,4 +1,5 @@
 import {
+  ADKP_MOCK_PROFILE,
   CohortBuilderMockProfile,
   ELITE_MOCK_PROFILE,
   withMaskedCounts,
@@ -123,6 +124,15 @@ function renderCohortBuilder(
       ),
     },
   )
+}
+
+/** Fills the aggregate data preview's required fields, previewing the default rounding to bins of 5. */
+async function fillPreviewForm(user: UserEvent, suppressionThreshold: number) {
+  await user.type(
+    screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+    String(suppressionThreshold),
+  )
+  await user.type(screen.getByRole('spinbutton', { name: /^Round to/ }), '5')
 }
 
 describe('CohortBuilder', () => {
@@ -715,10 +725,7 @@ describe('CohortBuilder', () => {
     await user.click(
       await screen.findByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
     )
-    await user.type(
-      screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-      String(ELITE_MOCK_PROFILE.suppressionThreshold),
-    )
+    await fillPreviewForm(user, ELITE_MOCK_PROFILE.suppressionThreshold)
     const requestsBeforePreview = sentRequests.length
     await user.click(
       screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
@@ -809,7 +816,7 @@ describe('CohortBuilder', () => {
         String(ELITE_MOCK_PROFILE.suppressionThreshold),
       )
       await user.click(
-        screen.getByRole('combobox', { name: 'Facet post-processing' }),
+        screen.getByRole('combobox', { name: /^Facet post-processing/ }),
       )
       await user.click(screen.getByRole('option', { name: 'Rounding' }))
       // Rounding needs its bin width.
@@ -830,6 +837,7 @@ describe('CohortBuilder', () => {
         screen.getByText(COHORT_BUILDER_PREVIEW_NOTICE),
       ).toBeInTheDocument()
       const expectedPreview: AggregateDataConfiguration = {
+        sourceTableId: ELITE_MOCK_PROFILE.participantsSourceTableId,
         suppressionThreshold: ELITE_MOCK_PROFILE.suppressionThreshold,
         quasiIdentifierColumnNames: ['individualId'],
         countSuppressionStrategy: 'EXCLUDE_ROW',
@@ -871,6 +879,70 @@ describe('CohortBuilder', () => {
       }
     })
 
+    it('previews with noise, sending its bin size and epsilon', async () => {
+      const user = userEvent.setup()
+      renderWithFiles(
+        { access: 'FULL', isSourceAdministrator: true },
+        {
+          participantsSourceTableId:
+            ELITE_MOCK_PROFILE.participantsSourceTableId,
+        },
+      )
+      await screen.findByText(participantCount(allParticipantsCount))
+      await user.click(
+        await screen.findByRole('button', {
+          name: AGGREGATE_DATA_PREVIEW_TITLE,
+        }),
+      )
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+        String(ELITE_MOCK_PROFILE.suppressionThreshold),
+      )
+      await user.click(
+        screen.getByRole('combobox', { name: /^Facet post-processing/ }),
+      )
+      // The server requires every previewed count to be obscured, so there is no option for exact counts.
+      expect(
+        screen.getAllByRole('option').map(option => option.textContent),
+      ).toEqual(['Rounding', 'Noise'])
+      await user.click(screen.getByRole('option', { name: 'Noise' }))
+      const applyButton = screen.getByRole('button', {
+        name: APPLY_PREVIEW_BUTTON_TEXT,
+      })
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Epsilon/ }),
+        '0.5',
+      )
+      // Noise also needs the width of the bins its counts are released from.
+      expect(applyButton).toBeDisabled()
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Bin size/ }),
+        '5',
+      )
+      const requestsBeforePreview = sentRequests.length
+      await user.click(applyButton)
+
+      expect(
+        await screen.findByText(COHORT_BUILDER_PREVIEW_NOTICE),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(sentRequests.length).toBeGreaterThan(requestsBeforePreview),
+      )
+      for (const request of sentRequests.slice(requestsBeforePreview)) {
+        expect(request.aggregateDataPreview?.facetPostProcessingConfig).toEqual(
+          {
+            algorithm: 'NOISE',
+            parameters: {
+              concreteType:
+                'org.sagebionetworks.repo.model.FacetNoiseParameters',
+              binSize: 5,
+              epsilon: 0.5,
+            },
+          },
+        )
+      }
+    })
+
     async function openPreviewAsSourceAdministrator() {
       const user = userEvent.setup()
       renderWithFiles(
@@ -892,10 +964,7 @@ describe('CohortBuilder', () => {
     it('brings the Query Builder back when a preview that withheld its values is stopped', async () => {
       const user = await openPreviewAsSourceAdministrator()
       // Above the source's 2,700 participants, so even the Query Builder's unfiltered value query is withheld.
-      await user.type(
-        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-        '5000',
-      )
+      await fillPreviewForm(user, 5000)
       await user.click(
         screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
       )
@@ -923,10 +992,7 @@ describe('CohortBuilder', () => {
       await user.keyboard('{Backspace}')
       await user.type(quasiIdentifierInput, ' individualId {Enter}')
       await user.type(quasiIdentifierInput, '   {Enter}')
-      await user.type(
-        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-        String(ELITE_MOCK_PROFILE.suppressionThreshold),
-      )
+      await fillPreviewForm(user, ELITE_MOCK_PROFILE.suppressionThreshold)
       const requestsBeforePreview = sentRequests.length
       await user.click(
         screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
@@ -1260,6 +1326,76 @@ describe('CohortBuilder', () => {
 
       expect(downloadListRequests).toEqual([selectedBatch, selectedBatch])
       expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
+    })
+
+    describe('individualCount, a count the files VirtualTable computes', () => {
+      /** The text of every individualCount cell in the files table, once its rows have loaded. */
+      async function getIndividualCountCells(): Promise<string[]> {
+        const filesPanel = await screen.findByRole('region', {
+          name: COHORT_FILES_TITLE,
+        })
+        const table = await within(filesPanel).findByRole('table')
+        await within(table).findAllByRole('checkbox', { name: 'Select row' })
+        const columnIndex = within(table)
+          .getAllByRole('columnheader')
+          .findIndex(header => header.textContent === 'Individual Count')
+        expect(columnIndex).toBeGreaterThan(-1)
+        return within(table)
+          .getAllByRole('row')
+          .slice(1)
+          .map(
+            row =>
+              within(row).getAllByRole('cell')[columnIndex].textContent ?? '',
+          )
+      }
+
+      it('shows each rounded count as its bin', async () => {
+        renderWithFiles()
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          const [, binMin, binMax] = /^([\d,]+)–([\d,]+)$/.exec(cell) ?? []
+          const roundTo = 5
+          expect(Number(binMin.replaceAll(',', '')) % roundTo).toBe(0)
+          expect(
+            Number(binMax.replaceAll(',', '')) -
+              Number(binMin.replaceAll(',', '')),
+          ).toBe(roundTo - 1)
+        }
+      })
+
+      it('shows a masked count as below the suppression threshold', async () => {
+        renderWithFiles({ profile: maskingEliteProfile })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).toContain(`< ${maskingEliteProfile.suppressionThreshold}`)
+        for (const cell of cells.filter(cell => !cell.startsWith('<'))) {
+          expect(cell).toMatch(/^[\d,]+–[\d,]+$/)
+        }
+      })
+
+      it('shows each noised count as approximate', async () => {
+        renderWithFiles({ profile: ADKP_MOCK_PROFILE })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          expect(cell).toMatch(/^≈ [\d,]+$/)
+        }
+      })
+
+      it('shows the exact counts of a full-access read', async () => {
+        renderWithFiles({ access: 'FULL' })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          expect(cell).toMatch(/^[\d,]+$/)
+        }
+        // Full access releases the counts below the suppression threshold too.
+        expect(cells).toContain('1')
+      })
     })
   })
 })
