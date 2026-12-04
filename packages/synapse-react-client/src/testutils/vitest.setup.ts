@@ -1,5 +1,7 @@
-// import jest-dom for Testing Library matchers (compatible with Vitest)
-import '@testing-library/jest-dom/vitest'
+// Register jest-dom's matchers on this package's own `expect`. Its `/vitest` entry imports whichever `vitest` copy
+// pnpm hoists, which need not be the one running the tests; a second copy re-registers its matchers on the shared chai
+// and breaks `rejects.toThrow(message)`.
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import './ComponentToBePassedPropsCustomMatcher'
 import './muiDatePickerMock'
 import { setupIntersectionMocking } from 'react-intersection-observer/test-utils'
@@ -10,6 +12,8 @@ import { TextEncoder, TextDecoder } from 'node:util'
 // globally, and may not directly support Vitest. Luckily, most of these utilities can work with Vitest's `vi` object,
 // so for those cases, we can stub `jest` to use `vi`.
 vi.stubGlobal('jest', vi)
+
+expect.extend(jestDomMatchers)
 
 if (typeof window !== 'undefined') {
   // JSDOM doesn't support createObjectURL and revokeObjectURL, so we shim them
@@ -22,33 +26,24 @@ if (typeof window !== 'undefined') {
   // IntersectionObserver polyfill for JSDOM
   setupIntersectionMocking(vi.fn)
 
-  // PointerEvent polyfill for JSDOM - https://github.com/jsdom/jsdom/issues/2527
-  // dnd-kit's pointer sensor narrows events with
-  // `event instanceof getWindow(event.target).PointerEvent`, which throws
-  // "Right-hand side of 'instanceof' is not an object" rather than returning
-  // false when the constructor is absent. The throw escapes as an unhandled
-  // error and fails the run even when every assertion passes.
-  //
-  // jsdom implements PointerEvent as of v27; drop this once this package
-  // moves off v26.
-  if (window.PointerEvent == null) {
-    class JSDOMPointerEvent extends MouseEvent {
-      readonly pointerId: number
-      readonly pointerType: string
-      readonly isPrimary: boolean
-
-      constructor(type: string, params: PointerEventInit = {}) {
-        super(type, params)
-        this.pointerId = params.pointerId ?? 0
-        this.pointerType = params.pointerType ?? ''
-        this.isPrimary = params.isPrimary ?? false
-      }
-    }
-    window.PointerEvent = JSDOMPointerEvent as unknown as typeof PointerEvent
+  // jsdom implements no `Element.scrollTo` - https://github.com/jsdom/jsdom/issues/1422
+  // SynapseForm scrolls its form back to the top when a validation fails.
+  if (Element.prototype.scrollTo == null) {
+    Element.prototype.scrollTo = () => {}
   }
 
   const oldWindowLocation = window.location
   const oldWindowOpen = window.open
+  const locationUrlProperties = [
+    'href',
+    'protocol',
+    'host',
+    'hostname',
+    'port',
+    'pathname',
+    'search',
+    'hash',
+  ] as const
 
   /**
    * Mock `window.location` so we can verify interactions in tests
@@ -61,7 +56,29 @@ if (typeof window !== 'undefined') {
     window.location = Object.defineProperties(
       {},
       {
-        ...Object.getOwnPropertyDescriptors(oldWindowLocation),
+        // jsdom's Location accessors only accept a real Location as `this`, so each one forwards to the original.
+        ...Object.fromEntries(
+          locationUrlProperties.map(property => [
+            property,
+            {
+              configurable: true,
+              enumerable: true,
+              get: () => oldWindowLocation[property],
+              set: (value: string) => {
+                oldWindowLocation[property] = value
+              },
+            },
+          ]),
+        ),
+        origin: {
+          configurable: true,
+          enumerable: true,
+          get: () => oldWindowLocation.origin,
+        },
+        toString: {
+          configurable: true,
+          value: () => oldWindowLocation.toString(),
+        },
         // Each method must be manually mocked
         assign: {
           configurable: true,

@@ -34,7 +34,6 @@ export const Default: Story = {
             overrides: {
               [FeatureFlagEnum.CURATION_TASK_PAGE_SHOW_NEW_TASK_BUTTON]:
                 undefined,
-              [FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES]: undefined,
             },
           }),
         ],

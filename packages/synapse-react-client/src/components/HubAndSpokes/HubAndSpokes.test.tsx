@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { escapeRegExp } from 'lodash-es'
 import HubAndSpokes, { Spoke } from './HubAndSpokes'
 
 const spokes: Spoke[] = [
@@ -47,8 +48,11 @@ describe('HubAndSpokes', () => {
     )
     expect(screen.getAllByRole('link')).toHaveLength(spokes.length)
     for (const spoke of spokes) {
+      // The spoke's flex layout separates its image and label, but jsdom loads no CSS, so allow either spacing.
       const link = screen.getByRole('link', {
-        name: `${spoke.imageAlt} ${spoke.label}`,
+        name: new RegExp(
+          `^${escapeRegExp(spoke.imageAlt)}\\s*${escapeRegExp(spoke.label)}$`,
+        ),
       })
       expect(link).toHaveAttribute('href', spoke.href)
       expect(link).toHaveAttribute('target', '_blank')

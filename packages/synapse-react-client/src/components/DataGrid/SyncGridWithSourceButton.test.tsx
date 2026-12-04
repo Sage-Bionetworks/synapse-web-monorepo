@@ -1,18 +1,18 @@
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
-import { mockSchemaBinding } from '@/mocks/mockSchema'
 import {
   dispatchEntry,
   generateAsyncJobHandlers,
 } from '@/mocks/msw/handlers/asyncJobHandlers'
 import { server } from '@/mocks/msw/server'
-import { ENTITY_ID, ENTITY_SCHEMA_BINDING } from '@/utils/APIConstants'
+import { ENTITY_ID } from '@/utils/APIConstants'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import {
   Entity,
   EntityType,
   GridSession,
-  JsonSchemaObjectBinding,
+  GridSourceStatus,
+  GridSourceStatusChangesEnum,
   SynchronizeGridResponse,
 } from '@sage-bionetworks/synapse-client'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -22,7 +22,6 @@ import SyncGridWithSourceButton, {
   buildMergeGridVariables,
   getSyncButtonLabels,
   onSynchronizeSuccess,
-  shouldPullBeforePush,
 } from './SyncGridWithSourceButton'
 
 vi.mock('@/components/ToastMessage/ToastMessage', () => ({
@@ -78,20 +77,19 @@ function useEntityHandler(entity: Entity, onRequest?: () => void) {
   )
 }
 
-/** Mocks the endpoint that retrieves the entity's bound schema. `null` simulates no binding (404). */
-function useSchemaBindingHandler(
-  entityId: string,
-  binding: JsonSchemaObjectBinding | null | 'loading',
+const SOURCE_STATUS_PATH = `${repoEndpoint}/repo/v1/grid/session/:sessionId/source/status`
+
+/** Mocks the grid source status endpoint, answering each request with the changes `getChanges` returns at that moment. */
+function useSourceStatusHandler(
+  getChanges: () => GridSourceStatusChangesEnum[],
+  onRequest?: () => void,
 ) {
   server.use(
-    http.get(`${repoEndpoint}${ENTITY_SCHEMA_BINDING(entityId)}`, async () => {
-      if (binding === 'loading') {
-        await delay('infinite')
-      }
-      if (binding === null) {
-        return HttpResponse.json({ reason: 'Not bound' }, { status: 404 })
-      }
-      return HttpResponse.json(binding)
+    http.get(SOURCE_STATUS_PATH, () => {
+      onRequest?.()
+      return HttpResponse.json({
+        changes: getChanges(),
+      } satisfies GridSourceStatus)
     }),
   )
 }
@@ -130,7 +128,6 @@ describe('SyncGridWithSourceButton', () => {
         await delay('infinite')
       }),
     )
-    useSchemaBindingHandler('syn222', null)
 
     renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn222' })
 
@@ -138,20 +135,39 @@ describe('SyncGridWithSourceButton', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('shows a loading skeleton instead of a button while the schema binding is loading', async () => {
-    const onEntityRequest = vi.fn()
-    useEntityHandler(mockTableEntity, onEntityRequest)
-    useSchemaBindingHandler('syn222', 'loading')
+  it('shows a loading skeleton instead of a button while the RecordSet source status is loading', async () => {
+    useEntityHandler(mockRecordSetEntity)
+    const onSourceStatusRequest = vi.fn()
+    server.use(
+      http.get(SOURCE_STATUS_PATH, async () => {
+        onSourceStatusRequest()
+        await delay('infinite')
+      }),
+    )
 
-    renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn222' })
+    renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn111' })
 
-    await waitFor(() => expect(onEntityRequest).toHaveBeenCalled())
+    await waitFor(() => expect(onSourceStatusRequest).toHaveBeenCalled())
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
+
+  // The source status service rejects any source other than a RecordSet
+  test.each([mockTableEntity, mockEntityViewEntity])(
+    'does not request the source status for a $concreteType source',
+    async entity => {
+      useEntityHandler(entity)
+      const onSourceStatusRequest = vi.fn()
+      useSourceStatusHandler(() => [], onSourceStatusRequest)
+
+      renderComponent({ sessionId: 'session-1', sourceEntityId: entity.id })
+
+      await screen.findByRole('button')
+      expect(onSourceStatusRequest).not.toHaveBeenCalled()
+    },
+  )
 
   it('shows a loading indicator while the mutation is pending', async () => {
     useEntityHandler(mockTableEntity)
-    useSchemaBindingHandler('syn222', null)
     // The table merge path starts by exporting the grid; never resolve it so the mutation stays pending
     server.use(
       http.post(
@@ -177,7 +193,6 @@ describe('SyncGridWithSourceButton', () => {
 
   it('renders "Sync changes" for an entity view source and triggers a PULL_PUSH on click', async () => {
     useEntityHandler({ ...mockEntityViewEntity, id: 'syn222' })
-    useSchemaBindingHandler('syn222', null)
     const onSynchronizeRequest = vi.fn()
     useSynchronizeHandlers(onSynchronizeRequest)
 
@@ -196,18 +211,13 @@ describe('SyncGridWithSourceButton', () => {
     )
   })
 
-  it('renders "Import latest changes" and triggers a PULL when the RecordSet source has been updated', async () => {
+  it('renders "Import latest changes" and triggers a PULL when the RecordSet source has changes', async () => {
     useEntityHandler(mockRecordSetEntity)
-    useSchemaBindingHandler('syn111', mockSchemaBinding)
+    useSourceStatusHandler(() => ['JSON_SCHEMA'])
     const onSynchronizeRequest = vi.fn()
     useSynchronizeHandlers(onSynchronizeRequest)
 
-    renderComponent({
-      sessionId: 'session-1',
-      sourceEntityId: 'syn111',
-      sourceEntityVersionNumber: 1, // older than mockRecordSetEntity.versionNumber (2)
-      gridJsonSchema$Id: mockSchemaBinding.jsonSchemaVersionInfo.$id,
-    })
+    renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn111' })
 
     const button = await screen.findByRole('button', {
       name: 'Import latest changes',
@@ -224,18 +234,32 @@ describe('SyncGridWithSourceButton', () => {
     )
   })
 
+  it('offers "Sync changes" once the latest changes have been imported', async () => {
+    useEntityHandler(mockRecordSetEntity)
+    let changes: GridSourceStatusChangesEnum[] = ['DATA']
+    useSourceStatusHandler(() => changes)
+    useSynchronizeHandlers(() => {
+      changes = []
+    })
+
+    renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn111' })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Import latest changes' }),
+    )
+
+    expect(
+      await screen.findByRole('button', { name: 'Sync changes' }),
+    ).toBeInTheDocument()
+  })
+
   it('renders "Sync changes" for an up-to-date RecordSet source', async () => {
-    useEntityHandler({ ...mockRecordSetEntity, versionNumber: 1 })
-    useSchemaBindingHandler('syn111', mockSchemaBinding)
+    useEntityHandler(mockRecordSetEntity)
+    useSourceStatusHandler(() => [])
     const onSynchronizeRequest = vi.fn()
     useSynchronizeHandlers(onSynchronizeRequest)
 
-    renderComponent({
-      sessionId: 'session-1',
-      sourceEntityId: 'syn111',
-      sourceEntityVersionNumber: 1,
-      gridJsonSchema$Id: mockSchemaBinding.jsonSchemaVersionInfo.$id,
-    })
+    renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn111' })
 
     const button = await screen.findByRole('button', { name: 'Sync changes' })
     await userEvent.click(button)
@@ -252,7 +276,6 @@ describe('SyncGridWithSourceButton', () => {
 
   it('wires a successful "synchronize" mutation result to a success toast', async () => {
     useEntityHandler({ ...mockEntityViewEntity, id: 'syn222' })
-    useSchemaBindingHandler('syn222', null)
     useSynchronizeHandlers(vi.fn())
 
     renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn222' })
@@ -266,58 +289,6 @@ describe('SyncGridWithSourceButton', () => {
         'Successfully synchronized changes.',
         'success',
       ),
-    )
-  })
-})
-
-describe('shouldPullBeforePush', () => {
-  const gridSession: GridSession = {
-    sessionId: 'session-1',
-    sourceEntityId: 'syn111',
-    sourceEntityVersionNumber: 1,
-    gridJsonSchema$Id: mockSchemaBinding.jsonSchemaVersionInfo.$id,
-  }
-
-  it('returns false when the source entity does not support PULL (e.g. an entityview)', () => {
-    expect(shouldPullBeforePush(gridSession, mockEntityViewEntity, null)).toBe(
-      false,
-    )
-  })
-
-  it('returns false for a RecordSet that has not changed', () => {
-    const unchangedRecordSet = { ...mockRecordSetEntity, versionNumber: 1 }
-    expect(
-      shouldPullBeforePush(gridSession, unchangedRecordSet, mockSchemaBinding),
-    ).toBe(false)
-  })
-
-  it('returns true when the RecordSet has a newer version than the grid session', () => {
-    expect(shouldPullBeforePush(gridSession, mockRecordSetEntity, null)).toBe(
-      true,
-    )
-  })
-
-  it('returns true when the JSON Schema binding has changed', () => {
-    const unchangedRecordSet = { ...mockRecordSetEntity, versionNumber: 1 }
-    const updatedSchemaBinding = {
-      ...mockSchemaBinding,
-      jsonSchemaVersionInfo: {
-        ...mockSchemaBinding.jsonSchemaVersionInfo,
-        $id: 'org.sagebionetworks-NewSchema-1.0.0',
-      },
-    }
-    expect(
-      shouldPullBeforePush(
-        gridSession,
-        unchangedRecordSet,
-        updatedSchemaBinding,
-      ),
-    ).toBe(true)
-  })
-
-  it('returns false when the source entity is null', () => {
-    expect(shouldPullBeforePush(gridSession, null, mockSchemaBinding)).toBe(
-      false,
     )
   })
 })

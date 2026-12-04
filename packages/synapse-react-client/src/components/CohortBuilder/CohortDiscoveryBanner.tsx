@@ -7,11 +7,11 @@ import { ConfirmationDialog } from '../ConfirmationDialog/ConfirmationDialog'
 export const COHORT_DISCOVERY_TITLE = 'Cohort Discovery'
 
 export const COHORT_DISCOVERY_DESCRIPTION =
-  'Use the Cohort Builder to define your custom research cohort. Filter for human research participants based on demographic or clinical attributes, browse their associated data files, then refine your selection using specific dataset or file-level properties. Once you have identified the data you need, add the files to your download list or send results to an analysis platform.'
+  'Use Cohort Discovery to define your custom research cohort. Filter for human research participants based on demographic or clinical attributes, browse their associated data files, then refine your selection using specific dataset or file-level properties. Once you have identified the data you need, add the files to your download list or send results to an analysis platform.'
 
-export const HOW_TO_USE_COHORT_BUILDER_TITLE = 'How to Use Cohort Builder'
+export const HOW_TO_USE_COHORT_DISCOVERY_TITLE = 'How to Use Cohort Discovery'
 
-export const HOW_TO_USE_COHORT_BUILDER_CONFIRM_TEXT = 'Got it'
+export const HOW_TO_USE_COHORT_DISCOVERY_CONFIRM_TEXT = 'Got it'
 
 const howToUseButtonSx: SxProps<Theme> = theme => {
   const colors = {
@@ -36,7 +36,7 @@ const confirmButtonSx: SxProps<Theme> = {
   '&:hover, &:visited': { backgroundColor: 'greyV2.200', color: 'grey.900' },
 }
 
-function HowToUseCohortBuilderContent() {
+function HowToUseCohortDiscoveryContent() {
   return (
     <ul>
       <li>
@@ -71,7 +71,7 @@ function HowToUseCohortBuilderContent() {
 }
 
 /**
- * Introduces the Cohort Builder, with a button that opens instructions for using its Query Builder.
+ * Introduces Cohort Discovery, with a button that opens instructions for using its Query Builder.
  */
 export function CohortDiscoveryBanner() {
   const [isHelpOpen, setIsHelpOpen] = useState(false)
@@ -88,20 +88,20 @@ export function CohortDiscoveryBanner() {
             sx={howToUseButtonSx}
             onClick={() => setIsHelpOpen(true)}
           >
-            {HOW_TO_USE_COHORT_BUILDER_TITLE}
+            {HOW_TO_USE_COHORT_DISCOVERY_TITLE}
           </Button>
         }
       />
       <ConfirmationDialog
         open={isHelpOpen}
-        title={HOW_TO_USE_COHORT_BUILDER_TITLE}
-        content={<HowToUseCohortBuilderContent />}
+        title={HOW_TO_USE_COHORT_DISCOVERY_TITLE}
+        content={<HowToUseCohortDiscoveryContent />}
         hasCloseButton={false}
         hasCancelButton={false}
         onCancel={() => setIsHelpOpen(false)}
         onConfirm={() => setIsHelpOpen(false)}
         confirmButtonProps={{
-          children: HOW_TO_USE_COHORT_BUILDER_CONFIRM_TEXT,
+          children: HOW_TO_USE_COHORT_DISCOVERY_CONFIRM_TEXT,
           disableElevation: true,
           sx: confirmButtonSx,
         }}

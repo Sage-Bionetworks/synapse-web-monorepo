@@ -18,21 +18,19 @@
 .jsonSchemaForm {
   margin-bottom: 15px;
 
-  :global(.react-select-container) > :global(.form-control) {
-    height: 53.33px;
-  }
-
   :global(.form-group.rjsf-field-array) {
     margin-bottom: 0px;
-  }
-
-  :global(.form-control) {
-    height: unset;
   }
 
   :global(.MuiTextField-root):not(:global(.datetime-picker)),
   :global(.MuiPickersTextField-root):not(:global(.datetime-picker)) {
     display: flex;
+  }
+
+  // @rjsf/mui 7's ObjectFieldTemplate lays out its title, description and fields in a flex column, where their
+  // margins add up instead of collapsing as they did in rjsf 6, putting 8-18px more space around each titled object
+  :global(.MuiBox-root)[role='group'] {
+    display: block;
   }
 
   // A primitive array item's label, description, and help button repeat the array's, so they are
@@ -45,10 +43,6 @@
     }
   }
 
-  :global(.row) {
-    padding: 0px 10px;
-  }
-
   :global(.field-description-inline) {
     margin-bottom: 8px;
   }
@@ -56,17 +50,6 @@
   :global(.rjsf-field-array) > :global(.field-description) {
     margin-top: 0px;
     margin-bottom: 8px;
-  }
-
-  :global(.rjsf-array-item) {
-    :global(.form-control),
-    :global(.react-select-container) {
-      grid-row-start: widget;
-    }
-
-    div {
-      grid-row-start: errors;
-    }
   }
 
   :global(.LabelContainer) {
@@ -80,16 +63,6 @@
         margin-left: 2px;
       }
     }
-  }
-
-  select {
-    background-color: var(--synapse-gray-light);
-  }
-
-  :global(.rjsf-field-array)
-    > :global(.rjsf-array-item)
-    > label:global(.form-label) {
-    display: none;
   }
 
   :global(.HelpButton) {

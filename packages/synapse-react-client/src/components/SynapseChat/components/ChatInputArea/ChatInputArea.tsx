@@ -28,6 +28,11 @@ export const MAX_CHAT_INPUT_ROWS = 6
 export type ChatInputAreaHandle = {
   /** Opens the Add files dialog, attaching uploaded files to the next message. */
   openAddFilesDialog: () => void
+  /**
+   * Sends `message` with the composer's attachments, as Send does with the typed text. Does nothing
+   * while the composer is disabled or an attachment is uploading.
+   */
+  sendMessage: (message: string) => void
 }
 
 export type ChatInputAreaProps = {
@@ -44,6 +49,8 @@ export type ChatInputAreaProps = {
   allowAttachments?: boolean
   /** The limits on the files the user can attach, when `allowAttachments` is on */
   attachmentPolicy: ChatAttachmentPolicy
+  /** Called when attachments start or finish uploading. Nothing can be sent while they upload. */
+  onUploadingChange?: (isUploading: boolean) => void
   /**
    * Uses upload and send icons for the composer's buttons, instead of add and arrow icons.
    * @default false
@@ -83,6 +90,7 @@ export function ChatInputArea({
   disabled = false,
   allowAttachments = false,
   attachmentPolicy,
+  onUploadingChange,
   refreshedDesign = false,
   ref,
 }: ChatInputAreaProps) {
@@ -94,25 +102,27 @@ export function ChatInputArea({
   // Each message gets a new Add files dialog, so it lists only that message's uploads
   const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
 
-  useImperativeHandle(
-    ref,
-    () => ({ openAddFilesDialog: () => setIsAddFilesDialogOpen(true) }),
-    [],
-  )
+  const isSendBlocked = disabled || isUploadingAttachments
+  const isSendDisabled = isSendBlocked || !value.trim()
 
-  const isSendDisabled = disabled || !value.trim() || isUploadingAttachments
-
-  const submit = () => {
-    if (isSendDisabled) {
+  const send = (message: string) => {
+    const trimmedMessage = message.trim()
+    if (isSendBlocked || !trimmedMessage) {
       return
     }
-    onSend(value.trim(), attachments)
+    onSend(trimmedMessage, attachments)
     setAddFilesDialogKey(key => key + 1)
   }
 
+  // Recreated on every render, so `sendMessage` sends the current attachments
+  useImperativeHandle(ref, () => ({
+    openAddFilesDialog: () => setIsAddFilesDialogOpen(true),
+    sendMessage: send,
+  }))
+
   const handleFormSubmit: FormEventHandler<HTMLFormElement> = event => {
     event.preventDefault()
-    submit()
+    send(value)
   }
 
   const handleTextareaKeyDown: KeyboardEventHandler<
@@ -120,7 +130,7 @@ export function ChatInputArea({
   > = event => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      submit()
+      send(value)
     }
   }
 
@@ -197,9 +207,11 @@ export function ChatInputArea({
           onAttachmentUploaded={attachment =>
             onAttachmentsChange(prev => [...prev, attachment])
           }
-          onUploadStateChange={state =>
-            setIsUploadingAttachments(state === 'UPLOADING')
-          }
+          onUploadStateChange={state => {
+            const isUploading = state === 'UPLOADING'
+            setIsUploadingAttachments(isUploading)
+            onUploadingChange?.(isUploading)
+          }}
         />
       )}
     </>

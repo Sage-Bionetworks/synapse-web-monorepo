@@ -98,7 +98,7 @@ onSuccess: async (data, variables, ...rest) => {
 
 ### Styling
 
-- Primary: MUI v7 with custom theme in `src/theme/`
+- Primary: MUI v9 with custom theme in `src/theme/`
 - Secondary: CSS Modules (`*.module.scss`) with simple camelCase class names (e.g., `.searchField`, `.portalCard`)
   - BEM naming (`ComponentName__element`) is legacy — CSS Modules provide scoping, so BEM is unnecessary
   - Prefer simple descriptive names over BEM structure in new components

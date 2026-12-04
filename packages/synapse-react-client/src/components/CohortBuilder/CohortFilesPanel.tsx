@@ -12,7 +12,6 @@ import {
   isExpectedClientError,
   logClientError,
 } from '@/utils/functions/clientLog'
-import { formatQueryCount } from '@/utils/functions/queryCountUtils'
 import { Typography } from '@mui/material'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { QueryBundleRequest } from '@sage-bionetworks/synapse-types'
@@ -33,6 +32,7 @@ import { useSuspenseGetQueryMetadata } from '../QueryWrapper/useGetQueryMetadata
 import { RowSetView } from '../QueryWrapperPlotNav/RowSetView'
 import TopLevelControls from '../SynapseTable/TopLevelControls/TopLevelControls'
 import styles from './CohortBuilder.module.scss'
+import { CohortCount } from './CohortCount'
 import { buildCohortHandOff, MAX_COHORT_PARTICIPANTS } from './cohortHandOff'
 
 export const COHORT_FILES_PART_MASK =
@@ -206,10 +206,10 @@ function CohortFilesResults() {
   }
   return (
     <>
-      <Typography variant="body1" className={styles.count}>
-        {formatQueryCount(filesMetadata)}{' '}
-        {count === 1 ? 'file or dataset' : FILES_AND_DATASETS}
-      </Typography>
+      <CohortCount
+        queryMetadata={filesMetadata}
+        unitLabel={count === 1 ? 'file or dataset' : FILES_AND_DATASETS}
+      />
       <SynapseErrorBoundary>
         {/* Programmatic options are hidden: their code carries only the SQL, which can't express the cohort. */}
         <TopLevelControls
