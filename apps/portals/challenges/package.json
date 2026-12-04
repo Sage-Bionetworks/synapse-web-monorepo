@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@mui/material": "^7.3.11",
+    "@mui/material": "catalog:",
     "@sage-bionetworks/synapse-client": "workspace:*",
     "@sage-bionetworks/synapse-portal-framework": "workspace:*",
     "@sage-bionetworks/synapse-types": "workspace:*",
     "katex": "^0.18.2",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "react-router": "catalog:",
     "synapse-react-client": "workspace:*",
     "vite": "catalog:"

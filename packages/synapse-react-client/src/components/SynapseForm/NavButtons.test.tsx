@@ -41,9 +41,8 @@ describe('NavButtons tests', () => {
         isWizardMode: true,
       }
       renderNavButtonsComponent(_props)
-      const buttons = screen.getAllByRole('button')
       expect(
-        buttons.filter(button => button.classList.contains('prev')),
+        screen.queryAllByRole('button', { name: 'Previous step' }),
       ).toHaveLength(1)
     })
 
@@ -54,17 +53,15 @@ describe('NavButtons tests', () => {
       }
       _props.previousStepIds = []
       renderNavButtonsComponent(_props)
-      const buttons = screen.getAllByRole('button')
       expect(
-        buttons.filter(button => button.classList.contains('prev')),
+        screen.queryAllByRole('button', { name: 'Previous step' }),
       ).toHaveLength(0)
     })
 
     test('if not wizard, display if not the first step', () => {
       renderNavButtonsComponent(props)
-      const buttons = screen.getAllByRole('button')
       expect(
-        buttons.filter(button => button.classList.contains('prev')),
+        screen.queryAllByRole('button', { name: 'Previous step' }),
       ).toHaveLength(1)
     })
 
@@ -74,19 +71,16 @@ describe('NavButtons tests', () => {
         currentStep: stepsArray[0],
       }
       renderNavButtonsComponent(_props)
-      const buttons = screen.getAllByRole('button')
       expect(
-        buttons.filter(button => button.classList.contains('prev')),
+        screen.queryAllByRole('button', { name: 'Previous step' }),
       ).toHaveLength(0)
     })
 
     it('should callback with correct params', async () => {
       renderNavButtonsComponent(props)
-      const buttons = screen.getAllByRole('button')
-      const prevButton = buttons.find(button =>
-        button.classList.contains('prev'),
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Previous step' }),
       )
-      await userEvent.click(prevButton!)
       expect(mockOnNavActionFn).toHaveBeenCalledWith(NavActionEnum.PREVIOUS)
     })
   })
@@ -94,9 +88,8 @@ describe('NavButtons tests', () => {
   describe('next and save buttons', () => {
     test('display next if step is not final and display save on all steps', () => {
       renderNavButtonsComponent(props)
-      const buttons = screen.getAllByRole('button')
       expect(
-        buttons.filter(button => button.classList.contains('next')),
+        screen.queryAllByRole('button', { name: 'Next step' }),
       ).toHaveLength(1)
       screen.getByRole('button', { name: 'SAVE' })
     })
@@ -108,20 +101,15 @@ describe('NavButtons tests', () => {
       }
       expect(_props.currentStep.final).toBe(true)
       renderNavButtonsComponent(_props)
-      const buttons = screen.getAllByRole('button')
       expect(
-        buttons.filter(button => button.classList.contains('next')),
+        screen.queryAllByRole('button', { name: 'Next step' }),
       ).toHaveLength(0)
       screen.getByRole('button', { name: 'SAVE' })
     })
 
     test('should callback with correct params', async () => {
       renderNavButtonsComponent(props)
-      const buttons = screen.getAllByRole('button')
-      const nextButton = buttons.find(button =>
-        button.classList.contains('next'),
-      )
-      await userEvent.click(nextButton!)
+      await userEvent.click(screen.getByRole('button', { name: 'Next step' }))
       expect(mockOnNavActionFn).toHaveBeenCalledWith(NavActionEnum.NEXT)
       const saveButton = screen.getByRole('button', { name: 'SAVE' })
       await userEvent.click(saveButton)

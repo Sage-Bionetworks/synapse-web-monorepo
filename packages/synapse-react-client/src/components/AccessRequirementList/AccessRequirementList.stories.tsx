@@ -30,7 +30,10 @@ import {
   getFormTemplateService,
 } from '@/mocks/msw/handlers/formTemplateHandlers'
 import { mockFormTemplates } from '@/mocks/accessRequirement/mockFormTemplates'
-import { getRegisteredSchemaHandlers } from '@/mocks/msw/handlers/schemaHandlers'
+import {
+  getRegisteredSchemaHandlers,
+  getValidationSchemaHandlers,
+} from '@/mocks/msw/handlers/schemaHandlers'
 import { getEntityHandlers } from '@/mocks/msw/handlers/entityHandlers'
 import { getResearchProjectHandlers } from '@/mocks/msw/handlers/researchProjectHandlers'
 import {
@@ -488,6 +491,7 @@ const schemaDrivenRequirementHandlers = [
     MOCK_REPO_ORIGIN,
     Object.values(mockJsonSchemaRegistry) as JSONSchema7[],
   ),
+  ...getValidationSchemaHandlers(MOCK_REPO_ORIGIN),
 ]
 
 const schemaDrivenRequirementArgs = {

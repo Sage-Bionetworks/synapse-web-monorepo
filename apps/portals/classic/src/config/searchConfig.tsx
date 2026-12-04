@@ -18,6 +18,12 @@ export const searchPageTabs = [
   },
 ] as const satisfies PortalSearchTabConfig[]
 
+// Metadata is not a search index (its results must stay exportable), so it never wins the
+// search-score tab selection even when it is the only tab with results (PORTALS-4623).
+export const defaultSearchTabIndex = searchPageTabs.findIndex(
+  tab => tab.path === 'Metadata',
+)
+
 export const portalSearchPageConfigs = [
   studiesSearch,
   publicationsSearch,

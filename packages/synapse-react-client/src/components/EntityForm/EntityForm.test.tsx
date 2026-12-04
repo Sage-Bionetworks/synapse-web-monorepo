@@ -9,6 +9,8 @@ import {
   MOCK_PRESIGNED_URL_ORIGIN,
   mockFormSchema,
   mockFormUiSchema,
+  mockRichFormSchema,
+  mockRichFormUiSchema,
 } from '@/mocks/msw/handlers/entityFormHandlers'
 import { server } from '@/mocks/msw/server'
 import { mockUserProfileData } from '@/mocks/user/mock_user_profile'
@@ -434,5 +436,124 @@ describe('EntityForm', () => {
     await vi.waitFor(() => expect(synIdCallback).toHaveBeenCalledTimes(2))
     expect(writes.map(w => w.method)).toEqual(['POST', 'PUT'])
     expect(synIdCallback).toHaveBeenLastCalledWith(MOCK_FORM_SAVED_FILE_ID)
+  })
+})
+
+describe('EntityForm with booleans, enums, and arrays', () => {
+  beforeEach(() => {
+    vi.spyOn(SynapseClient, 'uploadFile').mockResolvedValue({
+      fileHandleId: MOCK_FORM_NEW_FILE_HANDLE_ID,
+    } as FileUploadComplete)
+    server.use(
+      ...getEntityFormHandlers(REPO_ORIGIN, {
+        fileContent: {
+          [MOCK_FORM_SCHEMA_ID]: mockRichFormSchema,
+          [MOCK_FORM_UI_SCHEMA_ID]: mockRichFormUiSchema,
+        },
+      }),
+    )
+  })
+
+  async function getSavedJson() {
+    const blob = vi.mocked(SynapseClient.uploadFile).mock.calls[0][2]
+    return JSON.parse(await readBlob(blob)) as unknown
+  }
+
+  it('renders booleans as checkboxes and saves the answers', async () => {
+    const { synIdCallback, ref } = renderForm()
+    await userEvent.type(await screen.findByLabelText(/Team name/), 'My Team')
+    await userEvent.click(screen.getByRole('radio', { name: 'Track 2' }))
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /I agree to the challenge rules/ }),
+    )
+    expect(
+      screen.getByRole('checkbox', {
+        name: /Does your method use external data/,
+      }),
+    ).not.toBeChecked()
+
+    ref.current!.submitForm()
+
+    await vi.waitFor(() =>
+      expect(synIdCallback).toHaveBeenCalledWith(MOCK_FORM_SAVED_FILE_ID),
+    )
+    // rjsf 7 leaves an optional array the user never touched out of the data; rjsf 6 saved it as `[]`
+    expect(await getSavedJson()).toMatchInlineSnapshot(`
+      {
+        "agreeToTerms": true,
+        "teamName": "My Team",
+        "track": "Track 2",
+      }
+    `)
+  })
+
+  it('saves the items added to an array', async () => {
+    const { synIdCallback, ref } = renderForm()
+    await userEvent.type(await screen.findByLabelText(/Team name/), 'My Team')
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /I agree to the challenge rules/ }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: /^add( item)?$/i }),
+    )
+    await userEvent.type(await screen.findByLabelText(/^Name/), 'Ada')
+
+    ref.current!.submitForm()
+
+    await vi.waitFor(() =>
+      expect(synIdCallback).toHaveBeenCalledWith(MOCK_FORM_SAVED_FILE_ID),
+    )
+    expect(await getSavedJson()).toMatchInlineSnapshot(`
+      {
+        "agreeToTerms": true,
+        "teamMembers": [
+          {
+            "name": "Ada",
+          },
+        ],
+        "teamName": "My Team",
+      }
+    `)
+  })
+
+  it('does not let an empty array gain items while saving', async () => {
+    let finishUpload!: (value: FileUploadComplete) => void
+    vi.mocked(SynapseClient.uploadFile).mockReturnValueOnce(
+      new Promise(resolve => {
+        finishUpload = resolve
+      }),
+    )
+    const { synIdCallback, ref } = renderForm()
+    await userEvent.type(await screen.findByLabelText(/Team name/), 'My Team')
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /I agree to the challenge rules/ }),
+    )
+
+    ref.current!.submitForm()
+
+    expect(await screen.findByText(/Saving/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /^add( item)?$/i }),
+    ).toBeDisabled()
+    finishUpload({
+      fileHandleId: MOCK_FORM_NEW_FILE_HANDLE_ID,
+    } as FileUploadComplete)
+    await vi.waitFor(() =>
+      expect(synIdCallback).toHaveBeenCalledWith(MOCK_FORM_SAVED_FILE_ID),
+    )
+  })
+
+  it('does not save, and shows the errors, when required answers are missing', async () => {
+    const { synIdCallback, ref } = renderForm()
+    await screen.findByLabelText(/Team name/)
+
+    ref.current!.submitForm()
+
+    // The form shows its own messages rather than the browser's validation bubbles
+    expect(
+      (await screen.findAllByText(/This field is required/)).length,
+    ).toBeGreaterThan(0)
+    expect(SynapseClient.uploadFile).not.toHaveBeenCalled()
+    expect(synIdCallback).not.toHaveBeenCalled()
   })
 })

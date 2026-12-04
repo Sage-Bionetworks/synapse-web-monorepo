@@ -1,31 +1,9 @@
-.jsonSchemaForm {
+.errorListBelowFields {
   display: grid;
   // We can't rearrange the order of the HTML elements, so we use grid rows to reorder them.
   grid-template-rows: auto auto auto auto auto;
   // An `auto` column grows to fit its widest child, overflowing the form's container
   grid-template-columns: minmax(0, 1fr);
-  margin-bottom: 15px;
-
-  :global(.react-select-container) > :global(.form-control) {
-    height: 53.33px;
-  }
-
-  :global(.form-group.rjsf-field-array) {
-    margin-bottom: 0px;
-  }
-
-  :global(.form-control) {
-    height: unset;
-  }
-
-  :global(.MuiTextField-root):not(:global(.datetime-picker)),
-  :global(.MuiPickersTextField-root):not(:global(.datetime-picker)) {
-    display: flex;
-  }
-
-  :global(.rjsf-array-item) :global(.LabelContainer) {
-    display: none !important;
-  }
 
   > :global(.form-group) {
     grid-row-start: 1;
@@ -35,9 +13,34 @@
     grid-row-start: 4;
     width: 100%;
   }
+}
 
-  :global(.row) {
-    padding: 0px 10px;
+.jsonSchemaForm {
+  margin-bottom: 15px;
+
+  :global(.form-group.rjsf-field-array) {
+    margin-bottom: 0px;
+  }
+
+  :global(.MuiTextField-root):not(:global(.datetime-picker)),
+  :global(.MuiPickersTextField-root):not(:global(.datetime-picker)) {
+    display: flex;
+  }
+
+  // @rjsf/mui 7's ObjectFieldTemplate lays out its title, description and fields in a flex column, where their
+  // margins add up instead of collapsing as they did in rjsf 6, putting 8-18px more space around each titled object
+  :global(.MuiBox-root)[role='group'] {
+    display: block;
+  }
+
+  // A primitive array item's label, description, and help button repeat the array's, so they are
+  // hidden. The fields of an object item keep theirs.
+  :global(.rjsf-array-item) > * > * > :global(.form-group) {
+    > :global(.LabelContainer),
+    > :global(.field-description),
+    > :global(.field-description-inline) {
+      display: none !important;
+    }
   }
 
   :global(.field-description-inline) {
@@ -47,26 +50,6 @@
   :global(.rjsf-field-array) > :global(.field-description) {
     margin-top: 0px;
     margin-bottom: 8px;
-  }
-
-  :global(.rjsf-array-item) {
-    :global(.field-description),
-    :global(.field-description-inline) {
-      display: none;
-    }
-
-    :global(.HelpButton) {
-      display: none;
-    }
-
-    :global(.form-control),
-    :global(.react-select-container) {
-      grid-row-start: widget;
-    }
-
-    div {
-      grid-row-start: errors;
-    }
   }
 
   :global(.LabelContainer) {
@@ -80,16 +63,6 @@
         margin-left: 2px;
       }
     }
-  }
-
-  select {
-    background-color: var(--synapse-gray-light);
-  }
-
-  :global(.rjsf-field-array)
-    > :global(.rjsf-array-item)
-    > label:global(.form-label) {
-    display: none;
   }
 
   :global(.HelpButton) {

@@ -1,21 +1,39 @@
 import UndoIcon from '@mui/icons-material/Undo'
-import { render, screen, within } from '@testing-library/react'
+import {
+  isInaccessible,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  EXPORT_CSV_LABEL,
+  OPEN_CURIE_LABEL,
+  UNDO_LABEL,
+} from '@/components/DataGrid/components/SynapseGridToolbar'
+import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
+import { SYNC_CHANGES_LABEL } from '@/components/DataGrid/SyncGridWithSourceButton'
 import { GRID_HELP_LABEL, GRID_HELP_URL, GridToolbar } from './GridToolbar'
 import { GridToolbarAction } from './GridToolbarAction'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from './GridToolbarOverflowMenu'
-import { useCollapseToFit } from './useCollapseToFit'
+import {
+  reportResizedNow,
+  stubResizeObserver,
+} from '@/testutils/FakeResizeObserver'
+import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 
 // jsdom has no layout to measure, so each test chooses whether the toolbar is collapsed
-vi.mock(import('./useCollapseToFit'), () => ({ useCollapseToFit: vi.fn() }))
+vi.mock(import('@/utils/hooks/useCollapseToFit'), () => ({
+  useCollapseToFit: vi.fn(),
+}))
 
-const PRIMARY_ACTION_LABEL = 'Sync changes'
 const START_CONTENT_TEXT = '3 Errors'
 
 function createAction(
   overrides: Partial<GridToolbarAction> = {},
 ): GridToolbarAction {
-  const label = overrides.label ?? 'Reorder Columns'
+  const label = overrides.label ?? REORDER_COLUMNS_LABEL
   return {
     id: label,
     label,
@@ -32,7 +50,7 @@ function renderToolbar(secondaryActions: GridToolbarAction[]) {
       isSyncing={false}
       startContent={<span>{START_CONTENT_TEXT}</span>}
       secondaryActions={secondaryActions}
-      primaryActions={<button>{PRIMARY_ACTION_LABEL}</button>}
+      primaryActions={<button>{SYNC_CHANGES_LABEL}</button>}
     />,
   )
   return { user }
@@ -60,15 +78,18 @@ describe('GridToolbar', () => {
     vi.clearAllMocks()
   })
 
-  it('shows the syncing indicator only while syncing', () => {
+  // Syncing starts and stops with every edit, so the indicator keeps its space while idle, and the
+  // toolbar's width doesn't change with it
+  it('shows the syncing indicator only while syncing, and keeps it in the layout while idle', () => {
+    // jsdom doesn't apply the module's styles, so this checks what assistive technology can reach
     const { rerender } = render(
       <GridToolbar isSyncing={false} secondaryActions={[]} />,
     )
-    expect(screen.queryByText('Syncing…')).not.toBeInTheDocument()
+    expect(isInaccessible(screen.getByText('Syncing…'))).toBe(true)
 
     rerender(<GridToolbar isSyncing secondaryActions={[]} />)
 
-    expect(screen.getByText('Syncing…')).toBeInTheDocument()
+    expect(isInaccessible(screen.getByText('Syncing…'))).toBe(false)
   })
 
   describe('expanded', () => {
@@ -88,7 +109,7 @@ describe('GridToolbar', () => {
         screen.getByRole('button', { name: action.label }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: PRIMARY_ACTION_LABEL }),
+        screen.getByRole('button', { name: SYNC_CHANGES_LABEL }),
       ).toBeInTheDocument()
       expect(queryOverflowMenuButton()).not.toBeInTheDocument()
     })
@@ -116,21 +137,6 @@ describe('GridToolbar', () => {
       expect(screen.getByRole('button', { name: action.label })).toBeDisabled()
       expect(screen.getByRole('progressbar')).toBeInTheDocument()
     })
-
-    it("shows an action's own button in place of the default one", () => {
-      const action = createAction({
-        label: 'Undo last update action',
-        button: <button>Undo (3)</button>,
-      })
-      renderToolbar([action])
-
-      expect(
-        screen.getByRole('button', { name: 'Undo (3)' }),
-      ).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: action.label }),
-      ).not.toBeInTheDocument()
-    })
   })
 
   describe('collapsed', () => {
@@ -154,8 +160,8 @@ describe('GridToolbar', () => {
 
     it('moves the secondary actions into the overflow menu, and keeps the start content and primary actions', async () => {
       const actions = [
-        createAction({ label: 'Undo' }),
-        createAction({ label: 'Export CSV' }),
+        createAction({ label: UNDO_LABEL }),
+        createAction({ label: EXPORT_CSV_LABEL }),
       ]
       const { user } = renderToolbar(actions)
 
@@ -166,7 +172,7 @@ describe('GridToolbar', () => {
       }
       expect(screen.getByText(START_CONTENT_TEXT)).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: PRIMARY_ACTION_LABEL }),
+        screen.getByRole('button', { name: SYNC_CHANGES_LABEL }),
       ).toBeInTheDocument()
 
       const menu = await openOverflowMenu(user)
@@ -193,23 +199,23 @@ describe('GridToolbar', () => {
 
     it('focuses the first enabled menu item when the menu opens, and moves focus past disabled items', async () => {
       const actions = [
-        createAction({ label: 'Undo', disabled: true }),
-        createAction({ label: 'Reorder Columns' }),
-        createAction({ label: 'Open Curie', disabled: true }),
-        createAction({ label: 'Export CSV' }),
+        createAction({ label: UNDO_LABEL, disabled: true }),
+        createAction({ label: REORDER_COLUMNS_LABEL }),
+        createAction({ label: OPEN_CURIE_LABEL, disabled: true }),
+        createAction({ label: EXPORT_CSV_LABEL }),
       ]
       const { user } = renderToolbar(actions)
 
       const menu = await openOverflowMenu(user)
 
       expect(
-        within(menu).getByRole('menuitem', { name: 'Reorder Columns' }),
+        within(menu).getByRole('menuitem', { name: REORDER_COLUMNS_LABEL }),
       ).toHaveFocus()
 
       await user.keyboard('{ArrowDown}')
 
       expect(
-        within(menu).getByRole('menuitem', { name: 'Export CSV' }),
+        within(menu).getByRole('menuitem', { name: EXPORT_CSV_LABEL }),
       ).toHaveFocus()
     })
 
@@ -238,25 +244,88 @@ describe('GridToolbar', () => {
       ).toBeInTheDocument()
     })
 
-    it("shows an action's label in the menu, not its own button", async () => {
-      const action = createAction({
-        label: 'Undo last update action',
-        button: <button>Undo (3)</button>,
+    it('closes the menu on Escape and returns focus to its button', async () => {
+      const { user } = renderToolbar([createAction()])
+
+      await openOverflowMenu(user)
+      await user.keyboard('{Escape}')
+
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
       })
-      const { user } = renderToolbar([action])
-
-      const menu = await openOverflowMenu(user)
-
       expect(
-        within(menu).getByRole('menuitem', { name: action.label }),
-      ).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Undo (3)' }),
-      ).not.toBeInTheDocument()
+        screen.getByRole('button', { name: GRID_TOOLBAR_OVERFLOW_MENU_LABEL }),
+      ).toHaveFocus()
     })
 
     it('has no overflow menu without secondary actions', () => {
       renderToolbar([])
+
+      expect(queryOverflowMenuButton()).not.toBeInTheDocument()
+    })
+  })
+
+  // The other tests choose whether the toolbar is collapsed. These measure, to check which of its
+  // elements the toolbar measures.
+  describe('measuring', () => {
+    const CONTENT_WIDTH = 1000
+    let toolbarWidth: number
+
+    /**
+     * Renders the toolbar with `toolbarWidth` available and content that needs `CONTENT_WIDTH`.
+     * Returns the toolbar's outer element, whose width is the width available to its row.
+     */
+    function renderMeasuredToolbar() {
+      const root = document.body.appendChild(document.createElement('div'))
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          const toolbar = root.firstElementChild
+          const row = toolbar?.firstElementChild
+          if (this === toolbar) {
+            return new DOMRect(0, 0, toolbarWidth, 36)
+          }
+          if (this === row) {
+            return new DOMRect(0, 0, Math.max(CONTENT_WIDTH, toolbarWidth), 36)
+          }
+          return new DOMRect()
+        },
+      )
+      render(
+        <GridToolbar isSyncing={false} secondaryActions={[createAction()]} />,
+        { container: root },
+      )
+      return root.firstElementChild!
+    }
+
+    beforeAll(() => {
+      stubResizeObserver()
+    })
+
+    afterAll(() => {
+      vi.unstubAllGlobals()
+    })
+
+    beforeEach(async () => {
+      const actual = await vi.importActual<
+        typeof import('@/utils/hooks/useCollapseToFit')
+      >('@/utils/hooks/useCollapseToFit')
+      vi.mocked(useCollapseToFit).mockImplementation(actual.useCollapseToFit)
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('collapses when the toolbar is narrower than its content, and expands once it is as wide', () => {
+      toolbarWidth = CONTENT_WIDTH - 200
+      const toolbar = renderMeasuredToolbar()
+
+      expect(queryOverflowMenuButton()).toBeInTheDocument()
+
+      toolbarWidth = CONTENT_WIDTH
+      reportResizedNow(toolbar)
 
       expect(queryOverflowMenuButton()).not.toBeInTheDocument()
     })

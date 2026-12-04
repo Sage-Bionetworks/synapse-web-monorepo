@@ -1241,6 +1241,10 @@ export class KeyFactory {
     return this.getKey('gridSession', sessionId, 'replicas')
   }
 
+  public getGridSourceStatusKey(sessionId: string) {
+    return this.getKey('gridSession', sessionId, 'sourceStatus')
+  }
+
   public getCurationTaskIdKey(taskId: number) {
     return this.getKey('curationTask', taskId)
   }

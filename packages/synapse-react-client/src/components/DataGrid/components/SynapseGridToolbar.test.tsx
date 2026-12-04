@@ -1,7 +1,8 @@
-import { useCollapseToFit } from '@/components/DataGrid/components/GridToolbar/useCollapseToFit'
-import { GridToolbarAction } from '@/components/DataGrid/components/GridToolbar/GridToolbarAction'
+import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from '@/components/DataGrid/components/GridToolbar/GridToolbarOverflowMenu'
+import { UPLOAD_CSV_LABEL } from '@/components/DataGrid/components/UploadCsvToGridButton'
 import { REORDER_COLUMNS_LABEL } from '@/components/DataGrid/hooks/useReorderColumnsAction'
+import { SYNC_CHANGES_LABEL } from '@/components/DataGrid/SyncGridWithSourceButton'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { ENTITY_ID, ENTITY_SCHEMA_BINDING } from '@/utils/APIConstants'
@@ -10,25 +11,22 @@ import {
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
 import { Entity, GridSession } from '@sage-bionetworks/synapse-client'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import UndoIcon from '@mui/icons-material/Undo'
-import RedoIcon from '@mui/icons-material/Redo'
 import { delay, http, HttpResponse } from 'msw'
 import {
   EXPORT_CSV_LABEL,
   OPEN_CURIE_LABEL,
+  REDO_LABEL,
   SynapseGridToolbar,
   SynapseGridToolbarProps,
+  UNDO_LABEL,
 } from './SynapseGridToolbar'
 
 // jsdom has no layout to measure, so each test chooses whether the toolbar is collapsed
-vi.mock(
-  import('@/components/DataGrid/components/GridToolbar/useCollapseToFit'),
-  () => ({
-    useCollapseToFit: vi.fn(),
-  }),
-)
+vi.mock(import('@/utils/hooks/useCollapseToFit'), () => ({
+  useCollapseToFit: vi.fn(),
+}))
 
 const repoOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -45,26 +43,6 @@ const mockGridSession: GridSession = {
   sourceEntityVersionNumber: mockRecordSet.versionNumber,
 }
 
-const UPLOAD_LABEL = 'Upload'
-const SYNC_LABEL = 'Sync changes'
-
-const undoAction: GridToolbarAction = {
-  id: 'undo',
-  label: 'Undo last update action',
-  icon: <UndoIcon />,
-  onClick: vi.fn(),
-  button: <button>Undo (1)</button>,
-}
-
-const redoAction: GridToolbarAction = {
-  id: 'redo',
-  label: 'Redo',
-  icon: <RedoIcon />,
-  onClick: vi.fn(),
-  disabled: true,
-  button: <button disabled>Redo</button>,
-}
-
 function registerSourceEntityHandlers() {
   server.use(
     http.get(`${repoOrigin}${ENTITY_ID(mockRecordSet.id)}`, () =>
@@ -76,13 +54,16 @@ function registerSourceEntityHandlers() {
   )
 }
 
-async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
-  const user = userEvent.setup()
-  const allProps: SynapseGridToolbarProps = {
+function createProps(
+  props: Partial<SynapseGridToolbarProps> = {},
+): SynapseGridToolbarProps {
+  return {
     gridSession: mockGridSession,
     isSyncing: false,
-    undoAction,
-    redoAction,
+    canUndo: true,
+    onUndo: vi.fn(),
+    canRedo: false,
+    onRedo: vi.fn(),
     reorderColumns: {
       columnNames: ['a', 'b'],
       columnOrder: [0, 1],
@@ -91,13 +72,19 @@ async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
     },
     ...props,
   }
+}
+
+async function renderToolbar(props: Partial<SynapseGridToolbarProps> = {}) {
+  const user = userEvent.setup()
+  const allProps = createProps(props)
   const result = render(<SynapseGridToolbar {...allProps} />, {
     wrapper: createWrapper(),
   })
   // The primary actions render once the source entity has loaded
-  await screen.findByRole('button', { name: SYNC_LABEL })
+  await screen.findByRole('button', { name: SYNC_CHANGES_LABEL })
   return {
     user,
+    props: allProps,
     rerender: (newProps: Partial<SynapseGridToolbarProps> = {}) =>
       result.rerender(<SynapseGridToolbar {...allProps} {...newProps} />),
   }
@@ -130,18 +117,46 @@ describe('SynapseGridToolbar', () => {
     await renderToolbar({ onOpenCurie: vi.fn() })
 
     for (const name of [
-      'Undo (1)',
-      'Redo',
+      UNDO_LABEL,
+      REDO_LABEL,
       REORDER_COLUMNS_LABEL,
       OPEN_CURIE_LABEL,
       EXPORT_CSV_LABEL,
-      UPLOAD_LABEL,
-      SYNC_LABEL,
+      UPLOAD_CSV_LABEL,
+      SYNC_CHANGES_LABEL,
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
     expect(
       screen.queryByRole('button', { name: GRID_TOOLBAR_OVERFLOW_MENU_LABEL }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('undoes in one click, and disables Redo while there is nothing to redo', async () => {
+    vi.mocked(useCollapseToFit).mockReturnValue(false)
+    const { user, props } = await renderToolbar()
+
+    await user.click(screen.getByRole('button', { name: UNDO_LABEL }))
+
+    expect(props.onUndo).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: REDO_LABEL })).toBeDisabled()
+  })
+
+  it('offers Export CSV only with a session id', () => {
+    vi.mocked(useCollapseToFit).mockReturnValue(false)
+    render(
+      <SynapseGridToolbar
+        {...createProps({
+          gridSession: { ...mockGridSession, sessionId: undefined },
+        })}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    expect(screen.getByRole('button', { name: UNDO_LABEL })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: EXPORT_CSV_LABEL }),
     ).not.toBeInTheDocument()
   })
 
@@ -154,14 +169,14 @@ describe('SynapseGridToolbar', () => {
       const { user } = await renderToolbar()
 
       expect(
-        screen.getByRole('button', { name: UPLOAD_LABEL }),
+        screen.getByRole('button', { name: UPLOAD_CSV_LABEL }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: SYNC_LABEL }),
+        screen.getByRole('button', { name: SYNC_CHANGES_LABEL }),
       ).toBeInTheDocument()
       for (const name of [
-        'Undo (1)',
-        'Redo',
+        UNDO_LABEL,
+        REDO_LABEL,
         REORDER_COLUMNS_LABEL,
         EXPORT_CSV_LABEL,
       ]) {
@@ -171,11 +186,25 @@ describe('SynapseGridToolbar', () => {
       const menu = await openOverflowMenu(user)
 
       expect(getMenuItemLabels(menu)).toEqual([
-        undoAction.label,
-        redoAction.label,
+        UNDO_LABEL,
+        REDO_LABEL,
         REORDER_COLUMNS_LABEL,
         EXPORT_CSV_LABEL,
       ])
+    })
+
+    it('undoes from the overflow menu, and disables Redo there while there is nothing to redo', async () => {
+      const { user, props } = await renderToolbar()
+
+      const menu = await openOverflowMenu(user)
+
+      expect(
+        within(menu).getByRole('menuitem', { name: REDO_LABEL }),
+      ).toHaveAttribute('aria-disabled', 'true')
+
+      await user.click(within(menu).getByRole('menuitem', { name: UNDO_LABEL }))
+
+      expect(props.onUndo).toHaveBeenCalledTimes(1)
     })
 
     it('puts Open Curie in the overflow menu, which opens the chat', async () => {
@@ -222,10 +251,15 @@ describe('SynapseGridToolbar', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
 
-    it('starts the CSV export from the overflow menu, and disables its item while the export runs', async () => {
+    it("exports the grid session's CSV from the overflow menu, and disables its item while the export runs", async () => {
+      let exportRequest: unknown
       server.use(
-        http.post(`${repoOrigin}/repo/v1/grid/download/csv/async/start`, () =>
-          delay('infinite'),
+        http.post(
+          `${repoOrigin}/repo/v1/grid/download/csv/async/start`,
+          async ({ request }) => {
+            exportRequest = await request.json()
+            await delay('infinite')
+          },
         ),
       )
       const { user } = await renderToolbar()
@@ -243,6 +277,11 @@ describe('SynapseGridToolbar', () => {
       expect(
         within(menu).getByRole('progressbar', { name: EXPORT_CSV_LABEL }),
       ).toBeInTheDocument()
+      await waitFor(() => {
+        expect(exportRequest).toMatchObject({
+          sessionId: mockGridSession.sessionId,
+        })
+      })
     })
   })
 })

@@ -63,6 +63,8 @@ import { mapOperationsToModelChanges } from './utils/mapOperationsToModelChanges
 
 // Stable reference for renders with no model snapshot, so column memos don't recompute
 const EMPTY_COLUMN_NAMES: string[] = []
+// Stable reference for views, which have no upsert key, so memos that use it don't recompute
+const EMPTY_UPSERT_KEY: string[] = []
 
 export type SynapseGridProps = {
   agentRegistrationId?: string
@@ -236,7 +238,7 @@ function SynapseGridInner({
   // from the entity bundle
   const upsertKey = !entityIsView
     ? (entityData as { upsertKey?: string[] } | undefined)?.upsertKey
-    : []
+    : EMPTY_UPSERT_KEY
 
   // Process schema properties once
   const schemaPropertiesInfo = useMemo(() => {
@@ -308,8 +310,8 @@ function SynapseGridInner({
   )
 
   const {
-    undoAction,
-    redoAction,
+    undoPreview,
+    redoPreview,
     handleUndo,
     handleRedo,
     addOperationsToUndoStack,
@@ -390,6 +392,25 @@ function SynapseGridInner({
       ])
     },
     [model, applyAndCommitChanges],
+  )
+
+  const reorderColumns = useMemo(
+    () => ({
+      columnNames,
+      columnOrder,
+      jsonSchema,
+      upsertKey,
+      canRemoveColumns: isRecordSet,
+      onReorder: handleReorderColumns,
+    }),
+    [
+      columnNames,
+      columnOrder,
+      jsonSchema,
+      upsertKey,
+      isRecordSet,
+      handleReorderColumns,
+    ],
   )
 
   if (!isLoading && !userBundle?.isCertified) {
@@ -538,16 +559,11 @@ function SynapseGridInner({
                       />
                     )
                   }
-                  undoAction={undoAction}
-                  redoAction={redoAction}
-                  reorderColumns={{
-                    columnNames,
-                    columnOrder,
-                    jsonSchema,
-                    upsertKey,
-                    canRemoveColumns: isRecordSet,
-                    onReorder: handleReorderColumns,
-                  }}
+                  canUndo={undoPreview !== null}
+                  onUndo={handleUndo}
+                  canRedo={redoPreview !== null}
+                  onRedo={handleRedo}
+                  reorderColumns={reorderColumns}
                   onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
                 />
                 {!isAgentSidebarEnabled && (

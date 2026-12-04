@@ -62,7 +62,11 @@ export default function StepsSideNav(props: StepsSideNavProps) {
     ) => {
       if (!step.inProgress && (!isWizard || !!step.final)) {
         return (
-          <button className="btn btn-link" onClick={() => callback(step)}>
+          <button
+            type="button"
+            className="step-link"
+            onClick={() => callback(step)}
+          >
             {step.title}
           </button>
         )

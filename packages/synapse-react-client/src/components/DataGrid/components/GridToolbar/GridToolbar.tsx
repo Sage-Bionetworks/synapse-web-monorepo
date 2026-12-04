@@ -4,18 +4,18 @@ import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined'
 import Typography from '@mui/material/Typography'
 import classNames from 'classnames'
-import { Fragment, ReactNode, useState } from 'react'
+import { ReactNode, useState } from 'react'
 import styles from './GridToolbar.module.scss'
 import { GridToolbarAction } from './GridToolbarAction'
 import { GridToolbarOverflowMenu } from './GridToolbarOverflowMenu'
-import { useCollapseToFit } from './useCollapseToFit'
+import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 
 export const GRID_HELP_LABEL = 'Help and Instructions'
 export const GRID_HELP_URL =
   'https://docs.synapse.org/synapse-docs/managing-metadata-with-curator'
 
 export type GridToolbarProps = {
-  /** Shows a syncing indicator at the start of the toolbar */
+  /** Shows a syncing indicator after the help link and `startContent`, in space kept for it while idle */
   isSyncing: boolean
   /** Shown beside the help link, such as a summary of the grid's state */
   startContent?: ReactNode
@@ -50,20 +50,17 @@ export function GridToolbar({
           isCollapsed ? styles.collapsed : styles.expanded,
         )}
       >
-        {/* First, so its coming and going moves only the start of the toolbar, not the actions */}
-        {isSyncing && <SyncingIndicator />}
         <div className={styles.start}>
           <HelpLink iconOnly={isCollapsed} />
           {startContent}
+          <SyncingIndicator isSyncing={isSyncing} />
         </div>
         {isCollapsed
           ? secondaryActions.length > 0 && (
               <GridToolbarOverflowMenu actions={secondaryActions} />
             )
           : secondaryActions.map(action => (
-              <Fragment key={action.id}>
-                {action.button ?? <GridToolbarActionButton action={action} />}
-              </Fragment>
+              <GridToolbarActionButton key={action.id} action={action} />
             ))}
         {primaryActions}
       </div>
@@ -71,9 +68,14 @@ export function GridToolbar({
   )
 }
 
-function SyncingIndicator() {
+function SyncingIndicator({ isSyncing }: { isSyncing: boolean }) {
+  // Syncing starts and stops with every edit. Keeping the indicator's space while idle means that
+  // never shifts the toolbar's content or changes whether it fits on one line.
   return (
-    <div className={styles.syncingIndicator}>
+    <div
+      className={classNames(styles.syncingIndicator, !isSyncing && styles.idle)}
+      aria-hidden={!isSyncing}
+    >
       <SynapseSpinner size={16} margin="0" />
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
         Syncing…
