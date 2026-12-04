@@ -1,0 +1,211 @@
+import {
+  createFileDragEventInit,
+  createTextDragEventInit,
+} from '@/testutils/FileDragTestUtils'
+import { fireEvent, renderHook } from '@testing-library/react'
+import { useFileDrop, UseFileDropOptions } from './useFileDrop'
+
+const CSV_FILE = new File(['a,b'], 'data.csv', { type: 'text/csv' })
+const PDF_FILE = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' })
+
+function renderUseFileDrop(options: Partial<UseFileDropOptions> = {}) {
+  const target = document.createElement('div')
+  const targetChild = document.createElement('span')
+  target.append(targetChild)
+  const outside = document.createElement('div')
+  document.body.append(target, outside)
+
+  const onDrop = vi.fn()
+  const onDragStart = vi.fn()
+  const hook = renderHook(
+    (props: Partial<UseFileDropOptions>) =>
+      useFileDrop({ target, onDrop, onDragStart, ...props }),
+    { initialProps: options },
+  )
+  return { ...hook, target, targetChild, outside, onDrop, onDragStart }
+}
+
+const fileDrag = (files: File[] = [CSV_FILE]) => createFileDragEventInit(files)
+
+describe('useFileDrop', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  it('is idle until files are dragged over the page', () => {
+    const { result } = renderUseFileDrop()
+
+    expect(result.current).toEqual({ dragState: 'idle', draggedFileTypes: [] })
+  })
+
+  it('reports files dragged over the page, with the type of each file', () => {
+    const { result, outside } = renderUseFileDrop()
+
+    fireEvent.dragEnter(outside, fileDrag([CSV_FILE, PDF_FILE]))
+
+    expect(result.current).toEqual({
+      dragState: 'overPage',
+      draggedFileTypes: ['text/csv', 'application/pdf'],
+    })
+  })
+
+  it('reports the drag as over the target while it is over the target or its descendants', () => {
+    const { result, outside, targetChild } = renderUseFileDrop()
+
+    fireEvent.dragEnter(outside, fileDrag())
+    fireEvent.dragEnter(targetChild, fileDrag())
+    fireEvent.dragLeave(outside, fileDrag())
+    fireEvent.dragOver(targetChild, fileDrag())
+    expect(result.current.dragState).toBe('overTarget')
+
+    fireEvent.dragEnter(outside, fileDrag())
+    fireEvent.dragLeave(targetChild, fileDrag())
+    fireEvent.dragOver(outside, fileDrag())
+    expect(result.current.dragState).toBe('overPage')
+  })
+
+  it('offers to copy dragged files only over the target', () => {
+    const { target, outside } = renderUseFileDrop()
+    fireEvent.dragEnter(target, fileDrag())
+
+    const overTarget = fileDrag()
+    fireEvent.dragOver(target, overTarget)
+    const overPage = fileDrag()
+    fireEvent.dragOver(outside, overPage)
+
+    expect(overTarget.dataTransfer.dropEffect).toBe('copy')
+    expect(overPage.dataTransfer.dropEffect).toBe('none')
+  })
+
+  it('calls onDragStart once each time a drag of files enters the page', () => {
+    const { outside, target, onDragStart } = renderUseFileDrop()
+
+    fireEvent.dragEnter(outside, fileDrag())
+    fireEvent.dragEnter(target, fileDrag())
+    fireEvent.dragLeave(outside, fileDrag())
+    expect(onDragStart).toHaveBeenCalledTimes(1)
+
+    fireEvent.dragLeave(target, fileDrag())
+    fireEvent.dragEnter(outside, fileDrag())
+    expect(onDragStart).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns to idle when the drag leaves the window', () => {
+    const { result, outside, target } = renderUseFileDrop()
+
+    fireEvent.dragEnter(outside, fileDrag())
+    fireEvent.dragEnter(target, fileDrag())
+    fireEvent.dragLeave(outside, fileDrag())
+    fireEvent.dragLeave(target, fileDrag())
+
+    expect(result.current).toEqual({ dragState: 'idle', draggedFileTypes: [] })
+  })
+
+  it('returns to idle when the drag leaves the window after the element it entered was removed', () => {
+    const { result, target, targetChild } = renderUseFileDrop()
+
+    fireEvent.dragEnter(targetChild, fileDrag())
+    // A removed element fires no dragleave
+    targetChild.remove()
+    fireEvent.dragEnter(target, fileDrag())
+    fireEvent.dragLeave(target, fileDrag())
+
+    expect(result.current.dragState).toBe('idle')
+  })
+
+  it('reports the files dropped on the target, keeping the browser from opening them, and returns to idle', () => {
+    const { result, targetChild, onDrop } = renderUseFileDrop()
+    fireEvent.dragEnter(targetChild, fileDrag([CSV_FILE, PDF_FILE]))
+
+    const isDefaultAllowed = fireEvent.drop(
+      targetChild,
+      fileDrag([CSV_FILE, PDF_FILE]),
+    )
+
+    expect(isDefaultAllowed).toBe(false)
+    expect(onDrop).toHaveBeenCalledExactlyOnceWith([CSV_FILE, PDF_FILE])
+    expect(result.current.dragState).toBe('idle')
+  })
+
+  it('keeps a file dropped outside the target from opening in the browser, without reporting it', () => {
+    const { result, outside, onDrop } = renderUseFileDrop()
+    fireEvent.dragEnter(outside, fileDrag())
+
+    const isDefaultAllowed = fireEvent.drop(outside, fileDrag())
+
+    expect(isDefaultAllowed).toBe(false)
+    expect(onDrop).not.toHaveBeenCalled()
+    expect(result.current.dragState).toBe('idle')
+  })
+
+  it('ignores a drag of something other than files, leaving its drop to the browser', () => {
+    const { result, target, onDrop, onDragStart } = renderUseFileDrop()
+
+    fireEvent.dragEnter(target, createTextDragEventInit())
+    expect(result.current.dragState).toBe('idle')
+
+    expect(fireEvent.drop(target, createTextDragEventInit())).toBe(true)
+    expect(onDrop).not.toHaveBeenCalled()
+    expect(onDragStart).not.toHaveBeenCalled()
+  })
+
+  it('ignores drags, leaving drops to the browser, while there is no target', () => {
+    const { result, outside, onDrop } = renderUseFileDrop({ target: null })
+
+    fireEvent.dragEnter(outside, fileDrag())
+    expect(result.current.dragState).toBe('idle')
+
+    expect(fireEvent.drop(outside, fileDrag())).toBe(true)
+    expect(onDrop).not.toHaveBeenCalled()
+  })
+
+  it('returns to idle when the target is unset during a drag', () => {
+    const { result, rerender, outside } = renderUseFileDrop()
+    fireEvent.dragEnter(outside, fileDrag())
+
+    rerender({ target: null })
+
+    expect(result.current.dragState).toBe('idle')
+  })
+
+  it('leaves drops to the browser once unmounted', () => {
+    const { unmount, target } = renderUseFileDrop()
+
+    unmount()
+
+    expect(fireEvent.drop(target, fileDrag())).toBe(true)
+  })
+
+  describe('while disabled', () => {
+    it('stays idle and offers no drop over the target', () => {
+      const { result, target } = renderUseFileDrop({ disabled: true })
+
+      fireEvent.dragEnter(target, fileDrag())
+      const overTarget = fileDrag()
+      fireEvent.dragOver(target, overTarget)
+
+      expect(result.current.dragState).toBe('idle')
+      expect(overTarget.dataTransfer.dropEffect).toBe('none')
+    })
+
+    it('reports no dropped files, but still keeps the browser from opening them', () => {
+      const { target, onDrop } = renderUseFileDrop({ disabled: true })
+      fireEvent.dragEnter(target, fileDrag())
+
+      expect(fireEvent.drop(target, fileDrag())).toBe(false)
+      expect(onDrop).not.toHaveBeenCalled()
+    })
+
+    it('reports the drag once enabled during it', () => {
+      const { result, rerender, target } = renderUseFileDrop({
+        disabled: true,
+      })
+      fireEvent.dragEnter(target, fileDrag())
+
+      rerender({ disabled: false })
+      fireEvent.dragOver(target, fileDrag())
+
+      expect(result.current.dragState).toBe('overTarget')
+    })
+  })
+})
