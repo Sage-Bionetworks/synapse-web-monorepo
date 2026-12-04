@@ -32,8 +32,6 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import pluralize from 'pluralize'
 import { FormTemplateReference } from '@sage-bionetworks/synapse-client'
-import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
-import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   FormTemplateReferenceField,
   useFormTemplateReferenceError,
@@ -126,16 +124,12 @@ export const SetAccessRequirementCommonFields = forwardRef(
         : MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
     )
     const [clientError, setClientError] = useState<string | null>(null)
-    const isSchemaDrivenEnabled = useGetFeatureFlag(
-      FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES,
-    )
     const [formTemplateRef, setFormTemplateRef] = useState<
       FormTemplateReference | undefined
     >(undefined)
     const [showFormTemplateError, setShowFormTemplateError] =
       useState<boolean>(false)
     const isSchemaDrivenTypeSelected =
-      isSchemaDrivenEnabled &&
       arType === JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE
     const formTemplateReferenceError = useFormTemplateReferenceError(
       isSchemaDrivenTypeSelected ? formTemplateRef : undefined,
@@ -412,13 +406,11 @@ export const SetAccessRequirementCommonFields = forwardRef(
                 control={<Radio />}
                 label="Click wrap"
               />
-              {isSchemaDrivenEnabled && (
-                <FormControlLabel
-                  value={JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE}
-                  control={<Radio />}
-                  label="Schema-based - requests are in Synapse, using a form template"
-                />
-              )}
+              <FormControlLabel
+                value={JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE}
+                control={<Radio />}
+                label="Schema-based - requests are in Synapse, using a form template"
+              />
             </RadioGroup>
           </>
         )}

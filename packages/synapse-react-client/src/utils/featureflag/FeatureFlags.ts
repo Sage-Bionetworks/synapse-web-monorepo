@@ -27,10 +27,6 @@ export enum FeatureFlagEnum {
   // If enabled, opens the RDCA-DAP data access request form when requesting access to an Aridhia dataset
   AMPALS_RDCA_DAP_FORM_ENABLED = 'AMPALS_RDCA_DAP_FORM_ENABLED',
 
-  // If enabled, ACT members see the Form Templates tab in the reviewer (ACT) dashboard, and can create and edit
-  // Access Requirements that collect a schema-driven form
-  ACT_DASHBOARD_FORM_TEMPLATES = 'ACT_DASHBOARD_FORM_TEMPLATES',
-
   // If enabled, SWC shows options to insert experimental widgets in the wiki editor
   ADD_WIKI_WIDGETS = 'ADD_WIKI_WIDGETS',
 
@@ -85,11 +81,6 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
   [FeatureFlagEnum.AMPALS_RDCA_DAP_FORM_ENABLED]: {
     scopes: ['AMP_ALS'],
     displayName: 'Data Access Requests to RDCA-DAP',
-  },
-  [FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES]: {
-    scopes: ['SYNAPSE'],
-    displayName: 'ACT Dashboard Form Templates',
-    actMembersOnly: true,
   },
   [FeatureFlagEnum.ADD_WIKI_WIDGETS]: {
     scopes: ['SYNAPSE'],
