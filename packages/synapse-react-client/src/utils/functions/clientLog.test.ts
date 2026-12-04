@@ -138,21 +138,6 @@ describe('logClientError', () => {
     },
   )
 
-  it('drops the query and fragment from relative URLs', async () => {
-    const message =
-      'Request to /repo/v1/entity?access_token=secret-1#frag failed'
-    const error = new Error(message)
-    error.stack = `Error: ${message}\n at (/assets/index.js?v=secret-2)`
-
-    await logClientError(error)
-
-    const serializedRecord = JSON.stringify(logRecords[0])
-    for (const secret of ['secret-1', 'secret-2']) {
-      expect(serializedRecord).not.toContain(secret)
-    }
-    expect(logRecords[0].body.message).toBe('Request to /repo/v1/entity failed')
-  })
-
   it('replaces emails and JWTs in the message and stack trace', async () => {
     const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl'
     const message = `User jane.doe+test@example.org sent Bearer ${jwt} and ${jwt}`
@@ -173,26 +158,6 @@ describe('logClientError', () => {
     await logClientError(new Error('No user found for jane.doe%40example.org'))
 
     expect(logRecords[0].body.message).toBe('No user found for {email}')
-  })
-
-  it.each(['url=/x?code=secret', '`/x?sig=secret`', ':/x?token=secret'])(
-    'drops the query from a relative URL in %s',
-    async text => {
-      await logClientError(new Error(`Request failed: ${text}`))
-
-      expect(logRecords[0].body.message).not.toContain('secret')
-      expect(logRecords[0].body.message).toContain('/x')
-    },
-  )
-
-  it('replaces route tokens in relative URLs', async () => {
-    await logClientError(
-      new Error('No route matches URL "/PasswordResetSignedToken:abc"'),
-    )
-
-    expect(logRecords[0].body.message).toBe(
-      'No route matches URL "/PasswordResetSignedToken:{token}"',
-    )
   })
 
   it('reports 4xx and 5xx errors with status context', async () => {

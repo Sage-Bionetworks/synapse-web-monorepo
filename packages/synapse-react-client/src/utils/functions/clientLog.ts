@@ -78,22 +78,17 @@ type ScrubRule = {
   replace: (match: string, ...groups: string[]) => string
 }
 
-// Applied in order to error text before it is logged. The URL rules match SWC's client log scrub, plus relative URLs.
+// Applied in order to error text before it is logged. The URL rules match SWC's client log scrub.
 const SCRUB_RULES: ScrubRule[] = [
   // Query strings and fragments on absolute URLs can hold S3 signatures and access tokens.
   {
     pattern: /https?:\/\/[^\s'")]+/g,
     replace: url => url.replace(/[?#].*/, ''),
   },
-  // Query strings and fragments on relative URLs (e.g. `/repo/v1/entity?access_token=…`) can hold the same.
+  // Route tokens in absolute URLs (e.g. `https://www.synapse.org/PasswordResetSignedToken:…`) can hold signed tokens
+  // that include the user's email.
   {
-    pattern: /(\/[^\s?#'")]*)[?#][^\s'"`)<>]*/g,
-    replace: (_, path) => path,
-  },
-  // Route tokens (e.g. `/PasswordResetSignedToken:…`) can hold signed tokens that include the user's email.
-  {
-    pattern:
-      /((?:https?:\/\/[^\s/]+|(?:^|(?<=[\s'"(])))\/[A-Za-z]+:)[^\s'")]*/g,
+    pattern: /(https?:\/\/[^\s/]+\/[A-Za-z]+:)[^\s'")]*/g,
     replace: (_, route) => `${route}{token}`,
   },
   // Email addresses, including URL-encoded ones (`%40` for `@`), are personal information.
