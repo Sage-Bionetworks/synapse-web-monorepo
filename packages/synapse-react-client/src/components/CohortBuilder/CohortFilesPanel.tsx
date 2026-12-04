@@ -7,6 +7,7 @@ import {
   BUNDLE_MASK_QUERY_SELECT_COLUMNS,
   DEFAULT_PAGE_SIZE,
 } from '@/utils/SynapseConstants'
+import { isPostProcessingApplied } from '@/utils/functions/aggregateCountUtils'
 import { Typography } from '@mui/material'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { QueryBundleRequest } from '@sage-bionetworks/synapse-types'
@@ -95,7 +96,7 @@ export function CohortFilesPanel(props: CohortFilesPanelProps) {
   // count can't, so the server's COHORT_TOO_LARGE error decides instead.
   const isCohortTooLarge =
     handOff !== undefined &&
-    !participantMetadata.queryCountPostProcessingApplied &&
+    !isPostProcessingApplied(participantMetadata) &&
     (participantMetadata.queryCount ?? 0) > MAX_COHORT_PARTICIPANTS
 
   return (
