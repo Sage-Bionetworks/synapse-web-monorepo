@@ -5,8 +5,18 @@ import {
 import {
   getPrompt,
   hasImportableChanges,
+  ImportDialogEvent,
+  importDialogReducer,
+  ImportDialogState,
   isPullSupported,
 } from './gridSourceStatus'
+
+const DIALOG_STATES: ImportDialogState[] = [
+  'awaitingStatus',
+  'notRequested',
+  'open',
+  'closed',
+]
 
 describe('isPullSupported', () => {
   test.each(Object.values(EntityType))('for a %s source', entityType => {
@@ -37,48 +47,83 @@ describe('hasImportableChanges', () => {
   })
 })
 
+describe('importDialogReducer', () => {
+  test.each<[boolean, ImportDialogState]>([
+    [true, 'open'],
+    [false, 'notRequested'],
+  ])(
+    'when the first status is read with importable changes: %s, moves to %s',
+    (hasChanges, expected) => {
+      expect(
+        importDialogReducer('awaitingStatus', {
+          type: 'statusRead',
+          hasImportableChanges: hasChanges,
+        }),
+      ).toBe(expected)
+    },
+  )
+
+  test.each(DIALOG_STATES.filter(state => state !== 'awaitingStatus'))(
+    'ignores statuses read after the first, in the %s state',
+    state => {
+      const statusRead: ImportDialogEvent = {
+        type: 'statusRead',
+        hasImportableChanges: true,
+      }
+      expect(importDialogReducer(state, statusRead)).toBe(state)
+    },
+  )
+
+  test.each(DIALOG_STATES)('opens on a blocked submit from %s', state => {
+    expect(importDialogReducer(state, { type: 'submitBlocked' })).toBe('open')
+  })
+
+  test.each(DIALOG_STATES)('closes from %s', state => {
+    expect(importDialogReducer(state, { type: 'closed' })).toBe('closed')
+  })
+})
+
 describe('getPrompt', () => {
-  it('opens the dialog when the source has changes and the dialog has not been closed', () => {
+  it('shows the dialog while it is open and the source has changes', () => {
     expect(
       getPrompt({
         canPrompt: true,
         hasImportableChanges: true,
-        isDialogClosed: false,
+        dialogState: 'open',
       }),
     ).toBe('dialog')
   })
 
-  it('shows the banner once the dialog has been closed', () => {
-    expect(
-      getPrompt({
-        canPrompt: true,
-        hasImportableChanges: true,
-        isDialogClosed: true,
-      }),
-    ).toBe('banner')
-  })
+  test.each(DIALOG_STATES.filter(state => state !== 'open'))(
+    'shows the banner when the source has changes and the dialog is %s',
+    dialogState => {
+      expect(
+        getPrompt({ canPrompt: true, hasImportableChanges: true, dialogState }),
+      ).toBe('banner')
+    },
+  )
 
-  test.each([true, false])(
-    'shows nothing when the source has no changes, whether or not the dialog was closed (%s)',
-    isDialogClosed => {
+  test.each(DIALOG_STATES)(
+    'shows nothing when the source has no changes, with the dialog %s',
+    dialogState => {
       expect(
         getPrompt({
           canPrompt: true,
           hasImportableChanges: false,
-          isDialogClosed,
+          dialogState,
         }),
       ).toBe('hidden')
     },
   )
 
-  test.each([true, false])(
-    'shows nothing before prompting is allowed, whether or not the dialog was closed (%s)',
-    isDialogClosed => {
+  test.each(DIALOG_STATES)(
+    'shows nothing before prompting is allowed, with the dialog %s',
+    dialogState => {
       expect(
         getPrompt({
           canPrompt: false,
           hasImportableChanges: true,
-          isDialogClosed,
+          dialogState,
         }),
       ).toBe('hidden')
     },

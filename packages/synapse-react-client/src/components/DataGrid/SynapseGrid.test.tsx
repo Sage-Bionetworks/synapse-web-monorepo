@@ -9,6 +9,7 @@ import {
   SOURCE_UPDATED_TITLE,
 } from '@/components/DataGrid/components/GridSourceUpdatedNotification'
 import createTestModel from '@/components/DataGrid/utils/createTestModel'
+import { GRID_SOURCE_POLL_INTERVAL_MS } from '@/components/DataGrid/utils/gridSourceStatus'
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import {
   dispatchEntry,
@@ -138,6 +139,33 @@ function registerRecordSetSourceHandlers(
   )
 }
 
+/** Serves an empty validation schema for any `$id`, returning the list of `$id`s requested, in order */
+function registerValidationSchemaHandlers() {
+  const requestedSchemaIds: string[] = []
+  server.use(
+    ...generateAsyncJobHandlers(
+      dispatchEntry(
+        'org.sagebionetworks.repo.model.schema.GetValidationSchemaRequest',
+        ({ $id }) => {
+          requestedSchemaIds.push($id!)
+          return {
+            concreteType:
+              'org.sagebionetworks.repo.model.schema.GetValidationSchemaResponse',
+            validationSchema: { $id, type: 'object' },
+          }
+        },
+      ),
+      {
+        asyncTypeServicePaths: {
+          requestPath: SCHEMA_VALIDATION_START,
+          responsePath: SCHEMA_VALIDATION_GET,
+        },
+      },
+    ),
+  )
+  return requestedSchemaIds
+}
+
 /** Registers the chat handlers, counting how many agent sessions are created */
 function registerChatHandlers() {
   const agentSessionCreation = { count: 0 }
@@ -252,6 +280,7 @@ describe('SynapseGrid', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('renders the header above the grid content, outside the content container', async () => {
@@ -320,28 +349,9 @@ describe('SynapseGrid', () => {
 
   it('loads the JSON schema that a synchronization moves the session to', async () => {
     let gridJsonSchema$Id = OLD_SCHEMA_ID
-    const requestedSchemaIds: string[] = []
     registerRecordSetSourceHandlers(() => ({ gridJsonSchema$Id }))
+    const requestedSchemaIds = registerValidationSchemaHandlers()
     server.use(
-      ...generateAsyncJobHandlers(
-        dispatchEntry(
-          'org.sagebionetworks.repo.model.schema.GetValidationSchemaRequest',
-          ({ $id }) => {
-            requestedSchemaIds.push($id!)
-            return {
-              concreteType:
-                'org.sagebionetworks.repo.model.schema.GetValidationSchemaResponse',
-              validationSchema: { $id, type: 'object' },
-            }
-          },
-        ),
-        {
-          asyncTypeServicePaths: {
-            requestPath: SCHEMA_VALIDATION_START,
-            responsePath: SCHEMA_VALIDATION_GET,
-          },
-        },
-      ),
       ...generateAsyncJobHandlers(
         dispatchEntry(
           'org.sagebionetworks.repo.model.grid.SynchronizeGridRequest',
@@ -369,6 +379,22 @@ describe('SynapseGrid', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Sync changes' }),
     )
+
+    await waitFor(() =>
+      expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID, NEW_SCHEMA_ID]),
+    )
+  })
+
+  it("loads the JSON schema that a collaborator's synchronization moves the session to", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let gridJsonSchema$Id = OLD_SCHEMA_ID
+    registerRecordSetSourceHandlers(() => ({ gridJsonSchema$Id }))
+    const requestedSchemaIds = registerValidationSchemaHandlers()
+    await renderGridWithSession()
+    await waitFor(() => expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID]))
+
+    gridJsonSchema$Id = NEW_SCHEMA_ID
+    await act(() => vi.advanceTimersByTimeAsync(GRID_SOURCE_POLL_INTERVAL_MS))
 
     await waitFor(() =>
       expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID, NEW_SCHEMA_ID]),

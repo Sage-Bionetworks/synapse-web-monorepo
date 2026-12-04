@@ -8,7 +8,9 @@ import useMergeGridWithSource, {
 } from '@/components/DataGrid/useMergeGridWithSource'
 import {
   getPrompt,
+  GRID_SOURCE_POLL_INTERVAL_MS,
   hasImportableChanges,
+  importDialogReducer,
   isPullSupported,
 } from '@/components/DataGrid/utils/gridSourceStatus'
 import { displayToast } from '@/components/index'
@@ -28,7 +30,7 @@ import {
   TableUpdateTransactionResponse,
 } from '@sage-bionetworks/synapse-client'
 import { SyncType } from '@sage-bionetworks/synapse-client/generated/models/SyncType'
-import { useState } from 'react'
+import { useReducer } from 'react'
 
 export const SYNC_CHANGES_LABEL = 'Sync changes'
 
@@ -49,7 +51,10 @@ export default function SyncGridWithSourceButton(
   props: SyncGridWithSourceButtonProps,
 ) {
   const { gridSession, canPrompt = true } = props
-  const [isDialogClosed, setIsDialogClosed] = useState(false)
+  const [dialogState, dispatchDialogEvent] = useReducer(
+    importDialogReducer,
+    'awaitingStatus',
+  )
 
   const { data: entity, isLoading: entityLoading } = useGetEntity(
     gridSession.sourceEntityId,
@@ -64,7 +69,18 @@ export default function SyncGridWithSourceButton(
   const { data: sourceStatus, isLoading: sourceStatusIsLoading } =
     useGetGridSourceStatus(gridSession.sessionId ?? '', {
       enabled: isSourcePullSupported && !!gridSession.sessionId,
+      refetchInterval: GRID_SOURCE_POLL_INTERVAL_MS,
+      refetchOnWindowFocus: true,
     })
+
+  // Recorded during render rather than in an effect, so the first prompt doesn't flash the banner
+  // before the dialog. The reducer ignores every status after the first.
+  if (dialogState === 'awaitingStatus' && sourceStatus !== undefined) {
+    dispatchDialogEvent({
+      type: 'statusRead',
+      hasImportableChanges: hasImportableChanges(sourceStatus),
+    })
+  }
 
   const { mutate: mergeGrid, isPending } = useMergeGridWithSource({
     onSuccess: (result, variables) => {
@@ -79,13 +95,13 @@ export default function SyncGridWithSourceButton(
           result satisfies never
       }
       if (variables.syncType === 'PULL') {
-        setIsDialogClosed(true)
+        dispatchDialogEvent({ type: 'closed' })
       }
     },
     onError: e => {
       if (e instanceof GridSourceOutdatedError) {
         // The re-check updated the cached status, so the button now offers the import as well
-        setIsDialogClosed(false)
+        dispatchDialogEvent({ type: 'submitBlocked' })
         return
       }
       displayToast(e.message, 'danger')
@@ -141,12 +157,12 @@ export default function SyncGridWithSourceButton(
         prompt={getPrompt({
           canPrompt,
           hasImportableChanges: shouldPull,
-          isDialogClosed,
+          dialogState,
         })}
         changes={sourceStatus?.changes ?? []}
         isPending={isPending}
         onImport={importChanges}
-        onDismiss={() => setIsDialogClosed(true)}
+        onDismiss={() => dispatchDialogEvent({ type: 'closed' })}
       />
     </>
   )

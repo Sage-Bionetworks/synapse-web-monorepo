@@ -8,6 +8,7 @@ import useGetSchemaForGrid from '@/components/DataGrid/hooks/useGetSchemaForGrid
 import { useGridRows } from '@/components/DataGrid/hooks/useGridRows'
 import computeReplicaSelectionModel from '@/components/DataGrid/utils/computeReplicaSelectionModel'
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
+import { GRID_SOURCE_POLL_INTERVAL_MS } from '@/components/DataGrid/utils/gridSourceStatus'
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
 import { useGetCurrentUserBundle } from '@/synapse-queries'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
@@ -97,9 +98,12 @@ function SynapseGridInner({
   const { keyFactory } = useSynapseContext()
   const [sessionId, setSessionId] = useState<string | null>(null)
   // Read through the query cache rather than kept as joined, so that a synchronization, which
-  // can move the session to a new source version and JSON schema, refreshes it
+  // can move the session to a new source version and JSON schema, refreshes it. Polled because a
+  // collaborator's synchronization moves the session too.
   const { data: session = null } = useGetGridSession(sessionId ?? '', {
     enabled: sessionId != null,
+    refetchInterval: GRID_SOURCE_POLL_INTERVAL_MS,
+    refetchOnWindowFocus: true,
   })
   const handleSessionChange = useCallback(
     (joinedSession: GridSession | null) => {

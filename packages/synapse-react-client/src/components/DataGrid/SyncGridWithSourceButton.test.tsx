@@ -18,13 +18,14 @@ import {
   GridSourceStatusChangesEnum,
   SynchronizeGridResponse,
 } from '@sage-bionetworks/synapse-client'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import {
   IMPORT_LATEST_CHANGES_TEXT,
   SOURCE_UPDATED_TITLE,
 } from './components/GridSourceUpdatedNotification'
+import { GRID_SOURCE_POLL_INTERVAL_MS } from './utils/gridSourceStatus'
 import SyncGridWithSourceButton, {
   buildMergeGridVariables,
   getSyncButtonLabels,
@@ -352,6 +353,62 @@ describe('SyncGridWithSourceButton', () => {
       ).toBeInTheDocument()
       expect(onSynchronizeRequest).not.toHaveBeenCalled()
       expect(mockDisplayToast).not.toHaveBeenCalled()
+    })
+
+    describe('while the session is open', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+      })
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('shows the banner, not the dialog, for changes found after the source was first checked', async () => {
+        useEntityHandler(mockRecordSetEntity)
+        let changes: GridSourceStatusChangesEnum[] = []
+        useSourceStatusHandler(() => changes)
+
+        renderComponent(RECORD_SET_SESSION)
+        await screen.findByRole('button', { name: 'Sync changes' })
+        changes = ['DATA']
+        await act(() =>
+          vi.advanceTimersByTimeAsync(GRID_SOURCE_POLL_INTERVAL_MS),
+        )
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'The data has changed.',
+        )
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      it('shows the banner, not the dialog, for changes found after an import', async () => {
+        useEntityHandler(mockRecordSetEntity)
+        let changes: GridSourceStatusChangesEnum[] = ['DATA']
+        useSourceStatusHandler(() => changes)
+        useSynchronizeHandlers(() => {
+          changes = []
+        })
+        const user = userEvent.setup({
+          advanceTimers: vi.advanceTimersByTime,
+        })
+
+        renderComponent(RECORD_SET_SESSION)
+        await user.click(
+          within(await screen.findByRole('dialog')).getByRole('button', {
+            name: IMPORT_LATEST_CHANGES_TEXT,
+          }),
+        )
+        await screen.findByRole('button', { name: 'Sync changes' })
+        changes = ['JSON_SCHEMA']
+        await act(() =>
+          vi.advanceTimersByTimeAsync(GRID_SOURCE_POLL_INTERVAL_MS),
+        )
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'The data model has changed.',
+        )
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
     })
 
     it('does not prompt before prompting is allowed', async () => {
