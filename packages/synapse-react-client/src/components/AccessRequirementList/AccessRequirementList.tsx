@@ -528,13 +528,17 @@ export default function AccessRequirementList(
             requestDataStepCallback({ step: RequestDataStep.COMPLETE })
             onSubmissionCreated(submissionId)
           }}
-          onEDucContinue={
-            jsonSchemaAccessRequirement?.eDucTemplateId
-              ? goToNextRequestStep
-              : undefined
+          // The wizard decides with the access requirement as it is when the requester finishes; the list's copy may be
+          // out of date
+          onEDucContinue={currentAccessRequirement =>
+            requestDataStepCallback({
+              accessRequirement: currentAccessRequirement,
+              step: getNextRequestStep(
+                currentAccessRequirement,
+                requestDataStep,
+              ),
+            })
           }
-          // The wizard's copy is the one on the server; the list's may be out of date
-          onAccessRequirementLoaded={setAccessRequirementInWizard}
         />
       )
       break

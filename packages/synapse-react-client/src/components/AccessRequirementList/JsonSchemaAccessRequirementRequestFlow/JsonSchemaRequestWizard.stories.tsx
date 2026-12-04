@@ -83,8 +83,6 @@ const meta: Meta<JsonSchemaRequestWizardProps & { isAuthenticated: boolean }> =
     component: JsonSchemaRequestWizard,
     parameters: {
       stack: 'mock',
-      // An inferred `onEDucContinue` action would make the last step continue to the eDUC steps instead of submitting
-      actions: { disable: true },
     },
     args: {
       accessRequirement: clinicalAccessRequirement,
@@ -93,6 +91,7 @@ const meta: Meta<JsonSchemaRequestWizardProps & { isAuthenticated: boolean }> =
       onHide: fn(),
       onCancel: fn(),
       onSubmissionCreated: fn(),
+      onEDucContinue: fn(),
       isAuthenticated: true,
     },
   }

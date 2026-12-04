@@ -1,5 +1,8 @@
 import { GeneratedFormStepForRjsf } from '@/utils/jsonschema/generateDataAccessSchema'
-import { getFirstStepIndexWithIssues, getIssuesByStep } from './useAnswerIssues'
+import {
+  getFirstFormStepIndexWithIssues,
+  getIssuesByStep,
+} from './useAnswerIssues'
 
 const issues = { purpose: 'No longer an option', sites: 'Too short' }
 
@@ -13,7 +16,7 @@ function step(...keys: string[]): GeneratedFormStepForRjsf {
   }
 }
 
-describe('getIssuesByStep and getFirstStepIndexWithIssues', () => {
+describe('getIssuesByStep and getFirstFormStepIndexWithIssues', () => {
   const steps = [step('title'), step('purpose'), step('sites')]
 
   it('places each issue on the step that asks its question', () => {
@@ -24,8 +27,8 @@ describe('getIssuesByStep and getFirstStepIndexWithIssues', () => {
     ])
   })
 
-  it('counts the requester information step before the form steps', () => {
-    expect(getFirstStepIndexWithIssues(steps, issues)).toBe(2)
-    expect(getFirstStepIndexWithIssues(steps, {})).toBeUndefined()
+  it('finds the first form step with an issue', () => {
+    expect(getFirstFormStepIndexWithIssues(steps, issues)).toBe(1)
+    expect(getFirstFormStepIndexWithIssues(steps, {})).toBeUndefined()
   })
 })

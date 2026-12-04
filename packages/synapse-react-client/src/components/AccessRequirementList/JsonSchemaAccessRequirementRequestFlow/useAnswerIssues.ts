@@ -14,16 +14,15 @@ export function getIssuesByStep(
   return steps.map(step => pick(issues, getStepPropertyKeys(step)))
 }
 
-/** The index, among all of the wizard's steps, of the first form step with an issue. */
-export function getFirstStepIndexWithIssues(
+/** The index of the first form step with an issue. */
+export function getFirstFormStepIndexWithIssues(
   steps: GeneratedFormStepForRjsf[],
   issues: AnswerIssues,
 ): number | undefined {
   const index = steps.findIndex(step =>
     getStepPropertyKeys(step).some(key => Object.hasOwn(issues, key)),
   )
-  // The requester information step comes first
-  return index === -1 ? undefined : index + 1
+  return index === -1 ? undefined : index
 }
 
 /**

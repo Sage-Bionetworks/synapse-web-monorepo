@@ -256,6 +256,7 @@ function renderWizard(
     onHide: vi.fn(),
     onCancel: vi.fn(),
     onSubmissionCreated: vi.fn(),
+    onEDucContinue: vi.fn(),
     ...overrides,
   }
   render(<JsonSchemaRequestWizard {...props} />, { wrapper })
@@ -852,20 +853,112 @@ describe('JsonSchemaRequestWizard', () => {
       }),
     )
     const user = userEvent.setup()
-    const props = renderWizard(eDucAccessRequirement, {
-      onEDucContinue: vi.fn(),
-    })
+    const props = renderWizard(eDucAccessRequirement)
     await advanceToStep(user)
     await user.type(await screen.findByRole('textbox'), 'Studying the genome')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await acceptTerms(user)
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-    await waitFor(() => expect(props.onEDucContinue).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(props.onEDucContinue).toHaveBeenCalledWith(eDucAccessRequirement),
+    )
     expect(savedRequests.at(-1)?.schemaData).toMatchObject({
       intendedDataUse: 'Studying the genome',
     })
     expect(submissionRequests).toHaveLength(0)
+  })
+
+  describe('when the access requirement changes its use of an eDUC while the requester is finishing', () => {
+    const eDucAccessRequirement: JsonSchemaAccessRequirement = {
+      ...genomicsAccessRequirement,
+      versionNumber: genomicsAccessRequirement.versionNumber + 1,
+      eDucTemplateId: 'educ-1',
+    }
+    const completeRequesterInformation: Partial<Request> = {
+      institution: 'Sage',
+      principalInvestigator: {
+        name: 'Pat Investigator',
+        userId: '2',
+        institutionalEmail: 'pat@sage.org',
+      },
+      signingOfficial: {
+        name: 'Sam Official',
+        institutionalEmail: 'sam@sage.org',
+      },
+    }
+
+    it('continues to the eDUC steps with the access requirement as it is now', async () => {
+      const { submissionRequests, updateAccessRequirement } =
+        mockRequestServices(
+          genomicsAccessRequirement,
+          createRequest(
+            genomicsAccessRequirement,
+            completeRequesterInformation,
+          ),
+        )
+      const user = userEvent.setup()
+      const props = renderWizard(genomicsAccessRequirement)
+      await advanceToAgreementsStep(user)
+      await acceptTerms(user)
+
+      updateAccessRequirement(eDucAccessRequirement)
+      await user.click(screen.getByRole('button', { name: 'Submit' }))
+
+      await waitFor(() =>
+        expect(props.onEDucContinue).toHaveBeenCalledWith(
+          eDucAccessRequirement,
+        ),
+      )
+      expect(submissionRequests).toHaveLength(0)
+    })
+
+    it('returns to the requester information that the eDUC needs, and submits nothing', async () => {
+      const { submissionRequests, updateAccessRequirement } =
+        mockRequestServices(
+          genomicsAccessRequirement,
+          createRequest(genomicsAccessRequirement),
+        )
+      const user = userEvent.setup()
+      const props = renderWizard(genomicsAccessRequirement)
+      await advanceToAgreementsStep(user)
+      await acceptTerms(user)
+
+      updateAccessRequirement(eDucAccessRequirement)
+      await user.click(screen.getByRole('button', { name: 'Submit' }))
+
+      expect(
+        await screen.findByRole('textbox', { name: /Your Institution/ }),
+      ).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+      expect(props.onEDucContinue).not.toHaveBeenCalled()
+      expect(submissionRequests).toHaveLength(0)
+    })
+
+    it('submits when the access requirement no longer uses an eDUC', async () => {
+      const { submissionRequests, updateAccessRequirement } =
+        mockRequestServices(
+          eDucAccessRequirement,
+          createRequest(eDucAccessRequirement, completeRequesterInformation),
+        )
+      const user = userEvent.setup()
+      const props = renderWizard(eDucAccessRequirement)
+      await advanceToAgreementsStep(user)
+      await acceptTerms(user)
+
+      updateAccessRequirement({
+        ...eDucAccessRequirement,
+        versionNumber: eDucAccessRequirement.versionNumber + 1,
+        eDucTemplateId: undefined,
+      })
+      await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+      await waitFor(() =>
+        expect(props.onSubmissionCreated).toHaveBeenCalledWith(SUBMISSION_ID),
+      )
+      expect(submissionRequests).toHaveLength(1)
+      expect(props.onEDucContinue).not.toHaveBeenCalled()
+    })
   })
 
   it('does not advance past an unanswered required Yes/No question', async () => {
@@ -1043,20 +1136,9 @@ describe('JsonSchemaRequestWizard', () => {
         accessRequirementQueryKey,
         clinicalAccessRequirement,
       )
-      const onAccessRequirementLoaded = vi.fn()
-      renderWizard(
-        clinicalAccessRequirement,
-        { onAccessRequirementLoaded },
-        wrapperFn,
-      )
+      renderWizard(clinicalAccessRequirement, {}, wrapperFn)
 
       expect(await screen.findByText(RESUMED_ALERT_TITLE)).toBeVisible()
-      expect(onAccessRequirementLoaded).toHaveBeenCalledWith(
-        updatedClinicalAccessRequirement,
-      )
-      expect(onAccessRequirementLoaded).not.toHaveBeenCalledWith(
-        clinicalAccessRequirement,
-      )
     })
 
     it('keeps the form it opened with when the access requirement is fetched again during the session', async () => {
