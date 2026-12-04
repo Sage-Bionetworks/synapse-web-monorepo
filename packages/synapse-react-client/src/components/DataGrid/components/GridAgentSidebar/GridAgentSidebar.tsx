@@ -4,7 +4,8 @@ import { useElementSize } from '@/utils/hooks/useElementSize'
 import { useHeightInViewport } from '@/utils/hooks/useHeightInViewport'
 import CloseIcon from '@mui/icons-material/Close'
 import { Fab, IconButton, Tooltip, Typography } from '@mui/material'
-import { ReactNode, useId, useState } from 'react'
+import { useForkRef } from '@mui/material/utils'
+import { ReactNode, Ref, useId, useState } from 'react'
 import styles from './GridAgentSidebar.module.scss'
 import { GridAgentSidebarResizeHandle } from './GridAgentSidebarResizeHandle'
 import { useGridAgentSidebarResize } from './useGridAgentSidebarResize'
@@ -18,6 +19,8 @@ export type GridAgentSidebarProps = {
   onOpen: () => void
   onClose: () => void
   children: ReactNode
+  /** The sidebar's element, such as for its content to accept files dropped anywhere on it */
+  ref?: Ref<HTMLElement>
 }
 
 /**
@@ -35,10 +38,12 @@ export function GridAgentSidebar({
   onOpen,
   onClose,
   children,
+  ref,
 }: GridAgentSidebarProps) {
   const titleId = useId()
   const sidebarId = useId()
   const [sidebarElement, setSidebarElement] = useState<HTMLElement | null>(null)
+  const sidebarRef = useForkRef(setSidebarElement, ref)
   // A hidden sidebar measures as empty, so it is measured only while open
   const heightInViewport = useHeightInViewport(open ? sidebarElement : null)
   const { width: layoutWidth } = useElementSize(
@@ -62,7 +67,7 @@ export function GridAgentSidebar({
       )}
       <aside
         id={sidebarId}
-        ref={setSidebarElement}
+        ref={sidebarRef}
         className={styles.sidebar}
         style={{ width: resize.width }}
         hidden={!open}
