@@ -30,6 +30,12 @@ export type FileSelectionError = {
   message: string
 }
 
+/**
+ * A file to validate. Only some of a file may be known, such as while it is dragged from the
+ * desktop, before the browser exposes its name or size; a check of a missing part passes.
+ */
+export type FileSelectionItem = Partial<Pick<File, 'name' | 'type' | 'size'>>
+
 function formatMegabytes(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MB`
 }
@@ -40,7 +46,7 @@ function formatMegabytes(bytes: number): string {
  * type.
  */
 export function validateFileSelection(
-  files: File[],
+  files: readonly FileSelectionItem[],
   constraints: FileSelectionConstraints,
 ): FileSelectionError | null {
   const {
@@ -59,7 +65,7 @@ export function validateFileSelection(
 
   if (
     maxFileSizeBytes != null &&
-    files.some(file => file.size > maxFileSizeBytes)
+    files.some(file => file.size != null && file.size > maxFileSizeBytes)
   ) {
     return {
       reason: 'fileTooLarge',
@@ -69,13 +75,13 @@ export function validateFileSelection(
 
   if (acceptedContentTypes != null) {
     const unsupportedFiles = files.filter(
-      file => !acceptedContentTypes.includes(file.type),
+      file => file.type != null && !acceptedContentTypes.includes(file.type),
     )
     if (unsupportedFiles.length > 0) {
       return {
         reason: 'unsupportedType',
         message: `Unsupported file type: ${unsupportedFiles
-          .map(file => file.name)
+          .map(file => file.name ?? file.type)
           .join(', ')}.`,
       }
     }
