@@ -1,6 +1,6 @@
 import CurieAvatarHead from '@/assets/mui_components/CurieAvatarHead'
 import { SynapseErrorBoundary } from '@/components/error/ErrorBanner'
-import { useElementWidth } from '@/utils/hooks/useElementWidth'
+import { useElementSize } from '@/utils/hooks/useElementSize'
 import { useHeightInViewport } from '@/utils/hooks/useHeightInViewport'
 import CloseIcon from '@mui/icons-material/Close'
 import { Fab, IconButton, Tooltip, Typography } from '@mui/material'
@@ -22,7 +22,7 @@ export type GridAgentSidebarProps = {
 
 /**
  * A right-hand sidebar for the `sidebar` slot of SynapseGridLayout. It takes its own width beside
- * the page and is at least as tall as the viewport. Its header and content stay on screen while the
+ * the page and stretches to the layout's height. Its header and content stay on screen while the
  * page scrolls, whatever the page shows above or below the layout. Its left edge can be dragged (or
  * moved with the arrow keys when focused) to resize it, and the chosen width persists in
  * localStorage. Closing it hides it without unmounting its children, so their state (such as a chat
@@ -41,7 +41,9 @@ export function GridAgentSidebar({
   const [sidebarElement, setSidebarElement] = useState<HTMLElement | null>(null)
   // A hidden sidebar measures as empty, so it is measured only while open
   const heightInViewport = useHeightInViewport(open ? sidebarElement : null)
-  const layoutWidth = useElementWidth(sidebarElement?.parentElement ?? null)
+  const { width: layoutWidth } = useElementSize(
+    sidebarElement?.parentElement ?? null,
+  )
   const resize = useGridAgentSidebarResize(layoutWidth)
 
   return (
