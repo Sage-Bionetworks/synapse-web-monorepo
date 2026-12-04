@@ -160,6 +160,16 @@ describe('logClientError', () => {
     expect(logRecords[0].body.message).toBe('No user found for {email}')
   })
 
+  it('scrubs and then truncates a very long message', async () => {
+    await logClientError(
+      new Error(`Failed for jane.doe@example.org ${'x'.repeat(40_000)}`),
+    )
+
+    const { message } = logRecords[0].body
+    expect(message.startsWith('Failed for {email} xxx')).toBe(true)
+    expect(message).toContain('[truncated]')
+  })
+
   it('reports 4xx and 5xx errors with status context', async () => {
     await logClientError(new SynapseClientError(400, 'Bad request', '/entity'))
     await logClientError(new SynapseClientError(503, 'Unavailable', '/entity'))

@@ -91,9 +91,10 @@ const SCRUB_RULES: ScrubRule[] = [
     pattern: /(https?:\/\/[^\s/]+\/[A-Za-z]+:)[^\s'")]*/g,
     replace: (_, route) => `${route}{token}`,
   },
-  // Email addresses, including URL-encoded ones (`%40` for `@`), are personal information.
+  // Email addresses, including URL-encoded ones (`%40` for `@`), are personal information. The lookbehind starts a
+  // match only at the beginning of a run of email characters, which keeps long inputs fast.
   {
-    pattern: /[\w.+-]+(?:@|%40)[\w-]+(\.[\w-]+)+/g,
+    pattern: /(?<![\w.+-])[\w.+-]+(?:@|%40)[\w-]+(\.[\w-]+)+/gi,
     replace: () => '{email}',
   },
   // JWTs, with or without a "Bearer" prefix, are credentials.
