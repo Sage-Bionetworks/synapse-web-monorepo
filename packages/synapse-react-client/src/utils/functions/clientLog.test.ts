@@ -169,6 +169,12 @@ describe('logClientError', () => {
     expect(serializedRecord).not.toContain(jwt)
   })
 
+  it('replaces URL-encoded emails', async () => {
+    await logClientError(new Error('No user found for jane.doe%40example.org'))
+
+    expect(logRecords[0].body.message).toBe('No user found for {email}')
+  })
+
   it.each(['url=/x?code=secret', '`/x?sig=secret`', ':/x?token=secret'])(
     'drops the query from a relative URL in %s',
     async text => {

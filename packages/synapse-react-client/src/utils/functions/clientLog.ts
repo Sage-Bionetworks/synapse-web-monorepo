@@ -96,9 +96,9 @@ const SCRUB_RULES: ScrubRule[] = [
       /((?:https?:\/\/[^\s/]+|(?:^|(?<=[\s'"(])))\/[A-Za-z]+:)[^\s'")]*/g,
     replace: (_, route) => `${route}{token}`,
   },
-  // Email addresses are personal information.
+  // Email addresses, including URL-encoded ones (`%40` for `@`), are personal information.
   {
-    pattern: /[\w.+-]+@[\w-]+(\.[\w-]+)+/g,
+    pattern: /[\w.+-]+(?:@|%40)[\w-]+(\.[\w-]+)+/g,
     replace: () => '{email}',
   },
   // JWTs, with or without a "Bearer" prefix, are credentials.
