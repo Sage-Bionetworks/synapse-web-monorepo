@@ -11,8 +11,10 @@ import {
   SetStateAction,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react'
+import { FileUploadHandle } from '@/components/file/upload/BasicFileHandleUpload'
 import { getAllowedFileTypesLabel } from '../../utils/attachmentLabels'
 import { AddFilesDialog } from '../AddFilesDialog/AddFilesDialog'
 import {
@@ -33,6 +35,12 @@ export type ChatInputAreaHandle = {
    * while the composer is disabled or an attachment is uploading.
    */
   sendMessage: (message: string) => void
+  /**
+   * Uploads files chosen outside the composer, such as files dropped on the chat, and attaches each
+   * one when it finishes, as the Add files dialog does. Check the files against the attachment
+   * policy first.
+   */
+  uploadFiles: (files: File[]) => void
 }
 
 export type ChatInputAreaProps = {
@@ -101,6 +109,7 @@ export function ChatInputArea({
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
   // Each message gets a new Add files dialog, so it lists only that message's uploads
   const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
+  const uploaderRef = useRef<FileUploadHandle>(null)
 
   const isSendBlocked = disabled || isUploadingAttachments
   const isSendDisabled = isSendBlocked || !value.trim()
@@ -118,6 +127,7 @@ export function ChatInputArea({
   useImperativeHandle(ref, () => ({
     openAddFilesDialog: () => setIsAddFilesDialogOpen(true),
     sendMessage: send,
+    uploadFiles: files => uploaderRef.current?.handleUploads(files),
   }))
 
   const handleFormSubmit: FormEventHandler<HTMLFormElement> = event => {
@@ -200,6 +210,7 @@ export function ChatInputArea({
       {allowAttachments && (
         <AddFilesDialog
           key={addFilesDialogKey}
+          ref={uploaderRef}
           open={isAddFilesDialogOpen}
           onClose={() => setIsAddFilesDialogOpen(false)}
           currentAttachmentCount={attachments.length}
