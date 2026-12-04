@@ -11,7 +11,10 @@ import {
   UseMutationOptions,
   useQueryClient,
 } from '@tanstack/react-query'
-import { hasImportableChanges } from '@/components/DataGrid/utils/gridSourceStatus'
+import {
+  hasImportableChanges,
+  isPullSupported,
+} from '@/components/DataGrid/utils/gridSourceStatus'
 import {
   getGridSourceStatusQuery,
   useSynchronizeGridSession,
@@ -89,7 +92,7 @@ export default function useMergeGridWithSource(
       const isEntityView = sourceEntityType === EntityType.entityview
       const isRecordSet = sourceEntityType === EntityType.recordset
 
-      if (isRecordSet && syncType === 'PULL_PUSH') {
+      if (isPullSupported(sourceEntityType) && syncType === 'PULL_PUSH') {
         // A PULL_PUSH also imports the source's changes, unreviewed, so re-check rather than trust
         // the status the user last saw. query() rejects if the status can't be read, so nothing
         // is pushed unchecked. The source can still change between this check and the push; the

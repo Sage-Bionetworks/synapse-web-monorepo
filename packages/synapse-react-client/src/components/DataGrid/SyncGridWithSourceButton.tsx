@@ -9,6 +9,7 @@ import useMergeGridWithSource, {
 import {
   getPrompt,
   hasImportableChanges,
+  isPullSupported,
 } from '@/components/DataGrid/utils/gridSourceStatus'
 import { displayToast } from '@/components/index'
 import { useGetEntity } from '@/synapse-queries'
@@ -22,7 +23,6 @@ import {
   EntityUpdateResults,
   GridSession,
   instanceOfEntityUpdateResults,
-  instanceOfRecordSet,
   instanceOfUploadToTableResult,
   SynchronizeGridResponse,
   TableUpdateTransactionResponse,
@@ -59,12 +59,11 @@ export default function SyncGridWithSourceButton(
     ? convertToEntityType(entity.concreteType)
     : undefined
 
-  // At this time, only RecordSet sync supports PULL, and only a RecordSet source reports its status.
-  const isPullSupported = entity != null && instanceOfRecordSet(entity)
+  const isSourcePullSupported = isPullSupported(sourceEntityType)
 
   const { data: sourceStatus, isLoading: sourceStatusIsLoading } =
     useGetGridSourceStatus(gridSession.sessionId ?? '', {
-      enabled: isPullSupported && !!gridSession.sessionId,
+      enabled: isSourcePullSupported && !!gridSession.sessionId,
     })
 
   const { mutate: mergeGrid, isPending } = useMergeGridWithSource({
@@ -97,7 +96,7 @@ export default function SyncGridWithSourceButton(
   // enabling a full PULL_PUSH, so they have an opportunity to handle and fix unexpected merge
   // outcomes.
   const shouldPull =
-    isPullSupported &&
+    isSourcePullSupported &&
     sourceStatus !== undefined &&
     hasImportableChanges(sourceStatus)
 

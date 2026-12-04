@@ -1,7 +1,18 @@
-import { GridSourceStatus } from '@sage-bionetworks/synapse-client'
+import { EntityType, GridSourceStatus } from '@sage-bionetworks/synapse-client'
 
 /** Which prompt, if any, to show about source changes that the grid has not imported. */
 export type GridSourceSyncPrompt = 'hidden' | 'dialog' | 'banner'
+
+/**
+ * Whether a grid sourced from this entity type can import (PULL) the source's changes on their own,
+ * and so reports a source status to check before applying the grid's changes.
+ */
+export function isPullSupported(
+  sourceEntityType: EntityType | undefined,
+): boolean {
+  // At this time, only RecordSet sync supports PULL, and only a RecordSet source reports its status.
+  return sourceEntityType === EntityType.recordset
+}
 
 /**
  * Whether the user should import (PULL) the source's changes before applying their own.

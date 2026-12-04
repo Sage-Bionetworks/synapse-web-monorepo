@@ -1,5 +1,24 @@
-import { GridSourceStatusChangesEnum } from '@sage-bionetworks/synapse-client'
-import { getPrompt, hasImportableChanges } from './gridSourceStatus'
+import {
+  EntityType,
+  GridSourceStatusChangesEnum,
+} from '@sage-bionetworks/synapse-client'
+import {
+  getPrompt,
+  hasImportableChanges,
+  isPullSupported,
+} from './gridSourceStatus'
+
+describe('isPullSupported', () => {
+  test.each(Object.values(EntityType))('for a %s source', entityType => {
+    expect(isPullSupported(entityType)).toBe(
+      entityType === EntityType.recordset,
+    )
+  })
+
+  it('returns false before the source entity type is known', () => {
+    expect(isPullSupported(undefined)).toBe(false)
+  })
+})
 
 describe('hasImportableChanges', () => {
   test.each(Object.values(GridSourceStatusChangesEnum))(
