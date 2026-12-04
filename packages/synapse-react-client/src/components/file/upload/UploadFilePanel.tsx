@@ -10,6 +10,7 @@ import { MouseEvent, ReactNode, useRef, useState } from 'react'
 import { SynapseSpinner } from '../../LoadingScreen/LoadingScreen'
 import {
   FileSelectionConstraints,
+  FileSelectionError,
   validateFileSelection,
 } from './validateFileSelection'
 
@@ -78,10 +79,10 @@ export type UploadFilePanelProps = {
   currentFileCount?: FileSelectionConstraints['currentFileCount']
   /**
    * Invoked when a file selection is rejected due to `acceptedContentTypes`, `maxFileSizeBytes`,
-   * or `maxFiles`, with a human-readable description of the violation. Invoked with `null` when
-   * a subsequent selection is valid, so the caller can clear a previously displayed error.
+   * or `maxFiles`, with the violation and a human-readable description of it. Invoked with `null`
+   * when a subsequent selection is valid, so the caller can clear a previously displayed error.
    */
-  onValidationError?: (message: string | null) => void
+  onValidationError?: (error: FileSelectionError | null) => void
 }
 
 /**
@@ -179,7 +180,6 @@ export default function UploadFilePanel(props: UploadFilePanelProps) {
             id="filesToUpload"
             name="file upload"
             style={{ display: 'none' }}
-            aria-hidden="true"
             multiple={allowMultipleFiles}
             accept={acceptedContentTypes?.join(',')}
             ref={fileInputRef}
@@ -197,7 +197,6 @@ export default function UploadFilePanel(props: UploadFilePanelProps) {
             id="folderToUpload"
             name="folder upload"
             style={{ display: 'none' }}
-            aria-hidden="true"
             ref={folderInputRef}
             onChange={e => {
               if (e.target.files != null) {
