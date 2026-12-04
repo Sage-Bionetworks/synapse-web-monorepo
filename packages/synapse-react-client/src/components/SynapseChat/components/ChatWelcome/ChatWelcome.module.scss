@@ -1,4 +1,6 @@
+// Spans the chat, so a short greeting is centered like a long one
 .welcome {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;

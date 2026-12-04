@@ -2,6 +2,7 @@ import { useExportGridAsCsv } from '@/synapse-queries/grid/useExportGrid'
 import { displayToast } from '../../ToastMessage'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { getFileHandleByIdURL } from '@/synapse-client/SynapseClient'
+import { useCallback } from 'react'
 
 export interface UseExportDataGridToCsvOptions {
   gridSessionId: string
@@ -54,7 +55,7 @@ export function useExportDataGridToCsv(options: UseExportDataGridToCsvOptions) {
     },
   })
 
-  const exportToCsv = () => {
+  const exportToCsv = useCallback(() => {
     exportGrid({
       sessionId: gridSessionId,
       includeEtag: false,
@@ -62,7 +63,7 @@ export function useExportDataGridToCsv(options: UseExportDataGridToCsvOptions) {
       concreteType:
         'org.sagebionetworks.repo.model.grid.DownloadFromGridRequest',
     })
-  }
+  }, [exportGrid, gridSessionId])
 
   return {
     exportToCsv,

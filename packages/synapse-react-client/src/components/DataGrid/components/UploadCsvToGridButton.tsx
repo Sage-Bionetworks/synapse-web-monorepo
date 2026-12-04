@@ -6,6 +6,8 @@ import Skeleton from '@mui/material/Skeleton'
 import { instanceOfRecordSet } from '@sage-bionetworks/synapse-client'
 import { useState } from 'react'
 
+export const UPLOAD_CSV_LABEL = 'Upload'
+
 export type UploadCsvToGridButtonProps = {
   sourceEntityId: string
   gridSessionId: string
@@ -48,7 +50,7 @@ export default function UploadCsvToGridButton(
         variant="outlined"
         startIcon={<UploadTwoTone />}
       >
-        Upload
+        {UPLOAD_CSV_LABEL}
       </GridMenuButton>
     </>
   )

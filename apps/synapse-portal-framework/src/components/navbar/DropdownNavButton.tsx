@@ -6,6 +6,7 @@ import {
   Button,
   Menu,
   MenuItem,
+  MenuList,
   useMediaQuery,
   useTheme,
 } from '@mui/material'
@@ -94,7 +95,9 @@ export function DropdownNavButton(props) {
               },
             }}
           >
-            {navLinkChildItems}
+            <MenuList variant="menu" disablePadding>
+              {navLinkChildItems}
+            </MenuList>
           </AccordionDetails>
         </Accordion>
       )}
