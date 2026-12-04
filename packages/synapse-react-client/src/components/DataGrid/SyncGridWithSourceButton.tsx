@@ -23,6 +23,8 @@ import {
 } from '@sage-bionetworks/synapse-client'
 import { SyncType } from '@sage-bionetworks/synapse-client/generated/models/SyncType'
 
+export const SYNC_CHANGES_LABEL = 'Sync changes'
+
 export type SyncGridWithSourceButtonProps = {
   gridSession: GridSession
 }
@@ -161,7 +163,7 @@ export function getSyncButtonLabels(
     }
   }
   return {
-    buttonText: 'Sync changes',
+    buttonText: SYNC_CHANGES_LABEL,
     tooltipText:
       'Applies any changes made in this Curator session, and imports any recent changes into this Curator session.',
   }

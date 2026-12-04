@@ -1,9 +1,26 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { JSONSchema7 } from 'json-schema'
-import ReorderColumnsButton from './ReorderColumnsButton'
+import {
+  REORDER_COLUMNS_LABEL,
+  useReorderColumnsAction,
+  UseReorderColumnsActionOptions,
+} from './useReorderColumnsAction'
 
-describe('ReorderColumnsButton', () => {
+/** Shows the action as a button, with its dialog */
+function ReorderColumnsActionButton(props: UseReorderColumnsActionOptions) {
+  const { action, dialog } = useReorderColumnsAction(props)
+  return (
+    <>
+      <button onClick={action.onClick} disabled={action.disabled}>
+        {action.label}
+      </button>
+      {dialog}
+    </>
+  )
+}
+
+describe('useReorderColumnsAction', () => {
   const columnNames = ['a', 'b']
   const columnOrder = [0, 1]
   // 'a' is not part of the schema, so it's the only column removable by default
@@ -15,7 +32,7 @@ describe('ReorderColumnsButton', () => {
 
   it('does not show the dialog initially', () => {
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -29,7 +46,7 @@ describe('ReorderColumnsButton', () => {
   it('opens the dialog when the button is clicked', async () => {
     const user = userEvent.setup()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -37,7 +54,9 @@ describe('ReorderColumnsButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: /reorder columns/i }))
+    await user.click(
+      screen.getByRole('button', { name: REORDER_COLUMNS_LABEL }),
+    )
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
@@ -46,7 +65,7 @@ describe('ReorderColumnsButton', () => {
     const user = userEvent.setup()
     const onReorder = vi.fn()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -54,7 +73,9 @@ describe('ReorderColumnsButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: /reorder columns/i }))
+    await user.click(
+      screen.getByRole('button', { name: REORDER_COLUMNS_LABEL }),
+    )
     await user.click(screen.getByRole('button', { name: 'Move a down' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -66,7 +87,7 @@ describe('ReorderColumnsButton', () => {
     const user = userEvent.setup()
     const onReorder = vi.fn()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -74,7 +95,9 @@ describe('ReorderColumnsButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: /reorder columns/i }))
+    await user.click(
+      screen.getByRole('button', { name: REORDER_COLUMNS_LABEL }),
+    )
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(onReorder).not.toHaveBeenCalled()
@@ -83,7 +106,7 @@ describe('ReorderColumnsButton', () => {
 
   it('disables the button when there are fewer than 2 columns', () => {
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={['a']}
         columnOrder={[0]}
         jsonSchema={jsonSchema}
@@ -92,14 +115,14 @@ describe('ReorderColumnsButton', () => {
     )
 
     expect(
-      screen.getByRole('button', { name: /reorder columns/i }),
+      screen.getByRole('button', { name: REORDER_COLUMNS_LABEL }),
     ).toBeDisabled()
   })
 
   it('does not show remove buttons when canRemoveColumns is not set', async () => {
     const user = userEvent.setup()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -107,7 +130,9 @@ describe('ReorderColumnsButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: /reorder columns/i }))
+    await user.click(
+      screen.getByRole('button', { name: REORDER_COLUMNS_LABEL }),
+    )
 
     expect(
       screen.queryByRole('button', { name: 'Remove a' }),
@@ -118,7 +143,7 @@ describe('ReorderColumnsButton', () => {
     const user = userEvent.setup()
     const onReorder = vi.fn()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -127,7 +152,9 @@ describe('ReorderColumnsButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: /reorder columns/i }))
+    await user.click(
+      screen.getByRole('button', { name: REORDER_COLUMNS_LABEL }),
+    )
     await user.click(screen.getByRole('button', { name: 'Remove a' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -137,7 +164,7 @@ describe('ReorderColumnsButton', () => {
   it('offers to remove only the column that is not in the schema', async () => {
     const user = userEvent.setup()
     render(
-      <ReorderColumnsButton
+      <ReorderColumnsActionButton
         columnNames={columnNames}
         columnOrder={columnOrder}
         jsonSchema={jsonSchema}
@@ -146,7 +173,9 @@ describe('ReorderColumnsButton', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: /reorder columns/i }))
+    await user.click(
+      screen.getByRole('button', { name: REORDER_COLUMNS_LABEL }),
+    )
 
     // 'a' is an outdated column left over after a schema update, so it can be removed
     expect(screen.getByRole('button', { name: 'Remove a' })).toBeInTheDocument()
