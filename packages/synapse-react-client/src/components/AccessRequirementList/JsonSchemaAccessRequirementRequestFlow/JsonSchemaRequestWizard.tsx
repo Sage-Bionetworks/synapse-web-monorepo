@@ -455,6 +455,8 @@ function JsonSchemaRequestWizardContent(
           if (await saveRequest(latestSchemaData)) {
             onAccessRequirementChanged(current.accessRequirement)
           }
+        } else if (needsRequesterInformation) {
+          setActiveStepIndex(REQUESTER_INFORMATION_STEP_INDEX)
         } else if (decision.status === 'needsAttention') {
           // The server's schema can reject answers that each step accepts, such as a rule across steps
           answerIssues.show(Object.keys(decision.issues), 'beforeSubmit')
