@@ -11,8 +11,12 @@ import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColum
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
 import { useGetCurrentUserBundle } from '@/synapse-queries'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
-import { useListGridReplicas } from '@/synapse-queries/grid/useGridSession'
+import {
+  useGetGridSession,
+  useListGridReplicas,
+} from '@/synapse-queries/grid/useGridSession'
 import { useGetEntity } from '@/synapse-queries/index'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { useElementSize } from '@/utils/hooks/useElementSize'
 import { getSchemaPropertiesInfo } from '@/utils/jsonschema/getSchemaPropertyInfo'
@@ -34,6 +38,7 @@ import {
   GridSession,
   instanceOfRecordSet,
 } from '@sage-bionetworks/synapse-client'
+import { useQueryClient } from '@tanstack/react-query'
 import { ClickableJsonCrdt } from 'clickable-json'
 import {
   ReactNode,
@@ -88,7 +93,26 @@ function SynapseGridInner({
   contentClassName,
   ref,
 }: SynapseGridProps) {
-  const [session, setSession] = useState<GridSession | null>(null)
+  const queryClient = useQueryClient()
+  const { keyFactory } = useSynapseContext()
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  // Read through the query cache rather than kept as joined, so that a synchronization, which
+  // can move the session to a new source version and JSON schema, refreshes it
+  const { data: session = null } = useGetGridSession(sessionId ?? '', {
+    enabled: sessionId != null,
+  })
+  const handleSessionChange = useCallback(
+    (joinedSession: GridSession | null) => {
+      if (joinedSession?.sessionId) {
+        queryClient.setQueryData(
+          keyFactory.getGridSessionKey(joinedSession.sessionId),
+          joinedSession,
+        )
+      }
+      setSessionId(joinedSession?.sessionId ?? null)
+    },
+    [queryClient, keyFactory],
+  )
   const [replicaId, setReplicaId] = useState<number | null>(null)
   const isAgentSidebarEnabled = useGetFeatureFlag(
     FeatureFlagEnum.GRID_AGENT_SIDEBAR,
@@ -447,7 +471,7 @@ function SynapseGridInner({
           <Grid size={{ xs: 12, xl: 8 }}>
             <StartGridSession
               ref={startGridSessionRef}
-              onSessionChange={setSession}
+              onSessionChange={handleSessionChange}
               onReplicaChange={setReplicaId}
               show={showDebugInfo}
             />
