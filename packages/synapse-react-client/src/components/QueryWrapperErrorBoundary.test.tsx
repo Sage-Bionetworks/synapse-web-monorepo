@@ -2,7 +2,7 @@ import { ELITE_MOCK_PROFILE } from '@/mocks/cohortBuilder/cohortBuilderMockProfi
 import { getCohortBuilderHandlers } from '@/mocks/msw/handlers/cohortBuilderHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { logClientError } from '@/utils/functions/clientLog'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import {
   BUNDLE_MASK_QUERY_COLUMN_MODELS,
   BUNDLE_MASK_QUERY_COUNT,
@@ -109,13 +109,18 @@ describe('QueryWrapperErrorBoundary', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  it('reports only the status and error type of a query error, not its SQL', async () => {
-    const sql = `SELECT * FROM ${participantsTableId} WHERE name = 'Jane Doe'`
-    function ThrowsQueryError(): never {
-      throw new SynapseClientError(400, `Invalid SQL: ${sql}`, '/query', {
+  it('reports an unexpected query error with its full backend message', async () => {
+    const queryError = new SynapseClientError(
+      400,
+      `Invalid SQL: SELECT * FROM ${participantsTableId} WHERE agee > 1`,
+      '/query',
+      {
         concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-        reason: `Invalid SQL: ${sql}`,
-      })
+        reason: `Invalid SQL: SELECT * FROM ${participantsTableId} WHERE agee > 1`,
+      },
+    )
+    function ThrowsQueryError(): never {
+      throw queryError
     }
 
     render(
@@ -129,13 +134,10 @@ describe('QueryWrapperErrorBoundary', () => {
       { wrapper: createWrapper() },
     )
 
-    await waitFor(() => expect(logClientError).toHaveBeenCalledTimes(1))
-    const [reportedError] = vi.mocked(logClientError).mock.calls[0]
-    expect(reportedError).toEqual({
-      name: 'SynapseClientError',
-      status: 400,
-      message: '400 org.sagebionetworks.repo.model.ErrorResponse',
-    })
-    expect(JSON.stringify(reportedError)).not.toContain('Jane Doe')
+    await waitFor(() =>
+      expect(logClientError).toHaveBeenCalledWith(queryError, {
+        'error.boundary': ErrorBoundaryName.QUERY_WRAPPER,
+      }),
+    )
   })
 })
