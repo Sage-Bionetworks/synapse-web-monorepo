@@ -19,7 +19,7 @@ jobs:
       - name: Create .nojekyll file for GitHub Actions
         run: touch packages/synapse-react-client/storybook-static/.nojekyll
       - name: Deploy to GitHub Pages
-        uses: JamesIves/github-pages-deploy-action@6c2d9db40f9296374acc17b90404b6e8864128c8 # v4.7.3
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           branch: gh-pages
           folder: packages/synapse-react-client/storybook-static
