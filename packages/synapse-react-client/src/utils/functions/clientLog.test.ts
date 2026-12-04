@@ -105,6 +105,39 @@ describe('logClientError', () => {
     expect(logRecords[0].attributes['url.template']).toBe(expectedTemplate)
   })
 
+  it.each([
+    {
+      name: 'a URL with a port',
+      message: 'Failed https://host.example:8443/path?token=secret',
+      stack: undefined,
+      kept: 'https://host.example:8443/path',
+    },
+    {
+      name: 'an absolute URL with a fragment',
+      message: 'Failed https://www.synapse.org/Profile#access_token=secret',
+      stack: undefined,
+      kept: 'https://www.synapse.org/Profile',
+    },
+    {
+      name: 'a URL in the stack trace',
+      message: 'Render failed',
+      stack: 'Error: Render failed\n at https://cdn.example/app.js?sig=secret',
+      kept: 'https://cdn.example/app.js',
+    },
+  ])(
+    'drops the query and fragment from $name',
+    async ({ message, stack, kept }) => {
+      const error = new Error(message)
+      error.stack = stack
+
+      await logClientError(error)
+
+      const serializedRecord = JSON.stringify(logRecords[0])
+      expect(serializedRecord).toContain(kept)
+      expect(serializedRecord).not.toContain('secret')
+    },
+  )
+
   it('drops the query and fragment from relative URLs', async () => {
     const message =
       'Request to /repo/v1/entity?access_token=secret-1#frag failed'

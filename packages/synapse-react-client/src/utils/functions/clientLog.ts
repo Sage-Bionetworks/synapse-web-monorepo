@@ -73,19 +73,47 @@ function getErrorRecord(error: unknown): ErrorRecord {
   return { message: 'An unknown error occurred' }
 }
 
-// Removes secrets and PII from error text: drops URL queries and fragments (e.g. S3 signatures, access tokens),
-// replaces route tokens and JWTs with {token}, and replaces emails with {email}. Matches SWC's client log scrub,
-// plus relative URLs.
-function scrub(value: string): string {
-  return value
-    .replaceAll(/https?:\/\/[^\s'")]+/g, url => url.replace(/[?#].*/, ''))
-    .replaceAll(/(\/[^\s?#'")]*)[?#][^\s'"`)<>]*/g, '$1')
-    .replaceAll(
+type ScrubRule = {
+  pattern: RegExp
+  replace: (match: string, ...groups: string[]) => string
+}
+
+// Applied in order to error text before it is logged. The URL rules match SWC's client log scrub, plus relative URLs.
+const SCRUB_RULES: ScrubRule[] = [
+  // Query strings and fragments on absolute URLs can hold S3 signatures and access tokens.
+  {
+    pattern: /https?:\/\/[^\s'")]+/g,
+    replace: url => url.replace(/[?#].*/, ''),
+  },
+  // Query strings and fragments on relative URLs (e.g. `/repo/v1/entity?access_token=…`) can hold the same.
+  {
+    pattern: /(\/[^\s?#'")]*)[?#][^\s'"`)<>]*/g,
+    replace: (_, path) => path,
+  },
+  // Route tokens (e.g. `/PasswordResetSignedToken:…`) can hold signed tokens that include the user's email.
+  {
+    pattern:
       /((?:https?:\/\/[^\s/]+|(?:^|(?<=[\s'"(])))\/[A-Za-z]+:)[^\s'")]*/g,
-      '$1{token}',
-    )
-    .replaceAll(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '{email}')
-    .replaceAll(/\b(Bearer\s+)?eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '{token}')
+    replace: (_, route) => `${route}{token}`,
+  },
+  // Email addresses are personal information.
+  {
+    pattern: /[\w.+-]+@[\w-]+(\.[\w-]+)+/g,
+    replace: () => '{email}',
+  },
+  // JWTs, with or without a "Bearer" prefix, are credentials.
+  {
+    pattern: /\b(Bearer\s+)?eyJ[\w-]+\.[\w-]+\.[\w-]+/g,
+    replace: () => '{token}',
+  },
+]
+
+function scrub(value: string): string {
+  let scrubbed = value
+  for (const { pattern, replace } of SCRUB_RULES) {
+    scrubbed = scrubbed.replaceAll(pattern, replace)
+  }
+  return scrubbed
 }
 
 function truncate(value: string | undefined, maxLength: number) {
