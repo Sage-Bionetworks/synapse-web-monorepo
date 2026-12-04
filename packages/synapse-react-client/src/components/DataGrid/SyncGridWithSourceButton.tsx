@@ -3,11 +3,13 @@ import GridSourceUpdatedNotification, {
   IMPORT_LATEST_CHANGES_TEXT,
 } from '@/components/DataGrid/components/GridSourceUpdatedNotification'
 import useMergeGridWithSource, {
+  GridSourceOutdatedError,
   MergeGridWithSource,
 } from '@/components/DataGrid/useMergeGridWithSource'
 import {
   getPrompt,
   hasImportableChanges,
+  isPullSupported,
 } from '@/components/DataGrid/utils/gridSourceStatus'
 import { displayToast } from '@/components/index'
 import { useGetEntity } from '@/synapse-queries'
@@ -21,7 +23,6 @@ import {
   EntityUpdateResults,
   GridSession,
   instanceOfEntityUpdateResults,
-  instanceOfRecordSet,
   instanceOfUploadToTableResult,
   SynchronizeGridResponse,
   TableUpdateTransactionResponse,
@@ -58,12 +59,11 @@ export default function SyncGridWithSourceButton(
     ? convertToEntityType(entity.concreteType)
     : undefined
 
-  // At this time, only RecordSet sync supports PULL, and only a RecordSet source reports its status.
-  const isPullSupported = entity != null && instanceOfRecordSet(entity)
+  const isSourcePullSupported = isPullSupported(sourceEntityType)
 
   const { data: sourceStatus, isLoading: sourceStatusIsLoading } =
     useGetGridSourceStatus(gridSession.sessionId ?? '', {
-      enabled: isPullSupported && !!gridSession.sessionId,
+      enabled: isSourcePullSupported && !!gridSession.sessionId,
     })
 
   const { mutate: mergeGrid, isPending } = useMergeGridWithSource({
@@ -82,14 +82,21 @@ export default function SyncGridWithSourceButton(
         setIsDialogClosed(true)
       }
     },
-    onError: e => displayToast(e.message, 'danger'),
+    onError: e => {
+      if (e instanceof GridSourceOutdatedError) {
+        // The re-check updated the cached status, so the button now offers the import as well
+        setIsDialogClosed(false)
+        return
+      }
+      displayToast(e.message, 'danger')
+    },
   })
 
   // If the source has changes the grid has not imported, we have the user PULL them before
   // enabling a full PULL_PUSH, so they have an opportunity to handle and fix unexpected merge
   // outcomes.
   const shouldPull =
-    isPullSupported &&
+    isSourcePullSupported &&
     sourceStatus !== undefined &&
     hasImportableChanges(sourceStatus)
 

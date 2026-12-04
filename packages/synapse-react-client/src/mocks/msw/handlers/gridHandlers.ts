@@ -5,20 +5,26 @@ import {
 } from '@sage-bionetworks/synapse-client'
 import { http, HttpResponse } from 'msw'
 
+export const GRID_SOURCE_STATUS_PATH =
+  '/repo/v1/grid/session/:sessionId/source/status'
+
 /**
  * Responds to the grid source status request with the given changes, or with none, which means
- * the grid is up to date with its source.
+ * the grid is up to date with its source. Pass a function to compute the changes at the time of
+ * each request, e.g. to change them partway through a test or to observe the requests.
  */
 export function getGridSourceStatusHandler(
   backendOrigin: string,
-  changes: GridSourceStatusChangesEnum[] = [],
+  changes:
+    | GridSourceStatusChangesEnum[]
+    | (() => GridSourceStatusChangesEnum[]) = [],
 ) {
   return http.get<{ sessionId: string }>(
-    `${backendOrigin}/repo/v1/grid/session/:sessionId/source/status`,
+    `${backendOrigin}${GRID_SOURCE_STATUS_PATH}`,
     ({ params }) =>
       HttpResponse.json({
         gridSessionId: params.sessionId,
-        changes,
+        changes: typeof changes === 'function' ? changes() : changes,
       } satisfies GridSourceStatus),
   )
 }

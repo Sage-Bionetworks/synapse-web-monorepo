@@ -3,6 +3,10 @@ import {
   dispatchEntry,
   generateAsyncJobHandlers,
 } from '@/mocks/msw/handlers/asyncJobHandlers'
+import {
+  getGridSourceStatusHandler,
+  GRID_SOURCE_STATUS_PATH,
+} from '@/mocks/msw/handlers/gridHandlers'
 import { server } from '@/mocks/msw/server'
 import { ENTITY_ID } from '@/utils/APIConstants'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
@@ -11,7 +15,6 @@ import {
   Entity,
   EntityType,
   GridSession,
-  GridSourceStatus,
   GridSourceStatusChangesEnum,
   SynchronizeGridResponse,
 } from '@sage-bionetworks/synapse-client'
@@ -97,21 +100,13 @@ function useEntityHandler(entity: Entity, onRequest?: () => void) {
   )
 }
 
-const SOURCE_STATUS_PATH = `${repoEndpoint}/repo/v1/grid/session/:sessionId/source/status`
+const SOURCE_STATUS_PATH = `${repoEndpoint}${GRID_SOURCE_STATUS_PATH}`
 
 /** Mocks the grid source status endpoint, answering each request with the changes `getChanges` returns at that moment. */
 function useSourceStatusHandler(
   getChanges: () => GridSourceStatusChangesEnum[],
-  onRequest?: () => void,
 ) {
-  server.use(
-    http.get(SOURCE_STATUS_PATH, () => {
-      onRequest?.()
-      return HttpResponse.json({
-        changes: getChanges(),
-      } satisfies GridSourceStatus)
-    }),
-  )
+  server.use(getGridSourceStatusHandler(repoEndpoint, getChanges))
 }
 
 /** Mocks the Synchronize async job, invoking `onRequest` with the request body that was sent. */
@@ -177,7 +172,10 @@ describe('SyncGridWithSourceButton', () => {
     async entity => {
       useEntityHandler(entity)
       const onSourceStatusRequest = vi.fn()
-      useSourceStatusHandler(() => [], onSourceStatusRequest)
+      useSourceStatusHandler(() => {
+        onSourceStatusRequest()
+        return []
+      })
 
       renderComponent({ sessionId: 'session-1', sourceEntityId: entity.id })
 
@@ -333,6 +331,27 @@ describe('SyncGridWithSourceButton', () => {
       await waitFor(() =>
         expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
       )
+    })
+
+    it('opens the dialog instead of applying changes when the source has changed since it was checked', async () => {
+      useEntityHandler(mockRecordSetEntity)
+      let changes: GridSourceStatusChangesEnum[] = []
+      useSourceStatusHandler(() => changes)
+      const onSynchronizeRequest = vi.fn()
+      useSynchronizeHandlers(onSynchronizeRequest)
+
+      renderComponent(RECORD_SET_SESSION)
+      const syncButton = await screen.findByRole('button', {
+        name: 'Sync changes',
+      })
+      changes = ['JSON_SCHEMA']
+      await userEvent.click(syncButton)
+
+      expect(
+        await screen.findByRole('dialog', { name: SOURCE_UPDATED_TITLE }),
+      ).toBeInTheDocument()
+      expect(onSynchronizeRequest).not.toHaveBeenCalled()
+      expect(mockDisplayToast).not.toHaveBeenCalled()
     })
 
     it('does not prompt before prompting is allowed', async () => {
