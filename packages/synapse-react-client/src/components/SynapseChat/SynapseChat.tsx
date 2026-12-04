@@ -24,6 +24,7 @@ import {
   ChatAttachmentPolicy,
   ChatEmptyState,
 } from './utils/types'
+import { ChatFileDropZone } from './components/ChatFileDropZone/ChatFileDropZone'
 import {
   ChatInputArea,
   ChatInputAreaHandle,
@@ -151,6 +152,12 @@ export type SynapseChatProps = {
    */
   attachmentPolicy?: ChatAttachmentPolicy
   /**
+   * While set and `allowAttachments` is on, files dragged anywhere over the page cover the chat with
+   * a drop zone, and files dropped on this element are attached to the message. While unset or
+   * null, dragging files over the page does nothing.
+   */
+  fileDropTarget?: HTMLElement | null
+  /**
    * Invoked when creating the agent session fails because the current (anonymous) user is not
    * authorized to start a session with this agent. Callers should use this to prompt the user to
    * log in, and can keep `unsentMessage` to send once they have. When omitted, the session creation
@@ -195,6 +202,7 @@ export function SynapseChat({
   emptyState,
   allowAttachments = false,
   attachmentPolicy = DEFAULT_CHAT_ATTACHMENT_POLICY,
+  fileDropTarget = null,
   onSessionCreationUnauthenticated,
   inputPlaceholder,
 }: SynapseChatProps) {
@@ -462,10 +470,13 @@ export function SynapseChat({
   const sessionCreationError = isDeferredToLogin(createAgentSessionError)
     ? null
     : createAgentSessionError
+  const isComposerDisabled = isCreatingAgentSession || isAwaitingResponse
 
   return (
     <Box
       sx={{
+        // The file drop zone covers the chat
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: variant === 'curie' ? 'flex-start' : 'space-between',
@@ -629,7 +640,7 @@ export function SynapseChat({
               inputPlaceholder ??
               (variant === 'curie' ? 'Ask anything' : `Message ${chatbotName}`)
             }
-            disabled={isCreatingAgentSession || isAwaitingResponse}
+            disabled={isComposerDisabled}
             allowAttachments={allowAttachments}
             attachmentPolicy={attachmentPolicy}
             onUploadingChange={setIsUploadingAttachments}
@@ -640,6 +651,16 @@ export function SynapseChat({
       <Typography variant="smallText1" sx={{ pt: '8px', textAlign: 'center' }}>
         {disclaimerText}
       </Typography>
+      {allowAttachments && (
+        <ChatFileDropZone
+          target={fileDropTarget}
+          // Like the composer's Add files button, which takes no files while a message is on its way
+          disabled={isComposerDisabled}
+          attachmentPolicy={attachmentPolicy}
+          currentAttachmentCount={composerAttachments.length}
+          onDropFiles={files => chatInputAreaRef.current?.uploadFiles(files)}
+        />
+      )}
     </Box>
   )
 }

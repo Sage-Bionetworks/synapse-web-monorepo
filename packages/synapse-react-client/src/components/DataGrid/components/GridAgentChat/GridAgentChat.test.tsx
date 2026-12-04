@@ -1,7 +1,18 @@
+import {
+  DISMISS_DROP_ERROR_LABEL,
+  FILE_DROP_ZONE_LABEL,
+} from '@/components/SynapseChat/components/ChatFileDropZone/ChatFileDropZone'
+import dropZoneStyles from '@/components/SynapseChat/components/ChatFileDropZone/ChatFileDropZone.module.scss'
+import { getAttachmentErrorMessage } from '@/components/SynapseChat/utils/attachmentLabels'
+import { FileSelectionErrorReason } from '@/components/file/upload/validateFileSelection'
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
+import {
+  createFileDragEventInit,
+  createFileOfSize,
+} from '@/testutils/FileDragTestUtils'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { AGENT_SESSION } from '@/utils/APIConstants'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
@@ -9,13 +20,22 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { GRID_AGENT_SIDEBAR_TITLE } from '../GridAgentSidebar/GridAgentSidebar'
 import {
   CURIE_INPUT_PLACEHOLDER,
   CURIE_ORIENTATION_TEXT,
   CURIE_SUGGESTED_PROMPTS,
+  GRID_AGENT_ATTACHMENT_POLICY,
   GridAgentChat,
   GridAgentChatProps,
   LEGACY_SUGGESTED_PROMPTS,
@@ -279,5 +299,165 @@ describe('GridAgentChat', () => {
     const fileInput =
       addFilesDialog.querySelector<HTMLInputElement>('input[type="file"]')
     expect(fileInput?.accept.split(',')).toContain('application/json')
+  })
+
+  describe('dragging files from the desktop', () => {
+    const fileDrag = createFileDragEventInit
+    const pdfFile = (name: string) =>
+      new File(['%PDF'], name, { type: 'application/pdf' })
+
+    function renderSidebarChat(props: Partial<DialogChatProps> = {}) {
+      render(
+        <GridAgentChat
+          {...defaultProps}
+          {...props}
+          variant="sidebar"
+          onOpen={() => {}}
+          onClose={() => {}}
+        />,
+        { wrapper: createWrapper() },
+      )
+      return userEvent.setup()
+    }
+
+    const getSidebar = () =>
+      screen.getByRole('complementary', { name: GRID_AGENT_SIDEBAR_TITLE })
+    // Includes a drop zone in a hidden sidebar or dialog, so its absence means something
+    const queryDropZone = () =>
+      screen.queryByRole('region', { name: FILE_DROP_ZONE_LABEL, hidden: true })
+    const findAttachment = (fileName: string) =>
+      screen.findByRole('button', { name: `Remove ${fileName}` })
+
+    function dropOn(element: HTMLElement, files: File[]) {
+      fireEvent.dragEnter(element, fileDrag(files))
+      return fireEvent.drop(element, fileDrag(files))
+    }
+
+    function expectError(reason: FileSelectionErrorReason) {
+      const { title, detail } = getAttachmentErrorMessage(
+        reason,
+        GRID_AGENT_ATTACHMENT_POLICY,
+      )
+      const alert = within(getSidebar()).getByRole('alert')
+      expect(alert).toHaveTextContent(title)
+      expect(alert).toHaveTextContent(detail)
+    }
+
+    it('makes the sidebar a drop zone while files are dragged over the page, and an active one over any part of the sidebar', () => {
+      renderSidebarChat()
+
+      fireEvent.dragEnter(document.body, fileDrag([pdfFile('report.pdf')]))
+      expect(queryDropZone()).not.toHaveClass(dropZoneStyles.active)
+
+      const sidebarTitle = within(getSidebar()).getByRole('heading', {
+        name: GRID_AGENT_SIDEBAR_TITLE,
+      })
+      fireEvent.dragEnter(sidebarTitle, fileDrag([pdfFile('report.pdf')]))
+      fireEvent.dragOver(sidebarTitle, fileDrag([pdfFile('report.pdf')]))
+      expect(queryDropZone()).toHaveClass(dropZoneStyles.active)
+    })
+
+    it('attaches files dropped on the sidebar to the message, and shows the chat again', async () => {
+      renderSidebarChat()
+
+      dropOn(getSidebar(), [pdfFile('report.pdf'), pdfFile('notes.pdf')])
+
+      expect(queryDropZone()).not.toBeInTheDocument()
+      expect(await findAttachment('report.pdf')).toBeInTheDocument()
+      expect(await findAttachment('notes.pdf')).toBeInTheDocument()
+    })
+
+    it('shows an invalid file format error while a file of a type Curie does not accept is dragged', () => {
+      renderSidebarChat()
+
+      fireEvent.dragEnter(
+        getSidebar(),
+        fileDrag([new File(['PK'], 'data.zip', { type: 'application/zip' })]),
+      )
+
+      expectError('unsupportedType')
+      expect(queryDropZone()).toHaveClass(dropZoneStyles.error)
+    })
+
+    it('shows a too many files error while files are dragged that would take the message past its maximum, counting attached files', async () => {
+      renderSidebarChat()
+      dropOn(getSidebar(), [pdfFile('report.pdf')])
+      await findAttachment('report.pdf')
+
+      const filesFillingTheMessage = Array.from(
+        { length: GRID_AGENT_ATTACHMENT_POLICY.maxAttachments },
+        (_, index) => pdfFile(`scan-${index}.pdf`),
+      )
+      fireEvent.dragEnter(getSidebar(), fileDrag(filesFillingTheMessage))
+
+      expectError('tooManyFiles')
+      expect(queryDropZone()).toHaveClass(dropZoneStyles.error)
+    })
+
+    it('shows a file too large error only once a file over the size limit is dropped, until it is dismissed', async () => {
+      const user = renderSidebarChat()
+      const oversizedScan = createFileOfSize(
+        'scan.pdf',
+        'application/pdf',
+        GRID_AGENT_ATTACHMENT_POLICY.maxFileSizeBytes + 1,
+      )
+
+      fireEvent.dragEnter(getSidebar(), fileDrag([oversizedScan]))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      fireEvent.drop(getSidebar(), fileDrag([oversizedScan]))
+      expectError('fileTooLarge')
+
+      await user.click(
+        screen.getByRole('button', { name: DISMISS_DROP_ERROR_LABEL }),
+      )
+      expect(queryDropZone()).not.toBeInTheDocument()
+    })
+
+    it('attaches nothing dropped outside the sidebar, and keeps the browser from opening it', async () => {
+      renderSidebarChat()
+
+      const isDefaultAllowed = dropOn(document.body, [pdfFile('outside.pdf')])
+
+      expect(isDefaultAllowed).toBe(false)
+      expect(queryDropZone()).not.toBeInTheDocument()
+      // A file dropped on the sidebar afterwards is attached alone
+      dropOn(getSidebar(), [pdfFile('inside.pdf')])
+      expect(await findAttachment('inside.pdf')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Remove outside.pdf' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('does nothing while the sidebar is closed, leaving drops to the browser', () => {
+      renderSidebarChat({ open: false })
+
+      fireEvent.dragEnter(document.body, fileDrag([pdfFile('report.pdf')]))
+      expect(queryDropZone()).not.toBeInTheDocument()
+
+      expect(
+        fireEvent.drop(document.body, fileDrag([pdfFile('report.pdf')])),
+      ).toBe(true)
+    })
+
+    it('takes no dropped files while a message is on its way', async () => {
+      const { sessionCreation, releaseSession } = registerChatHandlers()
+      const user = renderSidebarChat()
+      await sendMessage(user)
+      await waitFor(() => expect(sessionCreation.count).toBe(1))
+
+      fireEvent.dragEnter(getSidebar(), fileDrag([pdfFile('report.pdf')]))
+
+      expect(queryDropZone()).not.toBeInTheDocument()
+      releaseSession()
+      expect(await screen.findByText(RESPONSE)).toBeInTheDocument()
+    })
+
+    it('takes no dropped files in the dialog', () => {
+      renderChat()
+
+      fireEvent.dragEnter(document.body, fileDrag([pdfFile('report.pdf')]))
+
+      expect(queryDropZone()).not.toBeInTheDocument()
+    })
   })
 })
