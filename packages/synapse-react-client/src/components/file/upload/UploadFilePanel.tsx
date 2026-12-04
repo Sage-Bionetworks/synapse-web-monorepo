@@ -14,6 +14,9 @@ import {
   validateFileSelection,
 } from './validateFileSelection'
 
+export const UPLOAD_ILLUSTRATION_URL =
+  'https://s3.us-east-1.amazonaws.com/static.synapse.org/images/upload_illustration.svg'
+
 const disabledUploadPaneSx: SxProps = {
   pointerEvents: 'none',
   filter: 'opacity(33%)',
@@ -169,11 +172,7 @@ export default function UploadFilePanel(props: UploadFilePanelProps) {
       )}
       {!isLoading && (
         <>
-          <img
-            src={
-              'https://s3.us-east-1.amazonaws.com/static.synapse.org/images/upload_illustration.svg'
-            }
-          />
+          <img src={UPLOAD_ILLUSTRATION_URL} alt="" />
           {/* File input */}
           <input
             type="file"
