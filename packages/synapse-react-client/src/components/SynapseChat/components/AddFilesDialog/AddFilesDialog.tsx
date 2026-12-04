@@ -2,11 +2,15 @@ import {
   BasicFileHandleUpload,
   FileUploadHandle,
 } from '@/components/file/upload/BasicFileHandleUpload'
+import { FileSelectionError } from '@/components/file/upload/validateFileSelection'
 import { UploaderState } from '@/utils/hooks/useUploadFileEntity/useUploadFiles'
-import { Alert, Button, Typography } from '@mui/material'
+import { Alert, AlertTitle, Button, Typography } from '@mui/material'
 import { useRef, useState } from 'react'
 import { DialogBase } from '@/components/DialogBase'
-import { getAttachmentLimitations } from '../../utils/attachmentLabels'
+import {
+  getAttachmentErrorMessage,
+  getAttachmentLimitations,
+} from '../../utils/attachmentLabels'
 import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 
 export type AddFilesDialogProps = {
@@ -40,8 +44,12 @@ export function AddFilesDialog({
   onAttachmentUploaded,
   onUploadStateChange,
 }: AddFilesDialogProps) {
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [validationError, setValidationError] =
+    useState<FileSelectionError | null>(null)
   const uploadRef = useRef<FileUploadHandle | null>(null)
+  const validationErrorMessage =
+    validationError &&
+    getAttachmentErrorMessage(validationError.reason, attachmentPolicy)
 
   return (
     <DialogBase
@@ -80,9 +88,10 @@ export function AddFilesDialog({
               <li key={limitation}>{limitation}</li>
             ))}
           </Typography>
-          {validationError && (
+          {validationErrorMessage && (
             <Alert severity="error" sx={{ mt: 2 }}>
-              {validationError}
+              <AlertTitle>{validationErrorMessage.title}</AlertTitle>
+              {validationErrorMessage.detail}
             </Alert>
           )}
         </>

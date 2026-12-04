@@ -3,6 +3,7 @@ import {
   BasicFileHandleUpload,
   FileUploadHandle,
 } from '@/components/file/upload/BasicFileHandleUpload'
+import { FileSelectionError } from '@/components/file/upload/validateFileSelection'
 import { FileHandleLink } from '@/components/widgets/FileHandleLink'
 import RemoveIcon from '@mui/icons-material/Close'
 import UploadIcon from '@mui/icons-material/UploadFile'
@@ -44,7 +45,8 @@ export function TemplateFileHandleField({
   onChange,
 }: TemplateFileHandleFieldProps) {
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [validationError, setValidationError] =
+    useState<FileSelectionError | null>(null)
   const uploadRef = useRef<FileUploadHandle | null>(null)
   // FileHandleLink refetches whenever the association's identity changes.
   const fileHandleAssociation = useMemo<FileHandleAssociation | undefined>(
@@ -136,7 +138,7 @@ export function TemplateFileHandleField({
             />
             {validationError && (
               <Alert severity="error" sx={{ mt: 2 }}>
-                {validationError}
+                {validationError.message}
               </Alert>
             )}
           </>
