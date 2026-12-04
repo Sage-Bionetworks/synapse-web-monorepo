@@ -2,6 +2,7 @@ import { server } from '@/mocks/server'
 import { cleanup } from '@testing-library/react'
 import fetch from 'isomorphic-fetch' // polyfill for fetch
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { createMockLocation } from 'vite-config/mockLocation'
 
 declare const global: any
 // Need to add this line
@@ -32,18 +33,9 @@ afterEach(() => {
 const oldWindowLocation = window.location
 vi.stubGlobal(
   'location',
-  Object.defineProperties(
-    {},
-    {
-      ...Object.getOwnPropertyDescriptors(oldWindowLocation),
-      assign: {
-        configurable: true,
-        value: vi.fn(),
-      },
-      replace: {
-        configurable: true,
-        value: vi.fn(),
-      },
-    },
-  ),
+  createMockLocation(oldWindowLocation, {
+    assign: vi.fn(),
+    replace: vi.fn(),
+    reload: vi.fn(),
+  }),
 )

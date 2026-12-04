@@ -39,8 +39,9 @@ import {
   AddFilesDialogProps,
 } from './components/AddFilesDialog/AddFilesDialog'
 import { UPLOAD_SUPPORTING_DOCUMENTS_LABEL } from './components/ChatWelcome/ChatWelcome'
-import { SynapseChat, SynapseChatProps } from './SynapseChat'
-import { ChatAttachmentPolicy } from './utils/types'
+import { CURIE_GREETING, SynapseChat, SynapseChatProps } from './SynapseChat'
+import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './utils/constants'
+import { ChatAttachmentPolicy, ChatEmptyState } from './utils/types'
 
 vi.mock('@/components/SynapseChat/useChatState')
 vi.mock('./components/AddFilesDialog/AddFilesDialog', () => ({
@@ -76,10 +77,27 @@ const mockGridAgentSessionContext: GridAgentSessionContext = {
   usersReplicaId: 1,
 }
 
-const mockWelcome = {
-  avatar: <span>Avatar</span>,
-  title: 'Hi, I’m Curie!',
-  description: 'I’m here to help with your annotations.',
+const MOCK_AVATAR_TEXT = 'Avatar'
+
+const mockEmptyState = {
+  avatar: <span>{MOCK_AVATAR_TEXT}</span>,
+  greeting: 'Hi, I’m Curie!',
+  orientationText: 'I’m here to help with your annotations.',
+  showUploadWidget: true,
+  suggestedPrompts: mockPrompts,
+} satisfies ChatEmptyState
+
+function withPrompts(suggestedPrompts?: string[]): Partial<SynapseChatProps> {
+  return { emptyState: { suggestedPrompts } }
+}
+
+function enableRefreshedDesign() {
+  server.use(
+    getFeatureFlagsOverride({
+      portalOrigin: getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
+      overrides: { [FeatureFlagEnum.GRID_AGENT_SIDEBAR]: true },
+    }),
+  )
 }
 
 const defaultProps: SynapseChatProps = {
@@ -119,7 +137,7 @@ describe('SynapseChat - suggestedPrompts', () => {
   })
 
   it('renders pill chips when suggestedPrompts are provided', () => {
-    renderComponent({ suggestedPrompts: mockPrompts })
+    renderComponent(withPrompts(mockPrompts))
 
     mockPrompts.forEach(prompt => {
       expect(screen.getByRole('button', { name: prompt })).toBeInTheDocument()
@@ -127,7 +145,7 @@ describe('SynapseChat - suggestedPrompts', () => {
   })
 
   it('renders no pill chips when suggestedPrompts is omitted', () => {
-    renderComponent({ suggestedPrompts: undefined })
+    renderComponent(withPrompts(undefined))
 
     mockPrompts.forEach(prompt => {
       expect(
@@ -137,7 +155,7 @@ describe('SynapseChat - suggestedPrompts', () => {
   })
 
   it('renders no pill chips when suggestedPrompts is an empty array', () => {
-    renderComponent({ suggestedPrompts: [] })
+    renderComponent(withPrompts([]))
 
     mockPrompts.forEach(prompt => {
       expect(
@@ -146,8 +164,9 @@ describe('SynapseChat - suggestedPrompts', () => {
     })
   })
 
-  it('clicking a pill populates the text field without sending', async () => {
-    const { user } = renderComponent({ suggestedPrompts: mockPrompts })
+  it('clicking a pill populates the text field without sending, while GRID_AGENT_SIDEBAR is off', async () => {
+    const { user, queryClient } = renderComponent(withPrompts(mockPrompts))
+    await waitForFeatureFlags(queryClient)
 
     await user.click(screen.getByRole('button', { name: mockPrompts[0] }))
 
@@ -162,7 +181,7 @@ describe('SynapseChat - suggestedPrompts', () => {
       isAwaitingResponse: true,
     }
     renderComponent({
-      suggestedPrompts: mockPrompts,
+      ...withPrompts(mockPrompts),
       externalChatState: pendingChatState,
     })
 
@@ -179,7 +198,7 @@ describe('SynapseChat - suggestedPrompts', () => {
       interactions: [{ id: '0', userMessage: 'hi', jobId: 'job-1' }],
     }
     renderComponent({
-      suggestedPrompts: mockPrompts,
+      ...withPrompts(mockPrompts),
       externalChatState: activeChatState,
     })
 
@@ -201,7 +220,7 @@ describe('SynapseChat - suggestedPrompts', () => {
   })
 
   it('text input is present alongside pills', () => {
-    renderComponent({ suggestedPrompts: mockPrompts })
+    renderComponent(withPrompts(mockPrompts))
 
     expect(screen.getByRole('textbox')).toBeInTheDocument()
     mockPrompts.forEach(prompt => {
@@ -210,10 +229,17 @@ describe('SynapseChat - suggestedPrompts', () => {
   })
 })
 
-/** Replaces the Add Files dialog with one whose button simulates uploading `report.pdf` */
+/**
+ * Replaces the Add Files dialog with one whose buttons simulate uploading `report.pdf`, and an
+ * upload starting
+ */
 function mockAddFilesDialogUpload() {
   mockAddFilesDialog.mockImplementation(
-    ({ open, onAttachmentUploaded }: AddFilesDialogProps) => (
+    ({
+      open,
+      onAttachmentUploaded,
+      onUploadStateChange,
+    }: AddFilesDialogProps) => (
       <>
         {open && (
           <div>
@@ -226,6 +252,9 @@ function mockAddFilesDialogUpload() {
               }
             >
               Simulate attachment uploaded
+            </button>
+            <button onClick={() => onUploadStateChange?.('UPLOADING')}>
+              Simulate upload started
             </button>
           </div>
         )}
@@ -286,10 +315,10 @@ describe('SynapseChat - allowAttachments', () => {
     expect(screen.queryByText('report.pdf')).not.toBeInTheDocument()
   })
 
-  it('opens the Add Files dialog from the welcome upload card, attaching uploads to the composer', async () => {
+  it('opens the Add Files dialog from the upload widget, attaching uploads to the composer', async () => {
     const { user } = renderComponent({
       allowAttachments: true,
-      welcome: mockWelcome,
+      emptyState: mockEmptyState,
     })
 
     await user.click(screen.getByRole('button', { name: isUploadCardName }))
@@ -506,9 +535,9 @@ describe('SynapseChat - creating the agent session', () => {
   }
 
   it('does not create a session on mount, and the composer and prompts are usable', async () => {
-    const { user, sessionRequests } = renderWithoutSession({
-      suggestedPrompts: mockPrompts,
-    })
+    const { user, sessionRequests } = renderWithoutSession(
+      withPrompts(mockPrompts),
+    )
 
     await waitForRequestsToArrive()
 
@@ -635,7 +664,7 @@ describe('SynapseChat - creating the agent session', () => {
 
   it('disables the prompts and the access level menu while the session is being created, and enables them once it exists', async () => {
     const { user, sessionRequests, release } = renderWithoutSession(
-      { suggestedPrompts: mockPrompts, showAccessLevelMenu: true },
+      { ...withPrompts(mockPrompts), showAccessLevelMenu: true },
       { holdResponse: true },
     )
     const accessLevelMenu = screen.getByRole('button', {
@@ -843,7 +872,26 @@ describe('SynapseChat - creating the agent session', () => {
   })
 })
 
-describe('SynapseChat - welcome', () => {
+/** Finds what each empty state slot shows, so a new slot fails to compile until it is listed */
+const EMPTY_STATE_SLOT_QUERIES: Record<
+  keyof ChatEmptyState,
+  () => HTMLElement[]
+> = {
+  avatar: () => screen.queryAllByText(MOCK_AVATAR_TEXT),
+  greeting: () => screen.queryAllByText(mockEmptyState.greeting),
+  orientationText: () => screen.queryAllByText(mockEmptyState.orientationText),
+  showUploadWidget: () =>
+    screen.queryAllByRole('button', { name: isUploadCardName }),
+  suggestedPrompts: () =>
+    mockPrompts.flatMap(prompt =>
+      screen.queryAllByRole('button', { name: prompt }),
+    ),
+}
+const EMPTY_STATE_SLOTS = Object.keys(
+  EMPTY_STATE_SLOT_QUERIES,
+) as (keyof ChatEmptyState)[]
+
+describe('SynapseChat - empty state', () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn()
   })
@@ -854,46 +902,99 @@ describe('SynapseChat - welcome', () => {
     mockAddFilesDialogUpload()
   })
 
-  it('shows the welcome with the default attachment limits in an empty conversation', () => {
-    renderComponent({ allowAttachments: true, welcome: mockWelcome })
+  it('shows every slot with the default attachment limits in an empty conversation', () => {
+    renderComponent({ allowAttachments: true, emptyState: mockEmptyState })
 
-    expect(screen.getByText(mockWelcome.title)).toBeInTheDocument()
-    expect(screen.getByText(mockWelcome.description)).toBeInTheDocument()
-    const uploadCard = screen.getByRole('button', { name: isUploadCardName })
-    expect(uploadCard).toHaveTextContent(
+    EMPTY_STATE_SLOTS.forEach(slot => {
+      expect(EMPTY_STATE_SLOT_QUERIES[slot]()).not.toHaveLength(0)
+    })
+    const uploadWidget = screen.getByRole('button', { name: isUploadCardName })
+    expect(uploadWidget).toHaveTextContent(
       '20 files maximum, up to 100 MB per file',
     )
-    expect(uploadCard).toHaveTextContent(
+    expect(uploadWidget).toHaveTextContent(
       'Allowed file types: pdf, json, txt, csv, tsv',
     )
   })
 
-  it('omits the upload card when attachments are not allowed', () => {
-    renderComponent({ welcome: mockWelcome })
+  it.each(EMPTY_STATE_SLOTS)(
+    'shows the other slots, but not %s, when it is not set',
+    unsetSlot => {
+      renderComponent({
+        allowAttachments: true,
+        emptyState: { ...mockEmptyState, [unsetSlot]: undefined },
+      })
 
-    expect(screen.getByText(mockWelcome.title)).toBeInTheDocument()
+      EMPTY_STATE_SLOTS.forEach(slot => {
+        if (slot === unsetSlot) {
+          expect(EMPTY_STATE_SLOT_QUERIES[slot]()).toHaveLength(0)
+        } else {
+          expect(EMPTY_STATE_SLOT_QUERIES[slot]()).not.toHaveLength(0)
+        }
+      })
+    },
+  )
+
+  it('shows no slots without an empty state', () => {
+    renderComponent({ allowAttachments: true })
+
+    EMPTY_STATE_SLOTS.forEach(slot => {
+      expect(EMPTY_STATE_SLOT_QUERIES[slot]()).toHaveLength(0)
+    })
+  })
+
+  it('omits the upload widget when attachments are not allowed', () => {
+    renderComponent({ emptyState: mockEmptyState })
+
+    expect(screen.getByText(mockEmptyState.greeting)).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: isUploadCardName }),
     ).not.toBeInTheDocument()
   })
 
-  it('hides the welcome once the conversation has started', () => {
+  it('keeps the upload widget while more files can be attached, and hides it at the limit', async () => {
+    const { user } = renderComponent({
+      allowAttachments: true,
+      attachmentPolicy: {
+        ...DEFAULT_CHAT_ATTACHMENT_POLICY,
+        maxAttachments: 2,
+      },
+      emptyState: mockEmptyState,
+    })
+
+    await user.click(screen.getByRole('button', { name: isUploadCardName }))
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate attachment uploaded' }),
+    )
+    expect(
+      screen.getByRole('button', { name: isUploadCardName }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate attachment uploaded' }),
+    )
+    expect(
+      screen.queryByRole('button', { name: isUploadCardName }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(mockEmptyState.greeting)).toBeInTheDocument()
+  })
+
+  it('hides the empty state once the conversation has started', () => {
     renderComponent({
       allowAttachments: true,
-      welcome: mockWelcome,
+      emptyState: mockEmptyState,
       externalChatState: {
         ...defaultMockChatState,
-        interactions: [{ id: '0', userMessage: 'hi', jobId: 'job-1' }],
+        interactions: [{ id: '0', userMessage: 'hi' }],
       },
     })
 
-    expect(screen.queryByText(mockWelcome.title)).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: isUploadCardName }),
-    ).not.toBeInTheDocument()
+    EMPTY_STATE_SLOTS.forEach(slot => {
+      expect(EMPTY_STATE_SLOT_QUERIES[slot]()).toHaveLength(0)
+    })
   })
 
-  it('lists the limits of the chat’s attachment policy on the upload card, and gives the policy to the Add files dialog', () => {
+  it('lists the limits of the chat’s attachment policy on the upload widget, and gives the policy to the Add files dialog', () => {
     const attachmentPolicy: ChatAttachmentPolicy = {
       maxAttachments: 3,
       maxFileSizeBytes: 10 * 1024 * 1024,
@@ -903,34 +1004,72 @@ describe('SynapseChat - welcome', () => {
     renderComponent({
       allowAttachments: true,
       attachmentPolicy,
-      welcome: mockWelcome,
+      emptyState: mockEmptyState,
     })
 
-    const uploadCard = screen.getByRole('button', { name: isUploadCardName })
-    expect(uploadCard).toHaveTextContent(
+    const uploadWidget = screen.getByRole('button', { name: isUploadCardName })
+    expect(uploadWidget).toHaveTextContent(
       '3 files maximum, up to 10 MB per file',
     )
-    expect(uploadCard).toHaveTextContent('Allowed file types: pdf')
+    expect(uploadWidget).toHaveTextContent('Allowed file types: pdf')
     expect(mockAddFilesDialog.mock.lastCall?.[0]).toMatchObject({
       attachmentPolicy,
     })
   })
+})
 
-  it('shows the Curie greeting when there is no welcome', () => {
-    renderComponent({ variant: 'curie' })
-
-    expect(
-      screen.getByText('Hi! How can I help you today?'),
-    ).toBeInTheDocument()
+describe('SynapseChat - curie variant greeting', () => {
+  beforeAll(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn()
   })
 
-  it('replaces the Curie greeting', () => {
-    renderComponent({ variant: 'curie', welcome: mockWelcome })
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseChatState.mockReturnValue(defaultMockChatState)
+  })
 
-    expect(screen.getByText(mockWelcome.title)).toBeInTheDocument()
-    expect(
-      screen.queryByText('Hi! How can I help you today?'),
-    ).not.toBeInTheDocument()
+  it.each([false, true])(
+    'shows the Curie greeting without an empty state, when GRID_AGENT_SIDEBAR is %s',
+    async isRefreshedDesign => {
+      if (isRefreshedDesign) {
+        enableRefreshedDesign()
+      }
+      const { queryClient } = renderComponent({ variant: 'curie' })
+      await waitForFeatureFlags(queryClient)
+
+      expect(screen.getByText(CURIE_GREETING)).toBeInTheDocument()
+    },
+  )
+
+  it.each([false, true])(
+    'replaces the Curie greeting with the caller’s empty state, when GRID_AGENT_SIDEBAR is %s',
+    async isRefreshedDesign => {
+      if (isRefreshedDesign) {
+        enableRefreshedDesign()
+      }
+      const { queryClient } = renderComponent({
+        variant: 'curie',
+        emptyState: mockEmptyState,
+      })
+      await waitForFeatureFlags(queryClient)
+
+      expect(screen.getByText(mockEmptyState.greeting)).toBeInTheDocument()
+      expect(screen.queryByText(CURIE_GREETING)).not.toBeInTheDocument()
+    },
+  )
+
+  it('hides the Curie greeting once the conversation has started', async () => {
+    enableRefreshedDesign()
+    const { queryClient } = renderComponent({
+      variant: 'curie',
+      externalChatState: {
+        ...defaultMockChatState,
+        interactions: [{ id: '0', userMessage: 'hi' }],
+      },
+    })
+    await waitForFeatureFlags(queryClient)
+
+    expect(screen.queryByText(CURIE_GREETING)).not.toBeInTheDocument()
   })
 })
 
@@ -955,20 +1094,25 @@ describe('SynapseChat - refreshed design', () => {
     mockAddFilesDialogUpload()
   })
 
-  it('stacks the prompts as pills and uses upload and send icons while GRID_AGENT_SIDEBAR is on', async () => {
-    server.use(
-      getFeatureFlagsOverride({
-        portalOrigin: getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
-        overrides: { [FeatureFlagEnum.GRID_AGENT_SIDEBAR]: true },
-      }),
-    )
-    renderComponent({ allowAttachments: true, suggestedPrompts: mockPrompts })
+  /** Waits for the feature flags to turn on the refreshed design */
+  async function findRefreshedSendIcon() {
+    return within(
+      screen.getByRole('button', { name: 'Send message' }),
+    ).findByTestId('SendOutlinedIcon')
+  }
 
-    expect(
-      await within(
-        screen.getByRole('button', { name: 'Send message' }),
-      ).findByTestId('SendOutlinedIcon'),
-    ).toBeInTheDocument()
+  async function attachReport(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate attachment uploaded' }),
+    )
+  }
+
+  it('stacks the prompts as pills and uses upload and send icons while GRID_AGENT_SIDEBAR is on', async () => {
+    enableRefreshedDesign()
+    renderComponent({ allowAttachments: true, ...withPrompts(mockPrompts) })
+
+    expect(await findRefreshedSendIcon()).toBeInTheDocument()
     expect(
       within(screen.getByRole('button', { name: 'Add files' })).getByTestId(
         'FileUploadOutlinedIcon',
@@ -983,10 +1127,53 @@ describe('SynapseChat - refreshed design', () => {
     })
   })
 
+  it('sends a clicked prompt as the user’s message, with the composer’s attachments, while GRID_AGENT_SIDEBAR is on', async () => {
+    enableRefreshedDesign()
+    const { user } = renderComponent({
+      allowAttachments: true,
+      ...withPrompts(mockPrompts),
+    })
+    await findRefreshedSendIcon()
+    await attachReport(user)
+    await user.type(screen.getByRole('textbox'), 'a draft')
+
+    await user.click(screen.getByRole('button', { name: mockPrompts[1] }))
+
+    expect(mockSendChat).toHaveBeenCalledExactlyOnceWith(
+      mockPrompts[1],
+      [expect.objectContaining({ associateObjectType: 'FileEntity' })],
+      undefined,
+    )
+    // The prompt took the attachments with it, and leaves the draft for the next message
+    expect(screen.queryByText('report.pdf')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveValue('a draft')
+  })
+
+  it('disables the prompts while an attachment is uploading, while GRID_AGENT_SIDEBAR is on', async () => {
+    enableRefreshedDesign()
+    const { user } = renderComponent({
+      allowAttachments: true,
+      ...withPrompts(mockPrompts),
+    })
+    await findRefreshedSendIcon()
+
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate upload started' }),
+    )
+
+    mockPrompts.forEach(prompt => {
+      expect(screen.getByRole('button', { name: prompt })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+    })
+  })
+
   it('keeps the original chips and icons while GRID_AGENT_SIDEBAR is off', async () => {
     const { queryClient } = renderComponent({
       allowAttachments: true,
-      suggestedPrompts: mockPrompts,
+      ...withPrompts(mockPrompts),
     })
     await waitForFeatureFlags(queryClient)
 

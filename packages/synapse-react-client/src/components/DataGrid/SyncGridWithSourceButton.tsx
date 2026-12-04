@@ -2,26 +2,27 @@ import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/Grid
 import useMergeGridWithSource, {
   MergeGridWithSource,
 } from '@/components/DataGrid/useMergeGridWithSource'
+import { hasImportableChanges } from '@/components/DataGrid/utils/gridSourceStatus'
 import { displayToast } from '@/components/index'
 import { useGetEntity } from '@/synapse-queries'
-import { useGetSchemaBinding } from '@/synapse-queries/jsonschema/useEntityBoundSchema'
+import { useGetGridSourceStatus } from '@/synapse-queries/grid/useGridSession'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
 import CloudDownloadTwoTone from '@mui/icons-material/CloudDownloadTwoTone'
 import CloudSyncTwoTone from '@mui/icons-material/CloudSyncTwoTone'
 import { Skeleton, Tooltip } from '@mui/material'
 import {
-  Entity,
   EntityType,
   EntityUpdateResults,
   GridSession,
   instanceOfEntityUpdateResults,
   instanceOfRecordSet,
   instanceOfUploadToTableResult,
-  JsonSchemaObjectBinding,
   SynchronizeGridResponse,
   TableUpdateTransactionResponse,
 } from '@sage-bionetworks/synapse-client'
 import { SyncType } from '@sage-bionetworks/synapse-client/generated/models/SyncType'
+
+export const SYNC_CHANGES_LABEL = 'Sync changes'
 
 export type SyncGridWithSourceButtonProps = {
   gridSession: GridSession
@@ -36,14 +37,17 @@ export default function SyncGridWithSourceButton(
     gridSession.sourceEntityId,
   )
 
-  const { data: sourceEntitySchemaBinding, isLoading: schemaBindingIsLoading } =
-    useGetSchemaBinding(gridSession.sourceEntityId ?? '', {
-      enabled: !!gridSession.sourceEntityId,
-    })
-
   const sourceEntityType = entity?.concreteType
     ? convertToEntityType(entity.concreteType)
     : undefined
+
+  // At this time, only RecordSet sync supports PULL, and only a RecordSet source reports its status.
+  const isPullSupported = entity != null && instanceOfRecordSet(entity)
+
+  const { data: sourceStatus, isLoading: sourceStatusIsLoading } =
+    useGetGridSourceStatus(gridSession.sessionId ?? '', {
+      enabled: isPullSupported && !!gridSession.sessionId,
+    })
 
   const { mutate: mergeGrid, isPending } = useMergeGridWithSource({
     onSuccess: (result, variables) => {
@@ -61,21 +65,20 @@ export default function SyncGridWithSourceButton(
     onError: e => displayToast(e.message, 'danger'),
   })
 
-  // At this time, only RecordSet sync supports PULL.
-  // If the RecordSet source or JSON Schema has been updated since this grid was created,
-  //  we have the user PULL the latest changes before enabling a full PULL_PUSH, so they
-  //  have an opportunity to handle and fix unexpected merge outcomes.
+  // If the source has changes the grid has not imported, we have the user PULL them before
+  // enabling a full PULL_PUSH, so they have an opportunity to handle and fix unexpected merge
+  // outcomes.
   const shouldPull =
-    entity !== undefined &&
-    sourceEntitySchemaBinding !== undefined &&
-    shouldPullBeforePush(gridSession, entity, sourceEntitySchemaBinding)
+    isPullSupported &&
+    sourceStatus !== undefined &&
+    hasImportableChanges(sourceStatus)
 
   const { buttonText, tooltipText } = getSyncButtonLabels(
     shouldPull,
     sourceEntityType,
   )
 
-  const isLoadingPrerequisiteData = entityLoading || schemaBindingIsLoading
+  const isLoadingPrerequisiteData = entityLoading || sourceStatusIsLoading
 
   if (isLoadingPrerequisiteData) {
     return <Skeleton width="100px" />
@@ -97,45 +100,6 @@ export default function SyncGridWithSourceButton(
       </GridMenuButton>
     </Tooltip>
   )
-}
-
-/**
- * If the source data or JSON Schema has been updated since this grid was created, we have
- * the user PULL the latest changes before enabling a full PULL_PUSH, so they have an
- * opportunity to handle unexpected merge outcomes.
- *
- * This only applies to source types that support the PULL SyncType.
- *
- * @param gridSession The grid session to check.
- * @param sourceEntity The source entity to check.
- * @param sourceEntitySchemaBinding The source entity's schema binding to check.
- * @returns True if the user should PULL before PULL_PUSH, false otherwise.
- */
-export function shouldPullBeforePush(
-  gridSession: GridSession,
-  sourceEntity: Entity | null,
-  sourceEntitySchemaBinding: JsonSchemaObjectBinding | null,
-): boolean {
-  // Currently, only RecordSet supports PULL
-  const isPullSupported =
-    sourceEntity != null && instanceOfRecordSet(sourceEntity)
-  if (!isPullSupported) {
-    return false
-  }
-
-  // Guide the user to PULL first if the source was updated since the grid was
-  // created/synced, or if the JSON Schema binding has updated.
-  const isSourceEntityUpdated =
-    gridSession.sourceEntityVersionNumber != null &&
-    sourceEntity.versionNumber != null &&
-    gridSession.sourceEntityVersionNumber < sourceEntity.versionNumber
-
-  const isSchemaBindingUpdated =
-    sourceEntitySchemaBinding != null &&
-    gridSession.gridJsonSchema$Id !==
-      sourceEntitySchemaBinding.jsonSchemaVersionInfo?.$id
-
-  return isSourceEntityUpdated || isSchemaBindingUpdated
 }
 
 /**
@@ -161,7 +125,7 @@ export function getSyncButtonLabels(
     }
   }
   return {
-    buttonText: 'Sync changes',
+    buttonText: SYNC_CHANGES_LABEL,
     tooltipText:
       'Applies any changes made in this Curator session, and imports any recent changes into this Curator session.',
   }

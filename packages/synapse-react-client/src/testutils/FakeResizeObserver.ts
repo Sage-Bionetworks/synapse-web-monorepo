@@ -30,3 +30,14 @@ export function reportResized(target: Element) {
     reportResize?.([{ target } as ResizeObserverEntry], {} as ResizeObserver)
   })
 }
+
+/**
+ * Reports that `target` resized, and runs what the report triggers. @react-hookz/web passes each
+ * report on in a timeout, so this needs fake timers.
+ */
+export function reportResizedNow(target: Element) {
+  reportResized(target)
+  act(() => {
+    vi.runOnlyPendingTimers()
+  })
+}
