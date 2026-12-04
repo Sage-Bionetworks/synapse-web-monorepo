@@ -22,7 +22,7 @@ catalog:
   "@vitest/utils": ^5.1.0
   "@vitest/spy": ^5.1.0
   "@vitest/browser-playwright": 5.1.0
-  react-router: ^7.18.0
+  react-router: ^7.18.5
   "@react-router/dev": ^7.18.0
   "@react-router/node": ^7.18.0
   react: ^19.2.7
