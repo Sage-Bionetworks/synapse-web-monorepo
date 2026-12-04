@@ -589,6 +589,7 @@ function SynapseGridInner({
                   onRedo={handleRedo}
                   reorderColumns={reorderColumns}
                   onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
+                  canPromptSourceImport={hasCompletedInitialSync}
                 />
                 {!isAgentSidebarEnabled && (
                   <GridAgentChat

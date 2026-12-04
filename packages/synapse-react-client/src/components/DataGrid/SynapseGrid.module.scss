@@ -1,5 +1,8 @@
 // Fills the layout's content container. Everything but the grid area keeps its own height.
+// Positioned so that banners from the toolbar, such as the source-updated banner, attach to the
+// lower right of the grid.
 .gridPage {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   display: flex;

@@ -15,13 +15,18 @@ import {
   GridSourceStatusChangesEnum,
   SynchronizeGridResponse,
 } from '@sage-bionetworks/synapse-client'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
+import {
+  IMPORT_LATEST_CHANGES_TEXT,
+  SOURCE_UPDATED_TITLE,
+} from './components/GridSourceUpdatedNotification'
 import SyncGridWithSourceButton, {
   buildMergeGridVariables,
   getSyncButtonLabels,
   onSynchronizeSuccess,
+  SyncGridWithSourceButtonProps,
 } from './SyncGridWithSourceButton'
 
 vi.mock('@/components/ToastMessage/ToastMessage', () => ({
@@ -51,10 +56,25 @@ const mockEntityViewEntity = {
 
 const repoEndpoint = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
-function renderComponent(gridSession: GridSession) {
-  return render(<SyncGridWithSourceButton gridSession={gridSession} />, {
-    wrapper: createWrapper(),
-  })
+function renderComponent(
+  gridSession: GridSession,
+  props: Omit<SyncGridWithSourceButtonProps, 'gridSession'> = {},
+) {
+  return render(
+    <SyncGridWithSourceButton gridSession={gridSession} {...props} />,
+    { wrapper: createWrapper() },
+  )
+}
+
+const RECORD_SET_SESSION: GridSession = {
+  sessionId: 'session-1',
+  sourceEntityId: mockRecordSetEntity.id,
+}
+
+const PULL_REQUEST = {
+  concreteType: 'org.sagebionetworks.repo.model.grid.SynchronizeGridRequest',
+  gridSessionId: 'session-1',
+  syncType: 'PULL',
 }
 
 function mockSynchronizeGridResponse(
@@ -217,20 +237,15 @@ describe('SyncGridWithSourceButton', () => {
     const onSynchronizeRequest = vi.fn()
     useSynchronizeHandlers(onSynchronizeRequest)
 
-    renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn111' })
+    renderComponent(RECORD_SET_SESSION, { canPrompt: false })
 
     const button = await screen.findByRole('button', {
-      name: 'Import latest changes',
+      name: IMPORT_LATEST_CHANGES_TEXT,
     })
     await userEvent.click(button)
 
     await waitFor(() =>
-      expect(onSynchronizeRequest).toHaveBeenCalledWith({
-        concreteType:
-          'org.sagebionetworks.repo.model.grid.SynchronizeGridRequest',
-        gridSessionId: 'session-1',
-        syncType: 'PULL',
-      }),
+      expect(onSynchronizeRequest).toHaveBeenCalledWith(PULL_REQUEST),
     )
   })
 
@@ -242,15 +257,105 @@ describe('SyncGridWithSourceButton', () => {
       changes = []
     })
 
-    renderComponent({ sessionId: 'session-1', sourceEntityId: 'syn111' })
+    renderComponent(RECORD_SET_SESSION, { canPrompt: false })
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Import latest changes' }),
+      await screen.findByRole('button', { name: IMPORT_LATEST_CHANGES_TEXT }),
     )
 
     expect(
       await screen.findByRole('button', { name: 'Sync changes' }),
     ).toBeInTheDocument()
+  })
+
+  describe('prompting to import source changes', () => {
+    it('opens a dialog that imports the changes, and closes once they are imported', async () => {
+      useEntityHandler(mockRecordSetEntity)
+      let changes: GridSourceStatusChangesEnum[] = ['DATA']
+      useSourceStatusHandler(() => changes)
+      const onSynchronizeRequest = vi.fn(() => {
+        changes = []
+      })
+      useSynchronizeHandlers(onSynchronizeRequest)
+
+      renderComponent(RECORD_SET_SESSION)
+
+      const dialog = await screen.findByRole('dialog', {
+        name: SOURCE_UPDATED_TITLE,
+      })
+      await userEvent.click(
+        within(dialog).getByRole('button', {
+          name: IMPORT_LATEST_CHANGES_TEXT,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(onSynchronizeRequest).toHaveBeenCalledWith(PULL_REQUEST),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      expect(
+        screen.getByRole('button', { name: 'Sync changes' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('shows a banner that imports the changes once the dialog is dismissed', async () => {
+      useEntityHandler(mockRecordSetEntity)
+      let changes: GridSourceStatusChangesEnum[] = ['DATA']
+      useSourceStatusHandler(() => changes)
+      const onSynchronizeRequest = vi.fn(() => {
+        changes = []
+      })
+      useSynchronizeHandlers(onSynchronizeRequest)
+
+      renderComponent(RECORD_SET_SESSION)
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Cancel' }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      const banner = screen.getByRole('alert')
+      expect(onSynchronizeRequest).not.toHaveBeenCalled()
+
+      await userEvent.click(
+        within(banner).getByRole('button', {
+          name: IMPORT_LATEST_CHANGES_TEXT,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(onSynchronizeRequest).toHaveBeenCalledWith(PULL_REQUEST),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+      )
+    })
+
+    it('does not prompt before prompting is allowed', async () => {
+      useEntityHandler(mockRecordSetEntity)
+      useSourceStatusHandler(() => ['DATA'])
+
+      renderComponent(RECORD_SET_SESSION, { canPrompt: false })
+
+      await screen.findByRole('button', { name: IMPORT_LATEST_CHANGES_TEXT })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('does not prompt when the source has no changes', async () => {
+      useEntityHandler(mockRecordSetEntity)
+      useSourceStatusHandler(() => [])
+
+      renderComponent(RECORD_SET_SESSION)
+
+      await screen.findByRole('button', { name: 'Sync changes' })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
   })
 
   it('renders "Sync changes" for an up-to-date RecordSet source', async () => {
@@ -296,7 +401,7 @@ describe('SyncGridWithSourceButton', () => {
 describe('getSyncButtonLabels', () => {
   it('prioritizes the PULL copy when shouldPull is true', () => {
     expect(getSyncButtonLabels(true, EntityType.recordset).buttonText).toBe(
-      'Import latest changes',
+      IMPORT_LATEST_CHANGES_TEXT,
     )
   })
 

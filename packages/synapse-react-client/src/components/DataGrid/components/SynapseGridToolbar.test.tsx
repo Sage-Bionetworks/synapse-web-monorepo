@@ -70,6 +70,7 @@ function createProps(
       jsonSchema: undefined,
       onReorder: vi.fn(),
     },
+    canPromptSourceImport: true,
     ...props,
   }
 }

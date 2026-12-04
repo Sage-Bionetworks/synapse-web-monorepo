@@ -31,6 +31,8 @@ export type SynapseGridToolbarProps = {
   reorderColumns: UseReorderColumnsActionOptions
   /** Adds an Open Curie action, which calls this */
   onOpenCurie?: () => void
+  /** Whether Sync can prompt the user to import source changes yet, such as once the grid has loaded */
+  canPromptSourceImport: boolean
 }
 
 /**
@@ -47,6 +49,7 @@ export function SynapseGridToolbar({
   onRedo,
   reorderColumns,
   onOpenCurie,
+  canPromptSourceImport,
 }: SynapseGridToolbarProps) {
   const { sessionId, sourceEntityId } = gridSession
   const { action: reorderColumnsAction, dialog: reorderColumnsDialog } =
@@ -119,7 +122,11 @@ export function SynapseGridToolbar({
                 sourceEntityId={sourceEntityId}
                 gridSessionId={sessionId}
               />
-              <SyncGridWithSourceButton gridSession={gridSession} />
+              <SyncGridWithSourceButton
+                key={sessionId}
+                gridSession={gridSession}
+                canPrompt={canPromptSourceImport}
+              />
             </>
           )
         }
