@@ -1,4 +1,5 @@
 import { RouteErrorBoundary } from '@/components/error/RouteErrorBoundary'
+import { logRouterError } from '@/utils/functions/clientLog'
 import { PropsWithChildren, useMemo } from 'react'
 import {
   createBrowserRouter,
@@ -45,8 +46,8 @@ export default function SynapseSearchPageRouter(
   }, [useMemoryRouter, routes, routerBaseName])
 
   if (useMemoryRouter) {
-    return <RouterProvider router={router} />
+    return <RouterProvider router={router} onError={logRouterError} />
   }
 
-  return <DOMRouterProvider router={router} />
+  return <DOMRouterProvider router={router} onError={logRouterError} />
 }

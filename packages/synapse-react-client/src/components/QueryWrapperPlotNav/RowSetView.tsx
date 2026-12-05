@@ -10,7 +10,7 @@ import { useQueryContext } from '../QueryContext'
 import { Box } from '@mui/material'
 import { TablePagination } from '../SynapseTable/TablePagination'
 import { ViewMoreQueryResultsButton } from '../QueryWrapper/ViewMoreQueryResultsButton'
-import { getAggregateQueryError } from '../QueryWrapper/AggregateQueryErrorNotice'
+import { getAggregateQueryError } from '@/utils/functions/getAggregateQueryError'
 import { useRowSet } from './UseRowSet'
 
 export type RowSetViewProps = {

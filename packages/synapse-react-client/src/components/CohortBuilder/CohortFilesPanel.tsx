@@ -7,6 +7,11 @@ import {
   BUNDLE_MASK_QUERY_SELECT_COLUMNS,
   DEFAULT_PAGE_SIZE,
 } from '@/utils/SynapseConstants'
+import {
+  ErrorBoundaryName,
+  isExpectedClientError,
+  logClientError,
+} from '@/utils/functions/clientLog'
 import { Typography } from '@mui/material'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { QueryBundleRequest } from '@sage-bionetworks/synapse-types'
@@ -17,10 +22,8 @@ import { ErrorBanner, SynapseErrorBoundary } from '../error/ErrorBanner'
 import { useQueryContext } from '../QueryContext/QueryContext'
 import { useQueryVisualizationContext } from '../QueryVisualizationWrapper/QueryVisualizationContext'
 import { QueryVisualizationWrapper } from '../QueryVisualizationWrapper/QueryVisualizationWrapper'
-import {
-  AggregateQueryErrorNotice,
-  getAggregateQueryError,
-} from '../QueryWrapper/AggregateQueryErrorNotice'
+import { AggregateQueryErrorNotice } from '../QueryWrapper/AggregateQueryErrorNotice'
+import { getAggregateQueryError } from '@/utils/functions/getAggregateQueryError'
 import { QueryWrapper } from '../QueryWrapper/QueryWrapper'
 import QueryWrapperLoadingScreen from '../QueryWrapper/QueryWrapperLoadingScreen'
 import { WaitForQueryRestoreFromUrl } from '../QueryWrapper/WaitForQueryRestoreFromUrl'
@@ -139,13 +142,17 @@ export function CohortFilesPanel(props: CohortFilesPanelProps) {
   )
 }
 
-function CohortFilesErrorFallback({ error }: FallbackProps) {
-  if (
+function isCohortTooLargeError(error: unknown) {
+  return (
     error instanceof SynapseClientError &&
-    error.errorResponse &&
+    error.errorResponse !== undefined &&
     'errorCode' in error.errorResponse &&
     error.errorResponse.errorCode === 'COHORT_TOO_LARGE'
-  ) {
+  )
+}
+
+function CohortFilesErrorFallback({ error }: FallbackProps) {
+  if (isCohortTooLargeError(error)) {
     return (
       <Typography variant="body1" className={styles.state}>
         {COHORT_TOO_LARGE_TEXT}
@@ -171,6 +178,15 @@ function CohortFilesErrorBoundary(props: PropsWithChildren) {
   return (
     <ErrorBoundary
       FallbackComponent={CohortFilesErrorFallback}
+      onError={error => {
+        // These are expected states with their own messages, not failures.
+        if (isCohortTooLargeError(error) || isExpectedClientError(error)) {
+          return
+        }
+        void logClientError(error, {
+          'error.boundary': ErrorBoundaryName.COHORT_FILES,
+        })
+      }}
       resetKeys={[currentQueryRequest]}
     >
       {props.children}

@@ -44,6 +44,9 @@ export enum FeatureFlagEnum {
   // Removing the flag removes the grid's dialog path and the chats' original design.
   GRID_AGENT_SIDEBAR = 'GRID_AGENT_SIDEBAR',
 
+  // If enabled, do not send client error-boundary logs to the Portal log endpoint
+  DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
+
   // Reserved for unit tests. Not configured in Stack Builder; do not use in production code.
   TEST_ONLY = 'TEST_ONLY',
   TEST_ONLY_2 = 'TEST_ONLY_2',
@@ -99,6 +102,7 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
     scopes: ['SYNAPSE'],
     displayName: 'Curator AI Assistant Sidebar',
   },
+  [FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY_2]: { scopes: ['TEST'] },
   [FeatureFlagEnum.TEST_ONLY_ACT_MEMBERS]: {

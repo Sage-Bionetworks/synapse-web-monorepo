@@ -20,6 +20,7 @@ import {
   BUNDLE_MASK_QUERY_RESULTS,
   DEFAULT_PAGE_SIZE,
 } from '@/utils/SynapseConstants'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import {
   generateCompressedQueryURL,
   getQueryRequestFromLink,
@@ -45,7 +46,7 @@ import {
   type MatcherFunction,
 } from '@testing-library/react'
 import userEvent, { UserEvent } from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import {
   AGGREGATE_DATA_PREVIEW_TITLE,
   APPLY_PREVIEW_BUTTON_TEXT,
@@ -80,6 +81,15 @@ import {
 vi.mock('@/utils/functions/testDownloadSpeed', () => ({
   testDownloadSpeed: vi.fn().mockResolvedValue(20),
 }))
+
+vi.mock('@/utils/functions/clientLog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/functions/clientLog')>()),
+  logClientError: vi.fn(),
+}))
+
+const cohortFilesBoundaryReport = {
+  'error.boundary': ErrorBoundaryName.COHORT_FILES,
+}
 
 const participantsTableId = ELITE_MOCK_PROFILE.participantsVirtualTableId
 const allParticipantsCount = (2700).toLocaleString()
@@ -128,6 +138,7 @@ function renderCohortBuilder(
 describe('CohortBuilder', () => {
   beforeEach(() => {
     sentRequests = []
+    vi.mocked(logClientError).mockClear()
     server.events.on('request:start', recordQueryRequest)
   })
   afterEach(() => {
@@ -1041,6 +1052,10 @@ describe('CohortBuilder', () => {
       expect(
         screen.getByText(participantCount(`≈ ${(1200).toLocaleString()}`)),
       ).toBeInTheDocument()
+      expect(logClientError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        cohortFilesBoundaryReport,
+      )
     })
 
     it('shows the cohort-too-large state when the server rejects the cohort as too large', async () => {
@@ -1051,6 +1066,40 @@ describe('CohortBuilder', () => {
       await buildCohort('Sex', ['Male'])
 
       expect(await screen.findByText(COHORT_TOO_LARGE_TEXT)).toBeInTheDocument()
+      expect(logClientError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        cohortFilesBoundaryReport,
+      )
+    })
+
+    it('shows an error banner and reports the error when the files query fails unexpectedly', async () => {
+      renderWithFiles()
+      // Registered after the mock handlers so it runs first.
+      server.use(
+        http.post(
+          new RegExp(
+            `/entity/${ELITE_MOCK_PROFILE.dataVirtualTableId}/table/query/async/start$`,
+          ),
+          () =>
+            HttpResponse.json(
+              { reason: 'Files query failed' },
+              { status: 500 },
+            ),
+        ),
+      )
+
+      const filesPanel = await screen.findByRole('region', {
+        name: COHORT_FILES_TITLE,
+      })
+      expect(
+        await within(filesPanel).findByText('Files query failed'),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(logClientError).toHaveBeenCalledWith(
+          expect.objectContaining({ status: 500 }),
+          cohortFilesBoundaryReport,
+        ),
+      )
     })
 
     function getLargeProfile(

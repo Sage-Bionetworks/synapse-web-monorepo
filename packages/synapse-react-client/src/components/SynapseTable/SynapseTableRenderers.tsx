@@ -87,7 +87,7 @@ function AddToDownloadListCell<TValue = unknown>(
   const entityId = getEntityOrRowId(props)!
   const versionNumberString = getEntityOrRowVersion(props)
   const versionNumber = versionNumberString
-    ? parseInt(versionNumberString)
+    ? Number.parseInt(versionNumberString)
     : undefined
   const { data: entityHeader } = useGetEntityHeader(entityId)
   return (
@@ -293,7 +293,9 @@ export function TableDataCell(props: CellContext<Row, string | null>) {
   const entityOrRowId = getEntityOrRowId(props)
   const entityOrRowVersion = getEntityOrRowVersion(props)
   const versionNumber =
-    entityOrRowVersion !== undefined ? parseInt(entityOrRowVersion) : undefined
+    entityOrRowVersion !== undefined
+      ? Number.parseInt(entityOrRowVersion)
+      : undefined
   const selectColumns = table.options.meta?.rowSet?.headers ?? []
   const selectColumn = selectColumns.find(cm => cm.name === cell.column.id)
   const columnModels = queryMetadata?.columnModels ?? []
