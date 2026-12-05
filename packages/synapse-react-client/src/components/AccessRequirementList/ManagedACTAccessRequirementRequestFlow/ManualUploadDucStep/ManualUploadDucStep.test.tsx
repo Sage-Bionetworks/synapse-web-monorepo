@@ -13,6 +13,7 @@ import {
 import SynapseClient from '@/synapse-client'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
+  ACCESS_REQUIREMENT_BY_ID,
   DATA_ACCESS_REQUEST,
   DATA_ACCESS_REQUEST_PREVIEW,
   DATA_ACCESS_REQUEST_SIGNATURE,
@@ -20,6 +21,7 @@ import {
 } from '@/utils/APIConstants'
 import {
   AccessType,
+  JsonSchemaAccessRequirement,
   RestrictableObjectType,
   UploadCallbackResp,
 } from '@sage-bionetworks/synapse-types'
@@ -29,8 +31,20 @@ import { http, HttpResponse } from 'msw'
 import MarkdownSynapse from '../../../Markdown/MarkdownSynapse'
 import * as AccessRequirementListUtils from '../../AccessRequirementListUtils'
 import ManualUploadDucStep, {
+  ANSWERS_CHANGED_AFTER_ANSWERING_TITLE,
   ManualUploadDucStepProps,
 } from './ManualUploadDucStep'
+import { REVIEW_ANSWERS_BUTTON_TEXT } from '../../AnswersNeedReviewAlert'
+import { ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE } from '../../accessRequirementOutOfDate'
+import {
+  getUpdatedClinicalFormHandlers,
+  mockUpdatedJsonSchemaAR2,
+  REMOVED_DATA_USE_PURPOSE,
+} from '@/mocks/accessRequirement/mockUpdatedClinicalForm'
+import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
+import { SUBMISSION_CONTEXT_PROPERTY } from '@/utils/jsonschema/submissionContext'
+
+const REPO_ENDPOINT = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
 // Controls what response the mock upload button fires; reset to success in beforeEach.
 let mockUploadResponse: UploadCallbackResp = {
@@ -300,6 +314,42 @@ describe('ManualUploadDucStep', () => {
     expect(mockOnSubmissionCreated).not.toHaveBeenCalled()
   })
 
+  it('shows plain-language copy when the submission is rejected because the access requirement changed', async () => {
+    const serverReason =
+      'This request was last saved against version 1 of the access requirement, which is now on version 2.'
+    mockGetDataRequestForUpdate.mockResolvedValue({
+      ...MOCK_DATA_ACCESS_REQUEST,
+      ducFileHandleId: 'signed-duc-987',
+    })
+    server.use(
+      http.post(updateEndpoint, async ({ request }) => {
+        const body = (await request.json()) as { id: string; etag: string }
+        return HttpResponse.json({ ...body, etag: 'new-etag' }, { status: 201 })
+      }),
+      http.post(submissionEndpoint, () =>
+        HttpResponse.json(
+          {
+            reason: serverReason,
+            errorCode: 'ACCESS_REQUIREMENT_VERSION_OUT_OF_DATE',
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+
+    const { user } = renderComponent()
+    const submit = await screen.findByRole('button', {
+      name: 'Submit Request',
+    })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await user.click(submit)
+
+    expect(
+      await screen.findByText(ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE),
+    ).toBeVisible()
+    expect(screen.queryByText(serverReason)).not.toBeInTheDocument()
+  })
+
   it('shows the save-error alert when the upload callback signals a failure', async () => {
     mockUploadResponse = {
       success: false,
@@ -406,6 +456,98 @@ describe('ManualUploadDucStep', () => {
 
       await waitFor(() => expect(calls.update).toBe(1))
       expect(calls.void).toBe(0)
+    })
+  })
+
+  describe('for a JsonSchemaAccessRequirement', () => {
+    const accessRequirement =
+      mockUpdatedJsonSchemaAR2 as unknown as JsonSchemaAccessRequirement
+
+    function serveRequest(schemaData: Record<string, unknown>) {
+      mockGetDataRequestForUpdate.mockResolvedValue({
+        ...MOCK_DATA_ACCESS_REQUEST,
+        accessRequirementId: String(accessRequirement.id),
+        ducFileHandleId: 'signed-duc-987',
+        schemaData,
+      })
+      const savedRequests: Array<{
+        schemaData?: unknown
+        attachments?: string[]
+        ducFileHandleId?: string
+      }> = []
+      server.use(
+        ...getUpdatedClinicalFormHandlers(REPO_ENDPOINT),
+        http.get(
+          `${REPO_ENDPOINT}${ACCESS_REQUIREMENT_BY_ID(accessRequirement.id)}`,
+          () => HttpResponse.json(accessRequirement),
+        ),
+        http.post(updateEndpoint, async ({ request }) => {
+          const body = (await request.json()) as (typeof savedRequests)[number]
+          savedRequests.push(body)
+          return HttpResponse.json(
+            { ...body, etag: 'new-etag' },
+            { status: 201 },
+          )
+        }),
+        http.post(submissionEndpoint, () =>
+          HttpResponse.json({ submissionId: 'sub-42' }, { status: 201 }),
+        ),
+      )
+      return savedRequests
+    }
+
+    it('blocks Submit Request and offers to review the answers when the current form no longer accepts them', async () => {
+      serveRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: REMOVED_DATA_USE_PURPOSE,
+        signedDataUseAgreement: 123,
+      })
+      const onReviewAnswers = vi.fn()
+      const { user } = renderComponent({
+        managedACTAccessRequirement: accessRequirement,
+        onReviewAnswers,
+      })
+
+      expect(
+        await screen.findByText(ANSWERS_CHANGED_AFTER_ANSWERING_TITLE),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: 'Submit Request' }),
+      ).toBeDisabled()
+      await user.click(
+        screen.getByRole('button', { name: REVIEW_ANSWERS_BUTTON_TEXT }),
+      )
+      expect(onReviewAnswers).toHaveBeenCalled()
+    })
+
+    it('submits without answers to questions the current form no longer asks', async () => {
+      const savedRequests = serveRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+        retiredQuestion: 'An earlier answer',
+      })
+      const { user } = renderComponent({
+        managedACTAccessRequirement: accessRequirement,
+      })
+      const submit = await screen.findByRole('button', {
+        name: 'Submit Request',
+      })
+      await waitFor(() => expect(submit).toBeEnabled())
+      await user.click(submit)
+
+      await waitFor(() =>
+        expect(mockOnSubmissionCreated).toHaveBeenCalledWith('sub-42'),
+      )
+      expect(savedRequests.at(-1)?.schemaData).toEqual({
+        projectTitle: 'Trial',
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+        [SUBMISSION_CONTEXT_PROPERTY]: 'REQUEST',
+      })
+      // The attachments are the files the remaining answers give, and the signed DUC is kept
+      expect(savedRequests.at(-1)?.attachments).toEqual(['123'])
+      expect(savedRequests.at(-1)?.ducFileHandleId).toBe('signed-duc-987')
     })
   })
 })

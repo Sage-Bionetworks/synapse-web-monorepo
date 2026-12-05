@@ -29,6 +29,13 @@ import { ReviewCollaboratorsAndSigningOfficialAccordion } from '../ReviewCollabo
 import { UploadDocumentField } from '../UploadDocumentField'
 import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
+import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
+import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
+import { CurrentFormUnavailableAlert } from '../../CurrentFormUnavailableAlert'
+import { useSubmissionCheck } from '../../requestAnswerIssues'
+
+export const ANSWERS_CHANGED_AFTER_ANSWERING_TITLE =
+  'This form was updated after you answered it.'
 
 export type ManualUploadDucStepProps = {
   managedACTAccessRequirement: RequestFlowAccessRequirement
@@ -37,6 +44,11 @@ export type ManualUploadDucStepProps = {
   onHide: () => void
   onBackClicked: () => void
   onSubmissionCreated: (submissionId: string) => void
+  /**
+   * Takes the user to their answers when the current form no longer accepts them, and back to this step once they
+   * continue
+   */
+  onReviewAnswers?: () => void
   /**
    * Optional href override for the "Download DUC for Signatures" anchor. When set, the preview
    * file handle fetch is skipped and this URL is used directly. Used by stories and tests where
@@ -58,6 +70,7 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
     onHide,
     onBackClicked,
     onSubmissionCreated,
+    onReviewAnswers,
     downloadHrefOverride,
   } = props
 
@@ -91,6 +104,11 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
 
   const [updateDarError, setUpdateDarError] = useState<string | undefined>()
   const [submitDarError, setSubmitDarError] = useState<string | undefined>()
+  // From the requester submitting until the answers are checked against the current form
+  const [isCheckingForm, setIsCheckingForm] = useState(false)
+  // Whether the last submit could not load the form the access requirement uses now
+  const [isCurrentFormUnavailable, setIsCurrentFormUnavailable] =
+    useState(false)
 
   const {
     mutate: updateDar,
@@ -108,8 +126,13 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
   const { mutate: submit, isPending: isSubmitting } =
     useSubmitDataAccessRequest({
       onSuccess: submission => onSubmissionCreated(submission.submissionId),
-      onError: e => setSubmitDarError(e.reason),
+      onError: e => setSubmitDarError(getSubmissionErrorMessage(e)),
     })
+
+  const { answersNeedAttention, decideNow } = useSubmissionCheck(
+    managedACTAccessRequirement,
+    dataAccessRequest,
+  )
 
   const accessorChanges = dataAccessRequest?.accessorChanges ?? []
   const pi = dataAccessRequest?.principalInvestigator
@@ -134,7 +157,9 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
     !signedDucFileHandleId ||
     isUpdating ||
     isVoidingSignature ||
-    isSubmitting
+    isSubmitting ||
+    isCheckingForm ||
+    answersNeedAttention
 
   const handleUpload = async (resp: UploadCallbackResp) => {
     if (!resp.success || !resp.resp || !dataAccessRequest) {
@@ -177,8 +202,14 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
   const handleSubmit = async () => {
     if (!dataAccessRequest) return
     setSubmitDarError(undefined)
+    setIsCheckingForm(true)
+    const decision = await decideNow(dataAccessRequest)
+    setIsCheckingForm(false)
+    setIsCurrentFormUnavailable(decision.status === 'formUnavailable')
+    // The answers that need attention are shown as the access requirement's query updates
+    if (decision.status !== 'ready') return
     // Persist the DAR once more so the submission uses the latest etag.
-    const latest = await updateDarAsync(dataAccessRequest).catch(() => null)
+    const latest = await updateDarAsync(decision.request).catch(() => null)
     if (!latest) return
     submit({
       request: {
@@ -199,6 +230,13 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
           <Typography variant={'headline3'} sx={{ mb: 2 }}>
             Submit a signed PDF instead of e-signatures
           </Typography>
+          {answersNeedAttention && (
+            <AnswersNeedReviewAlert
+              title={ANSWERS_CHANGED_AFTER_ANSWERING_TITLE}
+              onReviewAnswers={onReviewAnswers}
+              sx={{ mb: 2 }}
+            />
+          )}
           <Typography variant={'body1'} sx={{ ...longFieldLabelSx, mb: 2 }}>
             Instead of signing the Data Use Certificate (DUC) using DocuSign,
             you can download the DUC as a PDF and then upload it after it has
@@ -313,6 +351,13 @@ export default function ManualUploadDucStep(props: ManualUploadDucStepProps) {
               <br />
               {submitDarError}
             </Alert>
+          )}
+          {isCurrentFormUnavailable && (
+            <CurrentFormUnavailableAlert
+              onRetry={() => void handleSubmit()}
+              disabled={isSubmitDisabled}
+              sx={{ mt: 2 }}
+            />
           )}
         </Box>
       </DialogContent>

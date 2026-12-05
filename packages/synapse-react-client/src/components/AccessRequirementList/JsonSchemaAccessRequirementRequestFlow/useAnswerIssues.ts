@@ -31,8 +31,8 @@ export function getFirstFormStepIndexWithIssues(
  * which questions the requester has been shown a problem with, and why.
  *
  * As the wizard opens, a requester resuming a draft is shown only the answers they gave that the form rejects: a draft
- * is expected to leave questions unanswered. A requester the wizard opened for because the form changed while they
- * were finishing the request is also shown the questions left unanswered.
+ * is expected to leave questions unanswered. A requester who was finishing the request, or who is reviewing their
+ * answers before submitting, is also shown the questions left unanswered.
  *
  * @param findIssues finds the issues the given answers have; memoize it, since it runs whenever the answers change
  */
@@ -43,13 +43,11 @@ export function useAnswerIssues(
     schemaData: SchemaData,
     includeUnanswered: boolean,
   ) => AnswerIssues,
-  initialReason: Extract<AnswerIssuesReason, 'resumed' | 'formChanged'>,
+  initialReason: AnswerIssuesReason,
 ) {
   const [shown, setShown] = useState(() => ({
-    questions: Object.keys(
-      findIssues(schemaData, initialReason === 'formChanged'),
-    ),
-    reason: initialReason as AnswerIssuesReason,
+    questions: Object.keys(findIssues(schemaData, initialReason !== 'resumed')),
+    reason: initialReason,
   }))
   const issues = useMemo(
     () =>
