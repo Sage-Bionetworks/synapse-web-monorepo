@@ -15,6 +15,25 @@ type GlobalIsEditingContextType = {
   setIsEditing: (value: boolean) => void
 }
 
+/** An editing state kept in memory, for hosts that don't track it themselves. */
+export function createIsEditingStore(initialValue = false): IsEditingStore {
+  let isEditing = initialValue
+  const listeners = new Set<() => void>()
+  return {
+    subscribe: listener => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    getSnapshot: () => isEditing,
+    setIsEditing: value => {
+      if (value !== isEditing) {
+        isEditing = value
+        listeners.forEach(listener => listener())
+      }
+    },
+  }
+}
+
 const GlobalIsEditingContext = createContext<GlobalIsEditingContextType>({
   isEditing: false,
   setIsEditing: noop,
