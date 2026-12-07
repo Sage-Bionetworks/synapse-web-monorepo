@@ -3,15 +3,30 @@ import {
   GRID_AGENT_SIDEBAR_TITLE,
   OPEN_GRID_AGENT_SIDEBAR_LABEL,
 } from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
-import { DIALOG_SUGGESTED_PROMPTS } from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
+import { LEGACY_SUGGESTED_PROMPTS } from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
+import {
+  IMPORT_LATEST_CHANGES_TEXT,
+  SOURCE_UPDATED_TITLE,
+} from '@/components/DataGrid/components/GridSourceUpdatedNotification'
 import createTestModel from '@/components/DataGrid/utils/createTestModel'
+import { GRID_SOURCE_POLL_INTERVAL_MS } from '@/components/DataGrid/utils/gridSourceStatus'
 import { mockAgentSession } from '@/mocks/chat/mockChat'
+import {
+  dispatchEntry,
+  generateAsyncJobHandlers,
+} from '@/mocks/msw/handlers/asyncJobHandlers'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
+import { getGridSourceStatusHandler } from '@/mocks/msw/handlers/gridHandlers'
 import { getCurrentUserCertifiedValidatedHandler } from '@/mocks/msw/handlers/userProfileHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { AGENT_SESSION } from '@/utils/APIConstants'
+import {
+  AGENT_SESSION,
+  ENTITY_ID,
+  SCHEMA_VALIDATION_GET,
+  SCHEMA_VALIDATION_START,
+} from '@/utils/APIConstants'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   BackendDestinationEnum,
@@ -20,8 +35,10 @@ import {
 import { GRID_AGENT_SIDEBAR_OPEN_LOCALSTORAGE_KEY } from '@/utils/SynapseConstants'
 import {
   CreateReplicaResponse,
+  Entity,
   GridSession,
   ListGridReplicasResponse,
+  SynchronizeGridResponse,
 } from '@sage-bionetworks/synapse-client'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -47,6 +64,9 @@ const portalOrigin = getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)
 
 const SESSION_ID = 'test-grid-session'
 const OTHER_SESSION_ID = 'other-test-grid-session'
+const SOURCE_ENTITY_ID = 'syn111'
+const OLD_SCHEMA_ID = 'org.sagebionetworks-GridTest-1.0.0'
+const NEW_SCHEMA_ID = 'org.sagebionetworks-GridTest-2.0.0'
 const REPLICA_ID = 7
 const HEADER_TEXT = 'Working Copy'
 const CONTENT_CLASS_NAME = 'test-grid-content'
@@ -92,6 +112,58 @@ function registerGridSessionHandlers() {
         }),
     ),
   )
+}
+
+/**
+ * Serves the mocked session with a RecordSet source, merging in what `getSessionOverrides` returns
+ * at the time of each request.
+ */
+function registerRecordSetSourceHandlers(
+  getSessionOverrides: () => Partial<GridSession> = () => ({}),
+) {
+  server.use(
+    http.get(`${repoOrigin}/repo/v1/grid/session/:sessionId`, ({ params }) =>
+      HttpResponse.json({
+        ...mockGridSession,
+        sessionId: String(params.sessionId),
+        sourceEntityId: SOURCE_ENTITY_ID,
+        ...getSessionOverrides(),
+      } satisfies GridSession),
+    ),
+    http.get(`${repoOrigin}${ENTITY_ID(SOURCE_ENTITY_ID)}`, () =>
+      HttpResponse.json({
+        id: SOURCE_ENTITY_ID,
+        concreteType: 'org.sagebionetworks.repo.model.RecordSet',
+      } satisfies Entity),
+    ),
+  )
+}
+
+/** Serves an empty validation schema for any `$id`, returning the list of `$id`s requested, in order */
+function registerValidationSchemaHandlers() {
+  const requestedSchemaIds: string[] = []
+  server.use(
+    ...generateAsyncJobHandlers(
+      dispatchEntry(
+        'org.sagebionetworks.repo.model.schema.GetValidationSchemaRequest',
+        ({ $id }) => {
+          requestedSchemaIds.push($id!)
+          return {
+            concreteType:
+              'org.sagebionetworks.repo.model.schema.GetValidationSchemaResponse',
+            validationSchema: { $id, type: 'object' },
+          }
+        },
+      ),
+      {
+        asyncTypeServicePaths: {
+          requestPath: SCHEMA_VALIDATION_START,
+          responsePath: SCHEMA_VALIDATION_GET,
+        },
+      },
+    ),
+  )
+  return requestedSchemaIds
 }
 
 /** Registers the chat handlers, counting how many agent sessions are created */
@@ -208,6 +280,7 @@ describe('SynapseGrid', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('renders the header above the grid content, outside the content container', async () => {
@@ -272,6 +345,97 @@ describe('SynapseGrid', () => {
     expect(
       screen.getByRole('button', { name: HIDE_VALIDATION_ERRORS_LABEL }),
     ).toHaveFocus()
+  })
+
+  it('loads the JSON schema that a synchronization moves the session to', async () => {
+    let gridJsonSchema$Id = OLD_SCHEMA_ID
+    registerRecordSetSourceHandlers(() => ({ gridJsonSchema$Id }))
+    const requestedSchemaIds = registerValidationSchemaHandlers()
+    server.use(
+      ...generateAsyncJobHandlers(
+        dispatchEntry(
+          'org.sagebionetworks.repo.model.grid.SynchronizeGridRequest',
+          () => {
+            gridJsonSchema$Id = NEW_SCHEMA_ID
+            return {
+              concreteType:
+                'org.sagebionetworks.repo.model.grid.SynchronizeGridResponse',
+              errorMessages: [],
+            } satisfies SynchronizeGridResponse
+          },
+        ),
+        {
+          asyncTypeServicePaths: {
+            requestPath: '/repo/v1/grid/synchronize/async/start',
+            responsePath: token =>
+              `/repo/v1/grid/synchronize/async/get/${token}`,
+          },
+        },
+      ),
+    )
+    const { user } = await renderGridWithSession()
+    await waitFor(() => expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID]))
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Sync changes' }),
+    )
+
+    await waitFor(() =>
+      expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID, NEW_SCHEMA_ID]),
+    )
+  })
+
+  it("loads the JSON schema that a collaborator's synchronization moves the session to", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let gridJsonSchema$Id = OLD_SCHEMA_ID
+    registerRecordSetSourceHandlers(() => ({ gridJsonSchema$Id }))
+    const requestedSchemaIds = registerValidationSchemaHandlers()
+    await renderGridWithSession()
+    await waitFor(() => expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID]))
+
+    gridJsonSchema$Id = NEW_SCHEMA_ID
+    await act(() => vi.advanceTimersByTimeAsync(GRID_SOURCE_POLL_INTERVAL_MS))
+
+    await waitFor(() =>
+      expect(requestedSchemaIds).toEqual([OLD_SCHEMA_ID, NEW_SCHEMA_ID]),
+    )
+  })
+
+  describe('when the source has changes the grid has not imported', () => {
+    beforeEach(() => {
+      registerRecordSetSourceHandlers()
+      server.use(getGridSourceStatusHandler(repoOrigin, ['DATA']))
+    })
+
+    it('prompts to import them once the grid has synchronized', async () => {
+      mockConnectedWebSocket({ hasCompletedInitialSync: false })
+      const { ref, rerender } = await renderGridWithSession()
+      await screen.findByRole('button', { name: IMPORT_LATEST_CHANGES_TEXT })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      mockConnectedWebSocket()
+      rerender(<SynapseGrid ref={ref} />)
+
+      expect(
+        await screen.findByRole('dialog', { name: SOURCE_UPDATED_TITLE }),
+      ).toBeInTheDocument()
+    })
+
+    it('prompts again when another session loads after the dialog was dismissed', async () => {
+      const { user, ref } = await renderGridWithSession()
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+
+      act(() => {
+        ref.current!.loadExistingSession(OTHER_SESSION_ID)
+      })
+
+      expect(
+        await screen.findByRole('dialog', { name: SOURCE_UPDATED_TITLE }),
+      ).toBeInTheDocument()
+    })
   })
 
   it('keeps the banner hidden when another session loads', async () => {
@@ -490,7 +654,7 @@ describe('SynapseGrid', () => {
       expect(
         await screen.findByPlaceholderText('Message Curie'),
       ).toBeInTheDocument()
-      DIALOG_SUGGESTED_PROMPTS.forEach(prompt => {
+      LEGACY_SUGGESTED_PROMPTS.forEach(prompt => {
         expect(screen.getByRole('button', { name: prompt })).toBeInTheDocument()
       })
       expect(

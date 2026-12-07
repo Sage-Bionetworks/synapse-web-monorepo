@@ -238,20 +238,21 @@
     }
 
     // The current step's title is shown above the form, so the titles of nested objects and arrays
-    // are hidden, unless they are in a field whose `ui:classNames` include `show-subfield-title`
-    .rjsf-field .rjsf-field [id$='__title'],
+    // are hidden, unless they are in a field whose `ui:classNames` include `show-subfield-title`.
+    // An object's title is the box around the heading that holds the `…__title` id.
+    .rjsf-field .rjsf-field :has(> * > [id$='__title']),
     .rjsf-field-array > [id] > .LabelContainer > label {
       display: none;
     }
-    .rjsf-field.show-subfield-title [id$='__title'],
+    .rjsf-field.show-subfield-title :has(> * > [id$='__title']),
     .show-subfield-title .rjsf-field-array > [id] > .LabelContainer > label,
     .rjsf-field-array.show-subfield-title > [id] > .LabelContainer > label {
       display: block;
     }
 
     // An object holding a min/max pair, such as an age range, with its fields side by side
-    .rjsf-field.data-range {
-      > [id$='__title'] {
+    .rjsf-field.data-range > [role='group'] {
+      > :has(> * > [id$='__title']) {
         display: block;
       }
       > .MuiGrid-container {
@@ -264,7 +265,7 @@
     }
 
     // The description of a step that lists experiments
-    .experiments-list > p {
+    .experiments-list > [role='group'] > p {
       font-style: italic;
     }
   }

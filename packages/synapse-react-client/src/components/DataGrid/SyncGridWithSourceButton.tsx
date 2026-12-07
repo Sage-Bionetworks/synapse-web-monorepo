@@ -1,49 +1,86 @@
 import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/GridMenuButton'
+import GridSourceUpdatedNotification, {
+  IMPORT_LATEST_CHANGES_TEXT,
+} from '@/components/DataGrid/components/GridSourceUpdatedNotification'
 import useMergeGridWithSource, {
+  GridSourceOutdatedError,
   MergeGridWithSource,
 } from '@/components/DataGrid/useMergeGridWithSource'
+import {
+  getPrompt,
+  GRID_SOURCE_POLL_INTERVAL_MS,
+  hasImportableChanges,
+  importDialogReducer,
+  isPullSupported,
+} from '@/components/DataGrid/utils/gridSourceStatus'
 import { displayToast } from '@/components/index'
 import { useGetEntity } from '@/synapse-queries'
-import { useGetSchemaBinding } from '@/synapse-queries/jsonschema/useEntityBoundSchema'
+import { useGetGridSourceStatus } from '@/synapse-queries/grid/useGridSession'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
 import CloudDownloadTwoTone from '@mui/icons-material/CloudDownloadTwoTone'
 import CloudSyncTwoTone from '@mui/icons-material/CloudSyncTwoTone'
 import { Skeleton, Tooltip } from '@mui/material'
 import {
-  Entity,
   EntityType,
   EntityUpdateResults,
   GridSession,
   instanceOfEntityUpdateResults,
-  instanceOfRecordSet,
   instanceOfUploadToTableResult,
-  JsonSchemaObjectBinding,
   SynchronizeGridResponse,
   TableUpdateTransactionResponse,
 } from '@sage-bionetworks/synapse-client'
 import { SyncType } from '@sage-bionetworks/synapse-client/generated/models/SyncType'
+import { useReducer } from 'react'
+
+export const SYNC_CHANGES_LABEL = 'Sync changes'
 
 export type SyncGridWithSourceButtonProps = {
   gridSession: GridSession
+  /** Whether the user can be prompted to import source changes yet, e.g. once the grid has loaded. Defaults to true. */
+  canPrompt?: boolean
 }
 
+/**
+ * Merges a grid session with its source. When the source has changes the grid has not imported,
+ * offers to import them instead, and prompts the user to do so with a dialog, then a banner in the
+ * lower right of the nearest positioned ancestor.
+ *
+ * Holds the prompt's state for one session, so give it a `key` of the session ID.
+ */
 export default function SyncGridWithSourceButton(
   props: SyncGridWithSourceButtonProps,
 ) {
-  const { gridSession } = props
+  const { gridSession, canPrompt = true } = props
+  const [dialogState, dispatchDialogEvent] = useReducer(
+    importDialogReducer,
+    'awaitingStatus',
+  )
 
   const { data: entity, isLoading: entityLoading } = useGetEntity(
     gridSession.sourceEntityId,
   )
 
-  const { data: sourceEntitySchemaBinding, isLoading: schemaBindingIsLoading } =
-    useGetSchemaBinding(gridSession.sourceEntityId ?? '', {
-      enabled: !!gridSession.sourceEntityId,
-    })
-
   const sourceEntityType = entity?.concreteType
     ? convertToEntityType(entity.concreteType)
     : undefined
+
+  const isSourcePullSupported = isPullSupported(sourceEntityType)
+
+  const { data: sourceStatus, isLoading: sourceStatusIsLoading } =
+    useGetGridSourceStatus(gridSession.sessionId ?? '', {
+      enabled: isSourcePullSupported && !!gridSession.sessionId,
+      refetchInterval: GRID_SOURCE_POLL_INTERVAL_MS,
+      refetchOnWindowFocus: true,
+    })
+
+  // Recorded during render rather than in an effect, so the first prompt doesn't flash the banner
+  // before the dialog. The reducer ignores every status after the first.
+  if (dialogState === 'awaitingStatus' && sourceStatus !== undefined) {
+    dispatchDialogEvent({
+      type: 'statusRead',
+      hasImportableChanges: hasImportableChanges(sourceStatus),
+    })
+  }
 
   const { mutate: mergeGrid, isPending } = useMergeGridWithSource({
     onSuccess: (result, variables) => {
@@ -57,85 +94,78 @@ export default function SyncGridWithSourceButton(
         default:
           result satisfies never
       }
+      if (variables.syncType === 'PULL') {
+        dispatchDialogEvent({ type: 'closed' })
+      }
     },
-    onError: e => displayToast(e.message, 'danger'),
+    onError: e => {
+      if (e instanceof GridSourceOutdatedError) {
+        // The re-check updated the cached status, so the button now offers the import as well
+        dispatchDialogEvent({ type: 'submitBlocked' })
+        return
+      }
+      displayToast(e.message, 'danger')
+    },
   })
 
-  // At this time, only RecordSet sync supports PULL.
-  // If the RecordSet source or JSON Schema has been updated since this grid was created,
-  //  we have the user PULL the latest changes before enabling a full PULL_PUSH, so they
-  //  have an opportunity to handle and fix unexpected merge outcomes.
+  // If the source has changes the grid has not imported, we have the user PULL them before
+  // enabling a full PULL_PUSH, so they have an opportunity to handle and fix unexpected merge
+  // outcomes.
   const shouldPull =
-    entity !== undefined &&
-    sourceEntitySchemaBinding !== undefined &&
-    shouldPullBeforePush(gridSession, entity, sourceEntitySchemaBinding)
+    isSourcePullSupported &&
+    sourceStatus !== undefined &&
+    hasImportableChanges(sourceStatus)
 
   const { buttonText, tooltipText } = getSyncButtonLabels(
     shouldPull,
     sourceEntityType,
   )
 
-  const isLoadingPrerequisiteData = entityLoading || schemaBindingIsLoading
+  const isLoadingPrerequisiteData = entityLoading || sourceStatusIsLoading
 
   if (isLoadingPrerequisiteData) {
     return <Skeleton width="100px" />
   }
 
-  return (
-    <Tooltip title={tooltipText} describeChild>
-      <GridMenuButton
-        startIcon={shouldPull ? <CloudDownloadTwoTone /> : <CloudSyncTwoTone />}
-        loading={isPending}
-        onClick={() => {
-          mergeGrid(
-            buildMergeGridVariables(gridSession, sourceEntityType, shouldPull),
-          )
-        }}
-        variant="contained"
-      >
-        {buttonText}
-      </GridMenuButton>
-    </Tooltip>
-  )
-}
-
-/**
- * If the source data or JSON Schema has been updated since this grid was created, we have
- * the user PULL the latest changes before enabling a full PULL_PUSH, so they have an
- * opportunity to handle unexpected merge outcomes.
- *
- * This only applies to source types that support the PULL SyncType.
- *
- * @param gridSession The grid session to check.
- * @param sourceEntity The source entity to check.
- * @param sourceEntitySchemaBinding The source entity's schema binding to check.
- * @returns True if the user should PULL before PULL_PUSH, false otherwise.
- */
-export function shouldPullBeforePush(
-  gridSession: GridSession,
-  sourceEntity: Entity | null,
-  sourceEntitySchemaBinding: JsonSchemaObjectBinding | null,
-): boolean {
-  // Currently, only RecordSet supports PULL
-  const isPullSupported =
-    sourceEntity != null && instanceOfRecordSet(sourceEntity)
-  if (!isPullSupported) {
-    return false
+  const importChanges = () => {
+    mergeGrid(buildMergeGridVariables(gridSession, sourceEntityType, true))
   }
 
-  // Guide the user to PULL first if the source was updated since the grid was
-  // created/synced, or if the JSON Schema binding has updated.
-  const isSourceEntityUpdated =
-    gridSession.sourceEntityVersionNumber != null &&
-    sourceEntity.versionNumber != null &&
-    gridSession.sourceEntityVersionNumber < sourceEntity.versionNumber
-
-  const isSchemaBindingUpdated =
-    sourceEntitySchemaBinding != null &&
-    gridSession.gridJsonSchema$Id !==
-      sourceEntitySchemaBinding.jsonSchemaVersionInfo?.$id
-
-  return isSourceEntityUpdated || isSchemaBindingUpdated
+  return (
+    <>
+      <Tooltip title={tooltipText} describeChild>
+        <GridMenuButton
+          startIcon={
+            shouldPull ? <CloudDownloadTwoTone /> : <CloudSyncTwoTone />
+          }
+          loading={isPending}
+          onClick={() => {
+            mergeGrid(
+              buildMergeGridVariables(
+                gridSession,
+                sourceEntityType,
+                shouldPull,
+              ),
+            )
+          }}
+          variant="contained"
+        >
+          {buttonText}
+        </GridMenuButton>
+      </Tooltip>
+      <GridSourceUpdatedNotification
+        prompt={getPrompt({
+          canPrompt,
+          hasImportableChanges: shouldPull,
+          dialogState,
+        })}
+        changes={sourceStatus?.changes ?? []}
+        isPending={isPending}
+        onImport={importChanges}
+        onDismiss={() => dispatchDialogEvent({ type: 'closed' })}
+      />
+    </>
+  )
 }
 
 /**
@@ -148,7 +178,7 @@ export function getSyncButtonLabels(
 ): { buttonText: string; tooltipText: string } {
   if (shouldPull) {
     return {
-      buttonText: 'Import latest changes',
+      buttonText: IMPORT_LATEST_CHANGES_TEXT,
       tooltipText:
         'Imports any recent changes into this Curator session. Your changes will not yet be applied.',
     }
@@ -161,7 +191,7 @@ export function getSyncButtonLabels(
     }
   }
   return {
-    buttonText: 'Sync changes',
+    buttonText: SYNC_CHANGES_LABEL,
     tooltipText:
       'Applies any changes made in this Curator session, and imports any recent changes into this Curator session.',
   }

@@ -6,7 +6,7 @@ import {
 } from '@/mocks/mock_drug_tool_data'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import $RefParser from '@apidevtools/json-schema-ref-parser'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import SynapseForm, { SynapseFormProps } from './SynapseForm'
@@ -97,14 +97,39 @@ describe('SynapseForm', () => {
       ...props,
       formData: submissionData,
     }
-    await renderComponent(_props)
+    const { container } = await renderComponent(_props)
 
     const firstNameInput =
       screen.getByLabelText<HTMLInputElement>('First Name*')
     expect(firstNameInput.value).toBe(submissionData.naming.first_name)
+
+    // Loading a saved form validates it. The saved first name breaks a rule of the Naming step, so the nav marks it.
+    await waitFor(() => {
+      const namingItem = [
+        ...container.querySelectorAll('.json-forms-menu .item'),
+      ].find(item => item.textContent === 'Naming')
+      expect(
+        namingItem?.querySelector('[data-testid="ErrorOutlinedIcon"]'),
+      ).not.toBeNull()
+    })
   })
 
   describe('action tests', () => {
+    test('saves the defaults the form shows before any edit', async () => {
+      await renderComponent(props)
+
+      await userEvent.click(screen.getByRole('button', { name: 'SAVE' }))
+
+      expect(mock.saveFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          naming: expect.objectContaining({
+            data_sharing: false,
+            is_off_label: false,
+          }),
+        }),
+      )
+    })
+
     test('go to next step', async () => {
       await renderComponent(props)
 
@@ -279,10 +304,6 @@ describe('SynapseForm', () => {
 })
 
 describe('SynapseForm payloads and errors', () => {
-  beforeAll(() => {
-    // jsdom does not implement scrolling; SynapseForm scrolls the form to the top on a failed validation
-    Element.prototype.scrollTo = vi.fn()
-  })
   beforeEach(() => {
     vi.clearAllMocks()
   })

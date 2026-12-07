@@ -77,7 +77,16 @@ When you change code on these paths, test with a large grid (several thousand ro
 - `utils/`: helpers. Most are pure: `applyModelChange`, `splitPatch`, selection conversion, column factories, paste parsing. `createGridRowsBuilder` returns a function that converts snapshots to grid rows and caches them between calls.
 - `hooks/`: grid rows, undo and redo, remote selections, replica users, grid schema loading, CSV export, column resize.
 - `columns/`: custom DSG column types (autocomplete, date-time, number), and `LazyCellEditor`, which defers mounting their editors.
-- `components/`: toolbar buttons, dialogs, the loading state, and the context menu. Also `SynapseGridLayout`, which places the page header, the grid content, and a docked sidebar, and `GridAgentChat`, the chat with the grid agent. With the `GRID_AGENT_SIDEBAR` feature flag on, the chat docks in `GridAgentSidebar`; with it off, it opens in a dialog from the toolbar.
+- `components/`: toolbar buttons, dialogs, the loading state, and the context menu. `SynapseGridToolbar` chooses the toolbar's actions, and `GridToolbar` lays them out. When the toolbar's own width (not the viewport's) is too narrow for one line, `GridToolbar` makes the help link icon-only and moves the secondary actions into an overflow menu. An action is a `GridToolbarAction`, so it can render as a button or a menu item; keep its state (dialogs, pending requests) outside its button, which unmounts when the toolbar collapses. Also `SynapseGridLayout`, which places the page header, the grid content, and a docked sidebar (see "Page height" below), and `GridAgentChat`, the chat with the grid agent. With the `GRID_AGENT_SIDEBAR` feature flag on, the chat docks in `GridAgentSidebar`; with it off, it opens in a dialog from the toolbar.
+
+## Page height
+
+The grid page fills the viewport, and the grid scrolls inside itself, so curators see as many rows as fit. The page itself doesn't scroll. In Synapse, the web client hides its page footer on the grid page for the same reason.
+
+- `SynapseGridLayout` runs from its top to the bottom of the viewport (`useHeightToViewportBottom`). The header keeps its height, and the content is a flex column that gets the rest.
+- In `SynapseGrid`, the validation alert and the toolbar keep their own heights, and the grid area takes what is left. `SynapseGrid` measures the grid area and passes its height to `DataGrid`. When the alert or the syncing indicator appears or disappears, the grid area resizes, and the grid follows.
+- `DataGrid`'s `height` covers the whole grid. DSG's `height` sets only its scroll area, so `useGridScrollAreaHeight` subtracts what DSG renders below the scroll area (the add-rows bar).
+- Nothing in the chain from the layout down to the grid area may take its height from its content. A container that sizes to its content can't shrink below the grid inside it, so the grid would stay at its old height after the viewport shrinks. Each level sets a zero flex basis and `min-height: 0`. The grid area has a minimum height instead, so a very short viewport scrolls the layout's main column rather than squashing the grid.
 
 ## Testing
 

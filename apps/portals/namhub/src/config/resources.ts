@@ -9,3 +9,4 @@ export const enabledAnalysisPlatforms: ExternalAnalysisPlatform[] = ['terra']
 
 export const datasetsSearchIndexId = 'syn76374594'
 export const studiesSearchIndexId = 'syn76184679'
+export const publicationsSearchIndexId = 'syn78868571'

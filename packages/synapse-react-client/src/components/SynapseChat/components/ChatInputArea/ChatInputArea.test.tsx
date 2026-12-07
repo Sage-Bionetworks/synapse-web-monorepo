@@ -5,17 +5,21 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
-import { useState } from 'react'
+import { createRef, useState } from 'react'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '../../utils/constants'
 import { ChatAttachment } from '../../utils/types'
 import {
   AddFilesDialog,
   AddFilesDialogProps,
 } from '../AddFilesDialog/AddFilesDialog'
-import { ChatInputArea, ChatInputAreaProps } from './ChatInputArea'
+import {
+  ChatInputArea,
+  ChatInputAreaHandle,
+  ChatInputAreaProps,
+} from './ChatInputArea'
 
 vi.mock('../AddFilesDialog/AddFilesDialog', () => ({ AddFilesDialog: vi.fn() }))
 
@@ -46,6 +50,7 @@ function renderChatInputArea(
 ) {
   const user = userEvent.setup()
   const onSend = props.onSend ?? vi.fn()
+  const handleRef = createRef<ChatInputAreaHandle>()
 
   function Harness() {
     const [value, setValue] = useState(props.initialValue ?? '')
@@ -63,13 +68,20 @@ function renderChatInputArea(
         attachmentPolicy={
           props.attachmentPolicy ?? DEFAULT_CHAT_ATTACHMENT_POLICY
         }
+        onUploadingChange={props.onUploadingChange}
         refreshedDesign={props.refreshedDesign}
+        ref={handleRef}
       />
     )
   }
 
   render(<Harness />, { wrapper: createWrapper() })
-  return { user, onSend }
+  return {
+    user,
+    onSend,
+    sendMessage: (message: string) =>
+      act(() => handleRef.current!.sendMessage(message)),
+  }
 }
 
 /** Holds every file upload in progress until `releaseUploads` is called */
@@ -275,6 +287,49 @@ describe('ChatInputArea', () => {
     expect(screen.getByText('report.pdf')).toBeInTheDocument()
   })
 
+  it('sends a message from sendMessage with the composer’s attachments, leaving the typed text', async () => {
+    const { user, onSend, sendMessage } = renderChatInputArea({
+      initialValue: 'a draft',
+      allowAttachments: true,
+    })
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate attachment uploaded' }),
+    )
+
+    sendMessage('  Summarize this document ')
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('Summarize this document', [
+      mockUploadedAttachment,
+    ])
+    expect(screen.getByRole('textbox')).toHaveValue('a draft')
+  })
+
+  it('does not send a message from sendMessage while disabled', () => {
+    const { onSend, sendMessage } = renderChatInputArea({ disabled: true })
+
+    sendMessage('Summarize this document')
+
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('reports an upload starting, and does not send a message from sendMessage until it finishes', async () => {
+    const onUploadingChange = vi.fn()
+    const { user, onSend, sendMessage } = renderChatInputArea({
+      allowAttachments: true,
+      onUploadingChange,
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate upload starting' }),
+    )
+    sendMessage('Summarize this document')
+
+    expect(onUploadingChange).toHaveBeenLastCalledWith(true)
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
   it('removing an attachment chip does not submit the message, even with text present', async () => {
     const { user, onSend } = renderChatInputArea({
       initialValue: 'hello',
@@ -316,27 +371,34 @@ describe('ChatInputArea', () => {
       await waitFor(() => expect(sendButton).toBeEnabled())
     })
 
-    it('does not list the uploads of a sent message when the dialog opens again', async () => {
-      const { user, onSend } = renderChatInputArea({
-        initialValue: 'hello',
-        allowAttachments: true,
-      })
+    it.each(['the Send button', 'sendMessage'])(
+      'does not list the uploads of a message sent with %s when the dialog opens again',
+      async sentWith => {
+        const { user, onSend, sendMessage } = renderChatInputArea({
+          initialValue: 'hello',
+          allowAttachments: true,
+        })
 
-      const dialog = await uploadInAddFilesDialog(user, 'report.pdf')
-      expect(
-        await within(dialog).findByText('Uploaded 1 Item'),
-      ).toBeInTheDocument()
-      await closeAddFilesDialog(user, dialog)
-      await user.click(screen.getByRole('button', { name: 'Send message' }))
-      expect(onSend).toHaveBeenCalledTimes(1)
-      await user.click(screen.getByRole('button', { name: 'Add files' }))
+        const dialog = await uploadInAddFilesDialog(user, 'report.pdf')
+        expect(
+          await within(dialog).findByText('Uploaded 1 Item'),
+        ).toBeInTheDocument()
+        await closeAddFilesDialog(user, dialog)
+        if (sentWith === 'sendMessage') {
+          sendMessage('Summarize this document')
+        } else {
+          await user.click(screen.getByRole('button', { name: 'Send message' }))
+        }
+        expect(onSend).toHaveBeenCalledTimes(1)
+        await user.click(screen.getByRole('button', { name: 'Add files' }))
 
-      const reopenedDialog = await screen.findByRole('dialog', {
-        name: 'Add files',
-      })
-      expect(
-        within(reopenedDialog).queryByText('Uploaded 1 Item'),
-      ).not.toBeInTheDocument()
-    })
+        const reopenedDialog = await screen.findByRole('dialog', {
+          name: 'Add files',
+        })
+        expect(
+          within(reopenedDialog).queryByText('Uploaded 1 Item'),
+        ).not.toBeInTheDocument()
+      },
+    )
   })
 })
