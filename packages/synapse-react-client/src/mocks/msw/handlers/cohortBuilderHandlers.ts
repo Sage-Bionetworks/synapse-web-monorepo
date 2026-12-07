@@ -63,6 +63,9 @@ const DOWNLOAD_LIST_ADD_BATCH = '/repo/v1/download/list/add'
 export const MOCK_COHORT_FILE_SIZE_BYTES = 10 * 1024 * 1024
 /** The file handle of every mock Files/Datasets CSV export. */
 export const MOCK_COHORT_CSV_FILE_HANDLE_ID = '90000003'
+/** The number of files each synthetic dataset contains, all of which adding the dataset's query adds. */
+export const MOCK_COHORT_DATASET_FILE_COUNT = 25
+const DATASET_QUERY_SQL_PATTERN = /^SELECT \* FROM (syn\d+)(?:\.\d+)?$/
 
 const syntheticDataByProfile = new Map<
   CohortBuilderMockProfile,
@@ -339,6 +342,19 @@ export function getCohortBuilderHandlers(
       dispatchEntry(
         'org.sagebionetworks.repo.model.download.AddToDownloadListRequest',
         request => {
+          const datasetId = DATASET_QUERY_SQL_PATTERN.exec(
+            request.query?.sql ?? '',
+          )?.[1]
+          if (
+            datasetId !== undefined &&
+            data.references.get(datasetId)?.referenceType === 'DATASET'
+          ) {
+            return {
+              concreteType:
+                'org.sagebionetworks.repo.model.download.AddToDownloadListResponse',
+              numberOfFilesAdded: MOCK_COHORT_DATASET_FILE_COUNT,
+            }
+          }
           if (
             request.useVersionNumber !== false &&
             request.query?.selectFileVersionColumn === undefined

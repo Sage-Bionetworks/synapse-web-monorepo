@@ -12,6 +12,7 @@ import {
   CohortBuilderHandlersOptions,
   getCohortBuilderHandlers,
   getCohortBuilderSyntheticData,
+  MOCK_COHORT_DATASET_FILE_COUNT,
 } from '@/mocks/msw/handlers/cohortBuilderHandlers'
 import { registerTableQueryResult } from '@/mocks/msw/handlers/tableQueryService'
 import { server } from '@/mocks/msw/server'
@@ -66,6 +67,7 @@ import {
   COHORT_FILES_ZERO_COUNT_TEXT,
   COHORT_TOO_LARGE_TEXT,
 } from './CohortFilesPanel'
+import { SynapseToastContainer } from '../ToastMessage/ToastMessage'
 import { COHORT_COUNT_INDICATOR_PREFIX } from './CohortCount'
 import { MAX_COHORT_PARTICIPANTS } from './cohortHandOff'
 import {
@@ -1325,55 +1327,85 @@ describe('CohortBuilder', () => {
       })
     })
 
-    it('adds the selected files and datasets directly, without a confirmation or a query', async () => {
+    it('adds the selected files directly, and each selected dataset as the files it contains, without a confirmation', async () => {
       const { downloadListRequests, stop } = recordDownloadListRequests()
       const user = userEvent.setup()
-      renderWithFiles()
+      const profile = renderWithFiles()
+      // jsdom has no matchMedia, which the toasts read for the reduced-motion preference.
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: false,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      )
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+      render(<SynapseToastContainer />, { wrapper: createWrapper() })
+      const { references } = getCohortBuilderSyntheticData(profile)
       await screen.findByText(participantCount(approximateAllParticipantsCount))
       await buildCohort('Race', ['Black or African American'])
       await screen.findByText('≈ 190 files and datasets')
 
       const table = await screen.findByRole('table')
-      const checkboxes = (
-        await within(table).findAllByRole('checkbox', { name: 'Select row' })
-      ).slice(0, 2)
-      const rows = checkboxes.map(checkbox => checkbox.closest('tr')!)
-      for (const checkbox of checkboxes) {
-        await user.click(checkbox)
-      }
       // Each row links to its file or dataset.
-      const selectedIds = rows.map(row =>
-        within(row)
+      const rows = (
+        await within(table).findAllByRole('checkbox', { name: 'Select row' })
+      ).map(checkbox => {
+        const id = within(checkbox.closest('tr')!)
           .getAllByRole('link')
           .map(link => /syn\d+/.exec(link.getAttribute('href') ?? '')?.[0])
-          .find(Boolean),
-      )
-      expect(selectedIds).toEqual([
-        expect.stringMatching(/^syn\d+$/),
-        expect.stringMatching(/^syn\d+$/),
-      ])
-      const selectedBatch = {
-        path: '/repo/v1/download/list/add',
-        body: {
-          batchToAdd: selectedIds.map(fileEntityId => ({ fileEntityId })),
+          .find(Boolean)!
+        return { checkbox, id, type: references.get(id)?.referenceType }
+      })
+      const file = rows.find(row => row.type === 'FILE')!
+      const dataset = rows.find(row => row.type === 'DATASET')!
+      await user.click(file.checkbox)
+      await user.click(dataset.checkbox)
+      const addedToast = `${1 + MOCK_COHORT_DATASET_FILE_COUNT} files were added to your Download List.`
+      // The file batch and the dataset query are sent together, in either order.
+      const expectedRequests = [
+        {
+          path: '/repo/v1/download/list/add',
+          body: { batchToAdd: [{ fileEntityId: file.id }] },
         },
-      }
+        {
+          path: '/repo/v1/download/list/add/async/start',
+          body: {
+            concreteType:
+              'org.sagebionetworks.repo.model.download.AddToDownloadListRequest',
+            query: { sql: `SELECT * FROM ${dataset.id}` },
+          },
+        },
+      ]
 
       // From the row selection controls
       await user.click(
         screen.getByRole('button', { name: 'Add to Download List' }),
       )
-      await waitFor(() => expect(downloadListRequests).toHaveLength(1))
+      await waitFor(() => expect(downloadListRequests).toHaveLength(2))
+      expect(await screen.findAllByText(addedToast)).toHaveLength(1)
 
       // From the Download Options menu
       await user.click(screen.getByRole('button', { name: 'Download Options' }))
       await user.click(
         await screen.findByRole('menuitem', { name: /Download List/ }),
       )
-      await waitFor(() => expect(downloadListRequests).toHaveLength(2))
+      await waitFor(() => expect(downloadListRequests).toHaveLength(4))
       stop()
 
-      expect(downloadListRequests).toEqual([selectedBatch, selectedBatch])
+      await waitFor(() =>
+        expect(screen.getAllByText(addedToast)).toHaveLength(2),
+      )
+      for (const requests of [
+        downloadListRequests.slice(0, 2),
+        downloadListRequests.slice(2),
+      ]) {
+        expect(requests).toHaveLength(expectedRequests.length)
+        expect(requests).toEqual(expect.arrayContaining(expectedRequests))
+      }
       expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
     })
 
