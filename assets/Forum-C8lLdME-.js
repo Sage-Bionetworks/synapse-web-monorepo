@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{n as t}from"./DiscussionThread-DyxeoWqP.js";import{n}from"./ForumPage-Dv_eI3et.js";function r(){return(r=e((()=>{t(),n()})))()}export{r as t};
