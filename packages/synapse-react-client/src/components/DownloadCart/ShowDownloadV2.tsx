@@ -1,5 +1,10 @@
 import { useGetDownloadListStatistics } from '@/synapse-queries/download/useDownloadList'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
+import {
+  ErrorBoundaryName,
+  isExpectedClientError,
+  logClientError,
+} from '@/utils/functions/clientLog'
 import { Link as MuiLink, Tooltip } from '@mui/material'
 import { Suspense, useEffect } from 'react'
 import { ErrorBoundary, useErrorHandler } from 'react-error-boundary'
@@ -71,7 +76,15 @@ function ShowDownloadV2Internal({ to, className = '' }: ShowDownloadV2Props) {
 
 export function ShowDownloadV2(props: ShowDownloadV2Props) {
   return (
-    <ErrorBoundary FallbackComponent={EmptyFallbackComponent}>
+    <ErrorBoundary
+      FallbackComponent={EmptyFallbackComponent}
+      onError={error => {
+        if (isExpectedClientError(error)) return
+        void logClientError(error, {
+          'error.boundary': ErrorBoundaryName.SHOW_DOWNLOAD,
+        })
+      }}
+    >
       <Suspense fallback={<SkeletonInlineBlock width={100} />}>
         <ShowDownloadV2Internal {...props} />
       </Suspense>

@@ -1,6 +1,5 @@
 @use 'sass:map';
 @use '../../abstracts/variables' as SrcVariables;
-@use '../../abstracts/mixins' as SrcMixins;
 
 /* MODAL OVERWRITE! */
 .modal-backdrop {
@@ -31,9 +30,6 @@
   hr {
     margin: var(--synapse-space-unit) 0 var(--synapse-space-unit) 0;
   }
-  .fade {
-    opacity: inherit;
-  }
   /* colors */
   .nav-link,
   a.nav-link,
@@ -44,28 +40,6 @@
   }
   .nav-link svg {
     margin-left: 3px;
-  }
-
-  .btn-action {
-    background-color: var(--synapse-primary-action-color);
-    color: #fff;
-  }
-  .btn-action:hover,
-  .btn-action:focus {
-    background-color: var(--synapse-primary-action-color);
-    color: #fff;
-    @include SrcMixins.box-shadow(3px, 3px, 5px, rgba(0, 0, 0, 0.5));
-  }
-
-  .btn-action + .btn-action {
-    margin-right: 1rem;
-  }
-
-  .btn-success,
-  .btn-success:active,
-  .btn-success:focus {
-    background-color: var(--synapse-primary-action-color);
-    border-color: var(--synapse-primary-action-color);
   }
 
   /* padding */
@@ -89,14 +63,8 @@
       margin-bottom: 1.5rem;
       padding-left: 0.8rem;
     }
-    .panel {
-      background-color: var(--synapse-gray-light);
-    }
     .file-table {
       margin-bottom: calc(var(--synapse-space-unit) * 3);
-      button.btn {
-        color: var(--synapse-primary-action-color);
-      }
 
       table {
         border-bottom: 1px solid #ddd;
@@ -125,8 +93,7 @@
     }
   }
 
-  .panel.unauthenticated {
-    border: 1px solid #ddd;
+  .unauthenticated {
     font-size: 1.4rem;
   }
 
@@ -151,8 +118,6 @@
 
   .right-top-actions {
     @media (max-width: map.get(SrcVariables.$breakpoints, 'medium')) {
-      display: flex;
-      flex-direction: row-reverse;
       justify-content: center;
       margin-bottom: 30px;
     }
@@ -223,39 +188,7 @@
   .step-exclude-directions {
     font-style: italic;
     vertical-align: middle;
-    height: calc(var(--synapse-space-unit) * 2);
-    button.btn-link {
-      color: var(--synapse-primary-action-color);
-      font-weight: 700;
-      font-style: normal;
-    }
-  }
-
-  /* radio button style override */
-  .field-radio-group .radio:first-child {
-    margin-top: 0;
-  }
-
-  .has-error .checkbox,
-  .has-error .checkbox-inline,
-  .has-error .control-label,
-  .has-error .help-block,
-  .has-error .radio,
-  .has-error .radio-inline,
-  .has-error.checkbox label,
-  .has-error.checkbox-inline label,
-  .has-error.radio label,
-  .has-error.radio-inline label {
-    color: var(--synapse-red-error2);
-  }
-
-  input[type='checkbox']:checked + label::before,
-  input[type='checkbox']:checked + span::before {
-    color: var(--synapse-primary-action-color);
-  }
-
-  .has-error .form-control {
-    border-color: var(--synapse-red-error2);
+    min-height: calc(var(--synapse-space-unit) * 2);
   }
 
   /*--- form ---*/
@@ -266,184 +199,82 @@
     }
   }
   .submissionInputForm {
+    margin-bottom: 0;
+
     @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
       margin-right: 10rem;
     }
-    .help-block {
-      font-style: italic;
-      font-weight: 400;
-      font-size: 14px;
+
+    .MuiTextField-root {
+      display: flex;
     }
 
-    &.no-help .help-block {
-      display: none;
-    }
-
-    // for min/max type of field
-    .data-range {
-      fieldset {
-        display: flex;
-        gap: 1.5rem;
-      }
-      legend {
-        font-weight: normal;
-        color: var(--synapse-gray-formtext);
-        display: block;
-        margin-bottom: 0;
-        margin-bottom: 10px;
-      }
-      .form-group {
-        margin-bottom: 0;
-        float: left;
-        label {
-          font-size: 16px;
-          font-weight: normal;
-          @media (min-width: map.get(SrcVariables.$breakpoints, 'large')) {
-            font-size: 1.3rem;
-          }
+    .LabelContainer {
+      display: flex;
+      label {
+        flex-grow: 1;
+        // MUI keeps an InputLabel on one line and cuts it off; a question must be readable in full
+        white-space: normal;
+        span.required {
+          color: var(--synapse-red-required);
+          margin-left: 2px;
         }
       }
     }
-  }
 
-  label.control-label,
-  .data-range legend {
-    font-size: 1.4rem;
-    font-weight: normal;
-    color: var(--synapse-gray-formtext);
-  }
-
-  .form-group {
-    margin-bottom: 2rem;
-  }
-
-  .checkboxes .checkbox:first-child {
-    margin-top: 0;
-  }
-
-  .checkbox > label::before,
-  .radio::before,
-  .radio-inline::before {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-
-  .radio input[type='radio'] + label,
-  .radio input[type='radio'] + span {
-    padding-left: 24px;
-  }
-
-  .radio input[type='radio']:checked + label,
-  .radio input[type='radio']:checked + span {
-    padding-left: 24px;
-  }
-
-  .checkbox > label,
-  .radio > label {
-    margin-bottom: 8px;
-  }
-
-  .rjsf-array-item {
-    border: 1px solid var(--synapse-gray-dark);
-    padding: 2rem 1rem;
-    overflow: auto;
-    margin: 0 1.6rem 2rem 1.6rem;
-    @media (max-width: map.get(SrcVariables.$breakpoints, 'large')) {
-      display: flex;
-      flex-direction: column-reverse;
-      .col-xs-9 {
-        width: unset;
-      }
-    }
-  }
-
-  .rjsf-array-item-move-down,
-  .rjsf-array-item-move-down {
-    display: none;
-  }
-  legend {
-    border: none;
-  }
-  fieldset fieldset legend {
-    /* font-size: 2.25rem;*/
-    /* hiding default title for better scroll experience */
-    display: none;
-  }
-
-  /* second level title */
-  fieldset fieldset fieldset legend {
-    font-size: 1.75rem;
-    /* display: block;*/
-    margin-bottom: 0.5rem;
-    display: none;
-  }
-  .show-subfield-title fieldset legend {
-    display: block !important;
-  }
-  /* third level title */
-  fieldset fieldset fieldset fieldset legend {
-    font-size: 1.5rem;
-  }
-
-  .array-item-toolbox {
-    @media (max-width: map.get(SrcVariables.$breakpoints, 'large')) {
-      margin-bottom: 10px;
-    }
-    button,
-    button:hover {
-      background-color: transparent;
-      color: var(--synapse-primary-action-color);
-      border: none;
-      box-shadow: none;
-      cursor: pointer;
-      font-weight: normal !important;
-      text-align: right;
+    .field-description-inline {
+      margin-bottom: 8px;
     }
 
-    i.glyphicon {
-      background: var(--synapse-primary-action-color);
-      color: white;
-      font-weight: 100;
-      margin-right: 1rem;
-      padding: 2px;
-    }
-    .rjsf-array-item-remove::after {
-      content: 'Remove';
-    }
-    button.rjsf-array-item-move-up,
-    button.rjsf-array-item-move-down {
+    // The `ui:help` text of each field, which the user can hide
+    &.no-help [id$='__help'] {
       display: none;
     }
-  }
-  .rjsf-array-item-add {
-    margin: 0 1.6rem 2rem 1.6rem;
-    padding: 0 3.2rem 0 0;
-    width: 100%;
-    button.btn-info.btn-add {
-      background-color: transparent;
-      color: var(--synapse-primary-action-color);
+
+    .rjsf-array-item {
       border: 1px solid var(--synapse-gray-dark);
-      padding: 2rem 3.3rem;
-      text-align: right;
-      /*box-shadow: none;*/
-      cursor: pointer;
-    }
-    .btn-add::after {
-      content: 'Add Data';
+      padding: 2rem 1rem;
+      margin-bottom: 2rem;
     }
 
-    i.glyphicon {
-      background-color: var(--synapse-primary-action-color);
-      color: white;
-      font-weight: 100;
-      margin-right: 1rem;
-      padding: 2px 2px 3px 3px;
+    // The current step's title is shown above the form, so the titles of nested objects and arrays
+    // are hidden, unless they are in a field whose `ui:classNames` include `show-subfield-title`.
+    // An object's title is the box around the heading that holds the `…__title` id.
+    .rjsf-field .rjsf-field :has(> * > [id$='__title']),
+    .rjsf-field-array > [id] > .LabelContainer > label {
+      display: none;
+    }
+    .rjsf-field.show-subfield-title :has(> * > [id$='__title']),
+    .show-subfield-title .rjsf-field-array > [id] > .LabelContainer > label,
+    .rjsf-field-array.show-subfield-title > [id] > .LabelContainer > label {
+      display: block;
+    }
+
+    // An object holding a min/max pair, such as an age range, with its fields side by side
+    .rjsf-field.data-range > [role='group'] {
+      > :has(> * > [id$='__title']) {
+        display: block;
+      }
+      > .MuiGrid-container {
+        flex-wrap: nowrap;
+        > .MuiGrid-root {
+          flex: 1 1 0;
+          width: auto;
+        }
+      }
+    }
+
+    // The description of a step that lists experiments
+    .experiments-list > [role='group'] > p {
+      font-style: italic;
     }
   }
 
-  .hide-form-only .form-group {
+  // The submit step renders the whole form, to validate every step, but only its error list is shown
+  .hide-form-only .rjsf-field {
     display: none;
   }
+
   .toggle-help-label {
     line-height: 3em;
     border: 1px solid var(--synapse-gray-light);
@@ -464,48 +295,6 @@
     margin: 0 5px;
     .react-switch-bg {
       background-color: var(--synapse-primary-action-color);
-    }
-  }
-
-  /*------- summary -------*/
-  .summary {
-    $c: 100%;
-    $d: 30px;
-    .scroll-area {
-      height: 100%;
-      &.table-body {
-        @include SrcMixins.calc(height, '#{$c} - #{$d}');
-      }
-    }
-    .summary-table-header {
-      margin-bottom: 0;
-    }
-
-    .summary-table,
-    .summary-table-header {
-      width: 100%;
-
-      th:first-child,
-      td:first-child {
-        width: 30%;
-      }
-      th:nth-child(2),
-      td:nth-child(2) {
-        width: 40%;
-      }
-      th:nth-child(3),
-      td:nth-child(3) {
-        width: 30%;
-      }
-    }
-  }
-
-  /*---- form classes -----*/
-  .experiments-list legend ~ .field-description {
-    font-style: italic;
-    font-size: 1rem;
-    @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
-      font-size: 1.4rem;
     }
   }
 }

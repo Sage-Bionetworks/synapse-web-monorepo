@@ -1,14 +1,27 @@
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
+import { mockWideTableAgentChatResponse } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
-import { MOCK_REPO_ORIGIN } from '@/utils/functions/getEndpoint'
+import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import {
+  MOCK_PORTAL_ORIGIN,
+  MOCK_REPO_ORIGIN,
+} from '@/utils/functions/getEndpoint'
 import { Box, Button, Typography } from '@mui/material'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpHandler } from 'msw'
 import { useState } from 'react'
 import GridAgentChat, { GridAgentChatProps } from './GridAgentChat'
 
+// The grid shows the sidebar only while GRID_AGENT_SIDEBAR is on, which also switches the chat's design
 const handlers: Record<string, HttpHandler[]> = {
   chatbot: getChatbotHandlers(MOCK_REPO_ORIGIN),
+  featureFlags: [
+    getFeatureFlagsOverride({
+      portalOrigin: MOCK_PORTAL_ORIGIN,
+      overrides: { [FeatureFlagEnum.GRID_AGENT_SIDEBAR]: true },
+    }),
+  ],
 }
 
 type GridAgentChatDemoProps = Pick<GridAgentChatProps, 'variant'> & {
@@ -82,10 +95,35 @@ type Story = StoryObj<typeof meta>
 /** Docked in the AI Assistant sidebar, used when the GRID_AGENT_SIDEBAR feature flag is on */
 export const Sidebar: Story = {}
 
+/** The agent replies with a table wider than the sidebar */
+export const WideResponse: Story = {
+  parameters: {
+    msw: {
+      handlers: {
+        ...handlers,
+        chatbot: getChatbotHandlers(
+          MOCK_REPO_ORIGIN,
+          mockWideTableAgentChatResponse,
+        ),
+      },
+    },
+  },
+}
+
 /** In a dialog opened from the toolbar, used when the GRID_AGENT_SIDEBAR feature flag is off */
 export const Dialog: Story = {
   args: {
     variant: 'dialog',
     gridHeight: 400,
+  },
+  parameters: {
+    msw: {
+      handlers: {
+        ...handlers,
+        featureFlags: [
+          getFeatureFlagsOverride({ portalOrigin: MOCK_PORTAL_ORIGIN }),
+        ],
+      },
+    },
   },
 }

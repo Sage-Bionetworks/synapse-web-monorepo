@@ -1,27 +1,39 @@
 import Add from '@mui/icons-material/Add'
 import ArrowUpward from '@mui/icons-material/ArrowUpward'
+import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined'
+import SendOutlined from '@mui/icons-material/SendOutlined'
 import { Box, IconButton, TextareaAutosize, Tooltip } from '@mui/material'
 import {
   Dispatch,
   FormEventHandler,
   KeyboardEventHandler,
+  Ref,
   SetStateAction,
+  useImperativeHandle,
   useMemo,
   useState,
 } from 'react'
-import {
-  AddFilesDialog,
-  ALLOWED_FILE_TYPES_LABEL,
-} from '../AddFilesDialog/AddFilesDialog'
+import { getAllowedFileTypesLabel } from '../../utils/attachmentLabels'
+import { AddFilesDialog } from '../AddFilesDialog/AddFilesDialog'
 import {
   AttachmentStripItem,
   ChatAttachmentStrip,
 } from '../ChatAttachmentStrip/ChatAttachmentStrip'
 import styles from './ChatInputArea.module.scss'
-import { ChatAttachment } from '../../utils/types'
+import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 
 /** Max number of visible rows the textarea grows to before it scrolls internally. */
 export const MAX_CHAT_INPUT_ROWS = 6
+
+export type ChatInputAreaHandle = {
+  /** Opens the Add files dialog, attaching uploaded files to the next message. */
+  openAddFilesDialog: () => void
+  /**
+   * Sends `message` with the composer's attachments, as Send does with the typed text. Does nothing
+   * while the composer is disabled or an attachment is uploading.
+   */
+  sendMessage: (message: string) => void
+}
 
 export type ChatInputAreaProps = {
   value: string
@@ -35,6 +47,22 @@ export type ChatInputAreaProps = {
   disabled?: boolean
   /** @default false */
   allowAttachments?: boolean
+  /** The limits on the files the user can attach, when `allowAttachments` is on */
+  attachmentPolicy: ChatAttachmentPolicy
+  /** Called when attachments start or finish uploading. Nothing can be sent while they upload. */
+  onUploadingChange?: (isUploading: boolean) => void
+  /**
+   * Uses upload and send icons for the composer's buttons, instead of add and arrow icons.
+   * @default false
+   */
+  refreshedDesign?: boolean
+  ref?: Ref<ChatInputAreaHandle>
+}
+
+const ORIGINAL_ACTION_ICONS = { attach: <Add />, send: <ArrowUpward /> }
+const REFRESHED_ACTION_ICONS = {
+  attach: <FileUploadOutlined />,
+  send: <SendOutlined />,
 }
 
 const actionButtonSx = {
@@ -61,22 +89,40 @@ export function ChatInputArea({
   placeholder,
   disabled = false,
   allowAttachments = false,
+  attachmentPolicy,
+  onUploadingChange,
+  refreshedDesign = false,
+  ref,
 }: ChatInputAreaProps) {
+  const actionIcons = refreshedDesign
+    ? REFRESHED_ACTION_ICONS
+    : ORIGINAL_ACTION_ICONS
   const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
+  // Each message gets a new Add files dialog, so it lists only that message's uploads
+  const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
 
-  const isSendDisabled = disabled || !value.trim() || isUploadingAttachments
+  const isSendBlocked = disabled || isUploadingAttachments
+  const isSendDisabled = isSendBlocked || !value.trim()
 
-  const submit = () => {
-    if (isSendDisabled) {
+  const send = (message: string) => {
+    const trimmedMessage = message.trim()
+    if (isSendBlocked || !trimmedMessage) {
       return
     }
-    onSend(value.trim(), attachments)
+    onSend(trimmedMessage, attachments)
+    setAddFilesDialogKey(key => key + 1)
   }
+
+  // Recreated on every render, so `sendMessage` sends the current attachments
+  useImperativeHandle(ref, () => ({
+    openAddFilesDialog: () => setIsAddFilesDialogOpen(true),
+    sendMessage: send,
+  }))
 
   const handleFormSubmit: FormEventHandler<HTMLFormElement> = event => {
     event.preventDefault()
-    submit()
+    send(value)
   }
 
   const handleTextareaKeyDown: KeyboardEventHandler<
@@ -84,7 +130,7 @@ export function ChatInputArea({
   > = event => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      submit()
+      send(value)
     }
   }
 
@@ -127,7 +173,7 @@ export function ChatInputArea({
         <div className={styles.actions}>
           {allowAttachments && (
             <Tooltip
-              title={`Upload files (${ALLOWED_FILE_TYPES_LABEL})`}
+              title={`Upload files (${getAllowedFileTypesLabel(attachmentPolicy)})`}
               placement="left"
             >
               <IconButton
@@ -137,7 +183,7 @@ export function ChatInputArea({
                 onClick={() => setIsAddFilesDialogOpen(true)}
                 sx={actionButtonSx}
               >
-                <Add />
+                {actionIcons.attach}
               </IconButton>
             </Tooltip>
           )}
@@ -147,21 +193,25 @@ export function ChatInputArea({
             disabled={isSendDisabled}
             sx={actionButtonSx}
           >
-            <ArrowUpward />
+            {actionIcons.send}
           </IconButton>
         </div>
       </Box>
       {allowAttachments && (
         <AddFilesDialog
+          key={addFilesDialogKey}
           open={isAddFilesDialogOpen}
           onClose={() => setIsAddFilesDialogOpen(false)}
           currentAttachmentCount={attachments.length}
+          attachmentPolicy={attachmentPolicy}
           onAttachmentUploaded={attachment =>
             onAttachmentsChange(prev => [...prev, attachment])
           }
-          onUploadStateChange={state =>
-            setIsUploadingAttachments(state === 'UPLOADING')
-          }
+          onUploadStateChange={state => {
+            const isUploading = state === 'UPLOADING'
+            setIsUploadingAttachments(isUploading)
+            onUploadingChange?.(isUploading)
+          }}
         />
       )}
     </>

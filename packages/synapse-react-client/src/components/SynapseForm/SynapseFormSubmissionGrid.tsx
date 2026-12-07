@@ -6,7 +6,19 @@ import { useSynapseContext } from '@/utils'
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import DeleteTwoToneIcon from '@mui/icons-material/DeleteTwoTone'
 import PhoneTwoToneIcon from '@mui/icons-material/PhoneTwoTone'
-import { Box, Button, IconButton, Link, Typography } from '@mui/material'
+import {
+  Box,
+  Button,
+  IconButton,
+  Link,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material'
 import {
   FormData,
   ListRequest,
@@ -253,10 +265,10 @@ class InternalSynapseFormSubmissionGrid extends Component<
   ) => {
     if (isAuthenticated && isLoading) {
       return (
-        <div className="text-center">
+        <Box sx={{ textAlign: 'center' }}>
           <span>Loading&hellip;</span>
           <span style={{ marginLeft: '2px' }} className={'spinner'} />
-        </div>
+        </Box>
       )
     } else {
       return <></>
@@ -270,7 +282,11 @@ class InternalSynapseFormSubmissionGrid extends Component<
       return (
         <div className="file-grid">
           <Typography variant="h3">Your Submissions</Typography>
-          <div className="panel padding-full unauthenticated text-center">
+          <Paper
+            variant="outlined"
+            className="padding-full unauthenticated"
+            sx={{ textAlign: 'center', bgcolor: 'var(--synapse-gray-light)' }}
+          >
             <p className="padding-full">
               Please sign in or register to initiate or continue your submission
             </p>
@@ -282,7 +298,7 @@ class InternalSynapseFormSubmissionGrid extends Component<
             >
               Sign In
             </WideButton>
-          </div>
+          </Paper>
         </div>
       )
     }
@@ -306,25 +322,29 @@ class InternalSynapseFormSubmissionGrid extends Component<
 
     const subhead = <h4>{textSource.subhead}</h4>
     const tableTitleRow = isInProgress ? (
-      <tr>
-        <th>Submission Name</th>
-        <th>Edited On</th>
-        <th></th>
-        <th></th>
-      </tr>
+      <TableRow>
+        <TableCell>Submission Name</TableCell>
+        <TableCell>Edited On</TableCell>
+        <TableCell></TableCell>
+        <TableCell></TableCell>
+      </TableRow>
     ) : (
-      <tr>
-        <th>Submission Name</th>
-        <th>Submitted On</th>
-        <th>Status</th>
-        <th></th>
-      </tr>
+      <TableRow>
+        <TableCell>Submission Name</TableCell>
+        <TableCell>Submitted On</TableCell>
+        <TableCell>Status</TableCell>
+        <TableCell></TableCell>
+      </TableRow>
     )
 
     let content = (
-      <h5 className="text-center no-submissions padding-full">
+      <Typography
+        variant="h5"
+        className="no-submissions padding-full"
+        sx={{ textAlign: 'center' }}
+      >
         {textSource.noRecords}
-      </h5>
+      </Typography>
     )
     const viewMore = nextPageToken ? (
       <Box sx={{ textAlign: 'right', paddingTop: '5px' }}>
@@ -343,25 +363,27 @@ class InternalSynapseFormSubmissionGrid extends Component<
     if (fileList.length > 0) {
       content = (
         <div className="file-table" key={`table${fileListType}`}>
-          <table className="table">
-            <thead>{tableTitleRow}</thead>
-            <tbody>
+          <Table>
+            <TableHead>{tableTitleRow}</TableHead>
+            <TableBody>
               {fileList.map((dataFileRecord, key) => {
                 if (isInProgress) {
                   return (
-                    <tr
+                    <TableRow
                       key={`${dataFileRecord.formDataId}-${key}-${fileListType}`}
                     >
-                      <td>
+                      <TableCell>
                         <Link
                           href={`${pathpart}?formGroupId=${formGroupId}&formDataId=${dataFileRecord.formDataId}&dataFileHandleId=${dataFileRecord.dataFileHandleId}`}
                         >
                           {dataFileRecord.name}
                         </Link>
-                      </td>
-                      <td>{dayjs(dataFileRecord.modifiedOn).calendar()}</td>
-                      <td>&nbsp;</td>
-                      <td className="text-right">
+                      </TableCell>
+                      <TableCell>
+                        {dayjs(dataFileRecord.modifiedOn).calendar()}
+                      </TableCell>
+                      <TableCell>&nbsp;</TableCell>
+                      <TableCell align="right">
                         <IconButton
                           aria-label="delete"
                           color="primary"
@@ -374,22 +396,26 @@ class InternalSynapseFormSubmissionGrid extends Component<
                         >
                           <DeleteTwoToneIcon />
                         </IconButton>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 } else {
                   return (
-                    <tr key={`${dataFileRecord.formDataId}-${key}`}>
-                      <td>
+                    <TableRow key={`${dataFileRecord.formDataId}-${key}`}>
+                      <TableCell>
                         <Link
                           href={`${pathpart}?formGroupId=${formGroupId}&formDataId=${dataFileRecord.formDataId}&dataFileHandleId=${dataFileRecord.dataFileHandleId}&submitted=1`}
                         >
                           {dataFileRecord.name}
                         </Link>
-                      </td>
-                      <td>{dayjs(dataFileRecord.modifiedOn).calendar()}</td>
-                      <td>{dataFileRecord.submissionStatus.state}</td>
-                      <td className="text-right">
+                      </TableCell>
+                      <TableCell>
+                        {dayjs(dataFileRecord.modifiedOn).calendar()}
+                      </TableCell>
+                      <TableCell>
+                        {dataFileRecord.submissionStatus.state}
+                      </TableCell>
+                      <TableCell align="right">
                         <IconButton
                           color="primary"
                           aria-label="information"
@@ -399,13 +425,13 @@ class InternalSynapseFormSubmissionGrid extends Component<
                         >
                           <PhoneTwoToneIcon />
                         </IconButton>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 }
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           {viewMore}
         </div>
       )
@@ -425,10 +451,10 @@ class InternalSynapseFormSubmissionGrid extends Component<
   ) => {
     if (inProgress.fileList.length === 0 && submitted.fileList.length === 0) {
       return (
-        <div className="text-center">
+        <Box sx={{ textAlign: 'center' }}>
           <NoSubmissionsIcon title="no submissions" />
           <p className="padding-full">You have no submissions</p>
-        </div>
+        </Box>
       )
     } else {
       return [
@@ -461,7 +487,11 @@ class InternalSynapseFormSubmissionGrid extends Component<
           {this.props.isAuthenticated && !this.state.isLoading && (
             <div className="file-grid ">
               <Typography variant="h3">Your Submissions</Typography>
-              <div className="panel panel-default padding-full">
+              <Paper
+                variant="outlined"
+                className="padding-full"
+                sx={{ bgcolor: 'var(--synapse-gray-light)' }}
+              >
                 {this.renderSubmissionsTables(
                   this.state.inProgress,
                   this.state.submitted,
@@ -485,7 +515,7 @@ class InternalSynapseFormSubmissionGrid extends Component<
                     Add new {this.props.itemNoun}
                   </WideButton>
                 </Box>
-              </div>
+              </Paper>
             </div>
           )}
           {this.state.modalContext && (

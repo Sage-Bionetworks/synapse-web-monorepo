@@ -8,14 +8,9 @@ import {
   mockGenomicsSchema,
 } from '@/mocks/accessRequirement/mockJsonSchemas'
 import { getAllAccessRequirementHandlers } from '@/mocks/msw/handlers/accessRequirementHandlers'
-import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { getRegisteredSchemaHandlers } from '@/mocks/msw/handlers/schemaHandlers'
 import { ACCESS_REQUIREMENT_BY_ID } from '@/utils/APIConstants'
-import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
-import {
-  MOCK_PORTAL_ORIGIN,
-  MOCK_REPO_ORIGIN,
-} from '@/utils/functions/getEndpoint'
+import { MOCK_REPO_ORIGIN } from '@/utils/functions/getEndpoint'
 import { RestrictableObjectType } from '@sage-bionetworks/synapse-types'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { JSONSchema7 } from 'json-schema'
@@ -103,12 +98,6 @@ export const MockActAR: Story = {
 }
 
 const schemaDrivenHandlers = {
-  featureFlags: [
-    getFeatureFlagsOverride({
-      portalOrigin: MOCK_PORTAL_ORIGIN,
-      overrides: { [FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES]: true },
-    }),
-  ],
   accessRequirement: [
     http.get(
       `${MOCK_REPO_ORIGIN}${ACCESS_REQUIREMENT_BY_ID(':id')}`,

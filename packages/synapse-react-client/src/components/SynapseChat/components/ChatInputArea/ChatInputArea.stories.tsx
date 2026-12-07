@@ -4,6 +4,7 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 import { delay, http } from 'msw'
 import { useEffect, useState } from 'react'
 import { fn, userEvent, within, waitFor, expect } from 'storybook/test'
+import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '../../utils/constants'
 import { ChatInputArea } from './ChatInputArea'
 
 const meta = {
@@ -15,6 +16,7 @@ const meta = {
     onAttachmentsChange: fn(),
     onSend: fn(),
     placeholder: 'Message SynapseChat',
+    attachmentPolicy: DEFAULT_CHAT_ATTACHMENT_POLICY,
   },
   parameters: {
     stack: 'mock',
@@ -81,6 +83,11 @@ export const Typed: Story = {
 
 export const Disabled: Story = {
   args: { value: 'Waiting for a session...', disabled: true },
+}
+
+/** The upload and send icons used while the GRID_AGENT_SIDEBAR feature flag is on */
+export const RefreshedDesign: Story = {
+  args: { value: '', allowAttachments: true, refreshedDesign: true },
 }
 
 export const OneAttachment: Story = {

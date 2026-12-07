@@ -1,4 +1,12 @@
-import { Box, Tab, Tabs, useMediaQuery, useTheme, Chip } from '@mui/material'
+import {
+  Box,
+  Tab,
+  Tabs,
+  tabsClasses,
+  useMediaQuery,
+  useTheme,
+  Chip,
+} from '@mui/material'
 import { useNavigate, useLocation } from 'react-router'
 import { CustomScrollButton } from '../Explore/ExploreWrapperTabs'
 export type PortalSearchTabConfig = {
@@ -26,7 +34,7 @@ export function PortalSearchTabs(props: PortalSearchTabUIProps) {
         scrollButtons="auto"
         aria-label="Search Object Types"
         sx={{
-          '.MuiTabs-flexContainer': {
+          [`.${tabsClasses.list}`]: {
             gap: { xs: 2, sm: 5 },
             alignItems: 'center',
           },

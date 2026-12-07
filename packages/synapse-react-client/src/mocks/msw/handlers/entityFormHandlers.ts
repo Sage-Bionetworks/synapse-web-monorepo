@@ -34,6 +34,47 @@ export const mockFormSchema = {
 } as const
 export const mockFormUiSchema = { method: { 'ui:widget': 'textarea' } }
 
+/** A schema with the field types challenge organizers use: booleans, enums, arrays, and nested objects. */
+export const mockRichFormSchema = {
+  title: 'Challenge Registration',
+  type: 'object',
+  required: ['teamName', 'agreeToTerms'],
+  properties: {
+    teamName: { type: 'string', title: 'Team name' },
+    contactEmail: { type: 'string', format: 'email', title: 'Contact email' },
+    track: {
+      type: 'string',
+      title: 'Track',
+      enum: ['Track 1', 'Track 2'],
+    },
+    usesExternalData: {
+      type: 'boolean',
+      title: 'Does your method use external data?',
+    },
+    agreeToTerms: {
+      type: 'boolean',
+      title: 'I agree to the challenge rules',
+    },
+    teamMembers: {
+      type: 'array',
+      title: 'Team members',
+      items: {
+        type: 'object',
+        required: ['name'],
+        properties: {
+          name: { type: 'string', title: 'Name' },
+          institution: { type: 'string', title: 'Institution' },
+        },
+      },
+    },
+    method: { type: 'string', title: 'Describe your method' },
+  },
+} as const
+export const mockRichFormUiSchema = {
+  track: { 'ui:widget': 'radio' },
+  method: { 'ui:widget': 'textarea' },
+}
+
 const notFound = () =>
   HttpResponse.json({ reason: 'Not found' }, { status: 404 })
 

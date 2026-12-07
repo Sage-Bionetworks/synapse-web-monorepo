@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { HttpHandler, HttpResponse } from 'msw'
@@ -74,6 +74,13 @@ const PROJECT_START_DATE_FIELD = {
   type: 'date',
   label: 'Project start date',
   validation: { required: true, minimum: 'today' },
+}
+
+const PHONE_FIELD = {
+  name: 'phone',
+  type: 'phone',
+  label: 'Phone number',
+  validation: { required: false },
 }
 
 /**
@@ -310,6 +317,14 @@ function clickNext(user: UserEvent) {
   return user.click(screen.getByRole('button', { name: 'Next' }))
 }
 
+/** Replaces the whole value of the date picker field named `name` by pasting `date` into it. */
+async function pasteDate(user: UserEvent, name: RegExp, date: string) {
+  const field = screen.getByRole('group', { name })
+  await user.click(within(field).getByRole('spinbutton', { name: 'Month' }))
+  await user.keyboard('{Control>}a{/Control}')
+  await user.paste(date)
+}
+
 /** Fixes the user's local date (at noon), so a `today` date minimum doesn't move mid-test. */
 function fixLocalDate(year: number, monthIndex: number, day: number) {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -400,6 +415,45 @@ describe('AridhiaDarWizard', () => {
     expect(body).not.toHaveProperty('workspace_uuid')
     expect(body.workspace_reference).toBe('my-new-workspace-ref')
     expect(body.fields.workspace_name).toBe('New Team Workspace')
+  })
+
+  it('submits a new-workspace phone answer as digits only', async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...wizardHandlers(
+        getAridhiaWorkspaceRequestFormHandler({
+          name: 'Request a workspace',
+          sections: {
+            workspace: {
+              label: 'Workspace details',
+              fields: [...MOCK_ARIDHIA_WORKSPACE_FORM_FIELDS, PHONE_FIELD],
+            },
+          },
+        }),
+      ),
+      submittedOkHandler(),
+    )
+    renderWizard()
+
+    await waitForDestinationStepReady()
+    await openTablesDropdown(user)
+    await selectDictionary(user, 'Dictionary A')
+    await selectLocationAndWorkspace(user, 'Request a new workspace')
+    await clickNext(user)
+
+    await fillNewWorkspaceStep(user)
+    await user.type(screen.getByLabelText(/^phone number/i), '2025550123')
+    await clickNext(user)
+
+    await fillProjectStep(user)
+    await clickNext(user)
+    await fillAboutStep(user)
+    await clickNext(user)
+
+    await acceptTermsAndSubmit(user)
+
+    await waitFor(() => expect(capturedRequestBodies).toHaveLength(1))
+    expect(capturedRequestBodies[0].fields.phone).toBe('12025550123')
   })
 
   it('clears the new-workspace form values when switching back to an existing workspace', async () => {
@@ -836,8 +890,7 @@ describe('AridhiaDarWizard', () => {
     await clickNext(user)
 
     await fillProjectStep(user)
-    await user.click(screen.getByLabelText(/^project end date/i))
-    await user.paste('03/05/2027')
+    await pasteDate(user, /^project end date/i, '03/05/2027')
     await clickNext(user)
 
     await fillAboutStep(user)
@@ -1054,16 +1107,12 @@ describe('AridhiaDarWizard', () => {
     await clickNext(user)
     await fillProjectStep(user)
 
-    const startDate = screen.getByLabelText(/^project start date/i)
-    await user.click(startDate)
-    await user.paste('01/14/2027')
+    await pasteDate(user, /^project start date/i, '01/14/2027')
     await user.tab()
     expect(screen.getByText('Must be today or later')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
 
-    await user.clear(startDate)
-    await user.click(startDate)
-    await user.paste('01/15/2027')
+    await pasteDate(user, /^project start date/i, '01/15/2027')
     expect(screen.queryByText('Must be today or later')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
   })
@@ -1097,8 +1146,7 @@ describe('AridhiaDarWizard', () => {
       screen.getByText('Must be at least 200 characters'),
     ).toBeInTheDocument()
 
-    await user.click(screen.getByLabelText(/^date - renders a date input/i))
-    await user.paste('01/16/2027')
+    await pasteDate(user, /^date - renders a date input/i, '01/16/2027')
     await fillRjsfTextField(
       user,
       'text - multiline',
@@ -1138,15 +1186,49 @@ describe('AridhiaDarWizard', () => {
       address: 'Somewhere, USA',
       date_type: '2027-01-16T00:00:00.000Z',
       markdown_type: 'm'.repeat(200),
-      phone_type: '+44 131 111 2222',
+      // Phone answers are submitted as digits only; RDCA-DAP prepends its own "+".
+      phone_type: '441311112222',
       string_type: 'default value',
       text_type: 'At least twenty characters',
       boolean_type: true,
       number_type: 10,
-      phone_number: '+1 202 555 0123',
+      phone_number: '12025550123',
     })
     // The optional list was left unanswered, so it is not pre-filled with its first option.
     expect(body.fields).not.toHaveProperty('list_type')
+  })
+
+  it('submits phone answers as digits only, keeping the formatted value in the draft and review', async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...wizardHandlers(
+        getAridhiaWorkflowHandler({
+          about: [...MOCK_ARIDHIA_ABOUT_FIELDS, PHONE_FIELD],
+        }),
+      ),
+      // A failed submission leaves the draft in place so its stored value can be checked.
+      submitRequestHandler(() =>
+        HttpResponse.json({ error: 'server error' }, { status: 500 }),
+      ),
+    )
+    renderWizard()
+
+    await selectTwoDictionariesAndExistingWorkspace(user)
+    await clickNext(user)
+    await fillProjectStep(user)
+    await clickNext(user)
+    await fillAboutStep(user)
+    await user.type(screen.getByLabelText(/^phone number/i), '2025550123')
+    await clickNext(user)
+
+    expect(await screen.findByText('+1 202 555 0123')).toBeInTheDocument()
+    await acceptTermsAndSubmit(user)
+
+    await waitFor(() => expect(capturedRequestBodies).toHaveLength(1))
+    // RDCA-DAP stores phone answers as digits only and prepends its own "+" for display.
+    expect(capturedRequestBodies[0].fields.phone).toBe('12025550123')
+    const draft: DarDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY)!)
+    expect(draft.values.phone).toBe('+1 202 555 0123')
   })
 
   it('retries a failed submission with the identical request code', async () => {

@@ -28,7 +28,10 @@ describe('validateFileSelection', () => {
       maxFiles: 2,
       currentFileCount: 1,
     })
-    expect(result).toEqual('You can attach up to 2 files.')
+    expect(result).toEqual({
+      reason: 'tooManyFiles',
+      message: 'You can attach up to 2 files.',
+    })
   })
 
   it('allows a selection that exactly meets maxFiles', () => {
@@ -44,7 +47,10 @@ describe('validateFileSelection', () => {
     const result = validateFileSelection([txtFile('big.txt', oneMb * 2)], {
       maxFileSizeBytes: oneMb,
     })
-    expect(result).toEqual('Each file must be 1 MB or less.')
+    expect(result).toEqual({
+      reason: 'fileTooLarge',
+      message: 'Each file must be 1 MB or less.',
+    })
   })
 
   it('rejects an unsupported content type', () => {
@@ -54,7 +60,10 @@ describe('validateFileSelection', () => {
     const result = validateFileSelection([exeFile], {
       acceptedContentTypes: ['text/plain', 'application/pdf'],
     })
-    expect(result).toEqual('Unsupported file type: virus.exe.')
+    expect(result).toEqual({
+      reason: 'unsupportedType',
+      message: 'Unsupported file type: virus.exe.',
+    })
   })
 
   it('lists every unsupported file by name', () => {
@@ -65,7 +74,9 @@ describe('validateFileSelection', () => {
     const result = validateFileSelection([exeFile, batFile], {
       acceptedContentTypes: ['text/plain'],
     })
-    expect(result).toEqual('Unsupported file type: virus.exe, script.bat.')
+    expect(result?.message).toBe(
+      'Unsupported file type: virus.exe, script.bat.',
+    )
   })
 
   it('checks maxFiles before file size or type', () => {
@@ -78,6 +89,17 @@ describe('validateFileSelection', () => {
       maxFiles: 0,
       currentFileCount: 0,
     })
-    expect(result).toEqual('You can attach up to 0 files.')
+    expect(result?.reason).toBe('tooManyFiles')
+  })
+
+  it('checks file size before type', () => {
+    const bigUnsupportedFile = new File(['x'.repeat(2000)], 'big.exe', {
+      type: 'application/x-msdownload',
+    })
+    const result = validateFileSelection([bigUnsupportedFile], {
+      acceptedContentTypes: ['text/plain'],
+      maxFileSizeBytes: 1000,
+    })
+    expect(result?.reason).toBe('fileTooLarge')
   })
 })

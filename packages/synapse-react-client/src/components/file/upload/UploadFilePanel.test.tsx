@@ -60,9 +60,10 @@ describe('UploadFilePanel', () => {
     await user.upload(fileInput, file)
 
     expect(onUploadFileList).not.toHaveBeenCalled()
-    expect(onValidationError).toHaveBeenCalledWith(
-      'Each file must be 0 MB or less.',
-    )
+    expect(onValidationError).toHaveBeenCalledWith({
+      reason: 'fileTooLarge',
+      message: 'Each file must be 0 MB or less.',
+    })
   })
 
   it('rejects an unsupported content type without uploading', () => {
@@ -80,9 +81,10 @@ describe('UploadFilePanel', () => {
     fireEvent.change(fileInput)
 
     expect(onUploadFileList).not.toHaveBeenCalled()
-    expect(onValidationError).toHaveBeenCalledWith(
-      'Unsupported file type: file.exe.',
-    )
+    expect(onValidationError).toHaveBeenCalledWith({
+      reason: 'unsupportedType',
+      message: 'Unsupported file type: file.exe.',
+    })
   })
 
   it('rejects a selection that would exceed maxFiles, counting currentFileCount', async () => {
@@ -96,9 +98,10 @@ describe('UploadFilePanel', () => {
     await user.upload(fileInput, file)
 
     expect(onUploadFileList).not.toHaveBeenCalled()
-    expect(onValidationError).toHaveBeenCalledWith(
-      'You can attach up to 2 files.',
-    )
+    expect(onValidationError).toHaveBeenCalledWith({
+      reason: 'tooManyFiles',
+      message: 'You can attach up to 2 files.',
+    })
   })
 
   it('opens the file browser directly when hideFolderOption is true, even when allowMultipleFiles is true', async () => {

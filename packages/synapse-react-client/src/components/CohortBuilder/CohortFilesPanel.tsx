@@ -7,7 +7,12 @@ import {
   BUNDLE_MASK_QUERY_SELECT_COLUMNS,
   DEFAULT_PAGE_SIZE,
 } from '@/utils/SynapseConstants'
-import { formatQueryCount } from '@/utils/functions/queryCountUtils'
+import { isPostProcessingApplied } from '@/utils/functions/aggregateCountUtils'
+import {
+  ErrorBoundaryName,
+  isExpectedClientError,
+  logClientError,
+} from '@/utils/functions/clientLog'
 import { Typography } from '@mui/material'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { QueryBundleRequest } from '@sage-bionetworks/synapse-types'
@@ -18,10 +23,8 @@ import { ErrorBanner, SynapseErrorBoundary } from '../error/ErrorBanner'
 import { useQueryContext } from '../QueryContext/QueryContext'
 import { useQueryVisualizationContext } from '../QueryVisualizationWrapper/QueryVisualizationContext'
 import { QueryVisualizationWrapper } from '../QueryVisualizationWrapper/QueryVisualizationWrapper'
-import {
-  AggregateQueryErrorNotice,
-  getAggregateQueryError,
-} from '../QueryWrapper/AggregateQueryErrorNotice'
+import { AggregateQueryErrorNotice } from '../QueryWrapper/AggregateQueryErrorNotice'
+import { getAggregateQueryError } from '@/utils/functions/getAggregateQueryError'
 import { QueryWrapper } from '../QueryWrapper/QueryWrapper'
 import QueryWrapperLoadingScreen from '../QueryWrapper/QueryWrapperLoadingScreen'
 import { WaitForQueryRestoreFromUrl } from '../QueryWrapper/WaitForQueryRestoreFromUrl'
@@ -30,6 +33,7 @@ import { useSuspenseGetQueryMetadata } from '../QueryWrapper/useGetQueryMetadata
 import { RowSetView } from '../QueryWrapperPlotNav/RowSetView'
 import TopLevelControls from '../SynapseTable/TopLevelControls/TopLevelControls'
 import styles from './CohortBuilder.module.scss'
+import { CohortCount } from './CohortCount'
 import { buildCohortHandOff, MAX_COHORT_PARTICIPANTS } from './cohortHandOff'
 
 export const COHORT_FILES_PART_MASK =
@@ -95,7 +99,7 @@ export function CohortFilesPanel(props: CohortFilesPanelProps) {
   // count can't, so the server's COHORT_TOO_LARGE error decides instead.
   const isCohortTooLarge =
     handOff !== undefined &&
-    !participantMetadata.queryCountPostProcessingApplied &&
+    !isPostProcessingApplied(participantMetadata) &&
     (participantMetadata.queryCount ?? 0) > MAX_COHORT_PARTICIPANTS
 
   return (
@@ -139,13 +143,17 @@ export function CohortFilesPanel(props: CohortFilesPanelProps) {
   )
 }
 
-function CohortFilesErrorFallback({ error }: FallbackProps) {
-  if (
+function isCohortTooLargeError(error: unknown) {
+  return (
     error instanceof SynapseClientError &&
-    error.errorResponse &&
+    error.errorResponse !== undefined &&
     'errorCode' in error.errorResponse &&
     error.errorResponse.errorCode === 'COHORT_TOO_LARGE'
-  ) {
+  )
+}
+
+function CohortFilesErrorFallback({ error }: FallbackProps) {
+  if (isCohortTooLargeError(error)) {
     return (
       <Typography variant="body1" className={styles.state}>
         {COHORT_TOO_LARGE_TEXT}
@@ -171,6 +179,15 @@ function CohortFilesErrorBoundary(props: PropsWithChildren) {
   return (
     <ErrorBoundary
       FallbackComponent={CohortFilesErrorFallback}
+      onError={error => {
+        // These are expected states with their own messages, not failures.
+        if (isCohortTooLargeError(error) || isExpectedClientError(error)) {
+          return
+        }
+        void logClientError(error, {
+          'error.boundary': ErrorBoundaryName.COHORT_FILES,
+        })
+      }}
       resetKeys={[currentQueryRequest]}
     >
       {props.children}
@@ -190,10 +207,10 @@ function CohortFilesResults() {
   }
   return (
     <>
-      <Typography variant="body1" className={styles.count}>
-        {formatQueryCount(filesMetadata)}{' '}
-        {count === 1 ? 'file or dataset' : FILES_AND_DATASETS}
-      </Typography>
+      <CohortCount
+        queryMetadata={filesMetadata}
+        unitLabel={count === 1 ? 'file or dataset' : FILES_AND_DATASETS}
+      />
       <SynapseErrorBoundary>
         {/* Programmatic options are hidden: their code carries only the SQL, which can't express the cohort. */}
         <TopLevelControls

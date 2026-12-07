@@ -2,7 +2,7 @@ import SynapseClient from '@/synapse-client'
 import { useSynapseContext } from '@/utils'
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import $RefParser from '@apidevtools/json-schema-ref-parser'
-import { Button } from '@mui/material'
+import { Box, Button, Paper } from '@mui/material'
 import { UiSchema } from '@rjsf/utils'
 import { FormData } from '@sage-bionetworks/synapse-types'
 import { get, includes } from 'lodash-es'
@@ -327,9 +327,9 @@ class InternalSynapseFormWrapper extends Component<
       state.isLoading
     ) {
       return (
-        <div className="text-center">
+        <Box sx={{ textAlign: 'center' }}>
           <span className={'spinner'} />
-        </div>
+        </Box>
       )
     } else {
       return <></>
@@ -364,7 +364,11 @@ class InternalSynapseFormWrapper extends Component<
       return <></>
     } else {
       return (
-        <div className="panel padding-full unauthenticated text-center">
+        <Paper
+          variant="outlined"
+          className="padding-full unauthenticated"
+          sx={{ textAlign: 'center' }}
+        >
           Please
           <Button
             variant="text"
@@ -380,7 +384,7 @@ class InternalSynapseFormWrapper extends Component<
             sign in
           </Button>
           to initiate or continue your submission
-        </div>
+        </Paper>
       )
     }
   }

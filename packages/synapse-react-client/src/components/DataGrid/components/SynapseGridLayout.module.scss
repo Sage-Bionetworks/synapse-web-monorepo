@@ -1,8 +1,22 @@
+// The height is set by script, so the layout ends at the bottom of the viewport
 .layout {
   display: flex;
 }
 
+// Scrolls only when the viewport is too short for the header and the content's minimum height
 .main {
   flex: 1 1 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+// Gets the height the header leaves. Its height doesn't depend on its children, so a child that
+// measures the space it is given can't hold the content open after the viewport shrinks.
+.content {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
