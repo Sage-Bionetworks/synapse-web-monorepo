@@ -3,6 +3,12 @@ import { Model } from 'json-joy/lib/json-crdt'
 import { s } from 'json-joy/lib/json-crdt-patch'
 import type { ReplicaCategory } from './utils/getReplicaCategory'
 
+/**
+ * A row's validation result as stored in the grid. `dataHash` identifies the row data it was computed from (see
+ * `computeRowDataHash`); a result written before results recorded it has none.
+ */
+export type GridRowValidationResults = ValidationResults & { dataHash?: string }
+
 const gridRowSchema = s.obj({
   data: s.vec(s.con('')),
   metadata: s.obj({
@@ -11,7 +17,7 @@ const gridRowSchema = s.obj({
       versionNumber: s.con(0),
       etag: s.con(''),
     }),
-    rowValidation: s.con<ValidationResults | undefined>(undefined),
+    rowValidation: s.con<GridRowValidationResults | undefined>(undefined),
   }),
 })
 
