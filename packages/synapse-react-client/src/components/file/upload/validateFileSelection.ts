@@ -18,18 +18,31 @@ export type FileSelectionConstraints = {
   currentFileCount?: number
 }
 
+/** The constraint a file selection breaks */
+export type FileSelectionErrorReason =
+  | 'tooManyFiles'
+  | 'fileTooLarge'
+  | 'unsupportedType'
+
+export type FileSelectionError = {
+  reason: FileSelectionErrorReason
+  /** A description of the violation that callers can show as-is */
+  message: string
+}
+
 function formatMegabytes(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MB`
 }
 
 /**
- * Validates a file selection against the given constraints, returning a human-readable error
- * message describing the first violation encountered, or null if the selection is valid.
+ * Validates a file selection against the given constraints, returning the first violation
+ * encountered, or null if the selection is valid. The file count is checked first, then size, then
+ * type.
  */
 export function validateFileSelection(
   files: File[],
   constraints: FileSelectionConstraints,
-): string | null {
+): FileSelectionError | null {
   const {
     acceptedContentTypes,
     maxFileSizeBytes,
@@ -38,14 +51,20 @@ export function validateFileSelection(
   } = constraints
 
   if (maxFiles != null && currentFileCount + files.length > maxFiles) {
-    return `You can attach up to ${maxFiles} files.`
+    return {
+      reason: 'tooManyFiles',
+      message: `You can attach up to ${maxFiles} files.`,
+    }
   }
 
   if (
     maxFileSizeBytes != null &&
     files.some(file => file.size > maxFileSizeBytes)
   ) {
-    return `Each file must be ${formatMegabytes(maxFileSizeBytes)} or less.`
+    return {
+      reason: 'fileTooLarge',
+      message: `Each file must be ${formatMegabytes(maxFileSizeBytes)} or less.`,
+    }
   }
 
   if (acceptedContentTypes != null) {
@@ -53,9 +72,12 @@ export function validateFileSelection(
       file => !acceptedContentTypes.includes(file.type),
     )
     if (unsupportedFiles.length > 0) {
-      return `Unsupported file type: ${unsupportedFiles
-        .map(file => file.name)
-        .join(', ')}.`
+      return {
+        reason: 'unsupportedType',
+        message: `Unsupported file type: ${unsupportedFiles
+          .map(file => file.name)
+          .join(', ')}.`,
+      }
     }
   }
 

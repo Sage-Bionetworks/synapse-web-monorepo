@@ -2,6 +2,8 @@ import {
   BasicFileHandleUpload,
   BasicFileHandleUploadProps,
 } from '@/components/file/upload/BasicFileHandleUpload'
+import { FileSelectionError } from '@/components/file/upload/validateFileSelection'
+import { getAttachmentErrorMessage } from '@/components/SynapseChat/utils/attachmentLabels'
 import { ChatAttachmentPolicy } from '@/components/SynapseChat/utils/types'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -16,7 +18,10 @@ const mockBasicFileHandleUpload = vi.mocked(BasicFileHandleUpload)
 const MOCK_FILE = new File(['contents'], 'report.pdf', {
   type: 'application/pdf',
 })
-const MOCK_ERROR = 'Each file must be 100 MB or less.'
+const MOCK_ERROR: FileSelectionError = {
+  reason: 'fileTooLarge',
+  message: 'Each file must be 50 MB or less.',
+}
 
 const TEST_POLICY: ChatAttachmentPolicy = {
   maxAttachments: 5,
@@ -136,19 +141,26 @@ describe('AddFilesDialog', () => {
     expect(onUploadStateChange).toHaveBeenCalledExactlyOnceWith('UPLOADING')
   })
 
-  it('shows a validation error reported by BasicFileHandleUpload', async () => {
+  it('shows a validation error reported by BasicFileHandleUpload as the chat’s title and broken limit', async () => {
     const { user } = renderComponent()
 
     await user.click(
       screen.getByRole('button', { name: 'Simulate validation error' }),
     )
 
-    expect(screen.getByText(MOCK_ERROR)).toBeInTheDocument()
+    const { title, detail } = getAttachmentErrorMessage(
+      MOCK_ERROR.reason,
+      TEST_POLICY,
+    )
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(title)
+    expect(alert).toHaveTextContent(detail)
+    expect(alert).not.toHaveTextContent(MOCK_ERROR.message)
   })
 
   it('does not show a validation error by default', () => {
     renderComponent()
 
-    expect(screen.queryByText(MOCK_ERROR)).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
