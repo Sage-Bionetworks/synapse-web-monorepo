@@ -4,9 +4,9 @@ import { Link, Stack, SxProps } from '@mui/material'
 import HeaderSearchBox from '../HeaderSearchBox'
 
 const searchExampleTerms = [
-  'RNASeq',
+  'Toxicology',
   'open access',
-  'ATAC-seq',
+  'Spatial Transcriptomics',
   'Multi-omics data',
 ]
 
