@@ -2,6 +2,7 @@ import { ELITE_MOCK_PROFILE } from '@/mocks/cohortBuilder/cohortBuilderMockProfi
 import { getCohortBuilderHandlers } from '@/mocks/msw/handlers/cohortBuilderHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import {
   BUNDLE_MASK_QUERY_COLUMN_MODELS,
   BUNDLE_MASK_QUERY_COUNT,
@@ -12,13 +13,20 @@ import {
   ColumnSingleValueFilterOperator,
   QueryBundleRequest,
 } from '@sage-bionetworks/synapse-types'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { Suspense } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SynapseClientError } from '@/utils'
 import { QueryContextType, useQueryContext } from './QueryContext/QueryContext'
 import { QueryVisualizationWrapper } from './QueryVisualizationWrapper/QueryVisualizationWrapper'
 import { QueryWrapper } from './QueryWrapper/QueryWrapper'
 import { useSuspenseGetQueryMetadata } from './QueryWrapper/useGetQueryMetadata'
 import { QueryWrapperErrorBoundary } from './QueryWrapperErrorBoundary'
+
+vi.mock('@/utils/functions/clientLog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/functions/clientLog')>()),
+  logClientError: vi.fn(),
+}))
 
 const participantsTableId = ELITE_MOCK_PROFILE.participantsVirtualTableId
 const allParticipantsRequest: QueryBundleRequest = {
@@ -63,6 +71,8 @@ function MatchingCount() {
 describe('QueryWrapperErrorBoundary', () => {
   beforeEach(() => {
     queryContext = undefined
+    vi.clearAllMocks()
+    vi.mocked(logClientError).mockResolvedValue()
     server.use(
       ...getCohortBuilderHandlers({
         profile: ELITE_MOCK_PROFILE,
@@ -71,7 +81,7 @@ describe('QueryWrapperErrorBoundary', () => {
     )
   })
 
-  it('shows a below-threshold notice instead of the access-requirement UI for a BELOW_THRESHOLD 403, and clears it when the query changes', async () => {
+  it('shows a below-threshold notice without reporting it, and clears it when the query changes', async () => {
     render(
       <QueryWrapper initQueryRequest={belowThresholdRequest}>
         <QueryVisualizationWrapper unitDescription="participant">
@@ -89,6 +99,7 @@ describe('QueryWrapperErrorBoundary', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'A minimum of 20 participants is required',
     )
+    expect(logClientError).not.toHaveBeenCalled()
 
     act(() => {
       queryContext!.executeQueryRequest(allParticipantsRequest)
@@ -96,5 +107,37 @@ describe('QueryWrapperErrorBoundary', () => {
 
     await screen.findByText('2700 matching')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('reports an unexpected query error with its full backend message', async () => {
+    const queryError = new SynapseClientError(
+      400,
+      `Invalid SQL: SELECT * FROM ${participantsTableId} WHERE agee > 1`,
+      '/query',
+      {
+        concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+        reason: `Invalid SQL: SELECT * FROM ${participantsTableId} WHERE agee > 1`,
+      },
+    )
+    function ThrowsQueryError(): never {
+      throw queryError
+    }
+
+    render(
+      <QueryWrapper initQueryRequest={allParticipantsRequest}>
+        <QueryVisualizationWrapper unitDescription="participant">
+          <QueryWrapperErrorBoundary>
+            <ThrowsQueryError />
+          </QueryWrapperErrorBoundary>
+        </QueryVisualizationWrapper>
+      </QueryWrapper>,
+      { wrapper: createWrapper() },
+    )
+
+    await waitFor(() =>
+      expect(logClientError).toHaveBeenCalledWith(queryError, {
+        'error.boundary': ErrorBoundaryName.QUERY_WRAPPER,
+      }),
+    )
   })
 })

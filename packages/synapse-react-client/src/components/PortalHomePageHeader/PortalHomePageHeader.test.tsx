@@ -3,7 +3,7 @@ import Header, { PortalHomePageHeaderProps } from './PortalHomePageHeader'
 
 describe('Header Component', () => {
   const props: PortalHomePageHeaderProps = {
-    backgroundCss: 'https://test.com/img.png',
+    backgroundCss: 'url(https://test.com/img.png)',
     title: 'Some title',
     buttonLink: 'Some link',
     subTitle: 'Some subtitle',
@@ -20,7 +20,7 @@ describe('Header Component', () => {
   it('Renders background image', () => {
     render(<Header {...props} />)
     const container = screen.getByTestId('HeaderContainer')
-    expect(container).toHaveStyle(`background: url${props.backgroundCss}`)
+    expect(container).toHaveStyle({ backgroundImage: props.backgroundCss })
   })
 
   it('Renders button', () => {

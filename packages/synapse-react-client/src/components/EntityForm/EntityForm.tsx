@@ -12,9 +12,10 @@ import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { isFileEntity } from '@/utils/types/IsType'
 import { Alert, Stack, Typography } from '@mui/material'
-import Form from '@rjsf/core'
+import { CustomFormContext } from '@/components/JsonSchemaForm/CustomFormContext'
+import { JsonSchemaForm } from '@/components/JsonSchemaForm/JsonSchemaForm'
+import { FormRef } from '@rjsf/core'
 import { RJSFSchema, UiSchema } from '@rjsf/utils'
-import validator from '@rjsf/validator-ajv8'
 import {
   FILE_ENTITY_CONCRETE_TYPE_VALUE,
   FileEntity,
@@ -29,6 +30,15 @@ import { Ref, useImperativeHandle, useRef } from 'react'
  * Module-level so its identity is stable: RJSF recomputes its state from props when they change.
  */
 const HOST_SUBMITS_ONLY = <button type="submit" disabled hidden />
+
+/**
+ * The schemas are written by challenge organizers for RJSF's default theme: booleans are checkboxes, and an array
+ * starts empty, as an optional list the user adds items to.
+ */
+const ENTITY_FORM_CONTEXT: CustomFormContext = {
+  booleanWidget: 'checkbox',
+  allowRemovingLastItemInArray: true,
+}
 
 export type EntityFormHandle = {
   /** Validates the form and, if valid, saves the user's answers. Does nothing while a save is in progress. */
@@ -65,7 +75,7 @@ export default function EntityForm(props: EntityFormProps) {
   } = props
   const { isAuthenticated, keyFactory } = useSynapseContext()
   const queryClient = useQueryClient()
-  const formRef = useRef<Form>(null)
+  const formRef = useRef<FormRef>(null)
 
   const { data: userProfile, error: userProfileError } =
     useGetCurrentUserProfile({ enabled: isAuthenticated })
@@ -255,24 +265,31 @@ export default function EntityForm(props: EntityFormProps) {
       <ErrorBanner error={saveError} />
       {isSaving && <LoadingIndicator text="Saving" />}
       {/* Stay mounted while saving so the answers survive a failed save and can be resubmitted */}
-      <Form
-        ref={formRef}
-        validator={validator}
+      <JsonSchemaForm
+        formRef={formRef}
         schema={formSchemaQuery.data}
         uiSchema={uiSchemaQuery.data}
-        formData={existingFileContentQuery.data}
+        initialFormData={existingFileContentQuery.data}
+        formContext={ENTITY_FORM_CONTEXT}
         disabled={isSaving}
         onSubmit={({ formData }) => saveFormData(formData)}
       >
         {HOST_SUBMITS_ONLY}
-      </Form>
+      </JsonSchemaForm>
     </>
   )
 }
 
 function LoadingIndicator(props: { text: string }) {
   return (
-    <Stack direction="row" alignItems="center" gap={1} sx={{ my: 2 }}>
+    <Stack
+      direction="row"
+      sx={{
+        alignItems: 'center',
+        gap: 1,
+        my: 2,
+      }}
+    >
       <SynapseSpinner margin="0" />
       <Typography variant="body1">{props.text}&hellip;</Typography>
     </Stack>

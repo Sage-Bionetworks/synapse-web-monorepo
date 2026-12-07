@@ -3,6 +3,7 @@ import {
   BasicFileHandleUpload,
   FileUploadHandle,
 } from '@/components/file/upload/BasicFileHandleUpload'
+import { FileSelectionError } from '@/components/file/upload/validateFileSelection'
 import { FileHandleLink } from '@/components/widgets/FileHandleLink'
 import RemoveIcon from '@mui/icons-material/Close'
 import UploadIcon from '@mui/icons-material/UploadFile'
@@ -44,7 +45,8 @@ export function TemplateFileHandleField({
   onChange,
 }: TemplateFileHandleFieldProps) {
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [validationError, setValidationError] =
+    useState<FileSelectionError | null>(null)
   const uploadRef = useRef<FileUploadHandle | null>(null)
   // FileHandleLink refetches whenever the association's identity changes.
   const fileHandleAssociation = useMemo<FileHandleAssociation | undefined>(
@@ -60,10 +62,22 @@ export function TemplateFileHandleField({
 
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="div">
+      <Typography
+        variant="caption"
+        component="div"
+        sx={{
+          color: 'text.secondary',
+        }}
+      >
         Template file
       </Typography>
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: 'center',
+        }}
+      >
         {fileHandleId ? (
           <>
             {/* A file that no saved version lists yet is one that the current user uploaded, so it is downloaded directly. */}
@@ -87,7 +101,12 @@ export function TemplateFileHandleField({
             </IconButton>
           </>
         ) : (
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             None
           </Typography>
         )}
@@ -119,7 +138,7 @@ export function TemplateFileHandleField({
             />
             {validationError && (
               <Alert severity="error" sx={{ mt: 2 }}>
-                {validationError}
+                {validationError.message}
               </Alert>
             )}
           </>

@@ -7,11 +7,15 @@ import HighlightOffTwoTone from '@mui/icons-material/HighlightOffTwoTone'
 import InfoTwoTone from '@mui/icons-material/InfoTwoTone'
 import {
   alpha,
+  CSSObject,
   Fade,
   inputBaseClasses,
+  InputBaseProps,
   lighten,
+  Theme,
   ThemeOptions,
 } from '@mui/material'
+import type {} from '@mui/x-date-pickers/themeAugmentation'
 import { palette } from './palette/Palettes'
 import linkTheme from './typography/Link'
 import { typographyOptions } from './typography/Typography'
@@ -20,6 +24,49 @@ const DIALOG_INNER_PADDING = '2px'
 
 // The default TransitionComponent, Grow, causes click event interception issues, especially in SWC's gwtbootstrap modals.
 const TRANSITION_COMPONENT_OVERRIDE = Fade
+
+type InputRootState = {
+  error?: boolean
+  focused?: boolean
+  color?: InputBaseProps['color']
+}
+
+/** The root style of a text input; shared by InputBase and the date pickers' PickersInputBase */
+function getInputRootStyle(
+  theme: Theme,
+  { error, focused, color }: InputRootState,
+): CSSObject {
+  let outline = 'none'
+  if (error) {
+    outline = `1px solid ${theme.palette.error.main}`
+  } else if (focused && color) {
+    outline = `1px solid ${theme.palette[color].main}`
+  }
+  const backgroundColor = error
+    ? alpha(theme.palette.error.main, 0.1)
+    : theme.palette.grey[200]
+  const formHelperTextColor =
+    color === 'warning' ? theme.palette[color].main : undefined
+  return {
+    borderRadius: '3px',
+    fontSize: '14px',
+    position: 'relative',
+    backgroundColor: backgroundColor,
+    outline: outline,
+    '&+.MuiFormHelperText-root': {
+      color: formHelperTextColor,
+    },
+    '&.Mui-disabled': {
+      backgroundColor: theme.palette.grey[100],
+    },
+    '&.Mui-focused': {
+      boxShadow: `${alpha(theme.palette.primary.main, 0.25)} 0 0 0 0.1rem`,
+    },
+    '& fieldset': {
+      border: 'none',
+    },
+  }
+}
 
 export const defaultMuiThemeOptions: ThemeOptions = {
   typography: typographyOptions,
@@ -36,15 +83,20 @@ export const defaultMuiThemeOptions: ThemeOptions = {
         },
       },
       styleOverrides: {
-        root: ({ ownerState, theme }) => ({
-          alignItems: 'center',
-          fontSize: '14px',
-          borderLeft: `10px solid ${
-            // The default severity is 'success'.
-            theme.palette[ownerState.severity || 'success']['main']
-          }`,
-          color: theme.palette.text.primary,
-        }),
+        root: ({ ownerState, theme }) => {
+          // The default severity is 'success'.
+          const severity = ownerState.severity || 'success'
+          const colorSeverity = ownerState.color || severity
+          return {
+            alignItems: 'center',
+            fontSize: '14px',
+            borderLeft: `10px solid ${theme.palette[severity]['main']}`,
+            color: theme.palette.text.primary,
+            ...((ownerState.variant ?? 'standard') === 'standard' && {
+              backgroundColor: lighten(theme.palette[colorSeverity].light, 0.8),
+            }),
+          }
+        },
         icon: ({ theme }) => ({
           marginRight: theme.spacing(3),
         }),
@@ -52,18 +104,6 @@ export const defaultMuiThemeOptions: ThemeOptions = {
           paddingRight: theme.spacing(2),
           ...(ownerState.onClose &&
             !ownerState.action && { color: theme.palette.grey[700] }),
-        }),
-        standardSuccess: ({ theme }) => ({
-          backgroundColor: lighten(theme.palette.success.light, 0.8),
-        }),
-        standardError: ({ theme }) => ({
-          backgroundColor: lighten(theme.palette.error.light, 0.8),
-        }),
-        standardWarning: ({ theme }) => ({
-          backgroundColor: lighten(theme.palette.warning.light, 0.8),
-        }),
-        standardInfo: ({ theme }) => ({
-          backgroundColor: lighten(theme.palette.info.light, 0.8),
         }),
       },
     },
@@ -331,47 +371,12 @@ export const defaultMuiThemeOptions: ThemeOptions = {
     },
     MuiInputBase: {
       styleOverrides: {
-        root: ({ theme, ownerState }) => {
-          const hasOutline = ownerState.error || ownerState.focused
-          let outline = 'none'
-          if (hasOutline) {
-            if (ownerState.error) {
-              outline = `1px solid ${theme.palette.error.main}`
-            } else if (ownerState.color) {
-              outline = `1px solid ${theme.palette[ownerState.color].main}`
-            }
-          }
-          let backgroundColor = theme.palette.grey[200]
-          if (ownerState.error) {
-            backgroundColor = alpha(theme.palette.error.main, 0.1)
-          }
-          const formHelperTextColor =
-            ownerState.color === 'warning'
-              ? theme.palette[ownerState.color].main
-              : undefined
-          return {
-            borderRadius: '3px',
-            fontSize: '14px',
-            position: 'relative',
-            backgroundColor: backgroundColor,
-            outline: outline,
-            '&+.MuiFormHelperText-root': {
-              color: formHelperTextColor,
-            },
-            '&.Mui-disabled': {
-              backgroundColor: theme.palette.grey[100],
-            },
-            '&.Mui-focused': {
-              boxShadow: `${alpha(
-                theme.palette.primary.main,
-                0.25,
-              )} 0 0 0 0.1rem`,
-            },
-            '& fieldset': {
-              border: 'none',
-            },
-          }
-        },
+        root: ({ theme, ownerState }) =>
+          getInputRootStyle(theme, {
+            error: ownerState.error,
+            focused: Boolean(ownerState.focused),
+            color: ownerState.color,
+          }),
         input: ({ theme }) => ({
           padding: '14px 12px',
         }),
@@ -403,6 +408,53 @@ export const defaultMuiThemeOptions: ThemeOptions = {
             marginTop: ownerState.label && theme.spacing(3),
           },
         }),
+      },
+    },
+    // The date pickers render PickersTextField instead of TextField, so give it the same look
+    MuiPickersTextField: {
+      defaultProps: {
+        // MuiInputLabel shrinks every label, but PickersTextField hides an empty field's format
+        // placeholder unless it knows its label is shrunk
+        slotProps: {
+          inputLabel: {
+            shrink: true,
+          },
+        },
+      },
+      styleOverrides: {
+        root: ({ theme, ownerState }) => ({
+          '& .MuiPickersInputBase-root': {
+            marginTop: ownerState.inputHasLabel ? theme.spacing(3) : undefined,
+          },
+        }),
+      },
+    },
+    MuiPickersInputBase: {
+      styleOverrides: {
+        root: ({ theme, ownerState }) => ({
+          ...getInputRootStyle(theme, {
+            error: ownerState.hasFieldError,
+            focused: ownerState.isFieldFocused,
+            color: ownerState.inputColor,
+          }),
+          // Match InputBase, which doesn't set the body1 letter spacing
+          letterSpacing: 'normal',
+        }),
+        sectionsContainer: {
+          // The width of a default <input> in this theme; MUI's 182px matches one at 16px Roboto
+          width: '169px',
+        },
+      },
+    },
+    MuiPickersOutlinedInput: {
+      styleOverrides: {
+        root: {
+          // InputBase's root style hides the outline, but the focused rule here sets a 2px
+          // solid border with higher specificity
+          '&.Mui-focused .MuiPickersOutlinedInput-notchedOutline': {
+            borderStyle: 'none',
+          },
+        },
       },
     },
     MuiMenu: {

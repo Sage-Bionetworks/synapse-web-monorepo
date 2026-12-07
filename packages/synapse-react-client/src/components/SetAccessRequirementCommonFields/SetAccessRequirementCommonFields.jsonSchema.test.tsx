@@ -3,12 +3,10 @@ import { mockClinicalTemplate } from '@/mocks/accessRequirement/mockFormTemplate
 import { mockEditableJsonSchemaAR } from '@/mocks/accessRequirement/mockJsonSchemaAccessRequirements'
 import { MOCK_FILE_ENTITY_ID } from '@/mocks/entity/mockFileEntity'
 import { MOCK_ACCESS_TOKEN } from '@/mocks/MockSynapseContext'
-import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
 import SynapseClient from '@/synapse-client'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import { ACCESS_REQUIREMENT_BY_ID } from '@/utils/APIConstants'
-import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import {
   ACCESS_TYPE,
@@ -26,7 +24,7 @@ import SetAccessRequirementCommonFields, {
 import { SELECT_FORM_TEMPLATE_ERROR } from '../FormTemplateReferenceField/FormTemplateReferenceField'
 
 const SCHEMA_DRIVEN_TYPE_LABEL =
-  'Schema-driven - requests are in Synapse, using a form template'
+  'Schema-based - requests are in Synapse, using a form template'
 
 const REPO_ENDPOINT = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -52,15 +50,6 @@ const existingJsonSchemaArProps: SetAccessRequirementCommonFieldsProps = {
   onError,
 }
 
-function setSchemaDrivenFeatureEnabled(enabled: boolean) {
-  server.use(
-    getFeatureFlagsOverride({
-      portalOrigin: getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
-      overrides: { [FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES]: enabled },
-    }),
-  )
-}
-
 function serveJsonSchemaAccessRequirement() {
   server.use(
     http.get(`${REPO_ENDPOINT}${ACCESS_REQUIREMENT_BY_ID(':id')}`, () =>
@@ -83,18 +72,7 @@ async function setUp(props: SetAccessRequirementCommonFieldsProps) {
 describe('SetAccessRequirementCommonFields for schema-driven access requirements', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  test('does not offer the schema-driven type when the feature is disabled', async () => {
-    setSchemaDrivenFeatureEnabled(false)
-    await setUp(newEntityArProps)
-
-    await screen.findByRole('radio', { name: 'Click wrap' })
-    expect(
-      screen.queryByRole('radio', { name: SCHEMA_DRIVEN_TYPE_LABEL }),
-    ).not.toBeInTheDocument()
-  })
-
   test('requires a form template to create a schema-driven AR', async () => {
-    setSchemaDrivenFeatureEnabled(true)
     const { ref, user, nameInput } = await setUp(newEntityArProps)
 
     await user.type(nameInput, 'Schema-driven AR')
@@ -113,7 +91,6 @@ describe('SetAccessRequirementCommonFields for schema-driven access requirements
   })
 
   test('creates a schema-driven AR that references the selected form template version', async () => {
-    setSchemaDrivenFeatureEnabled(true)
     const { ref, user, nameInput } = await setUp(newEntityArProps)
 
     await user.type(nameInput, 'Schema-driven AR')
@@ -153,7 +130,6 @@ describe('SetAccessRequirementCommonFields for schema-driven access requirements
   })
 
   test('saving an existing schema-driven AR keeps its pinned form template version', async () => {
-    setSchemaDrivenFeatureEnabled(true)
     serveJsonSchemaAccessRequirement()
     const { ref } = await setUp(existingJsonSchemaArProps)
 
@@ -172,7 +148,6 @@ describe('SetAccessRequirementCommonFields for schema-driven access requirements
   })
 
   test('does not save an AR pinned to a deprecated form template version', async () => {
-    setSchemaDrivenFeatureEnabled(true)
     serveJsonSchemaAccessRequirement()
     server.use(
       http.get(
@@ -193,7 +168,6 @@ describe('SetAccessRequirementCommonFields for schema-driven access requirements
   })
 
   test('does not save an AR pinned to a form template version that does not exist', async () => {
-    setSchemaDrivenFeatureEnabled(true)
     serveJsonSchemaAccessRequirement()
     server.use(
       http.get(
@@ -216,7 +190,6 @@ describe('SetAccessRequirementCommonFields for schema-driven access requirements
 
   test('saves the newer form template version after ACT updates the AR to it', async () => {
     const user = userEvent.setup()
-    setSchemaDrivenFeatureEnabled(true)
     serveJsonSchemaAccessRequirement()
     const newerVersion = { ...mockClinicalTemplate, versionNumber: 2 }
     server.use(
@@ -248,26 +221,6 @@ describe('SetAccessRequirementCommonFields for schema-driven access requirements
             templateId: mockClinicalTemplate.id,
             templateVersionNumber: 2,
           },
-        }),
-      )
-    })
-  })
-
-  test('leaves the form template reference untouched when the feature is disabled', async () => {
-    setSchemaDrivenFeatureEnabled(false)
-    serveJsonSchemaAccessRequirement()
-    const { ref } = await setUp(existingJsonSchemaArProps)
-
-    expect(
-      screen.queryByRole('combobox', { name: 'Form template' }),
-    ).not.toBeInTheDocument()
-    act(() => ref.current?.save())
-
-    await waitFor(() => {
-      expect(updateAccessRequirementSpy).toHaveBeenCalledWith(
-        MOCK_ACCESS_TOKEN,
-        expect.objectContaining({
-          formTemplateRef: mockEditableJsonSchemaAR.formTemplateRef,
         }),
       )
     })

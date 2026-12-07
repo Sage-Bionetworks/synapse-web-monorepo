@@ -1,17 +1,17 @@
-/** Maximum number of attachments allowed on a single AgentChatRequest. */
-export const MAX_AGENT_CHAT_ATTACHMENTS = 20
+import { ChatAttachmentPolicy } from './types'
 
-/** Maximum size, in bytes, of a single attachment. */
-export const MAX_ATTACHMENT_FILE_SIZE_BYTES = 100 * 1024 * 1024
-
-/** Content types accepted for chat attachments. */
-export const APPROVED_ATTACHMENT_CONTENT_TYPES = [
-  'application/pdf',
-  'application/json',
-  'text/plain',
-  'text/csv',
-  'text/tab-separated-values',
-] as const
-
-export type ApprovedAttachmentContentType =
-  (typeof APPROVED_ATTACHMENT_CONTENT_TYPES)[number]
+/**
+ * Attachment limits for a chat that sets none of its own. They match the backend, which accepts
+ * these types and up to 20 attachments per agent session.
+ */
+export const DEFAULT_CHAT_ATTACHMENT_POLICY: ChatAttachmentPolicy = {
+  maxAttachments: 20,
+  maxFileSizeBytes: 100 * 1024 * 1024,
+  acceptedContentTypes: [
+    'application/pdf',
+    'application/json',
+    'text/plain',
+    'text/csv',
+    'text/tab-separated-values',
+  ],
+}

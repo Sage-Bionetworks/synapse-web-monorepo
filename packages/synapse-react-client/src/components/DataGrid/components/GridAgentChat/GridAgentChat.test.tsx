@@ -1,16 +1,25 @@
 import { mockAgentSession } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
+import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { AGENT_SESSION } from '@/utils/APIConstants'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { GridAgentChat, GridAgentChatProps } from './GridAgentChat'
+import {
+  CURIE_INPUT_PLACEHOLDER,
+  CURIE_ORIENTATION_TEXT,
+  CURIE_SUGGESTED_PROMPTS,
+  GridAgentChat,
+  GridAgentChatProps,
+  LEGACY_SUGGESTED_PROMPTS,
+} from './GridAgentChat'
 
 const repoOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -58,6 +67,41 @@ function renderChat(props: Partial<DialogChatProps> = {}) {
   }
 }
 
+function enableRefreshedDesign() {
+  server.use(
+    getFeatureFlagsOverride({
+      portalOrigin: getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
+      overrides: { [FeatureFlagEnum.GRID_AGENT_SIDEBAR]: true },
+    }),
+  )
+}
+
+/** Checks for Curie's empty state, prompts and placeholder, which wait for the feature flags */
+async function expectCurieEmptyState() {
+  expect(await screen.findByText('Hi, I’m Grid Assistant!')).toBeInTheDocument()
+  expect(screen.getByText(CURIE_ORIENTATION_TEXT)).toBeInTheDocument()
+  const uploadWidget = screen.getByRole('button', {
+    name: /^Upload supporting documents/,
+  })
+  expect(uploadWidget).toHaveTextContent(
+    '10 files maximum, up to 100 MB per file',
+  )
+  expect(uploadWidget).toHaveTextContent(
+    'Allowed file types: pdf, csv, tsv, txt',
+  )
+  CURIE_SUGGESTED_PROMPTS.forEach(prompt => {
+    expect(screen.getByRole('button', { name: prompt })).toBeInTheDocument()
+  })
+  LEGACY_SUGGESTED_PROMPTS.forEach(prompt => {
+    expect(
+      screen.queryByRole('button', { name: prompt }),
+    ).not.toBeInTheDocument()
+  })
+  expect(
+    screen.getByPlaceholderText(CURIE_INPUT_PLACEHOLDER),
+  ).toBeInTheDocument()
+}
+
 async function sendMessage(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole('textbox'), MESSAGE)
   await user.click(screen.getByRole('button', { name: 'Send message' }))
@@ -83,6 +127,31 @@ describe('GridAgentChat', () => {
     expect(await screen.findByText(RESPONSE)).toBeInTheDocument()
     expect(screen.getByText(MESSAGE)).toBeInTheDocument()
     expect(sessionCreation.count).toBe(1)
+  })
+
+  it('scrolls only the chat, not the page, to a message sent in the sidebar and its response', async () => {
+    const scrollIntoViewMock = vi.fn()
+    const scrollToMock = vi.fn()
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock
+    window.HTMLElement.prototype.scrollTo = scrollToMock
+    const { releaseSession } = registerChatHandlers()
+    releaseSession()
+    const user = userEvent.setup()
+    render(
+      <GridAgentChat
+        {...defaultProps}
+        variant="sidebar"
+        onOpen={() => {}}
+        onClose={() => {}}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    await sendMessage(user)
+    expect(await screen.findByText(RESPONSE)).toBeInTheDocument()
+
+    await waitFor(() => expect(scrollToMock).toHaveBeenCalledTimes(2))
+    expect(scrollIntoViewMock).not.toHaveBeenCalled()
   })
 
   // SynapseGrid re-renders on every grid model change, so the chat often re-renders before the
@@ -115,5 +184,100 @@ describe('GridAgentChat', () => {
     expect(await screen.findByText(MESSAGE)).toBeInTheDocument()
     expect(screen.getByText(RESPONSE)).toBeInTheDocument()
     expect(sessionCreation.count).toBe(1)
+  })
+
+  // The grid shows the sidebar only while GRID_AGENT_SIDEBAR is on, which also turns on the chat's
+  // refreshed design
+  it('shows Curie’s empty state and the refreshed icons in the sidebar while GRID_AGENT_SIDEBAR is on', async () => {
+    enableRefreshedDesign()
+    render(
+      <GridAgentChat
+        {...defaultProps}
+        variant="sidebar"
+        onOpen={() => {}}
+        onClose={() => {}}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    await expectCurieEmptyState()
+    expect(
+      within(screen.getByRole('button', { name: 'Send message' })).getByTestId(
+        'SendOutlinedIcon',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows Curie’s empty state in the dialog while GRID_AGENT_SIDEBAR is on', async () => {
+    enableRefreshedDesign()
+    renderChat()
+
+    await expectCurieEmptyState()
+    // The dialog is titled with the agent's name, where the sidebar is titled "AI Assistant"
+    expect(screen.getByText('Grid Assistant')).toBeInTheDocument()
+  })
+
+  it('sends a clicked prompt as the first message, creating the agent session', async () => {
+    enableRefreshedDesign()
+    const { sessionCreation, releaseSession } = registerChatHandlers()
+    releaseSession()
+    const { user } = renderChat()
+    const prompt = CURIE_SUGGESTED_PROMPTS[0]
+
+    await user.click(await screen.findByRole('button', { name: prompt }))
+
+    expect(await screen.findByText(RESPONSE)).toBeInTheDocument()
+    expect(screen.getByText(prompt)).toBeInTheDocument()
+    expect(sessionCreation.count).toBe(1)
+    expect(screen.queryByText(CURIE_ORIENTATION_TEXT)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: CURIE_SUGGESTED_PROMPTS[1] }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the original prompts and the standard placeholder and icons, without an empty state, while GRID_AGENT_SIDEBAR is off', () => {
+    renderChat()
+
+    expect(screen.queryByText(CURIE_ORIENTATION_TEXT)).not.toBeInTheDocument()
+    LEGACY_SUGGESTED_PROMPTS.forEach(prompt => {
+      expect(screen.getByRole('button', { name: prompt })).toBeInTheDocument()
+    })
+    CURIE_SUGGESTED_PROMPTS.forEach(prompt => {
+      expect(
+        screen.queryByRole('button', { name: prompt }),
+      ).not.toBeInTheDocument()
+    })
+    expect(
+      screen.getByPlaceholderText('Message Grid Assistant'),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('button', { name: 'Send message' })).getByTestId(
+        'ArrowUpwardIcon',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('allows up to 10 files per message, accepting JSON without listing it', async () => {
+    const { user } = renderChat()
+
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+    const addFilesDialog = await screen.findByRole('dialog', {
+      name: 'Add files',
+    })
+    expect(
+      within(addFilesDialog).getByText(
+        '10 files maximum, up to 100 MB per file',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(addFilesDialog).getByText(
+        'Allowed file types: pdf, csv, tsv, txt',
+      ),
+    ).toBeInTheDocument()
+    // The file input has no accessible name to query it by
+    const fileInput =
+      addFilesDialog.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput?.accept.split(',')).toContain('application/json')
   })
 })

@@ -206,7 +206,13 @@ export function FieldDefinitionDrawer({
                 fullWidth
                 helperText="Shown to the requester below the question."
               />
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{
+                  alignItems: 'center',
+                }}
+              >
                 <TextField
                   select
                   label="Field type"
@@ -231,6 +237,9 @@ export function FieldDefinitionDrawer({
                     />
                   }
                   label="Required"
+                  // Choosing the type makes it required, and an optional box could be left
+                  // unchecked, so it stays required (one authored as optional can still be fixed).
+                  disabled={type === 'mustCheck' && isRequired}
                 />
               </Stack>
 

@@ -28,7 +28,7 @@ function HomePageInternal() {
   const modelADCard = {
     Image: ModelADIcon,
     description:
-      "Explore next-generation mouse models of Alzheimer's Disease (AD) generated, characterized, and validated by the MODEL-AD consortium.",
+      "Explore next-generation models of Alzheimer's Disease (AD) developed by the MODEL-AD consortium and MARMO-AD.",
     buttonLink: 'https://modeladexplorer.org',
   }
 

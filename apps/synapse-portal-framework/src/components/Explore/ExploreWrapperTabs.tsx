@@ -1,6 +1,7 @@
 import {
   Tab,
   Tabs,
+  tabsClasses,
   TabScrollButton,
   TabScrollButtonProps,
   useMediaQuery,
@@ -67,7 +68,7 @@ export function ExploreWrapperTabs(props: ExploreWrapperProps) {
       scrollButtons="auto"
       aria-label="Explore Sections"
       sx={{
-        '.MuiTabs-flexContainer': {
+        [`.${tabsClasses.list}`]: {
           gap: { xs: 2, sm: 5 },
           alignItems: 'center',
         },

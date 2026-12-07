@@ -1,5 +1,7 @@
 import { SynapseErrorBoundary } from '@/components/error/ErrorBanner'
-import { ReactNode } from 'react'
+import { useHeightToViewportBottom } from '@/utils/hooks/useHeightToViewportBottom'
+import classNames from 'classnames'
+import { ReactNode, useState } from 'react'
 import styles from './SynapseGridLayout.module.scss'
 
 export type SynapseGridLayoutProps = {
@@ -15,6 +17,10 @@ export type SynapseGridLayoutProps = {
 /**
  * Lays out the grid page: an optional header above the grid content, with an optional sidebar
  * docked to the right of both. The sidebar takes its own width, and the header and content get the rest.
+ * The layout runs from where it starts on the page to the bottom of the viewport, so the page
+ * doesn't scroll. The header keeps its own height, and the content container is a flex column that
+ * gets the rest, so a child can grow to fill it. When the viewport is too short for the header and
+ * the content's minimum height, the header and content scroll beside the sidebar.
  * The header has its own error boundary, so an error in it leaves the grid content on screen.
  */
 export function SynapseGridLayout({
@@ -23,11 +29,18 @@ export function SynapseGridLayout({
   sidebar,
   children,
 }: SynapseGridLayoutProps) {
+  const [layoutElement, setLayoutElement] = useState<HTMLDivElement | null>(
+    null,
+  )
+  const height = useHeightToViewportBottom(layoutElement)
+
   return (
-    <div className={styles.layout}>
+    <div ref={setLayoutElement} className={styles.layout} style={{ height }}>
       <div className={styles.main}>
         <SynapseErrorBoundary>{header}</SynapseErrorBoundary>
-        <div className={contentClassName}>{children}</div>
+        <div className={classNames(styles.content, contentClassName)}>
+          {children}
+        </div>
       </div>
       {sidebar}
     </div>

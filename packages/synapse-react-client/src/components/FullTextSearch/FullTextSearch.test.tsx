@@ -123,6 +123,40 @@ describe('FullTextSearch tests', () => {
     expect(mockExecuteQueryRequest).toHaveBeenCalled()
   })
 
+  describe('with search suggestions', () => {
+    const suggestion = 'NF1 gene'
+    const ftsConfig: FTSConfig = {
+      textMatchesMode: 'NATURAL_LANGUAGE',
+      getSuggestions: vi.fn().mockResolvedValue([suggestion]),
+    }
+
+    it('searches for a suggestion the user selects', async () => {
+      renderComponent(queryContext, queryVisualizationContext, ftsConfig)
+
+      await userEvent.type(screen.getByRole('combobox'), 'NF1')
+      await userEvent.click(
+        await screen.findByRole('option', { name: suggestion }),
+      )
+
+      expect(ftsConfig.getSuggestions).toHaveBeenCalledWith('NF1')
+      expect(mockExecuteQueryRequest).toHaveBeenCalled()
+    })
+
+    it('enforces a minimum character requirement', async () => {
+      renderComponent(queryContext, queryVisualizationContext, ftsConfig)
+
+      const searchBox = screen.getByRole('combobox')
+      await userEvent.type(searchBox, 'NF{enter}')
+
+      expect(searchBox).toHaveAttribute('minlength', '3')
+      expect(searchBox).toHaveProperty(
+        'validationMessage',
+        'Search term must have a minimum of 3 characters',
+      )
+      expect(mockExecuteQueryRequest).not.toHaveBeenCalled()
+    })
+  })
+
   describe('updateQueryUsingSearchTerm', () => {
     it('adds the appropriate filter when searching', () => {
       const columnModels = mockQueryResultBundle.columnModels

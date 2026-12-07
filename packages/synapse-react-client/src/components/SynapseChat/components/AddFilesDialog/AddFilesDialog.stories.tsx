@@ -1,7 +1,7 @@
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { fn, userEvent, expect, within } from 'storybook/test'
 import { AddFilesDialog } from './AddFilesDialog'
-import { MAX_ATTACHMENT_FILE_SIZE_BYTES } from '../../utils/constants'
+import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '../../utils/constants'
 
 const meta = {
   title: 'Synapse/Chat/AddFilesDialog',
@@ -9,6 +9,7 @@ const meta = {
   args: {
     open: true,
     currentAttachmentCount: 0,
+    attachmentPolicy: DEFAULT_CHAT_ATTACHMENT_POLICY,
     onClose: fn(),
     onAttachmentUploaded: fn(),
     onUploadStateChange: fn(),
@@ -25,7 +26,7 @@ export const Empty: Story = {}
 
 export const AtAttachmentLimit: Story = {
   args: {
-    currentAttachmentCount: 20,
+    currentAttachmentCount: DEFAULT_CHAT_ATTACHMENT_POLICY.maxAttachments,
   },
 }
 
@@ -41,7 +42,7 @@ export const ClientValidationError: Story = {
       )!
     expect(fileInput).toBeInTheDocument()
     const oversizedFile = new File(
-      [new Uint8Array(MAX_ATTACHMENT_FILE_SIZE_BYTES + 1)],
+      [new Uint8Array(DEFAULT_CHAT_ATTACHMENT_POLICY.maxFileSizeBytes + 1)],
       'huge-file.txt',
       { type: 'text/plain' },
     )
