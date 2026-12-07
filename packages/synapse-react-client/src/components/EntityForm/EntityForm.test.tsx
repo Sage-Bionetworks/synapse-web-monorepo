@@ -477,10 +477,10 @@ describe('EntityForm with booleans, enums, and arrays', () => {
     await vi.waitFor(() =>
       expect(synIdCallback).toHaveBeenCalledWith(MOCK_FORM_SAVED_FILE_ID),
     )
+    // rjsf 7 leaves an optional array the user never touched out of the data; rjsf 6 saved it as `[]`
     expect(await getSavedJson()).toMatchInlineSnapshot(`
       {
         "agreeToTerms": true,
-        "teamMembers": [],
         "teamName": "My Team",
         "track": "Track 2",
       }

@@ -1,5 +1,6 @@
 import { getCurationTaskFlowRoutes } from '@/features/entity/metadata-task/create-task/curationTaskFlowRoutes'
 import EditCurationTaskPage from '@/features/entity/metadata-task/create-task/EditCurationTaskPage'
+import { logRouterError } from '@/utils/functions/clientLog'
 import { PropsWithChildren, useMemo } from 'react'
 import {
   createBrowserRouter,
@@ -74,8 +75,8 @@ export default function MetadataTasksPageRouter(
   }, [useMemoryRouter, routes, routerBaseName])
 
   if (useMemoryRouter) {
-    return <RouterProvider router={router} />
+    return <RouterProvider router={router} onError={logRouterError} />
   }
 
-  return <DOMRouterProvider router={router} />
+  return <DOMRouterProvider router={router} onError={logRouterError} />
 }

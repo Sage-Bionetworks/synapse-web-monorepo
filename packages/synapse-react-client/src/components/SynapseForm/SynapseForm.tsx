@@ -2,7 +2,7 @@ import { CustomFormContext } from '@/components/JsonSchemaForm/CustomFormContext
 import { JsonSchemaForm } from '@/components/JsonSchemaForm/JsonSchemaForm'
 import Blocker from '@/components/utils/Blocker'
 import { Box, Button, Stack } from '@mui/material'
-import Form from '@rjsf/core'
+import { FormRef } from '@rjsf/core'
 import { ErrorListProps, RJSFValidationError, UiSchema } from '@rjsf/utils'
 import { Engine, EngineResult } from 'json-rules-engine'
 import cloneDeep from 'lodash-es/cloneDeep'
@@ -25,8 +25,6 @@ import Header from './Header'
 import { NavButtons, NextStepLink } from './NavButtons'
 import StepsSideNav from './StepsSideNav'
 import SummaryTable from './SummaryTable'
-import SynapseFormCheckboxesWidget from './SynapseFormCheckboxesWidget'
-import SynapseFormRadioWidget from './SynapseFormRadioWidget'
 import {
   FormSchema,
   IRulesNavigationEvent,
@@ -40,17 +38,13 @@ import WarningDialog from './WarningDialog'
 
 /**
  * Booleans are checkboxes, arrays may be empty (an optional list of experiments is left empty
- * until the user adds one), and descriptions are shown under each field's label.
+ * until the user adds one), and descriptions are shown under each field's label. A module constant,
+ * since RJSF compares its props shallowly.
  */
 const SYNAPSE_FORM_CONTEXT: CustomFormContext = {
   booleanWidget: 'checkbox',
   allowRemovingLastItemInArray: true,
   descriptionVariant: 'inline',
-}
-
-const SYNAPSE_FORM_WIDGETS = {
-  CheckboxesWidget: SynapseFormCheckboxesWidget,
-  RadioWidget: SynapseFormRadioWidget,
 }
 
 export interface IFormData {
@@ -89,6 +83,8 @@ type SynapseFormState = {
   hasUnsavedChanges: boolean
   isSubmitted?: boolean
   isLoadingSaved: boolean
+  /** Changes whenever this component replaces the form's data or schema, which remounts the form to show them */
+  formRevision: number
 }
 
 export interface SummaryFormat {
@@ -112,11 +108,11 @@ export default class SynapseForm extends Component<
   )
   excludeWarningHeader = 'Skip This Step?'
   unsavedDataWarning = `You might have some unsaved data. Are you sure you want to leave?`
-  formRef: RefObject<Form<IFormData> | null> //ref to form for submission
+  formRef: RefObject<FormRef<IFormData> | null> //ref to form for submission
   submitButtonRef: RefObject<HTMLButtonElement | null>
   formDivRef: any // ref to the div containing form (for scrolling on validation failure)
   navAction: NavActionEnum = NavActionEnum.NONE
-  uiSchema: UiSchema
+  uiSchema: UiSchema<IFormData, FormSchema>
   nextStep: Step | undefined
   extraErrors: RJSFValidationError[] = []
 
@@ -140,14 +136,14 @@ export default class SynapseForm extends Component<
     super(props)
 
     //will modify the ui:help to render html vs text
-    const uiSchema = stringToElementForProp(
+    this.uiSchema = stringToElementForProp(
       cloneDeep(props.uiSchema),
       'ui:help',
-    ) as UiSchema
+    ) as UiSchema<IFormData, FormSchema>
     // Array items (e.g. experiments) can be added and removed, but not reordered
-    this.uiSchema = {
-      ...uiSchema,
-      'ui:globalOptions': { ...uiSchema['ui:globalOptions'], orderable: false },
+    this.uiSchema['ui:globalOptions'] = {
+      ...this.uiSchema['ui:globalOptions'],
+      orderable: false,
     }
     //create steps array from the navSchema
     const steps = props.navSchema.steps
@@ -163,7 +159,8 @@ export default class SynapseForm extends Component<
     this.formDivRef = createRef()
     this.submitButtonRef = createRef()
     const currentStep = this.getFirstStep(steps, props.formData)
-    this.state = {
+    const isNewForm = this.isNewForm(props.formData)
+    const initialState = {
       currentStep,
       steps,
       previousStepIds: [],
@@ -172,8 +169,17 @@ export default class SynapseForm extends Component<
       doShowHelp: true,
       hasUnsavedChanges: false,
       isSubmitted: props.isSubmitted,
-      isLoadingSaved: !this.isNewForm(this.props.formData),
+      isLoadingSaved: !isNewForm,
+      formRevision: 0,
     }
+    // for validation of optional forms. Validation is enforced only if included property is set.
+    // The form reads its data when it mounts, so this is part of the data it starts with.
+    if (isNewForm) {
+      initialState.formData = props.isWizardMode
+        ? this._setIncludedPropInFormDataWizard(initialState)
+        : this._setIncludedPropInFormDataNonWizard(initialState, props.schema)
+    }
+    this.state = initialState
   }
 
   onUnload = (ev: any) => {
@@ -232,25 +238,14 @@ export default class SynapseForm extends Component<
 
   componentDidMount() {
     this.setupBeforeUnloadListener()
-    const isNewForm = this.isNewForm(this.state.formData)
-    if (!isNewForm) {
+    if (this.state.isLoadingSaved) {
       //when loading saved form - validate to see the steps status
       this.triggerAction(NavActionEnum.VALIDATE)
-    } else {
-      // for validation of optional forms. Validation is enforced only if included property is set.
-      this.setState(prevState => {
-        const newFormData = this.props.isWizardMode
-          ? this._setIncludedPropInFormDataWizard(prevState)
-          : this._setIncludedPropInFormDataNonWizard(
-              prevState,
-              this.props.schema,
-            )
-        return {
-          formData: newFormData,
-        }
-      })
     }
   }
+
+  // The schema slice of each step, kept so the form is given the same schema on every render
+  schemaSlices = new WeakMap<FormSchema, Map<string, FormSchema>>()
 
   // get the schema slice for the current screen/step
   getSchema = ({ id, final }: Step): FormSchema => {
@@ -258,12 +253,20 @@ export default class SynapseForm extends Component<
       return this.props.schema
     }
     //only get schema for current step. Only the portion of entire form is shown
-
-    const currentStepSlice = pick(this.props.schema, [
-      'title',
-      'type',
-      `properties.${id}`,
-    ])
+    let slices = this.schemaSlices.get(this.props.schema)
+    if (!slices) {
+      slices = new Map()
+      this.schemaSlices.set(this.props.schema, slices)
+    }
+    let currentStepSlice = slices.get(id)
+    if (!currentStepSlice) {
+      currentStepSlice = pick(this.props.schema, [
+        'title',
+        'type',
+        `properties.${id}`,
+      ])
+      slices.set(id, currentStepSlice)
+    }
     return currentStepSlice
   }
 
@@ -297,17 +300,17 @@ export default class SynapseForm extends Component<
 
   // called when going next, previous or a given step
   moveStep = async (
-    formData: any,
+    formDataToMove: IFormData,
     nextStepId: string | undefined,
     isError: boolean,
     previousStack = [...this.state.previousStepIds],
   ) => {
+    // The form's data is read-only, and this changes it
+    const formData = cloneDeep(formDataToMove)
     const currentStep = this.state.currentStep
     let currentStepState: StepStateEnum
-    //we don't wnat to display errors on the page - this will be done explicitly in validation
-    if (this.formRef?.current) {
-      this.formRef.current.setState({ errorSchema: {} })
-    }
+    //we don't wnat to display errors on the page - this will be done explicitly in validation.
+    // The form for the next step is a new one, which starts without errors.
     //in wizard mode we can only move forwards (don't know next step yet) or backwards (do know next step)
     const isMoveForwardInWizardMode = this.props.isWizardMode && !nextStepId
 
@@ -368,20 +371,23 @@ export default class SynapseForm extends Component<
     previousStepIds: string[],
     steps: Step[],
     currentStep: Step,
-    formData: any,
+    formData: IFormData,
   ) => {
-    this.setState({
+    this.setState(prevState => ({
       previousStepIds,
       steps,
       currentStep,
       formData,
       hasValidated: false,
       doShowErrors: false,
-    })
+      formRevision: prevState.formRevision + 1,
+    }))
   }
 
   //--------- fns to support navigation --------------------//
-  goPrevious = async (formData: any, isError: boolean) => {
+  goPrevious = async (formDataToMove: IFormData, isError: boolean) => {
+    // The form's data is read-only, and this changes it
+    const formData = cloneDeep(formDataToMove)
     let previousStepId: string | undefined
     const previousStack: string[] = [...this.state.previousStepIds]
     // in wizard mode we go to the previously visited screen.
@@ -409,12 +415,12 @@ export default class SynapseForm extends Component<
   triggerAction = async (navAction: NavActionEnum) => {
     // we don't need to validate on save so bypassing submit
     if (navAction === NavActionEnum.SAVE) {
-      return this.props.onSave(this.state.formData)
+      return this.props.onSave(this.getCurrentFormData())
     } else {
       this.navAction = navAction
       // first run whatever custom validaton we have
       this.extraErrors = await this.runCustomValidation(
-        this.state.formData,
+        this.getCurrentFormData(),
         this.state.currentStep,
         this.state.steps,
       )
@@ -436,18 +442,19 @@ export default class SynapseForm extends Component<
       hasValidated: false,
     })
     if (this.navAction === NavActionEnum.VALIDATE) {
+      const formData = this.getCurrentFormData()
       const modifiedSteps = this.setStepStatusForFailedValidation(
         args.props,
         this.state.steps,
         !!this.props.isWizardMode,
-        this.state.formData,
+        formData,
         this.getSchema(this.state.currentStep).properties ||
           this.getSchema(this.state.currentStep),
       )
       this.setState({ steps: modifiedSteps })
       this.formDivRef.current.scrollTo(0, 0)
       if (this.state.isLoadingSaved) {
-        this.moveStep(this.state.formData, modifiedSteps[0].id, true)
+        this.moveStep(formData, modifiedSteps[0].id, true)
         this.setState({ isLoadingSaved: false })
       }
     }
@@ -493,22 +500,33 @@ export default class SynapseForm extends Component<
     return updatedSteps
   }
 
+  // The submit screen, an excluded step and a submitted form keep the data they were given
+  acceptsFormChanges = (): boolean =>
+    !this.isSubmitScreen() &&
+    !this.state.currentStep.excluded &&
+    !this.state.isSubmitted
+
+  // The form fills in the schema's defaults without reporting them as a change, so its own data is the current data
+  getCurrentFormData = (): IFormData => {
+    const formData = this.formRef.current?.getFormData()
+    return formData && this.acceptsFormChanges()
+      ? formData
+      : this.state.formData
+  }
+
   //we are constantly saving form data. Needed to overwrite on-error behavior
   handleOnChange({ formData }: any) {
-    //this is just for form updates. submit screen goes different route
-    if (
-      !this.isSubmitScreen() &&
-      !this.state.currentStep.excluded &&
-      !this.state.isSubmitted
-    ) {
+    if (this.acceptsFormChanges()) {
       const hasUnsavedChanges = !isEqual(this.state.formData, formData)
       this.setState({ formData, hasUnsavedChanges })
     }
   }
 
-  performAction(navAction: NavActionEnum, hasError: boolean) {
-    const formData = this.state.formData
-
+  performAction(
+    navAction: NavActionEnum,
+    hasError: boolean,
+    formData: IFormData = this.state.formData,
+  ) {
     switch (navAction) {
       case NavActionEnum.NEXT: {
         return this.moveStep(formData, undefined, hasError)
@@ -535,7 +553,7 @@ export default class SynapseForm extends Component<
           [],
           this.state.steps,
           !!this.props.isWizardMode,
-          this.state.formData,
+          formData,
           this.getSchema(this.state.currentStep).properties ||
             this.getSchema(this.state.currentStep),
         )
@@ -546,7 +564,7 @@ export default class SynapseForm extends Component<
 
         this.setState({ hasValidated: true, currentStep, steps })
         if (this.state.isLoadingSaved) {
-          this.moveStep(this.state.formData, steps[0].id, false)
+          this.moveStep(formData, steps[0].id, false)
           this.setState({ isLoadingSaved: false })
         }
         return undefined
@@ -557,11 +575,13 @@ export default class SynapseForm extends Component<
   }
 
   //we need to route things through submit - otherwise validation does not kick in
-  // it triggers internal library validation and calls the performAction with the params for action
-  onSubmit: () => any = () => {
+  // it triggers internal library validation and calls the performAction with the params for action.
+  // The submitted data holds the schema's defaults, which the form fills in without reporting them as a change.
+  onSubmit = ({ formData }: { formData?: IFormData }) => {
     this.performAction(
       this.navAction,
-      this.state.currentStep.state === StepStateEnum.ERROR,
+      this.currentStepHasErrors,
+      formData ?? this.state.formData,
     )
   }
 
@@ -612,6 +632,7 @@ export default class SynapseForm extends Component<
         formData: formDataUpdated,
         modalContext: undefined,
         currentStep,
+        formRevision: prevState.formRevision + 1,
       }
     })
   }
@@ -784,10 +805,19 @@ export default class SynapseForm extends Component<
     return errors
   }
 
-  transformErrors = (errors: RJSFValidationError[]): RJSFValidationError[] => {
+  /**
+   * Whether the current step had errors when it was last validated. RJSF runs `transformErrors` while it renders, so
+   * it records this rather than setting state.
+   */
+  currentStepHasErrors = false
+
+  transformErrors = (
+    validatorErrors: RJSFValidationError[],
+  ): RJSFValidationError[] => {
     // if we are not in wizard mode and not trying to submit or validate we just want to skip
     // over the errors and just set the step status
     // https://github.com/rjsf-team/react-jsonschema-form/issues/1263
+    const errors = [...validatorErrors]
     this.extraErrors.forEach(extraError => {
       if (!errors.some(error => error.stack === extraError.stack)) {
         errors.push(extraError)
@@ -799,19 +829,11 @@ export default class SynapseForm extends Component<
       this.navAction !== NavActionEnum.VALIDATE &&
       (!this.props.isWizardMode || this.state.currentStep.final)
     ) {
-      const currentStep = {
-        ...this.state.currentStep,
-      }
-      if (errors.length > 0) {
-        currentStep.state = StepStateEnum.ERROR
-      } else {
-        currentStep.state = StepStateEnum.COMPLETED
-      }
-
-      this.setState({ currentStep })
-
+      this.currentStepHasErrors = errors.length > 0
       return []
     }
+    this.currentStepHasErrors =
+      this.state.currentStep.state === StepStateEnum.ERROR
 
     // there is an odd behavior in the lib that in cases when we have additional fields depending on enum
     // value if it's required and not entered we get 3 error: enum, required, and oneOf
@@ -834,12 +856,11 @@ export default class SynapseForm extends Component<
       }
     })
 
-    return errors.map(error => {
-      if (error.message) {
-        error.message = error.message.replace('property', 'field')
-      }
-      return error
-    })
+    return errors.map(error =>
+      error.message
+        ? { ...error, message: error.message.replace('property', 'field') }
+        : error,
+    )
   }
 
   renderErrorListTemplate = (props: ErrorListProps) => {
@@ -862,6 +883,10 @@ export default class SynapseForm extends Component<
         <ul className="error-detail">{currentLis}</ul>
       </div>
     )
+  }
+
+  templates = {
+    ErrorListTemplate: this.renderErrorListTemplate,
   }
 
   render() {
@@ -967,13 +992,13 @@ export default class SynapseForm extends Component<
                   } `}
                 >
                   <JsonSchemaForm<IFormData>
+                    key={this.state.formRevision}
                     className={
                       this.state.doShowHelp
                         ? 'submissionInputForm'
                         : 'submissionInputForm no-help'
                     }
-                    liveValidate={false}
-                    formData={this.state.formData}
+                    initialFormData={this.state.formData}
                     schema={this.getSchema(this.state.currentStep)}
                     uiSchema={this.uiSchema}
                     formContext={SYNAPSE_FORM_CONTEXT}
@@ -990,15 +1015,12 @@ export default class SynapseForm extends Component<
                         ? 'top'
                         : false
                     }
-                    templates={{
-                      ErrorListTemplate: this.renderErrorListTemplate,
-                    }}
+                    templates={this.templates}
                     transformErrors={this.transformErrors}
                     formRef={this.formRef}
                     disabled={
                       this.state.currentStep.excluded || this.state.isSubmitted
                     }
-                    widgets={SYNAPSE_FORM_WIDGETS}
                   >
                     <div style={{ display: 'none' }}>
                       <button type="submit" ref={this.submitButtonRef}></button>

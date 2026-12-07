@@ -1,5 +1,33 @@
-import { CreateReplicaRequest } from '@sage-bionetworks/synapse-client'
+import {
+  CreateReplicaRequest,
+  GridSourceStatus,
+  GridSourceStatusChangesEnum,
+} from '@sage-bionetworks/synapse-client'
 import { http, HttpResponse } from 'msw'
+
+export const GRID_SOURCE_STATUS_PATH =
+  '/repo/v1/grid/session/:sessionId/source/status'
+
+/**
+ * Responds to the grid source status request with the given changes, or with none, which means
+ * the grid is up to date with its source. Pass a function to compute the changes at the time of
+ * each request, e.g. to change them partway through a test or to observe the requests.
+ */
+export function getGridSourceStatusHandler(
+  backendOrigin: string,
+  changes:
+    | GridSourceStatusChangesEnum[]
+    | (() => GridSourceStatusChangesEnum[]) = [],
+) {
+  return http.get<{ sessionId: string }>(
+    `${backendOrigin}${GRID_SOURCE_STATUS_PATH}`,
+    ({ params }) =>
+      HttpResponse.json({
+        gridSessionId: params.sessionId,
+        changes: typeof changes === 'function' ? changes() : changes,
+      } satisfies GridSourceStatus),
+  )
+}
 
 function getRandomInt() {
   return crypto.getRandomValues(new Uint32Array(1))[0]
@@ -122,5 +150,7 @@ export function getGridHandlers(backendOrigin: string) {
         return HttpResponse.json({ presignedUrl }, { status: 200 })
       },
     ),
+
+    getGridSourceStatusHandler(backendOrigin),
   ]
 }

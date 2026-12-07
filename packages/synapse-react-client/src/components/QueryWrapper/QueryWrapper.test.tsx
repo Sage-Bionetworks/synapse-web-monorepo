@@ -595,7 +595,7 @@ describe('QueryWrapper', () => {
           onQueryResultBundleChange.mock.lastCall![0],
         ) as QueryResultBundle
         expect(bundle.queryCount).toBe(2700)
-        expect(bundle.facetPostProcessingApplied).toBe(true)
+        expect(bundle.aggregateResultSummary?.postProcessingApplied).toBe(true)
         expect(
           bundle.facets?.find(facet => facet.columnName === 'sex'),
         ).toMatchObject({

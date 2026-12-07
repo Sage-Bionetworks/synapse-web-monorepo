@@ -1,9 +1,13 @@
+import { FileSelectionErrorReason } from '@/components/file/upload/validateFileSelection'
 import {
+  AttachmentErrorMessage,
   getAllowedFileTypesLabel,
+  getAttachmentErrorMessage,
   getAttachmentLimitations,
   getContentTypeLabel,
 } from './attachmentLabels'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './constants'
+import { ChatAttachmentPolicy } from './types'
 
 describe('attachmentLabels', () => {
   it('describes the default policy, which matches the backend', () => {
@@ -35,4 +39,48 @@ describe('attachmentLabels', () => {
       expect(getContentTypeLabel(contentType)).toBe('FILE')
     },
   )
+
+  describe('getAttachmentErrorMessage', () => {
+    const tenFilePolicy: ChatAttachmentPolicy = {
+      ...DEFAULT_CHAT_ATTACHMENT_POLICY,
+      maxAttachments: 10,
+      listedContentTypes: [
+        'application/pdf',
+        'text/csv',
+        'text/tab-separated-values',
+        'text/plain',
+      ],
+    }
+
+    it.each<[FileSelectionErrorReason, AttachmentErrorMessage]>([
+      [
+        'unsupportedType',
+        {
+          title: 'Invalid file format',
+          detail: 'Allowed file types: pdf, csv, tsv, txt',
+        },
+      ],
+      [
+        'tooManyFiles',
+        {
+          title: 'Too many files',
+          detail: '10 files maximum, up to 100 MB per file',
+        },
+      ],
+      [
+        'fileTooLarge',
+        {
+          title: 'File is too large',
+          detail: '10 files maximum, up to 100 MB per file',
+        },
+      ],
+    ])(
+      'titles a %s error and states the limit it breaks',
+      (reason, expected) => {
+        expect(getAttachmentErrorMessage(reason, tenFilePolicy)).toEqual(
+          expected,
+        )
+      },
+    )
+  })
 })

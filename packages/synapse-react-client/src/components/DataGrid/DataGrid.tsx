@@ -19,6 +19,7 @@ import { DataGridRow, Operation } from './DataGridTypes'
 import { GRID_ROW_REACT_KEY_PROPERTY } from './utils/DataGridUtils'
 import { getCellClassName } from './utils/getCellClassName'
 import { useColumnResizeHandles } from './hooks/useColumnResizeHandles'
+import { useGridScrollAreaHeight } from './hooks/useGridScrollAreaHeight'
 import {
   calculateDefaultColumnWidth,
   HeaderOptions,
@@ -42,6 +43,11 @@ type DataGridProps = {
   onUndo?: () => void
   /** Called for the redo shortcut while a cell is active and not being edited */
   onRedo?: () => void
+  /**
+   * Height in pixels for the whole grid, including the add-rows bar below the rows. A grid whose
+   * rows need less height is shorter. Omit it for react-datasheet-grid's default height.
+   */
+  height?: number
 }
 
 /**
@@ -65,6 +71,7 @@ export default function DataGrid(props: DataGridProps) {
     upsertKey,
     onUndo,
     onRedo,
+    height,
   } = props
 
   // Move columnWidths state into DataGrid
@@ -262,12 +269,15 @@ export default function DataGrid(props: DataGridProps) {
     onColumnResize: handleColumnResize,
   })
 
+  const scrollAreaHeight = useGridScrollAreaHeight(wrapperRef, height)
+
   return (
     <div ref={wrapperRef} style={{ position: 'relative', width: '100%' }}>
       <DynamicDataSheetGrid
         ref={gridRef}
         value={rowValues}
         columns={colValues}
+        height={scrollAreaHeight}
         autoAddRow={false}
         disableSmartDelete
         addRowsComponent={addRowsComponent}

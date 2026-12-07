@@ -1,12 +1,11 @@
 @use 'sass:math';
 
-// Stretches to the docking layout's height, so the panel can stay in view while the page scrolls
-// past the layout. At least as tall as the viewport, so a short grid still gets a full-height chat.
+// Stretches to the docking layout's height, which runs to the bottom of the viewport, so the chat
+// is full height however short the grid is. The panel stays in view if the page scrolls past the layout.
 .sidebar {
   position: relative;
   flex-shrink: 0;
   align-self: stretch;
-  min-height: 100dvh;
   background-color: var(--synapse-white);
   border-left: 1px solid var(--synapse-v2-gray-200);
 

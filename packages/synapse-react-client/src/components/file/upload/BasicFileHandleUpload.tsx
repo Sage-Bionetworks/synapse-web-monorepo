@@ -1,6 +1,9 @@
 import MultiFileUploadProgress from '@/components/file/upload/MultiFileUploadProgress'
 import UploadFilePanel from '@/components/file/upload/UploadFilePanel'
-import { FileSelectionConstraints } from '@/components/file/upload/validateFileSelection'
+import {
+  FileSelectionConstraints,
+  FileSelectionError,
+} from '@/components/file/upload/validateFileSelection'
 import {
   UploaderState,
   useUploadFiles,
@@ -54,7 +57,7 @@ export type BasicFileHandleUploadProps = {
    * or `maxFiles`. Invoked with `null` when a subsequent selection is valid, so the caller can
    * clear a previously displayed error.
    */
-  onValidationError?: (message: string | null) => void
+  onValidationError?: (error: FileSelectionError | null) => void
 }
 
 export type FileUploadHandle = {

@@ -3,8 +3,9 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
+import { LOG_SERVLET_PATH } from '@/utils/functions/clientLog'
 import { BaseError } from '@sage-bionetworks/synapse-client'
-import { http, HttpHandler } from 'msw'
+import { http, HttpHandler, HttpResponse } from 'msw'
 import { MOCK_ANNOTATION_COLUMN_RESPONSE } from '../mockAnnotationColumns'
 import { getAllAccessRequirementAclHandlers } from './handlers/accessRequirementAclHandlers'
 import { getAllAccessRequirementHandlers } from './handlers/accessRequirementHandlers'
@@ -61,6 +62,12 @@ export function getHandlersForStorybook(
       http.options('*', () => {
         return new Response('', { status: 200 })
       }),
+    ],
+    clientLog: [
+      http.post(
+        new RegExp(`/${LOG_SERVLET_PATH}$`),
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     ],
     auth: getAuthHandlers(backendOrigin),
     entity: getEntityHandlers(backendOrigin),

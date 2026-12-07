@@ -12,8 +12,6 @@ import {
 import { Component, ContextType, CSSProperties, Fragment } from 'react'
 import { DialogBase } from '../DialogBase'
 import { JsonSchemaForm } from '../JsonSchemaForm/JsonSchemaForm'
-import SynapseFormCheckboxesWidget from '../SynapseForm/SynapseFormCheckboxesWidget'
-import SynapseFormRadioWidget from '../SynapseForm/SynapseFormRadioWidget'
 import {
   csvOption,
   formSchemaArray,
@@ -22,16 +20,20 @@ import {
   writeHeaderOption,
 } from './ModalDownload.FormSchema'
 
-const MODAL_DOWNLOAD_WIDGETS = {
-  CheckboxesWidget: SynapseFormCheckboxesWidget,
-  RadioWidget: SynapseFormRadioWidget,
+type ModalDownloadFormData = {
+  'File Type'?: string
+  Contents?: string[]
+}
+
+const INITIAL_FORM_DATA: ModalDownloadFormData = {
+  'File Type': csvOption,
+  Contents: [writeHeaderOption, includeRowIdAndRowVersionOption],
 }
 
 type ModalDownloadState = {
   isLoading: boolean
   step: number
   data?: DownloadFromTableResult
-  formData: Record<string, unknown>
 }
 
 export type ModalDownloadProps = {
@@ -56,14 +58,10 @@ export class ModalDownload extends Component<
     this.state = {
       isLoading: false,
       step: 0,
-      formData: {
-        'File Type': csvOption,
-        Contents: [writeHeaderOption, includeRowIdAndRowVersionOption],
-      },
     }
   }
 
-  handleSubmit = (event: IChangeEvent) => {
+  handleSubmit = (event: IChangeEvent<ModalDownloadFormData>) => {
     if (this.state.step === 0) {
       this.handleDownloadSetup(event)
     } else {
@@ -71,13 +69,13 @@ export class ModalDownload extends Component<
     }
   }
 
-  handleDownloadSetup = (event: IChangeEvent) => {
+  handleDownloadSetup = (event: IChangeEvent<ModalDownloadFormData>) => {
     this.setState({
       isLoading: true,
     })
     const { formData } = event
-    const fileType = formData['File Type']
-    const contents = formData.Contents as string[]
+    const fileType = formData?.['File Type']
+    const contents = formData?.Contents ?? []
     const { queryBundleRequest, getLastQueryRequest } = this.props
     const separator = fileType === csvOption ? ',' : '\t'
     const writeHeader = contents.includes(writeHeaderOption)
@@ -126,13 +124,6 @@ export class ModalDownload extends Component<
     })
   }
 
-  handleChange = (event: IChangeEvent) => {
-    const { formData } = event
-    this.setState({
-      formData,
-    })
-  }
-
   render() {
     const spinnerStyle: CSSProperties = {
       height: 50,
@@ -146,14 +137,12 @@ export class ModalDownload extends Component<
         title="Download query results"
         content={
           <>
-            <JsonSchemaForm
+            <JsonSchemaForm<ModalDownloadFormData>
               id="modal-download-form"
               schema={formSchemaArray[this.state.step]}
               uiSchema={formSchemaUIArray[this.state.step]}
-              onChange={this.handleChange}
-              formData={this.state.formData}
+              initialFormData={INITIAL_FORM_DATA}
               onSubmit={this.handleSubmit}
-              widgets={MODAL_DOWNLOAD_WIDGETS}
             >
               {this.state.isLoading && (
                 <div className="SRC-centerAndJustifyContent">

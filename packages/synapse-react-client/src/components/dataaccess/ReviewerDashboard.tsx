@@ -1,6 +1,5 @@
-import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
-import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { useGetCurrentUserBundle } from '@/synapse-queries/user/useUserBundle'
+import { logRouterError } from '@/utils/functions/clientLog'
 import DynamicFormOutlined from '@mui/icons-material/DynamicFormOutlined'
 import { Box, Typography } from '@mui/material'
 import { ReactNode, useMemo } from 'react'
@@ -70,10 +69,6 @@ export function ReviewerDashboard(props: ReviewerDashboardProps) {
   const hasActPermissions = userBundle?.isACTMember
   const hasReviewerPermissions =
     userBundle?.isACTMember || userBundle?.isARReviewer
-  const isFormTemplatesFeatureEnabled = useGetFeatureFlag(
-    FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES,
-  )
-  const showFormTemplates = hasActPermissions && isFormTemplatesFeatureEnabled
 
   const routes: RouteObject[] = useMemo(
     () => [
@@ -98,7 +93,7 @@ export function ReviewerDashboard(props: ReviewerDashboardProps) {
                   eDUC Templates
                 </LinkTab>
               )}
-              {showFormTemplates && (
+              {hasActPermissions && (
                 <LinkTab
                   href={FORM_TEMPLATES_PATH}
                   icon={<DynamicFormOutlined />}
@@ -141,15 +136,15 @@ export function ReviewerDashboard(props: ReviewerDashboardProps) {
           },
           {
             path: FORM_TEMPLATES_ROUTE,
-            element: showFormTemplates ? <FormTemplateTable /> : null,
+            element: hasActPermissions ? <FormTemplateTable /> : null,
           },
           {
             path: NEW_FORM_TEMPLATE_ROUTE,
-            element: showFormTemplates ? <FormTemplateEditorRoute /> : null,
+            element: hasActPermissions ? <FormTemplateEditorRoute /> : null,
           },
           {
             path: FORM_TEMPLATE_ROUTE,
-            element: showFormTemplates ? <FormTemplateEditorRoute /> : null,
+            element: hasActPermissions ? <FormTemplateEditorRoute /> : null,
           },
           {
             path: 'Submissions',
@@ -183,7 +178,7 @@ export function ReviewerDashboard(props: ReviewerDashboardProps) {
         ],
       },
     ],
-    [hasActPermissions, hasReviewerPermissions, showFormTemplates],
+    [hasActPermissions, hasReviewerPermissions],
   )
 
   const router = useMemo(() => {
@@ -203,10 +198,10 @@ export function ReviewerDashboard(props: ReviewerDashboardProps) {
   }
 
   if (useMemoryRouter) {
-    return <RouterProvider router={router} />
+    return <RouterProvider router={router} onError={logRouterError} />
   }
 
-  return <DOMRouterProvider router={router} />
+  return <DOMRouterProvider router={router} onError={logRouterError} />
 }
 
 function SubmissionPageRouteRenderer() {

@@ -116,9 +116,13 @@ describe('SearchQueryWrapperPlotNav', () => {
     await user.click(categoryFacetValue)
 
     // The query fires again and onQueryResultBundleChange is called with the new result
-    await waitFor(() => {
-      expect(onQueryResultBundleChange).toHaveBeenCalled()
-    })
+    await waitFor(
+      () => {
+        expect(onQueryResultBundleChange).toHaveBeenCalled()
+      },
+      // The filtered query runs as an async job, which can outlast the default wait when the whole suite is running.
+      { timeout: 5_000 },
+    )
   })
 
   it('renders card results when cardConfiguration is provided', async () => {
