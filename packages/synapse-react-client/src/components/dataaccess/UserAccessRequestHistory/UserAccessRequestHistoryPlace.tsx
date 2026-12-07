@@ -5,22 +5,16 @@ import {
 import { useListAllUserDataAccessRequests } from '@/synapse-queries'
 import { useGetAccessRequirements } from '@/synapse-queries/dataaccess/useAccessRequirements'
 import { AuthenticationGuard } from '@/utils/AppUtils'
-import { logRouterError } from '@/utils/functions/clientLog'
 import { Box } from '@mui/material'
 import { ManagedACTAccessRequirement } from '@sage-bionetworks/synapse-types'
-import { useMemo } from 'react'
 import {
-  createBrowserRouter,
-  createMemoryRouter,
   Navigate,
   Outlet,
   RouteObject,
-  RouterProvider,
   useLocation,
   useNavigate,
   useParams,
 } from 'react-router'
-import { RouterProvider as DOMRouterProvider } from 'react-router/dom'
 import AccessRequirementList from '../../AccessRequirementList/AccessRequirementList'
 import { RequestDataStep } from '../../AccessRequirementList/RequestDataStep'
 import SubmissionPage from '../SubmissionPage/SubmissionPage'
@@ -32,13 +26,6 @@ import {
   USER_ACCESS_HISTORY_SUBMISSION_SUBPATH,
 } from './RouteConstants'
 import { UserAccessRequestHistoryPage } from './UserAccessRequestHistoryPage'
-
-type ReviewerDashboardProps = {
-  /** Used to determine the base path for the component. Default is RequestHistory:default */
-  routerBaseName?: string
-  /** If true use a MemoryRouter, which prevents the browser URL from updating. For demo/test purposes only. */
-  useMemoryRouter?: boolean
-}
 
 function UserSubmissionPageRouteRenderer() {
   const { submissionId } = useParams<{ [SUBMISSION_ID_PARAM]: string }>()
@@ -161,7 +148,8 @@ function UserAccessRequestHistoryBreadcrumbLayout() {
   )
 }
 
-const routes: RouteObject[] = [
+/** The routes of the user's access request history and their submission pages. SWC mounts them at `/RequestHistory:default`. */
+export const userAccessRequestHistoryRoutes: RouteObject[] = [
   {
     element: <UserAccessRequestHistoryPageLayout />,
     children: [
@@ -203,33 +191,3 @@ const routes: RouteObject[] = [
     ],
   },
 ]
-
-/**
- * Component that renders User Access Request history table & submission page. Handles routing internally.
- */
-export function UserAccessRequestHistoryPlace(props: ReviewerDashboardProps) {
-  const {
-    routerBaseName = '/RequestHistory:default',
-    useMemoryRouter = false,
-  } = props
-
-  const router = useMemo(() => {
-    if (useMemoryRouter) {
-      return createMemoryRouter(routes, {
-        basename: routerBaseName,
-      })
-    } else {
-      return createBrowserRouter(routes, {
-        basename: routerBaseName,
-      })
-    }
-  }, [useMemoryRouter, routerBaseName])
-
-  if (useMemoryRouter) {
-    return <RouterProvider router={router} onError={logRouterError} />
-  }
-
-  return <DOMRouterProvider router={router} onError={logRouterError} />
-}
-
-export default UserAccessRequestHistoryPlace

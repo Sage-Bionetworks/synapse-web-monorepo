@@ -1,8 +1,5 @@
 import SynapseGrid from '@/components/DataGrid/index'
 import { ErrorBanner } from '@/components/index'
-import GridPageRouter, {
-  GridPageRouterProps,
-} from '@/features/curator/GridPage/components/GridPageRouter'
 import GridPageTitle from '@/features/curator/GridPage/components/GridPageTitle'
 import {
   GRID_PAGE_SESSION_ID_QUERY_PARAM,
@@ -11,7 +8,11 @@ import {
 } from '@/utils/SynapseConstants'
 import { useSearchParams } from 'react-router'
 
-function GridPageInternal() {
+/**
+ * A page that displays the Curator grid for the session in the URL's search params. It reads them with react-router,
+ * so it must be rendered inside the host app's router.
+ */
+export default function GridPage() {
   const [searchParams] = useSearchParams()
 
   const sessionId = decodeURIComponent(
@@ -39,18 +40,5 @@ function GridPageInternal() {
         }
       }}
     />
-  )
-}
-
-export type GridPageProps = Omit<GridPageRouterProps, 'children'>
-
-/**
- * A page that displays the Curator grid, with included routing logic
- */
-export default function GridPage(props: GridPageProps) {
-  return (
-    <GridPageRouter {...props}>
-      <GridPageInternal />
-    </GridPageRouter>
   )
 }

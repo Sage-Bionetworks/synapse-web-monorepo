@@ -90,9 +90,7 @@ const SynapseComponents = {
     () => import('./components/entity/page/CreatedByModifiedBy'),
   ),
   CsvPreview: lazy(() => import('./components/table/CsvPreview/CsvPreview')),
-  CuratorDashboard: lazy(
-    () => import('./features/curator/dashboard/CuratorDashboardRouter'),
-  ),
+  CuratorDashboard: lazy(() => import('./swc/features/CuratorDashboard')),
   DatasetItemsEditor: lazy(
     () => import('./components/SynapseTable/datasets/DatasetItemsEditor'),
   ),
@@ -155,7 +153,7 @@ const SynapseComponents = {
   GovernanceMarkdownGithub: lazy(
     () => import('./components/Markdown/GovernanceMarkdownGithub'),
   ),
-  GridPage: lazy(() => import('./features/curator/GridPage/GridPage')),
+  GridPage: lazy(() => import('./swc/features/GridPage')),
   HasAccess: lazy(() => import('./components/HasAccess/HasAccessV2')),
   HelpPopover: lazy(() => import('./components/HelpPopover/HelpPopover')),
   HtmlPreview: lazy(
@@ -167,10 +165,7 @@ const SynapseComponents = {
     () =>
       import('./components/AccessRequirement/ImposeRestrictionDialog/ImposeRestrictionDialog'),
   ),
-  MetadataTasksPage: lazy(
-    () =>
-      import('./features/entity/metadata-task/components/MetadataTasksPageRouter'),
-  ),
+  MetadataTasksPage: lazy(() => import('./swc/features/MetadataTasksPage')),
   OAuthManagement: lazy(
     () => import('./components/OAuthClientManagement/OAuthManagement'),
   ),
@@ -193,9 +188,7 @@ const SynapseComponents = {
   RejectProfileValidationRequestModal: lazy(
     () => import('./components/dataaccess/RejectProfileValidationRequestModal'),
   ),
-  ReviewerDashboard: lazy(
-    () => import('./components/dataaccess/ReviewerDashboard'),
-  ),
+  ReviewerDashboard: lazy(() => import('./swc/features/ReviewerDashboard')),
   SearchQueryWrapperPlotNav: lazy(
     () =>
       import('./components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'),
@@ -230,9 +223,7 @@ const SynapseComponents = {
   SynapsePortalBanners: lazy(
     () => import('./components/SynapsePortalBanners/SynapsePortalBanners'),
   ),
-  SynapseSearchPage: lazy(
-    () => import('./components/SynapseSearchPageResults/SynapseSearchPage'),
-  ),
+  SynapseSearchPage: lazy(() => import('./swc/features/SynapseSearchPage')),
   SynapseToastContainer,
   TableColumnSchemaEditor: lazy(
     () =>
@@ -243,8 +234,7 @@ const SynapseComponents = {
     () => import('./components/table/CsvPreview/UpdateTableWithCsvDialog'),
   ),
   UserAccessRequestHistoryPlace: lazy(
-    () =>
-      import('./components/dataaccess/UserAccessRequestHistory/UserAccessRequestHistoryPlace'),
+    () => import('./swc/features/UserAccessRequestHistoryPlace'),
   ),
   UserCard: lazy(() => import('./components/UserCard/UserCard')),
   UserProfileLinks: lazy(

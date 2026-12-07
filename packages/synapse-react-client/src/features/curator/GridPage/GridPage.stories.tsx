@@ -1,20 +1,28 @@
 import { Meta, StoryObj } from '@storybook/react-vite'
-import GridPage, { GridPageProps } from './GridPage'
+import { UpdateGridPageSearchParamsForm } from './components/UpdateGridPageSearchParamsForm'
+import GridPage from './GridPage'
+
+/** The grid page, with a form to set the search params it reads from the URL. */
+function GridPageStory() {
+  return (
+    <>
+      <UpdateGridPageSearchParamsForm />
+      <GridPage />
+    </>
+  )
+}
 
 const meta = {
   title: 'Components/SynapseGrid/Page',
-  component: GridPage,
+  component: GridPageStory,
   parameters: {
+    withRouter: true,
     stack: 'staging',
     requireLogin: true,
   },
-  args: {
-    useMemoryRouter: true,
-    routerBaseName: '/',
-  },
-} satisfies Meta<GridPageProps>
+} satisfies Meta<typeof GridPageStory>
 export default meta
 
-type Story = StoryObj<GridPageProps>
+type Story = StoryObj<typeof meta>
 
 export const Page = {} satisfies Story
