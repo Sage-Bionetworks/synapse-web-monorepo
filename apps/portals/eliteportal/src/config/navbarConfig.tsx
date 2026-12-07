@@ -4,6 +4,7 @@ import {
   PortalContextProvider,
   usePortalContext,
 } from '@sage-bionetworks/synapse-portal-framework/components/PortalContext'
+import { COHORT_DISCOVERY_INDIVIDUALS_PATH } from '@sage-bionetworks/synapse-portal-framework/shared-config/cohortDiscoveryRoutes'
 import { useMemo } from 'react'
 import { useGetFeatureFlag } from 'synapse-react-client/synapse-queries/index'
 import { FeatureFlagEnum } from 'synapse-react-client/utils/featureflag/FeatureFlags'
@@ -82,7 +83,7 @@ export const navbarConfig: NavbarConfig = {
         { name: 'Files', path: '/Explore/Data' },
         {
           name: 'Cohort Discovery',
-          path: '/Explore/Cohort Builder/Individuals',
+          path: COHORT_DISCOVERY_INDIVIDUALS_PATH,
         },
         { name: 'Publications', path: '/Explore/Publications' },
         { name: 'Tools', path: '/Explore/Computational Tools' },

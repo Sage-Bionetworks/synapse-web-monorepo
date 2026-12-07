@@ -11,10 +11,7 @@ const meta = {
     onCancel: fn(),
     onSave: fn(),
     isLoading: false,
-    features: [
-      FeatureFlagEnum.CURATION_TASK_PAGE_SHOW_NEW_TASK_BUTTON,
-      FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES,
-    ],
+    features: [FeatureFlagEnum.CURATION_TASK_PAGE_SHOW_NEW_TASK_BUTTON],
     initialEnableAll: false,
     initialEnabledFlags: [],
   },

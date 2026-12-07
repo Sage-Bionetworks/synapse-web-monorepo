@@ -1,5 +1,5 @@
 .button:global(.MuiButton-root) {
-  height: 36px;
+  height: var(--synapse-grid-toolbar-item-height);
   font-size: 16px;
   font-weight: 400;
   white-space: nowrap;
@@ -10,5 +10,22 @@
     :global(.MuiButton-icon) {
       color: var(--synapse-gray-700);
     }
+  }
+}
+
+// Square, with the same outline as the outlined buttons beside it
+.iconButton:global(.MuiIconButton-root) {
+  width: var(--synapse-grid-toolbar-item-height);
+  height: var(--synapse-grid-toolbar-item-height);
+  border: 1px solid var(--synapse-gray-300);
+  border-radius: var(--synapse-button-border-radius);
+
+  // The link states outrank the page's link colors, which would otherwise color an icon button that is a link
+  &,
+  &:link,
+  &:visited,
+  &:hover,
+  &:active {
+    color: var(--synapse-gray-700);
   }
 }

@@ -1,4 +1,5 @@
 import { UpdateGridPageSearchParamsForm } from '@/features/curator/GridPage/components/UpdateGridPageSearchParamsForm'
+import { logRouterError } from '@/utils/functions/clientLog'
 import { PropsWithChildren, useMemo } from 'react'
 import {
   createBrowserRouter,
@@ -53,8 +54,8 @@ export default function GridPageRouter(props: GridPageRouterProps) {
   }, [useMemoryRouter, routes, routerBaseName])
 
   if (useMemoryRouter) {
-    return <RouterProvider router={router} />
+    return <RouterProvider router={router} onError={logRouterError} />
   }
 
-  return <DOMRouterProvider router={router} />
+  return <DOMRouterProvider router={router} onError={logRouterError} />
 }

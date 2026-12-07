@@ -21,7 +21,7 @@ pnpm nx type-check <portalName>
 pnpm nx lint <portalName>
 ```
 
-There are no unit tests for portal code — portals are configuration-heavy and tested via the shared `synapse-portal-framework` and `synapse-react-client` packages.
+Portal code is mostly configuration and is tested through the shared `synapse-portal-framework` and `synapse-react-client` packages. A portal with its own logic can have co-located Vitest tests (e.g. `challenges`).
 
 ## Dependency Builds
 
@@ -158,6 +158,10 @@ import { generateSitemapRoutesFile } from '@sage-bionetworks/synapse-portal-fram
 generateSitemapRoutesFile(routes)
 ```
 
+### 5. Content Security Policy
+
+Portal builds enforce a Content Security Policy built from the allowlist in `vite-config`'s `portalContentSecurityPolicy` module. When a portal starts loading script, frames, fonts, styles, or data from a new origin, add that origin to `PORTAL_ALLOWED_SOURCES` (one portal) or `SHARED_ALLOWED_SOURCES` (every portal), or the browser will block it in production builds. See `CONTENT_SECURITY_POLICY.md` in the `vite-config` package.
+
 ## Adding a New Portal
 
 When creating a new portal, copy the structure from an existing portal (e.g., `nf` or `adknowledgeportal`) and update:
@@ -166,7 +170,7 @@ When creating a new portal, copy the structure from an existing portal (e.g., `n
 2. `package.json` with the portal name and all required scripts
 3. `routesConfig.tsx` with portal-specific routes
 4. `sitemapConfig.ts` with detail page configurations (if applicable)
-5. Styling overrides in `src/style/`
+5. Styling overrides in `src/config/style/`
 
 ## Common Patterns
 

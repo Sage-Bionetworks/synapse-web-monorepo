@@ -35,7 +35,7 @@
       background-color: var(--synapse-gray-dark);
       border-left-color: var(--synapse-gray-dark);
 
-      .btn-link {
+      .step-link {
         color: white;
       }
     }
@@ -60,7 +60,11 @@
       padding-left: 1.6rem;
     }
 
-    .btn-link {
+    .step-link {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font: inherit;
       color: var(--synapse-primary-action-color);
       font-weight: bold;
       padding: 0;

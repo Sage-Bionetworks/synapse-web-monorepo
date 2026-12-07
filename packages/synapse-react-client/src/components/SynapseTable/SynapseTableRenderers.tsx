@@ -47,7 +47,6 @@ function RowSelectionCell<TValue = unknown>(props: CellContext<Row, TValue>) {
   return (
     <div>
       <Checkbox
-        inputProps={{ 'aria-label': 'Select row' }}
         checked={isRowSelected(row.original, rowSet!.headers)}
         onChange={(_event, checked) => {
           const cloneSelectedRows = [...selectedRows]
@@ -63,6 +62,9 @@ function RowSelectionCell<TValue = unknown>(props: CellContext<Row, TValue>) {
           }
           // update context on change
           setSelectedRows(cloneSelectedRows)
+        }}
+        slotProps={{
+          input: { 'aria-label': 'Select row' },
         }}
       />
     </div>
@@ -85,7 +87,7 @@ function AddToDownloadListCell<TValue = unknown>(
   const entityId = getEntityOrRowId(props)!
   const versionNumberString = getEntityOrRowVersion(props)
   const versionNumber = versionNumberString
-    ? parseInt(versionNumberString)
+    ? Number.parseInt(versionNumberString)
     : undefined
   const { data: entityHeader } = useGetEntityHeader(entityId)
   return (
@@ -291,7 +293,9 @@ export function TableDataCell(props: CellContext<Row, string | null>) {
   const entityOrRowId = getEntityOrRowId(props)
   const entityOrRowVersion = getEntityOrRowVersion(props)
   const versionNumber =
-    entityOrRowVersion !== undefined ? parseInt(entityOrRowVersion) : undefined
+    entityOrRowVersion !== undefined
+      ? Number.parseInt(entityOrRowVersion)
+      : undefined
   const selectColumns = table.options.meta?.rowSet?.headers ?? []
   const selectColumn = selectColumns.find(cm => cm.name === cell.column.id)
   const columnModels = queryMetadata?.columnModels ?? []
@@ -323,6 +327,11 @@ export function TableDataCell(props: CellContext<Row, string | null>) {
         rowId={entityOrRowId}
         rowVersionNumber={versionNumber}
         isRowEntityColumn={isRowEntityColumn(props)}
+        postProcessedCountSummary={
+          selectColumn.isPostProcessed
+            ? queryMetadata?.aggregateResultSummary
+            : undefined
+        }
       />
     )
   } else return <td key={cell.id}></td>

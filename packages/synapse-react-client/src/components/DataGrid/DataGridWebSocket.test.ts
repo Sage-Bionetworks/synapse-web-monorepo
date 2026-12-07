@@ -5,11 +5,23 @@ import {
   encode,
 } from 'json-joy/lib/json-crdt-patch/codec/compact'
 import { Patch } from 'json-joy/lib/json-crdt-patch'
-import { Decoder as SnapshotDecoder } from 'json-joy/lib/json-crdt/codec/indexed/binary/Decoder'
-import { Encoder as SnapshotEncoder } from 'json-joy/lib/json-crdt/codec/indexed/binary/Encoder'
+import { Timestamp } from 'json-joy/lib/json-crdt-patch/clock'
+import { HttpResponse } from 'msw'
+import { http, server } from '@/mocks/msw/server'
+import {
+  buildDeleteHistory,
+  buildImportedHistory,
+  encodeServerSnapshot,
+  IMPORT_REPLICA,
+  INTERNAL_REPLICA,
+  patchesHubResends,
+} from './utils/hubClockTestFixtures'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GridModel, gridSchema } from './DataGridTypes'
-import { adoptReplicaSession, DataGridWebSocket } from './DataGridWebSocket'
+import {
+  DataGridWebSocket,
+  SYNC_STOPPED_ERROR_MESSAGE,
+} from './DataGridWebSocket'
 
 // Mock the compact codec to allow intercepting decode() in specific tests
 const mockDecode = vi.fn()
@@ -32,7 +44,7 @@ class MockWebSocket {
     this.sentMessages.push(msg)
   })
   public onopen: ((ev: Event) => void) | null = null
-  public onmessage: ((ev: MessageEvent) => void) | null = null
+  public onmessage: ((ev: MessageEvent) => unknown) | null = null
   public onclose: ((ev: CloseEvent) => void) | null = null
   public onerror: ((ev: Event) => void) | null = null
 
@@ -41,9 +53,9 @@ class MockWebSocket {
     this.onopen?.({} as Event)
   }
 
-  /** Simulate receiving a JSON-Rx message from the server */
-  public simulateMessage(data: unknown) {
-    this.onmessage?.({ data: JSON.stringify(data) } as MessageEvent)
+  /** Simulate receiving a JSON-Rx message from the server. Resolves once a reply handled asynchronously is done. */
+  public async simulateMessage(data: unknown) {
+    await this.onmessage?.({ data: JSON.stringify(data) } as MessageEvent)
   }
 
   /** Simulate the server closing the connection */
@@ -76,6 +88,12 @@ function createDataGridWebSocket(
 /** Parse all sent messages from the mock socket into JSON arrays */
 function parseSentMessages(mockSocket: MockWebSocket): unknown[][] {
   return mockSocket.sentMessages.map(msg => JSON.parse(msg) as unknown[])
+}
+
+function syncRequests(mockSocket: MockWebSocket) {
+  return parseSentMessages(mockSocket).filter(
+    message => message[2] === 'synchronize-clock',
+  )
 }
 
 /** Create a CRDT model with initial schema, flush the creation ops, then return it */
@@ -112,11 +130,15 @@ function buildPatchesResponseMessage(model: GridModel): unknown[] {
   return buildPatchesEnvelope([patch1, patch2])
 }
 
-const SNAPSHOT_MESSAGE = [
+/** A sync reply with no patches, as JsonRxResponse: [4, subscriptionId, payload] */
+const emptyPatchesReply = (subscriptionId: unknown): unknown[] => [
   4,
-  1,
-  { type: 'snapshot', body: 'https://example.com/snapshot.cbor' },
+  subscriptionId,
+  { type: 'patches', body: [] },
 ]
+
+const SNAPSHOT_URL = 'https://example.com/snapshot.cbor'
+const SNAPSHOT_MESSAGE = [4, 1, { type: 'snapshot', body: SNAPSHOT_URL }]
 
 interface ServerHistory {
   server: GridModel
@@ -161,30 +183,10 @@ function buildFreshReplicaHistory(): ServerHistory {
   return { server: server as unknown as GridModel, serverPatches }
 }
 
-function describeClock(model: GridModel) {
-  return {
-    sid: model.clock.sid,
-    time: model.clock.time,
-    peers: [...model.clock.peers.values()]
-      .map(peer => [peer.sid, peer.time])
-      .toSorted(([a], [b]) => a - b),
-  }
-}
-
-function decodeSnapshot(model: GridModel): GridModel {
-  return new SnapshotDecoder().decode(
-    new SnapshotEncoder().encode(model as unknown as Model),
-  ) as unknown as GridModel
-}
-
-function mockFetchAndDecodeSnapshot(
-  ws: DataGridWebSocket,
-  decodedModel: GridModel,
-) {
-  vi.spyOn(
-    ws as unknown as Record<string, () => Promise<GridModel>>,
-    'fetchAndDecodeSnapshot',
-  ).mockResolvedValue(decodedModel)
+function serveSnapshot(body: Uint8Array) {
+  server.use(
+    http.get(SNAPSHOT_URL, () => HttpResponse.arrayBuffer(body.slice().buffer)),
+  )
 }
 
 function expectLocalEditsAfter(model: GridModel, earlierPatch: Patch) {
@@ -196,33 +198,21 @@ function expectLocalEditsAfter(model: GridModel, earlierPatch: Patch) {
   )
 }
 
+function lastSyncClock(mockSocket: MockWebSocket): [number, number][] {
+  const syncRequest = parseSentMessages(mockSocket).findLast(
+    message => message[2] === 'synchronize-clock',
+  )!
+  return syncRequest[3] as [number, number][]
+}
+
 /** The clock sent to the server must report this replica at the model's local time, not an older entry */
 function expectSyncClockReportsLocalTime(
   mockSocket: MockWebSocket,
   model: GridModel,
 ) {
-  const syncRequest = parseSentMessages(mockSocket).find(
-    message => message[2] === 'synchronize-clock',
-  )!
-  const clock = syncRequest[3] as [number, number][]
-  expect(clock.filter(([sid]) => sid === replicaId)).toEqual([
-    [replicaId, model.clock.time],
-  ])
-}
-
-/** The clock sent to the server must be exactly the model's clock: this replica's time and every peer */
-function expectSyncClockMatchesModel(
-  mockSocket: MockWebSocket,
-  model: GridModel,
-) {
-  const syncRequest = parseSentMessages(mockSocket).find(
-    message => message[2] === 'synchronize-clock',
-  )!
-  const { sid, time, peers } = describeClock(model)
-  expect(syncRequest[3]).toHaveLength(peers.length + 1)
-  expect(syncRequest[3]).toEqual(
-    expect.arrayContaining([[sid, time], ...peers]),
-  )
+  expect(
+    lastSyncClock(mockSocket).filter(([sid]) => sid === replicaId),
+  ).toEqual([[replicaId, model.clock.time]])
 }
 
 describe('DataGridWebSocket', () => {
@@ -461,11 +451,12 @@ describe('DataGridWebSocket', () => {
       expect(onSyncEnd).not.toHaveBeenCalled()
     })
 
-    it('confirms the clock once the patches sent during a sync are acknowledged', () => {
+    it('confirms the clock once the patches sent in reply to a sync are acknowledged', () => {
       const onGridReady = vi.fn()
       const { ws, mockSocket } = createWebSocketWithUnsentEdits({ onGridReady })
       mockSocket.simulateMessage([8, 'connected'])
-      flushThrottledPatch(ws)
+      const [syncRequest] = sentRequests(mockSocket, 'synchronize-clock')
+      mockSocket.simulateMessage(emptyPatchesReply(syncRequest[1]))
       expect(sentRequests(mockSocket, 'synchronize-clock')).toHaveLength(1)
 
       expectPatchesSentOneAtATime(mockSocket, ws.getPendingPatches())
@@ -474,6 +465,16 @@ describe('DataGridWebSocket', () => {
       expect(syncRequests).toHaveLength(2)
       mockSocket.simulateMessage([5, syncRequests[1][1]])
       expect(onGridReady).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not confirm the clock when a local edit sent during an unanswered sync is acknowledged', () => {
+      const { ws, mockSocket } = createWebSocketWithUnsentEdits()
+      mockSocket.simulateMessage([8, 'connected'])
+      flushThrottledPatch(ws)
+
+      expectPatchesSentOneAtATime(mockSocket, ws.getPendingPatches())
+
+      expect(sentRequests(mockSocket, 'synchronize-clock')).toHaveLength(1)
     })
 
     it('does not confirm the clock again when the sync already completed', () => {
@@ -819,7 +820,35 @@ describe('DataGridWebSocket', () => {
       expect(onModelCreate).toHaveBeenCalledTimes(1)
       const createdModel = onModelCreate.mock.calls[0][0] as GridModel
       expect(createdModel.clock.sid).toEqual(replicaId)
-      expectSyncClockMatchesModel(mockSocket, createdModel)
+      // Model.create writes the schema as json-joy's global session
+      const [schemaPatch, otherPatch, newestPatch] = serverPatches
+      expect(new Map(lastSyncClock(mockSocket))).toEqual(
+        new Map([
+          [replicaId, newestPatch.nextTime()],
+          [schemaPatch.getId()!.sid, schemaPatch.nextTime()],
+          [otherPatch.getId()!.sid, otherPatch.nextTime()],
+          [newestPatch.getId()!.sid, newestPatch.nextTime()],
+        ]),
+      )
+    })
+
+    it("reports each replica at its own next sequence number, though another replica's patches are newer", () => {
+      vi.spyOn(console, 'debug').mockImplementation(() => {})
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      const { createPatch, importPatch } = buildImportedHistory()
+      const { mockSocket } = createDataGridWebSocket({ model: null })
+
+      mockSocket.simulateMessage(
+        buildPatchesEnvelope([createPatch, importPatch]),
+      )
+
+      expect(new Map(lastSyncClock(mockSocket))).toEqual(
+        new Map([
+          [replicaId, importPatch.nextTime()],
+          [INTERNAL_REPLICA, createPatch.nextTime()],
+          [IMPORT_REPLICA, importPatch.nextTime()],
+        ]),
+      )
     })
 
     describe('for a reconnecting replica', () => {
@@ -845,75 +874,536 @@ describe('DataGridWebSocket', () => {
     })
   })
 
-  describe('adoptReplicaSession', () => {
-    const histories = {
-      'a replica with no edits in the history': buildFreshReplicaHistory,
-      'a reconnecting replica': buildReconnectingReplicaHistory,
-    }
-    const loaders = {
-      'a decoded snapshot': (history: ServerHistory) =>
-        decodeSnapshot(history.server),
-      'a model built from patches': (history: ServerHistory) =>
-        Model.fromPatches(history.serverPatches) as unknown as GridModel,
-    }
-    for (const [historyName, buildHistory] of Object.entries(histories)) {
-      for (const [loaderName, load] of Object.entries(loaders)) {
-        it(`gives ${loaderName} the clock fork would, for ${historyName}`, () => {
-          const history = buildHistory()
-          const adopted = load(history)
-          const forked = load(history).fork(replicaId) as unknown as GridModel
+  describe('messageHandler — patch-urls response', () => {
+    const PATCH_URL_BASE = 'https://patches.example.com'
 
-          adoptReplicaSession(adopted, replicaId)
+    beforeEach(() => {
+      vi.spyOn(console, 'debug').mockImplementation(() => {})
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
 
-          expect(describeClock(adopted)).toEqual(describeClock(forked))
-        })
+    /** Server history in which the last patch edits a row that the one before it inserts */
+    function buildDependentHistory() {
+      const server = Model.create(gridSchema, 5551234)
+      const initPatch = server.api.flush()
+      server.api.arr(['rows']).ins(0, [{ note: 'inserted' }])
+      const insertRowPatch = server.api.flush()
+      server.api.obj(['rows', 0]).set({ note: 'edited' })
+      const editRowPatch = server.api.flush()
+      return {
+        server: server as unknown as GridModel,
+        initPatch,
+        laterPatches: [insertRowPatch, editRowPatch],
       }
     }
+
+    function modelWith(patches: Patch[]) {
+      const model = Model.create(undefined, replicaId)
+      model.applyBatch(patches)
+      return model as unknown as GridModel
+    }
+
+    function urlFor(patch: Patch) {
+      const { sid, time } = patch.getId()!
+      return `${PATCH_URL_BASE}/${sid}/${time}`
+    }
+
+    function patchUrlsReply(subscriptionId: unknown, patches: Patch[]) {
+      const body = patches.map(patch => {
+        const { sid, time } = patch.getId()!
+        return { id: [sid, time], url: urlFor(patch) }
+      })
+      return [4, subscriptionId, { type: 'patch-urls', body }]
+    }
+
+    /** Serves each patch at its URL once its release is resolved, recording the order downloads finish */
+    function servePatchesOnRelease(patches: Patch[]) {
+      const releases = new Map(
+        patches.map(patch => [urlFor(patch), Promise.withResolvers<void>()]),
+      )
+      const finished: string[] = []
+      server.use(
+        http.get(`${PATCH_URL_BASE}/:sid/:time`, async ({ request }) => {
+          const patch = patches.find(p => urlFor(p) === request.url)!
+          await releases.get(request.url)!.promise
+          finished.push(request.url)
+          return HttpResponse.json(encode(patch))
+        }),
+      )
+      return {
+        release: (patch: Patch) => releases.get(urlFor(patch))!.resolve(),
+        releaseAll: () => releases.forEach(r => r.resolve()),
+        finished,
+      }
+    }
+
+    function servePatches(patches: Patch[]) {
+      const served = servePatchesOnRelease(patches)
+      served.releaseAll()
+      return served
+    }
+
+    function serveStatus(status: number) {
+      let requests = 0
+      server.use(
+        http.get(`${PATCH_URL_BASE}/:sid/:time`, () => {
+          requests += 1
+          return new HttpResponse(null, { status })
+        }),
+      )
+      return () => requests
+    }
+
+    /** Opens a connection with a model holding initPatch, and sends the first sync */
+    function connectWithModel(
+      overrides: Parameters<typeof createDataGridWebSocket>[0] = {},
+    ) {
+      const history = buildDependentHistory()
+      const model = modelWith([history.initPatch])
+      const { ws, mockSocket } = createDataGridWebSocket({
+        model,
+        patchDownloadRetryDelayMs: 1,
+        ...overrides,
+      })
+      mockSocket.simulateMessage([8, 'connected'])
+      return { ...history, model, ws, mockSocket }
+    }
+
+    it('applies every patch in list order though the downloads finish in reverse, then syncs', async () => {
+      const onModelCreate = vi.fn()
+      const {
+        server: serverModel,
+        initPatch,
+        laterPatches,
+      } = buildDependentHistory()
+      const allPatches = [initPatch, ...laterPatches]
+      const { release, finished } = servePatchesOnRelease(allPatches)
+      const { mockSocket } = createDataGridWebSocket({
+        model: null,
+        onModelCreate,
+      })
+      mockSocket.simulateMessage([8, 'connected'])
+
+      mockSocket.simulateMessage(patchUrlsReply(1, allPatches))
+      for (const patch of [...allPatches].reverse()) {
+        release(patch)
+        await expect.poll(() => finished.at(-1)).toBe(urlFor(patch))
+      }
+
+      await vi.waitFor(() => expect(onModelCreate).toHaveBeenCalledTimes(1))
+      const model = onModelCreate.mock.calls[0][0] as GridModel
+      expect(model.api.getSnapshot()).toEqual(serverModel.api.getSnapshot())
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+      expect(patchesHubResends(allPatches, lastSyncClock(mockSocket))).toEqual(
+        [],
+      )
+    })
+
+    it('applies the patches to an existing model', async () => {
+      const {
+        server: serverModel,
+        laterPatches,
+        model,
+        mockSocket,
+      } = connectWithModel()
+      servePatches(laterPatches)
+
+      mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+
+      await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(2))
+      expect(model.api.getSnapshot()).toEqual(serverModel.api.getSnapshot())
+    })
+
+    it('applies nothing when a URL is refused, and asks again with the same clock', async () => {
+      const { laterPatches, model, mockSocket } = connectWithModel()
+      const snapshotBefore = model.api.getSnapshot()
+      const clockBefore = lastSyncClock(mockSocket)
+      // One URL works, the other is refused
+      server.use(
+        http.get(urlFor(laterPatches[0]), () =>
+          HttpResponse.json(encode(laterPatches[0])),
+        ),
+        http.get(
+          urlFor(laterPatches[1]),
+          () => new HttpResponse(null, { status: 403 }),
+        ),
+      )
+
+      mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+
+      await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(2))
+      expect(model.api.getSnapshot()).toEqual(snapshotBefore)
+      expect(lastSyncClock(mockSocket)).toEqual(clockBefore)
+    })
+
+    it('applies the fresh URLs it is sent after a URL is refused', async () => {
+      const {
+        server: serverModel,
+        laterPatches,
+        model,
+        mockSocket,
+      } = connectWithModel()
+      serveStatus(403)
+      mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+      await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(2))
+
+      servePatches(laterPatches)
+      mockSocket.simulateMessage(patchUrlsReply(2, laterPatches))
+
+      await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(3))
+      expect(model.api.getSnapshot()).toEqual(serverModel.api.getSnapshot())
+    })
+
+    it('asks again with the same clock when a download keeps failing after every retry', async () => {
+      const onError = vi.fn()
+      const { laterPatches, model, mockSocket } = connectWithModel({ onError })
+      const snapshotBefore = model.api.getSnapshot()
+      const clockBefore = lastSyncClock(mockSocket)
+      serveStatus(503)
+
+      await mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+      expect(model.api.getSnapshot()).toEqual(snapshotBefore)
+      expect(lastSyncClock(mockSocket)).toEqual(clockBefore)
+    })
+
+    it('asks for fresh URLs 3 times in a row, then stops and reports an error', async () => {
+      const onError = vi.fn()
+      const { laterPatches, mockSocket } = connectWithModel({ onError })
+      serveStatus(403)
+
+      for (let refresh = 1; refresh <= 3; refresh++) {
+        mockSocket.simulateMessage(patchUrlsReply(refresh, laterPatches))
+        await vi.waitFor(() =>
+          expect(syncRequests(mockSocket)).toHaveLength(1 + refresh),
+        )
+      }
+      expect(onError).not.toHaveBeenCalled()
+      mockSocket.simulateMessage(patchUrlsReply(4, laterPatches))
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+      expect(onError.mock.calls[0][0]).toEqual(
+        new Error(SYNC_STOPPED_ERROR_MESSAGE),
+      )
+      expect(syncRequests(mockSocket)).toHaveLength(4)
+    })
+
+    it('counts refused URLs again from zero after a reply downloads', async () => {
+      const onError = vi.fn()
+      const { laterPatches, mockSocket } = connectWithModel({ onError })
+      const [insertRowPatch, editRowPatch] = laterPatches
+      serveStatus(403)
+      for (let refresh = 1; refresh <= 3; refresh++) {
+        mockSocket.simulateMessage(patchUrlsReply(refresh, [insertRowPatch]))
+        await vi.waitFor(() =>
+          expect(syncRequests(mockSocket)).toHaveLength(1 + refresh),
+        )
+      }
+      servePatches([insertRowPatch])
+      mockSocket.simulateMessage(patchUrlsReply(4, [insertRowPatch]))
+      await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(5))
+
+      serveStatus(403)
+      mockSocket.simulateMessage(patchUrlsReply(5, [editRowPatch]))
+
+      await vi.waitFor(() => expect(syncRequests(mockSocket)).toHaveLength(6))
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    const unusablePatchResponses: Record<
+      string,
+      (laterPatches: Patch[]) => Response
+    > = {
+      'is missing': () => new HttpResponse(null, { status: 404 }),
+      "doesn't decode": () => HttpResponse.text('not a patch'),
+      'has a different ID than listed': laterPatches =>
+        HttpResponse.json(encode(laterPatches[0])),
+    }
+
+    for (const [problem, respond] of Object.entries(unusablePatchResponses)) {
+      it(`stops syncing and reports an error when a patch ${problem}`, async () => {
+        const onError = vi.fn()
+        const { laterPatches, model, mockSocket } = connectWithModel({
+          onError,
+        })
+        const snapshotBefore = model.api.getSnapshot()
+        server.use(
+          http.get(urlFor(laterPatches[0]), () =>
+            HttpResponse.json(encode(laterPatches[0])),
+          ),
+          http.get(urlFor(laterPatches[1]), () => respond(laterPatches)),
+        )
+
+        mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+
+        await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+        expect(onError.mock.calls[0][0]).toEqual(
+          new Error(SYNC_STOPPED_ERROR_MESSAGE),
+        )
+        expect(model.api.getSnapshot()).toEqual(snapshotBefore)
+        mockSocket.simulateMessage([8, 'new-patch'])
+        mockSocket.simulateMessage(buildPatchesEnvelope(laterPatches))
+        expect(syncRequests(mockSocket)).toHaveLength(1)
+        expect(model.api.getSnapshot()).toEqual(snapshotBefore)
+      })
+    }
+
+    it('keeps the patches applied before one that fails to apply, then stops and reports an error', async () => {
+      const onError = vi.fn()
+      const { initPatch, laterPatches, model, mockSocket } = connectWithModel({
+        onError,
+      })
+      const [insertRowPatch, editRowPatch] = laterPatches
+      servePatches(laterPatches)
+      const applyPatch = model.applyPatch.bind(model)
+      vi.spyOn(model, 'applyPatch').mockImplementation(patch => {
+        if (patch.getId()!.time === editRowPatch.getId()!.time) {
+          throw new Error('cannot apply')
+        }
+        applyPatch(patch)
+      })
+
+      mockSocket.simulateMessage(patchUrlsReply(1, laterPatches))
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+      expect(onError.mock.calls[0][0]).toEqual(
+        new Error(SYNC_STOPPED_ERROR_MESSAGE),
+      )
+      expect(model.api.getSnapshot()).toEqual(
+        modelWith([initPatch, insertRowPatch]).api.getSnapshot(),
+      )
+      expect(syncRequests(mockSocket)).toHaveLength(1)
+    })
+
+    const connectionEnds: Record<
+      string,
+      (ws: DataGridWebSocket, mockSocket: MockWebSocket) => void
+    > = {
+      'the connection closes': (_, mockSocket) => mockSocket.simulateClose(),
+      'the owner disconnects': ws => ws.disconnect(),
+    }
+
+    for (const [connectionEnd, endConnection] of Object.entries(
+      connectionEnds,
+    )) {
+      it(`discards downloads that finish after ${connectionEnd}, and the next connection asks again with the unchanged clock`, async () => {
+        const { laterPatches, model, ws, mockSocket } = connectWithModel()
+        const snapshotBefore = model.api.getSnapshot()
+        const clockBefore = lastSyncClock(mockSocket)
+        const { releaseAll } = servePatchesOnRelease(laterPatches)
+        const handled = mockSocket.simulateMessage(
+          patchUrlsReply(1, laterPatches),
+        )
+
+        endConnection(ws, mockSocket)
+        releaseAll()
+        await handled
+
+        expect(model.api.getSnapshot()).toEqual(snapshotBefore)
+        expect(syncRequests(mockSocket)).toHaveLength(1)
+
+        const { mockSocket: nextSocket } = createDataGridWebSocket({ model })
+        nextSocket.simulateMessage([8, 'connected'])
+        expect(lastSyncClock(nextSocket)).toEqual(clockBefore)
+      })
+    }
+
+    it('does not start a second sync for a new patch during a slow download, and the later edit still arrives', async () => {
+      const {
+        server: serverModel,
+        laterPatches,
+        model,
+        mockSocket,
+      } = connectWithModel()
+      const [insertRowPatch, editRowPatch] = laterPatches
+      const { release } = servePatchesOnRelease([insertRowPatch])
+      const handled = mockSocket.simulateMessage(
+        patchUrlsReply(1, [insertRowPatch]),
+      )
+
+      await mockSocket.simulateMessage([8, 'new-patch'])
+      expect(syncRequests(mockSocket)).toHaveLength(1)
+
+      release(insertRowPatch)
+      await handled
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+      const [, , , clockAfterDownload] = syncRequests(mockSocket)[1]
+      expect(
+        patchesHubResends(
+          [insertRowPatch, editRowPatch],
+          clockAfterDownload as [number, number][],
+        ),
+      ).toEqual([editRowPatch])
+
+      mockSocket.simulateMessage(buildPatchesEnvelope([editRowPatch]))
+      mockSocket.simulateMessage([5, syncRequests(mockSocket)[2][1]])
+      expect(model.api.getSnapshot()).toEqual(serverModel.api.getSnapshot())
+      expect(syncRequests(mockSocket)).toHaveLength(3)
+    })
+  })
+
+  describe('one sync at a time', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'debug').mockImplementation(() => {})
+    })
+
+    it('syncs once more when a new patch arrived during a sync that completed without patches', () => {
+      const { mockSocket } = createDataGridWebSocket({
+        model: createTestModel(),
+      })
+      mockSocket.simulateMessage([8, 'connected'])
+
+      mockSocket.simulateMessage([8, 'new-patch'])
+      mockSocket.simulateMessage([8, 'new-patch'])
+      expect(syncRequests(mockSocket)).toHaveLength(1)
+      mockSocket.simulateMessage([5, syncRequests(mockSocket)[0][1]])
+
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+      mockSocket.simulateMessage([5, syncRequests(mockSocket)[1][1]])
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+    })
+
+    it('does not sync again when the clock sent after a reply already covers a new patch', () => {
+      const { mockSocket } = createDataGridWebSocket({
+        model: createTestModel(),
+      })
+      mockSocket.simulateMessage([8, 'connected'])
+
+      mockSocket.simulateMessage([8, 'new-patch'])
+      mockSocket.simulateMessage(
+        emptyPatchesReply(syncRequests(mockSocket)[0][1]),
+      )
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+      mockSocket.simulateMessage([5, syncRequests(mockSocket)[1][1]])
+
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+    })
+
+    it('syncs on a new patch after a sync reply that could not be applied', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockDecode.mockImplementationOnce(() => {
+        throw new Error('corrupt patch')
+      })
+      const { mockSocket } = createDataGridWebSocket({
+        model: createTestModel(),
+      })
+      mockSocket.simulateMessage([8, 'connected'])
+      mockSocket.simulateMessage([4, 1, { type: 'patches', body: [[1, 1]] }])
+
+      mockSocket.simulateMessage([8, 'new-patch'])
+
+      expect(syncRequests(mockSocket)).toHaveLength(2)
+    })
   })
 
   describe('messageHandler — snapshot response', () => {
-    it('loads the decoded snapshot as the model, writing as this replica, without copying it', async () => {
+    it('loads the snapshot as the model, writing as this replica', async () => {
       const onModelCreate = vi.fn()
       vi.spyOn(console, 'debug').mockImplementation(() => {})
       vi.spyOn(console, 'log').mockImplementation(() => {})
-      const { server } = buildFreshReplicaHistory()
-      const decodedModel = decodeSnapshot(server)
-
-      const { ws, mockSocket } = createDataGridWebSocket({
+      const {
+        server: serverModel,
+        createPatch,
+        importPatch,
+      } = buildImportedHistory()
+      serveSnapshot(
+        encodeServerSnapshot(serverModel, [
+          new Timestamp(INTERNAL_REPLICA, createPatch.nextTime()),
+          new Timestamp(IMPORT_REPLICA, importPatch.nextTime()),
+        ]),
+      )
+      const { mockSocket } = createDataGridWebSocket({
         onModelCreate,
         model: null,
       })
-      mockFetchAndDecodeSnapshot(ws, decodedModel)
 
       mockSocket.simulateMessage(SNAPSHOT_MESSAGE)
 
       await vi.waitFor(() => expect(onModelCreate).toHaveBeenCalledTimes(1))
       const createdModel = onModelCreate.mock.calls[0][0] as GridModel
-      expect(createdModel).toBe(decodedModel)
       expect(createdModel.clock.sid).toEqual(replicaId)
-      expect(createdModel.api.getSnapshot()).toEqual(server.api.getSnapshot())
-      expectSyncClockMatchesModel(mockSocket, createdModel)
+      expect(createdModel.api.getSnapshot()).toEqual(
+        serverModel.api.getSnapshot(),
+      )
+      expect(new Map(lastSyncClock(mockSocket))).toEqual(
+        new Map([
+          [replicaId, importPatch.nextTime()],
+          [INTERNAL_REPLICA, createPatch.nextTime()],
+          [IMPORT_REPLICA, importPatch.nextTime()],
+        ]),
+      )
     })
+  })
 
-    it('reports the local time for a reconnecting replica in the sync clock, not its stale entry from the snapshot', async () => {
-      const onModelCreate = vi.fn()
-      vi.spyOn(console, 'debug').mockImplementation(() => {})
-      vi.spyOn(console, 'log').mockImplementation(() => {})
-      const { server, previousReplicaPatch } = buildReconnectingReplicaHistory()
+  describe('sync clock when the model holds every patch, though the newest is a single operation', () => {
+    function existingModelWithEveryPatch(serverPatches: Patch[]) {
+      const model = Model.create(undefined, replicaId)
+      model.applyBatch(serverPatches)
+      return model as unknown as GridModel
+    }
 
-      const { ws, mockSocket } = createDataGridWebSocket({
-        onModelCreate,
-        model: null,
+    const triggers: Record<string, (serverPatches: Patch[]) => MockWebSocket> =
+      {
+        'after applying the patches': serverPatches => {
+          const { mockSocket } = createDataGridWebSocket({ model: null })
+          mockSocket.simulateMessage(buildPatchesEnvelope(serverPatches))
+          return mockSocket
+        },
+        'on "connected" with a model from an earlier connection':
+          serverPatches => {
+            const { mockSocket } = createDataGridWebSocket({
+              model: existingModelWithEveryPatch(serverPatches),
+            })
+            mockSocket.simulateMessage([8, 'connected'])
+            return mockSocket
+          },
+        'on "new-patch"': serverPatches => {
+          const { mockSocket } = createDataGridWebSocket({
+            model: existingModelWithEveryPatch(serverPatches),
+          })
+          mockSocket.simulateMessage([8, 'new-patch'])
+          return mockSocket
+        },
+        'when confirming the clock after a local patch is acknowledged':
+          serverPatches => {
+            const model = existingModelWithEveryPatch(serverPatches)
+            const { mockSocket } = createDataGridWebSocket({ model })
+            mockSocket.simulateMessage([8, 'connected'])
+            model.api.vec(['columnNames']).set([[0, 'local_edit']])
+            const syncRequest = parseSentMessages(mockSocket).find(
+              message => message[2] === 'synchronize-clock',
+            )!
+            mockSocket.simulateMessage(emptyPatchesReply(syncRequest[1]))
+            const patchRequest = parseSentMessages(mockSocket).find(
+              message => message[2] === 'patch',
+            )!
+            mockSocket.simulateMessage([5, patchRequest[1]])
+            expect(
+              parseSentMessages(mockSocket).filter(
+                message => message[2] === 'synchronize-clock',
+              ),
+            ).toHaveLength(2)
+            return mockSocket
+          },
+      }
+
+    for (const [triggerName, trigger] of Object.entries(triggers)) {
+      it(`is resent no patch ${triggerName}`, () => {
+        vi.spyOn(console, 'debug').mockImplementation(() => {})
+        vi.spyOn(console, 'log').mockImplementation(() => {})
+        const { serverPatches, deletePatch } = buildDeleteHistory()
+        expect(deletePatch.span()).toBe(1)
+
+        const mockSocket = trigger(serverPatches)
+
+        expect(
+          patchesHubResends(serverPatches, lastSyncClock(mockSocket)),
+        ).toEqual([])
       })
-      mockFetchAndDecodeSnapshot(ws, decodeSnapshot(server))
-
-      mockSocket.simulateMessage(SNAPSHOT_MESSAGE)
-
-      await vi.waitFor(() => expect(onModelCreate).toHaveBeenCalledTimes(1))
-      const createdModel = onModelCreate.mock.calls[0][0] as GridModel
-      expectSyncClockReportsLocalTime(mockSocket, createdModel)
-      expectLocalEditsAfter(createdModel, previousReplicaPatch)
-    })
+    }
   })
 
   describe('messageHandler — ResponseComplete', () => {
@@ -1031,8 +1521,7 @@ describe('DataGridWebSocket', () => {
       const sent = parseSentMessages(mockSocket)
       expect(sent.length).toBeGreaterThanOrEqual(1)
       expect(sent[0][2]).toBe('synchronize-clock')
-      // When no model, verbModel is null so sendSyncMessage receives undefined,
-      // which falls back to the default of []
+      // Without a model the clock is empty, which asks the server for a snapshot
       expect(sent[0][3]).toEqual([])
     })
 

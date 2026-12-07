@@ -3,11 +3,13 @@ import { getCreateSchemaHandlers } from '@/mocks/msw/handlers/schemaHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
-import { FormTemplate } from '@sage-bionetworks/synapse-client'
+import {
+  FormTemplate,
+  FormTemplateStep,
+} from '@sage-bionetworks/synapse-client'
 import { renderHook } from '@testing-library/react'
 import { RJSFSchema } from '@rjsf/utils'
 import { JSONSchema7 } from 'json-schema'
-import { EditableFormTemplateStep } from './utils'
 import { useSaveFormTemplate } from './useSaveFormTemplate'
 
 const REPO_ENDPOINT = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
@@ -56,9 +58,8 @@ const jsonSchema: RJSFSchema = {
   properties: { a: { type: 'string' } },
 }
 
-const steps: EditableFormTemplateStep[] = [
+const steps: FormTemplateStep[] = [
   {
-    uiKey: 'step-0',
     title: 'Step 1',
     fields: [
       {
@@ -78,9 +79,8 @@ describe('useSaveFormTemplate', () => {
   })
 
   it('returns validation errors and never calls the network when the draft is invalid', async () => {
-    const invalidSteps: EditableFormTemplateStep[] = [
+    const invalidSteps: FormTemplateStep[] = [
       {
-        uiKey: 'step-0',
         title: 'Step 1',
         fields: [
           {
@@ -97,6 +97,7 @@ describe('useSaveFormTemplate', () => {
 
     const saveResult = await result.current.mutateAsync({
       name: 'My Template',
+      deprecated: false,
       jsonSchema,
       steps: invalidSteps,
     })
@@ -124,6 +125,7 @@ describe('useSaveFormTemplate', () => {
 
     const saveResult = await result.current.mutateAsync({
       name: 'My Template',
+      deprecated: false,
       jsonSchema,
       steps,
     })
@@ -154,6 +156,7 @@ describe('useSaveFormTemplate', () => {
 
     await result.current.mutateAsync({
       name: 'My Template',
+      deprecated: false,
       jsonSchema,
       steps: [
         {
@@ -192,6 +195,7 @@ describe('useSaveFormTemplate', () => {
       initialTemplate,
       initialJsonSchema: jsonSchema,
       name: 'My Template',
+      deprecated: false,
       jsonSchema,
       steps,
     })
@@ -227,9 +231,8 @@ describe('useSaveFormTemplate', () => {
         d: { type: 'string' },
       },
     }
-    const stepsWithDocuments: EditableFormTemplateStep[] = [
+    const stepsWithDocuments: FormTemplateStep[] = [
       {
-        uiKey: 'step-0',
         title: 'Step 1',
         fields: [
           { schemaPath: '/a', uiDefinition: {}, templateFileHandleId: '222' },
@@ -237,7 +240,6 @@ describe('useSaveFormTemplate', () => {
         ],
       },
       {
-        uiKey: 'step-1',
         title: 'Step 2',
         fields: [
           { schemaPath: '/c', uiDefinition: {}, templateFileHandleId: '333' },
@@ -254,6 +256,7 @@ describe('useSaveFormTemplate', () => {
       initialTemplate,
       initialJsonSchema: threeFieldJsonSchema,
       name: 'My Template',
+      deprecated: false,
       jsonSchema: threeFieldJsonSchema,
       steps: stepsWithDocuments,
     })
@@ -284,6 +287,7 @@ describe('useSaveFormTemplate', () => {
       initialTemplate,
       initialJsonSchema: jsonSchema,
       name: 'My Template',
+      deprecated: false,
       jsonSchema,
       steps,
     })
@@ -317,6 +321,7 @@ describe('useSaveFormTemplate', () => {
         initialTemplate,
         initialJsonSchema: jsonSchema,
         name: 'My Template',
+        deprecated: false,
         jsonSchema,
         steps,
       }),
@@ -360,6 +365,7 @@ describe('useSaveFormTemplate', () => {
       initialTemplate,
       initialJsonSchema: jsonSchema,
       name: 'Renamed Template',
+      deprecated: false,
       jsonSchema: changedJsonSchema,
       steps,
     })

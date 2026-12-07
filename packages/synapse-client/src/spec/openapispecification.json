@@ -19834,22 +19834,27 @@
             },
             "description": "The first 50 actions required to download the files that are part of the query. Use mask = 0x200 to include them in the bundle."
           },
-          "facetPostProcessingApplied": {
-            "type": "boolean",
-            "description": "True when a facet post-processing algorithm (e.g. rounding or noise) was applied to the returned facets, indicating the facet counts are approximate. Absent or false when the facet counts are exact."
-          },
-          "queryCountPostProcessingApplied": {
-            "type": "boolean",
-            "description": "True when the facet post-processing algorithm (e.g. rounding or noise) was applied to the queryCount, indicating the count is approximate. With rounding, the queryCount is the inclusive lower bound of its bin. Absent or false when the queryCount is exact."
-          },
-          "suppressionThreshold": {
-            "type": "integer",
-            "description": "The suppression threshold (k) of an aggregate-only read or an aggregate data preview. A facet count, or a count cell in the query results, of -1 is a non-zero count below this threshold that has been masked. Absent when the read is not aggregate-only.",
-            "format": "int32"
+          "aggregateResultSummary": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.table.AggregateResultSummary",
+            "description": "How the counts of an aggregate-only read or an aggregate data preview were protected, including the configuration the read was held to. Present only for an aggregate-only read or an aggregate data preview."
           }
         },
         "description": "A bundle of information about a query result.",
         "required": ["concreteType"]
+      },
+      "org.sagebionetworks.repo.model.table.AggregateResultSummary": {
+        "type": "object",
+        "properties": {
+          "aggregateDataConfiguration": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.AggregateDataConfiguration",
+            "description": "The configuration the read was held to: the configuration bound to the source for a caller with aggregate-only access, or the configuration supplied by the request for an aggregate data preview."
+          },
+          "postProcessingApplied": {
+            "type": "boolean",
+            "description": "True when the post-processing of the configuration's facetPostProcessingConfig (e.g. rounding or noise) was applied to every count the response releases: the queryCount, the facet counts, and the values of each SelectColumn whose isPostProcessed is true. Those counts are approximate. With rounding, such a count is the inclusive lower bound of its bin. A count of -1 is a non-zero count below the configuration's suppressionThreshold that has been masked, and is not post-processed."
+          }
+        },
+        "description": "Describes how the results of an aggregate-only read, or of an aggregate data preview, were protected."
       },
       "org.sagebionetworks.repo.model.migration.MigrationTypeNames": {
         "type": "object",
@@ -26667,6 +26672,10 @@
           "id": {
             "type": "string",
             "description": "The optional ID of the select column, if this is a direct column selected"
+          },
+          "isPostProcessed": {
+            "type": "boolean",
+            "description": "True when every value of this column is a count protected by an aggregate-only read or an aggregate data preview: a non-zero count below the suppression threshold is masked as -1 or its row is excluded, and every other count is post-processed as described by the QueryResultBundle's aggregateResultSummary. Absent otherwise."
           }
         },
         "description": "A column model contains the metadata of a single column of a TableEntity"
@@ -32830,6 +32839,10 @@
           },
           "schemaData": {
             "description": "Additional data provided by the submitter, validated against the JSON Schema referenced by the AR version recorded on this submission. Property keys correspond to top-level property names defined in that schema."
+          },
+          "formTemplateRef": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.FormTemplateReference",
+            "description": "The FormTemplate id and version that the access requirement referenced at the accessRequirementVersion recorded on this submission, i.e. the template that schemaData was validated against and should be rendered with. Snapshotted when the submission is created, so it does not change if the access requirement is later updated to reference a different template. Not set for a submission against an access requirement that has no form template, such as a ManagedACTAccessRequirement."
           }
         },
         "description": "A submission to request access to controlled data."
@@ -34771,12 +34784,17 @@
             "description": "The full class name that identifies the concrete parameters type.",
             "enum": ["org.sagebionetworks.repo.model.FacetNoiseParameters"]
           },
+          "binSize": {
+            "type": "integer",
+            "description": "The width of the bins a count is released from. Must be a positive value.",
+            "format": "int32"
+          },
           "epsilon": {
             "type": "number",
-            "description": "The differential-privacy budget used to derive the Laplace scale (1/epsilon). Lower values add more noise. Must be a positive value."
+            "description": "Determines the Laplace scale (1/epsilon) of the noise around the midpoint of the bin. Lower values spread the released values more widely within the bin. Must be a positive value."
           }
         },
-        "description": "Parameters for the NOISE facet post-processing algorithm.",
+        "description": "Parameters for the NOISE facet post-processing algorithm. Each count is released as a single value from the fixed-width bin of binSize that contains it: the midpoint of the bin plus Laplace noise with scale 1/epsilon, kept within the bin and never below the suppression threshold. The noise is drawn on each request, so a repeated request may release a different value from the same bin. The released value always lies in the count's own bin, so it reveals the bin and nothing finer, the same as ROUNDING with the same binSize, however often it is requested.",
         "required": ["concreteType"]
       },
       "org.sagebionetworks.repo.model.docker.DockerCommit": {
@@ -35911,6 +35929,10 @@
       "org.sagebionetworks.repo.model.AggregateDataConfiguration": {
         "type": "object",
         "properties": {
+          "sourceTableId": {
+            "type": "string",
+            "description": "The ID of the source table this configuration applies to, for example 'syn123', without a version. When the configuration is bound, it must be the ID of the object it is bound to. When the configuration is supplied as a query preview, it must be the queried object or one of its dependencies, and the preview stands in for that table's binding."
+          },
           "suppressionThreshold": {
             "type": "integer",
             "description": "The minimum number of matching rows required before an aggregate result is returned. An aggregate query that matches a non-zero row count below this threshold is suppressed. Must be a positive value. This is also the k value enforced by cell-level k-anonymity: a participant-count cell whose value is non-zero but below this threshold is suppressed.",
@@ -35926,13 +35948,18 @@
             "description": "Selects how a query that returns rows from an aggregate-only source treats a participant-count cell whose value is non-zero but below the suppression threshold (k). A count of exactly zero is never suppressed under either strategy. The ACT chooses the strategy per source based on what a given case requires.",
             "enum": ["EXCLUDE_ROW", "MASK_BELOW_THRESHOLD"]
           },
+          "approvedVirtualTableIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The IDs of the VirtualTables the ACT approves for aggregate-only reads of this source, for example 'syn123'. Each ID must identify a VirtualTable and must not include a version. A caller with aggregate-only access may query only a VirtualTable on this list, referenced without a version; any other object, including a MaterializedView or the source itself, is refused. Optional: when omitted or empty, no aggregate-only read of this source is allowed. Approving an ID does not lock the content of the VirtualTable, so before approving one the ACT must confirm that only trusted staff hold UPDATE or CHANGE_PERMISSIONS on the VirtualTable and on every object its defining SQL reads."
+          },
           "facetPostProcessingConfig": {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.FacetPostProcessingConfig",
             "description": "Configuration describing how facet counts are post-processed for an aggregate-only query."
           }
         },
         "description": "The configuration the ACT binds to a source when its DataType is AGGREGATE_DATA. It controls the minimum number of matching rows required before an aggregate result is returned and how facet counts are post-processed.",
-        "required": ["suppressionThreshold"]
+        "required": ["sourceTableId", "suppressionThreshold"]
       },
       "org.sagebionetworks.repo.model.oauth.OIDCClaimName": {
         "type": "string",
@@ -52185,6 +52212,10 @@
           },
           "schemaData": {
             "description": "Additional data provided by the submitter, validated against the JSON Schema referenced by the AR version recorded on the submission."
+          },
+          "formTemplateRef": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.FormTemplateReference",
+            "description": "The FormTemplate id and version that the access requirement referenced at the version recorded on the submission, null when that requirement has no form template."
           }
         },
         "description": "Internal, persistence only (never part of the REST API): the fields of a Submission that have no column of their own in DATA_ACCESS_SUBMISSION and are not stored in DATA_ACCESS_SUBMISSION_STATUS or DATA_ACCESS_SUBMISSION_ACCESSOR_CHANGES, stored as its SUBMISSION_JSON document."

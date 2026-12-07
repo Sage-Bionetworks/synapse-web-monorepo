@@ -56,6 +56,8 @@ export const PARTICIPANT_ID_COLUMN_NAME = 'individualId'
 export const STUDY_COLUMN_NAME = 'study'
 export const DATA_REFERENCE_COLUMN_NAME = 'dataReference'
 export const REFERENCE_TYPE_COLUMN_NAME = 'referenceType'
+/** The data VirtualTable's count of the distinct participants of each file or dataset, computed by its defining SQL. */
+export const INDIVIDUAL_COUNT_COLUMN_NAME = 'individualCount'
 export const CORE_DATA_ATTRIBUTE_NAMES = [
   'dataType',
   'assay',
@@ -419,6 +421,7 @@ export const ADKP_MOCK_PROFILE: CohortBuilderMockProfile = {
     algorithm: 'NOISE',
     parameters: {
       concreteType: 'org.sagebionetworks.repo.model.FacetNoiseParameters',
+      binSize: 5,
       epsilon: 1.0,
     },
   },

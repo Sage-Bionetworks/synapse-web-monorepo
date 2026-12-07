@@ -1,0 +1,40 @@
+@mixin inline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row {
+  @include inline-row;
+}
+
+// As wide as its content, and at least as wide as the toolbar, so its width shows whether the
+// content fits on one line
+.expanded {
+  width: max-content;
+  min-width: 100%;
+}
+
+// The collapsed toolbar is as compact as the toolbar gets, so its content wraps if even that does not fit
+.collapsed {
+  flex-wrap: wrap;
+}
+
+// Pushes the actions to the end of the toolbar
+.start {
+  @include inline-row;
+  margin-right: auto;
+}
+
+.syncingIndicator {
+  @include inline-row;
+}
+
+// Hidden but still laid out, so the spinner inside would otherwise keep animating while idle
+.idle {
+  visibility: hidden;
+
+  * {
+    animation-play-state: paused;
+  }
+}

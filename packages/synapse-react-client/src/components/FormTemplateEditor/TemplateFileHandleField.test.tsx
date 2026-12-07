@@ -46,7 +46,14 @@ vi.mocked(BasicFileHandleUpload).mockImplementation(
       >
         Simulate upload complete
       </button>
-      <button onClick={() => props.onValidationError?.(VALIDATION_ERROR)}>
+      <button
+        onClick={() =>
+          props.onValidationError?.({
+            reason: 'fileTooLarge',
+            message: VALIDATION_ERROR,
+          })
+        }
+      >
         Simulate validation error
       </button>
     </div>

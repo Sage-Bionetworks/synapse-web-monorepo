@@ -1,5 +1,6 @@
 import 'whatwg-fetch'
 import { vi, afterEach } from 'vitest'
+import { createMockLocation } from 'vite-config/mockLocation'
 import { cleanup } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 // Clean up after each test case (e.g. clearing jsdom)
@@ -40,21 +41,11 @@ const oldWindowLocation = window.location
 // @ts-expect-error - TS doesn't allow us to delete location. Not an issue because we're immediately replacing it with the mock
 delete window.location
 // @ts-expect-error - TS 5.8.3 broke reassigning `window.location` - https://github.com/microsoft/TypeScript/issues/61335
-window.location = Object.defineProperties(
-  {},
-  {
-    ...Object.getOwnPropertyDescriptors(oldWindowLocation),
-    // Each method must be manually mocked
-    assign: {
-      configurable: true,
-      value: vi.fn(),
-    },
-    replace: {
-      configurable: true,
-      value: vi.fn(),
-    },
-  },
-) as Location
+window.location = createMockLocation(oldWindowLocation, {
+  assign: vi.fn(),
+  replace: vi.fn(),
+  reload: vi.fn(),
+})
 
 const localStorageMock = (function () {
   let store: Record<string, string> = {}

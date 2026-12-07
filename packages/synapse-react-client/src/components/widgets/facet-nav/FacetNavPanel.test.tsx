@@ -283,7 +283,7 @@ describe('extractPlotDataArray', () => {
       0,
       'PIE',
       undefined,
-      { facetPostProcessingApplied: true },
+      { aggregateResultSummary: { postProcessingApplied: true } },
     )
 
     expect(plotData.labels.map(label => label.countText)).toEqual([
@@ -346,7 +346,14 @@ describe('extractPlotDataArray', () => {
       0,
       'HORIZONTAL_BAR',
       undefined,
-      { suppressionThreshold: 20 },
+      {
+        aggregateResultSummary: {
+          aggregateDataConfiguration: {
+            sourceTableId: 'syn123',
+            suppressionThreshold: 20,
+          },
+        },
+      },
     )
 
     expect(plotData.labels.map(label => label.countText)).toEqual([

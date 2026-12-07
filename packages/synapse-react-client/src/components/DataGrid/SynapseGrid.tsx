@@ -1,28 +1,31 @@
 import CertificationRequirement from '@/components/AccessRequirementList/RequirementItem/CertificationRequirement'
-import ExportCsvFromGridButton from '@/components/DataGrid/components/ExportCsvFromGridButton'
+import GridAgentChat from '@/components/DataGrid/components/GridAgentChat/GridAgentChat'
+import useGridAgentSidebarOpen from '@/components/DataGrid/components/GridAgentSidebar/useGridAgentSidebarOpen'
 import GridLoadingState from '@/components/DataGrid/components/GridLoadingState'
-import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/GridMenuButton'
-import ReorderColumnsButton from '@/components/DataGrid/components/ReorderColumnsButton'
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
-import UploadCsvToGridButton from '@/components/DataGrid/components/UploadCsvToGridButton'
+import SynapseGridToolbar from '@/components/DataGrid/components/SynapseGridToolbar'
 import useGetSchemaForGrid from '@/components/DataGrid/hooks/useGetSchemaForGrid'
-import SyncGridWithSourceButton from '@/components/DataGrid/SyncGridWithSourceButton'
+import { useGridRows } from '@/components/DataGrid/hooks/useGridRows'
 import computeReplicaSelectionModel from '@/components/DataGrid/utils/computeReplicaSelectionModel'
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
-import modelRowsToGrid from '@/components/DataGrid/utils/modelRowsToGrid'
+import { GRID_SOURCE_POLL_INTERVAL_MS } from '@/components/DataGrid/utils/gridSourceStatus'
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
 import { useGetCurrentUserBundle } from '@/synapse-queries'
-import { useListGridReplicas } from '@/synapse-queries/grid/useGridSession'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import {
+  useGetGridSession,
+  useListGridReplicas,
+} from '@/synapse-queries/grid/useGridSession'
 import { useGetEntity } from '@/synapse-queries/index'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { useElementSize } from '@/utils/hooks/useElementSize'
 import { getSchemaPropertiesInfo } from '@/utils/jsonschema/getSchemaPropertyInfo'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import HelpOutline from '@mui/icons-material/HelpOutline'
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
-  Box,
-  Stack,
   Tooltip,
   Typography,
 } from '@mui/material'
@@ -36,6 +39,7 @@ import {
   GridSession,
   instanceOfRecordSet,
 } from '@sage-bionetworks/synapse-client'
+import { useQueryClient } from '@tanstack/react-query'
 import { ClickableJsonCrdt } from 'clickable-json'
 import {
   ReactNode,
@@ -48,24 +52,25 @@ import {
   useState,
 } from 'react'
 import { ErrorBoundary, useErrorHandler } from 'react-error-boundary'
-import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
-import GridAgentChat from '../SynapseChat/GridAgentChat'
 import { ValidationAlert } from './components/ValidationAlert'
+import { ValidationErrorSummary } from './components/ValidationErrorSummary'
 import DataGrid from './DataGrid'
 import { DataGridRow, GridModel, Operation } from './DataGridTypes'
 import { useGridReplicaUsers } from './hooks/useGridReplicaUsers'
 import { useGridUndoRedo } from './hooks/useGridUndoRedo'
 import { useRemoteSelections } from './hooks/useRemoteSelections'
+import { useValidationAlertToggle } from './hooks/useValidationAlertToggle'
 import { StartGridSession, StartGridSessionHandle } from './StartGridSession'
+import styles from './SynapseGrid.module.scss'
 import { useDataGridWebSocket } from './useDataGridWebsocket'
 import { applyModelChange, ModelChange } from './utils/applyModelChange'
 import { removeNoOpOperations } from './utils/DataGridUtils'
-import { enrichRowsWithChangeInfo } from './utils/enrichRowsWithChangeInfo'
 import { mapOperationsToModelChanges } from './utils/mapOperationsToModelChanges'
-import CurieAvatarHead from '@/assets/mui_components/CurieAvatarHead'
 
 // Stable reference for renders with no model snapshot, so column memos don't recompute
 const EMPTY_COLUMN_NAMES: string[] = []
+// Stable reference for views, which have no upsert key, so memos that use it don't recompute
+const EMPTY_UPSERT_KEY: string[] = []
 
 export type SynapseGridProps = {
   agentRegistrationId?: string
@@ -89,15 +94,53 @@ function SynapseGridInner({
   contentClassName,
   ref,
 }: SynapseGridProps) {
-  const [session, setSession] = useState<GridSession | null>(null)
+  const queryClient = useQueryClient()
+  const { keyFactory } = useSynapseContext()
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  // Read through the query cache rather than kept as joined, so that a synchronization, which
+  // can move the session to a new source version and JSON schema, refreshes it. Polled because a
+  // collaborator's synchronization moves the session too.
+  const { data: session = null } = useGetGridSession(sessionId ?? '', {
+    enabled: sessionId != null,
+    refetchInterval: GRID_SOURCE_POLL_INTERVAL_MS,
+    refetchOnWindowFocus: true,
+  })
+  const handleSessionChange = useCallback(
+    (joinedSession: GridSession | null) => {
+      if (joinedSession?.sessionId) {
+        queryClient.setQueryData(
+          keyFactory.getGridSessionKey(joinedSession.sessionId),
+          joinedSession,
+        )
+      }
+      setSessionId(joinedSession?.sessionId ?? null)
+    },
+    [queryClient, keyFactory],
+  )
   const [replicaId, setReplicaId] = useState<number | null>(null)
+  const isAgentSidebarEnabled = useGetFeatureFlag(
+    FeatureFlagEnum.GRID_AGENT_SIDEBAR,
+  )
+  const {
+    isOpen: isAgentSidebarOpen,
+    openSidebar: openAgentSidebar,
+    closeSidebar: closeAgentSidebar,
+  } = useGridAgentSidebarOpen()
+  // The "Open Curie" dialog, used while the sidebar's feature flag is off
   const [chatOpen, setChatOpen] = useState(false)
+  const openChat = useCallback(() => setChatOpen(true), [])
+  const closeChat = useCallback(() => setChatOpen(false), [])
+  const validationAlertToggle = useValidationAlertToggle()
   const [lastSelection, setLastSelection] = useState<SelectionWithId | null>(
     null,
   )
 
   const startGridSessionRef = useRef<StartGridSessionHandle | null>(null)
   const gridRef = useRef<DataSheetGridRef | null>(null)
+  const [gridAreaElement, setGridAreaElement] = useState<HTMLDivElement | null>(
+    null,
+  )
+  const { height: gridAreaHeight } = useElementSize(gridAreaElement)
 
   const { data: userBundle, isLoading } = useGetCurrentUserBundle()
 
@@ -223,7 +266,7 @@ function SynapseGridInner({
   // from the entity bundle
   const upsertKey = !entityIsView
     ? (entityData as { upsertKey?: string[] } | undefined)?.upsertKey
-    : []
+    : EMPTY_UPSERT_KEY
 
   // Process schema properties once
   const schemaPropertiesInfo = useMemo(() => {
@@ -249,18 +292,7 @@ function SynapseGridInner({
     [columnNames, modelSnapshot?.columnOrder],
   )
 
-  // Transform the model view rows and columns to DataSheetGrid format
-  const rowValues = useMemo(
-    () => (modelSnapshot ? modelRowsToGrid(model, modelSnapshot) : []),
-    [model, modelSnapshot],
-  )
-
-  // Enrich rows with per-cell change attribution for CSS indicators and tooltips
-  const enrichedRowValues = useMemo(
-    () =>
-      enrichRowsWithChangeInfo(rowValues, model, modelSnapshot, replicaUserMap),
-    [rowValues, model, modelSnapshot, replicaUserMap],
-  )
+  const rowValues = useGridRows(model, modelSnapshot, replicaUserMap)
 
   const commit = useCallback(() => {
     if (!isConnected || !websocketInstanceRef.current) {
@@ -306,8 +338,8 @@ function SynapseGridInner({
   )
 
   const {
-    undoUI,
-    redoUI,
+    undoPreview,
+    redoPreview,
     handleUndo,
     handleRedo,
     addOperationsToUndoStack,
@@ -390,6 +422,25 @@ function SynapseGridInner({
     [model, applyAndCommitChanges],
   )
 
+  const reorderColumns = useMemo(
+    () => ({
+      columnNames,
+      columnOrder,
+      jsonSchema,
+      upsertKey,
+      canRemoveColumns: isRecordSet,
+      onReorder: handleReorderColumns,
+    }),
+    [
+      columnNames,
+      columnOrder,
+      jsonSchema,
+      upsertKey,
+      isRecordSet,
+      handleReorderColumns,
+    ],
+  )
+
   if (!isLoading && !userBundle?.isCertified) {
     return (
       <SynapseGridLayout header={header} contentClassName={contentClassName}>
@@ -398,187 +449,167 @@ function SynapseGridInner({
     )
   }
 
+  const agentSidebar = isAgentSidebarEnabled &&
+    session &&
+    hasCompletedInitialLoad && (
+      <GridAgentChat
+        variant="sidebar"
+        agentRegistrationId={agentRegistrationId}
+        open={isAgentSidebarOpen}
+        onOpen={openAgentSidebar}
+        onClose={closeAgentSidebar}
+        gridSessionId={session.sessionId!}
+        usersReplicaId={replicaId!}
+        chatbotName="Curie"
+      />
+    )
+
   return (
-    <SynapseGridLayout header={header} contentClassName={contentClassName}>
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, xl: 8 }}>
-          <StartGridSession
-            ref={startGridSessionRef}
-            onSessionChange={setSession}
-            onReplicaChange={setReplicaId}
-            show={showDebugInfo}
-          />
-        </Grid>
-        {/* Debug Information */}
-        <Grid size={{ xs: 12, xl: 4 }}>
-          {showDebugInfo && (
-            <div>
-              <p>Session ID: {session?.sessionId || 'No session created'}</p>
-              <p>Replica ID: {replicaId || 'No replica created'}</p>
-              <p>
-                Source Entity ID:{' '}
-                {session?.sourceEntityId || 'No source entity'}
-              </p>
-              <p>
-                JSON Schema $id:{' '}
-                {session?.gridJsonSchema$Id || 'No schema attached to session'}
-              </p>
-              <p>
-                Presigned URL:{' '}
-                {presignedUrl
-                  ? presignedUrl.substring(0, 30) +
-                    (presignedUrl.length > 30
-                      ? ' ... ' +
-                        presignedUrl.substring(presignedUrl.length - 10)
-                      : '')
-                  : 'No URL generated'}
-              </p>
-              <p>
-                WebSocket Status:{' '}
-                <span style={{ color: isConnected ? 'green' : 'red' }}>
-                  {connectionStatus}
-                </span>
-              </p>
-              <p>
-                {(() => {
-                  const connectedReplicas = replicas.filter(r => r.isConnected)
-                  return (
-                    <>
-                      Connected Replicas ({connectedReplicas.length} /{' '}
-                      {replicas.length} total):{' '}
-                      {connectedReplicas.length === 0
-                        ? 'none'
-                        : connectedReplicas.map((r, i) => (
-                            <Tooltip
-                              key={r.replicaId}
-                              title={
-                                <pre style={{ margin: 0, fontSize: '11px' }}>
-                                  {JSON.stringify(r, null, 2)}
-                                </pre>
-                              }
-                            >
-                              <span
-                                style={{
-                                  cursor: 'pointer',
-                                  textDecoration: 'underline dotted',
-                                }}
+    <SynapseGridLayout
+      header={header}
+      contentClassName={contentClassName}
+      sidebar={agentSidebar}
+    >
+      <div className={styles.gridPage}>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, xl: 8 }}>
+            <StartGridSession
+              ref={startGridSessionRef}
+              onSessionChange={handleSessionChange}
+              onReplicaChange={setReplicaId}
+              show={showDebugInfo}
+            />
+          </Grid>
+          {/* Debug Information */}
+          <Grid size={{ xs: 12, xl: 4 }}>
+            {showDebugInfo && (
+              <div>
+                <p>Session ID: {session?.sessionId || 'No session created'}</p>
+                <p>Replica ID: {replicaId || 'No replica created'}</p>
+                <p>
+                  Source Entity ID:{' '}
+                  {session?.sourceEntityId || 'No source entity'}
+                </p>
+                <p>
+                  JSON Schema $id:{' '}
+                  {session?.gridJsonSchema$Id ||
+                    'No schema attached to session'}
+                </p>
+                <p>
+                  Presigned URL:{' '}
+                  {presignedUrl
+                    ? presignedUrl.substring(0, 30) +
+                      (presignedUrl.length > 30
+                        ? ' ... ' +
+                          presignedUrl.substring(presignedUrl.length - 10)
+                        : '')
+                    : 'No URL generated'}
+                </p>
+                <p>
+                  WebSocket Status:{' '}
+                  <span style={{ color: isConnected ? 'green' : 'red' }}>
+                    {connectionStatus}
+                  </span>
+                </p>
+                <p>
+                  {(() => {
+                    const connectedReplicas = replicas.filter(
+                      r => r.isConnected,
+                    )
+                    return (
+                      <>
+                        Connected Replicas ({connectedReplicas.length} /{' '}
+                        {replicas.length} total):{' '}
+                        {connectedReplicas.length === 0
+                          ? 'none'
+                          : connectedReplicas.map((r, i) => (
+                              <Tooltip
+                                key={r.replicaId}
+                                title={
+                                  <pre style={{ margin: 0, fontSize: '11px' }}>
+                                    {JSON.stringify(r, null, 2)}
+                                  </pre>
+                                }
                               >
-                                {r.replicaId}
-                                {i < connectedReplicas.length - 1 ? ', ' : ''}
-                              </span>
-                            </Tooltip>
-                          ))}
-                    </>
-                  )
-                })()}
-              </p>
-            </div>
-          )}
+                                <span
+                                  style={{
+                                    cursor: 'pointer',
+                                    textDecoration: 'underline dotted',
+                                  }}
+                                >
+                                  {r.replicaId}
+                                  {i < connectedReplicas.length - 1 ? ', ' : ''}
+                                </span>
+                              </Tooltip>
+                            ))}
+                      </>
+                    )
+                  })()}
+                </p>
+              </div>
+            )}
+          </Grid>
         </Grid>
 
         {session && (
           <>
             {/* Grid Loading State */}
             {!hasCompletedInitialLoad && (
-              <Grid size={12}>
-                <GridLoadingState
-                  hasReplicaId={replicaId != null}
-                  hasPresignedUrl={!!presignedUrl}
-                  isConnected={isConnected}
-                />
-              </Grid>
+              <GridLoadingState
+                hasReplicaId={replicaId != null}
+                hasPresignedUrl={!!presignedUrl}
+                isConnected={isConnected}
+              />
             )}
             {/* Grid */}
             {hasCompletedInitialLoad && (
               <>
-                <Grid size={12}>
+                {!validationAlertToggle.isHidden && (
                   <ValidationAlert
                     rowValues={rowValues}
                     columnNames={columnNames}
                     columnOrder={columnOrder}
                     onNavigateToCell={handleNavigateToCell}
                     isLoading={!hasCompletedInitialSync}
+                    onHide={validationAlertToggle.hide}
+                    hideLinkRef={validationAlertToggle.toggleLinkRef}
                   />
-                </Grid>
-                <Grid size={12}>
-                  <Stack
-                    direction={'row'}
-                    spacing={1}
-                    sx={{ justifyContent: 'flex-end' }}
-                  >
-                    {/* Keep this sync indicator first in the stack, otherwise it will cause other buttons to shift */}
-                    {isSyncing && (
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1,
-                        }}
-                      >
-                        <SynapseSpinner size={16} margin="0" />
-                        <Typography variant="caption" color="text.secondary">
-                          Syncing…
-                        </Typography>
-                      </Box>
-                    )}
-                    <GridMenuButton
-                      variant="outlined"
-                      startIcon={<HelpOutline />}
-                      href="https://docs.synapse.org/synapse-docs/managing-metadata-with-curator"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      sx={{ mr: 'auto' }}
-                    >
-                      Help and Instructions
-                    </GridMenuButton>
-                    {undoUI}
-                    {redoUI}
-                    <ReorderColumnsButton
-                      columnNames={columnNames}
-                      columnOrder={columnOrder}
-                      jsonSchema={jsonSchema}
-                      upsertKey={upsertKey}
-                      canRemoveColumns={isRecordSet}
-                      onReorder={handleReorderColumns}
-                    />
-                    <GridMenuButton
-                      variant={'outlined'}
-                      onClick={() => setChatOpen(true)}
-                      startIcon={<CurieAvatarHead />}
-                    >
-                      Open Curie
-                    </GridMenuButton>
-                    <GridAgentChat
-                      agentRegistrationId={agentRegistrationId}
-                      open={chatOpen}
-                      onClose={() => setChatOpen(false)}
-                      gridSessionId={session.sessionId!}
-                      usersReplicaId={replicaId!}
-                      chatbotName="Curie"
-                    />
-                    {session.sourceEntityId && (
-                      <UploadCsvToGridButton
-                        sourceEntityId={session.sourceEntityId}
-                        gridSessionId={session.sessionId!}
+                )}
+                <SynapseGridToolbar
+                  gridSession={session}
+                  isSyncing={isSyncing}
+                  startContent={
+                    validationAlertToggle.isHidden && (
+                      <ValidationErrorSummary
+                        rowValues={rowValues}
+                        onShow={validationAlertToggle.show}
+                        showLinkRef={validationAlertToggle.toggleLinkRef}
                       />
-                    )}
-                    {session.sessionId && (
-                      <ExportCsvFromGridButton
-                        gridSessionId={session.sessionId}
-                        filename={
-                          'grid-' + (session.sourceEntityId || 'export')
-                        }
-                      />
-                    )}
-                    {session.sourceEntityId && (
-                      <SyncGridWithSourceButton gridSession={session} />
-                    )}
-                  </Stack>
-                </Grid>
-                <Grid size={12}>
+                    )
+                  }
+                  canUndo={undoPreview !== null}
+                  onUndo={handleUndo}
+                  canRedo={redoPreview !== null}
+                  onRedo={handleRedo}
+                  reorderColumns={reorderColumns}
+                  onOpenCurie={isAgentSidebarEnabled ? undefined : openChat}
+                  canPromptSourceImport={hasCompletedInitialSync}
+                />
+                {!isAgentSidebarEnabled && (
+                  <GridAgentChat
+                    agentRegistrationId={agentRegistrationId}
+                    open={chatOpen}
+                    onClose={closeChat}
+                    gridSessionId={session.sessionId!}
+                    usersReplicaId={replicaId!}
+                    chatbotName="Curie"
+                  />
+                )}
+                <div ref={setGridAreaElement} className={styles.gridArea}>
                   <DataGrid
                     gridRef={gridRef}
-                    rowValues={enrichedRowValues}
+                    height={gridAreaHeight}
+                    rowValues={rowValues}
                     columnNames={columnNames}
                     columnOrder={columnOrder}
                     schemaPropertiesInfo={schemaPropertiesInfo}
@@ -592,13 +623,12 @@ function SynapseGridInner({
                     onUndo={handleUndo}
                     onRedo={handleRedo}
                   />
-                </Grid>
+                </div>
               </>
             )}
             {/* Debug Model Snapshot */}
             {showDebugInfo && (
-              <Grid
-                size={12}
+              <div
                 style={{
                   margin: '10px 0',
                   maxHeight: '400px',
@@ -624,11 +654,11 @@ function SynapseGridInner({
                     )}
                   </AccordionDetails>
                 </Accordion>
-              </Grid>
+              </div>
             )}
           </>
         )}
-      </Grid>
+      </div>
     </SynapseGridLayout>
   )
 }

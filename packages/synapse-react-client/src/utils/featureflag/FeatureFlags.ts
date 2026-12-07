@@ -27,10 +27,6 @@ export enum FeatureFlagEnum {
   // If enabled, opens the RDCA-DAP data access request form when requesting access to an Aridhia dataset
   AMPALS_RDCA_DAP_FORM_ENABLED = 'AMPALS_RDCA_DAP_FORM_ENABLED',
 
-  // If enabled, ACT members see the Form Templates tab in the reviewer (ACT) dashboard, and can create and edit
-  // Access Requirements that collect a schema-driven form
-  ACT_DASHBOARD_FORM_TEMPLATES = 'ACT_DASHBOARD_FORM_TEMPLATES',
-
   // If enabled, SWC shows options to insert experimental widgets in the wiki editor
   ADD_WIKI_WIDGETS = 'ADD_WIKI_WIDGETS',
 
@@ -42,6 +38,14 @@ export enum FeatureFlagEnum {
 
   // If enabled, the ADKP and ELITE portals' Cohort Builder pages show the Cohort Builder 2.0 (CohortBuilder component)
   COHORT_BUILDER_V2 = 'COHORT_BUILDER_V2',
+
+  // If enabled, the Curator grid docks Curie in a resizable AI Assistant sidebar instead of the "Open Curie" dialog,
+  // and every SynapseChat uses the refreshed design for its suggested prompts and composer buttons.
+  // Removing the flag removes the grid's dialog path and the chats' original design.
+  GRID_AGENT_SIDEBAR = 'GRID_AGENT_SIDEBAR',
+
+  // If enabled, do not send client error-boundary logs to the Portal log endpoint
+  DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
 
   // Reserved for unit tests. Not configured in Stack Builder; do not use in production code.
   TEST_ONLY = 'TEST_ONLY',
@@ -81,11 +85,6 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
     scopes: ['AMP_ALS'],
     displayName: 'Data Access Requests to RDCA-DAP',
   },
-  [FeatureFlagEnum.ACT_DASHBOARD_FORM_TEMPLATES]: {
-    scopes: ['SYNAPSE'],
-    displayName: 'ACT Dashboard Form Templates',
-    actMembersOnly: true,
-  },
   [FeatureFlagEnum.ADD_WIKI_WIDGETS]: {
     scopes: ['SYNAPSE'],
     displayName: 'Experimental Wiki Widgets',
@@ -99,6 +98,11 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
     displayName: 'Query Builder for Tables and Views',
   },
   [FeatureFlagEnum.COHORT_BUILDER_V2]: { scopes: [] },
+  [FeatureFlagEnum.GRID_AGENT_SIDEBAR]: {
+    scopes: ['SYNAPSE'],
+    displayName: 'Curator AI Assistant Sidebar',
+  },
+  [FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY_2]: { scopes: ['TEST'] },
   [FeatureFlagEnum.TEST_ONLY_ACT_MEMBERS]: {

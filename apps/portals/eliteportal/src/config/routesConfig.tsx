@@ -8,6 +8,13 @@ import {
 import { convertModuleToRouteObject } from '@sage-bionetworks/synapse-portal-framework/utils/convertModuleToRouteObject'
 import RedirectWithQuery from '@sage-bionetworks/synapse-portal-framework/components/RedirectWithQuery'
 import { getDoiRedirectRoute } from '@sage-bionetworks/synapse-portal-framework/shared-config/DoiRedirectRoute'
+import {
+  COHORT_DISCOVERY_DATA_SEGMENT,
+  COHORT_DISCOVERY_INDIVIDUALS_PATH,
+  COHORT_DISCOVERY_INDIVIDUALS_SEGMENT,
+  COHORT_DISCOVERY_SEGMENT,
+  legacyCohortBuilderRedirectRoute,
+} from '@sage-bionetworks/synapse-portal-framework/shared-config/cohortDiscoveryRoutes'
 import { doiRedirector, doiSerializer } from '@/config/doiRedirector'
 
 const routes: RouteObject[] = [
@@ -82,25 +89,23 @@ const routes: RouteObject[] = [
               import('@/pages/Explore/data').then(convertModuleToRouteObject),
           },
           {
-            path: 'Cohort Builder',
+            path: COHORT_DISCOVERY_SEGMENT,
             children: [
               {
                 index: true,
                 element: (
-                  <RedirectWithQuery
-                    to={'/Explore/Cohort Builder/Individuals'}
-                  />
+                  <RedirectWithQuery to={COHORT_DISCOVERY_INDIVIDUALS_PATH} />
                 ),
               },
               {
-                path: 'Individuals',
+                path: COHORT_DISCOVERY_INDIVIDUALS_SEGMENT,
                 lazy: () =>
                   import('@/pages/Explore/cohortBuilder').then(
                     convertModuleToRouteObject,
                   ),
               },
               {
-                path: 'Data',
+                path: COHORT_DISCOVERY_DATA_SEGMENT,
                 lazy: () =>
                   import('@/pages/Explore/cohortBuilderData').then(
                     convertModuleToRouteObject,
@@ -108,6 +113,7 @@ const routes: RouteObject[] = [
               },
             ],
           },
+          legacyCohortBuilderRedirectRoute,
           {
             path: 'Projects',
             lazy: () =>

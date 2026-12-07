@@ -1,4 +1,5 @@
 import {
+  ADKP_MOCK_PROFILE,
   CohortBuilderMockProfile,
   ELITE_MOCK_PROFILE,
   withMaskedCounts,
@@ -20,6 +21,7 @@ import {
   BUNDLE_MASK_QUERY_RESULTS,
   DEFAULT_PAGE_SIZE,
 } from '@/utils/SynapseConstants'
+import { ErrorBoundaryName, logClientError } from '@/utils/functions/clientLog'
 import {
   generateCompressedQueryURL,
   getQueryRequestFromLink,
@@ -42,9 +44,10 @@ import {
   screen,
   waitFor,
   within,
+  type MatcherFunction,
 } from '@testing-library/react'
 import userEvent, { UserEvent } from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import {
   AGGREGATE_DATA_PREVIEW_TITLE,
   APPLY_PREVIEW_BUTTON_TEXT,
@@ -63,11 +66,12 @@ import {
   COHORT_FILES_ZERO_COUNT_TEXT,
   COHORT_TOO_LARGE_TEXT,
 } from './CohortFilesPanel'
+import { COHORT_COUNT_INDICATOR_PREFIX } from './CohortCount'
 import { MAX_COHORT_PARTICIPANTS } from './cohortHandOff'
 import {
   COHORT_DISCOVERY_DESCRIPTION,
-  HOW_TO_USE_COHORT_BUILDER_CONFIRM_TEXT,
-  HOW_TO_USE_COHORT_BUILDER_TITLE,
+  HOW_TO_USE_COHORT_DISCOVERY_CONFIRM_TEXT,
+  HOW_TO_USE_COHORT_DISCOVERY_TITLE,
 } from './CohortDiscoveryBanner'
 import {
   SAMPLE_QUERY_PLACEHOLDER,
@@ -79,10 +83,27 @@ vi.mock('@/utils/functions/testDownloadSpeed', () => ({
   testDownloadSpeed: vi.fn().mockResolvedValue(20),
 }))
 
+vi.mock('@/utils/functions/clientLog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/functions/clientLog')>()),
+  logClientError: vi.fn(),
+}))
+
+const cohortFilesBoundaryReport = {
+  'error.boundary': ErrorBoundaryName.COHORT_FILES,
+}
+
 const participantsTableId = ELITE_MOCK_PROFILE.participantsVirtualTableId
 const allParticipantsCount = (2700).toLocaleString()
 // An aggregate-only caller's counts are obscured. ELITE rounds them down to a multiple of 5, which keeps 2,700.
 const approximateAllParticipantsCount = `≈ ${allParticipantsCount}`
+
+/** Matches the participant count indicator, whose count and label are separate elements. */
+function participantCount(count: string): MatcherFunction {
+  return (_content, element) =>
+    element?.tagName === 'P' &&
+    element.textContent ===
+      `${count} ${COHORT_COUNT_INDICATOR_PREFIX} participants`
+}
 const maskingEliteProfile = withMaskedCounts(ELITE_MOCK_PROFILE)
 
 let sentRequests: QueryBundleRequest[]
@@ -115,9 +136,19 @@ function renderCohortBuilder(
   )
 }
 
+/** Fills the aggregate data preview's required fields, previewing the default rounding to bins of 5. */
+async function fillPreviewForm(user: UserEvent, suppressionThreshold: number) {
+  await user.type(
+    screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+    String(suppressionThreshold),
+  )
+  await user.type(screen.getByRole('spinbutton', { name: /^Round to/ }), '5')
+}
+
 describe('CohortBuilder', () => {
   beforeEach(() => {
     sentRequests = []
+    vi.mocked(logClientError).mockClear()
     server.events.on('request:start', recordQueryRequest)
   })
   afterEach(() => {
@@ -129,7 +160,7 @@ describe('CohortBuilder', () => {
 
     expect(
       await screen.findByText(
-        `${approximateAllParticipantsCount} participants`,
+        participantCount(approximateAllParticipantsCount),
       ),
     ).toBeInTheDocument()
     expect(
@@ -182,7 +213,7 @@ describe('CohortBuilder', () => {
 
     expect(await screen.findByRole('progressbar')).toBeInTheDocument()
     pendingQuery.resolve()
-    await screen.findByText(`${approximateAllParticipantsCount} participants`)
+    await screen.findByText(participantCount(approximateAllParticipantsCount))
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 
     pendingQuery = Promise.withResolvers<void>()
@@ -195,12 +226,12 @@ describe('CohortBuilder', () => {
 
     expect(await screen.findByRole('progressbar')).toBeInTheDocument()
     expect(
-      screen.getByText(`${approximateAllParticipantsCount} participants`),
+      screen.getByText(participantCount(approximateAllParticipantsCount)),
     ).not.toBeVisible()
     expect(screen.getByRole('button', { name: 'Update Results' })).toBeVisible()
     pendingQuery.resolve()
     // 243 participants, rounded down.
-    expect(await screen.findByText('≈ 240 participants')).toBeVisible()
+    expect(await screen.findByText(participantCount('≈ 240'))).toBeVisible()
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
@@ -236,7 +267,7 @@ describe('CohortBuilder', () => {
     render(<CohortBuilder participantsTableId={participantsTableId} />, {
       wrapper: createWrapper(),
     })
-    await screen.findByText(`${approximateAllParticipantsCount} participants`)
+    await screen.findByText(participantCount(approximateAllParticipantsCount))
 
     // 7 participants: fewer than the suppression threshold of 20.
     await user.click(screen.getByRole('combobox', { name: 'Property' }))
@@ -256,7 +287,7 @@ describe('CohortBuilder', () => {
 
     expect(
       await screen.findByText(
-        `${approximateAllParticipantsCount} participants`,
+        participantCount(approximateAllParticipantsCount),
       ),
     ).toBeInTheDocument()
     expect(
@@ -300,16 +331,16 @@ describe('CohortBuilder', () => {
 
     expect(screen.getByText(COHORT_DISCOVERY_DESCRIPTION)).toBeVisible()
     await user.click(
-      screen.getByRole('button', { name: HOW_TO_USE_COHORT_BUILDER_TITLE }),
+      screen.getByRole('button', { name: HOW_TO_USE_COHORT_DISCOVERY_TITLE }),
     )
     const dialog = await screen.findByRole('dialog', {
-      name: HOW_TO_USE_COHORT_BUILDER_TITLE,
+      name: HOW_TO_USE_COHORT_DISCOVERY_TITLE,
     })
     expect(within(dialog).getByText('Condition groups')).toBeVisible()
 
     await user.click(
       within(dialog).getByRole('button', {
-        name: HOW_TO_USE_COHORT_BUILDER_CONFIRM_TEXT,
+        name: HOW_TO_USE_COHORT_DISCOVERY_CONFIRM_TEXT,
       }),
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -356,7 +387,7 @@ describe('CohortBuilder', () => {
 
     it('is not shown when no sample queries are configured', async () => {
       renderCohortBuilder()
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
 
       expect(
         screen.queryByRole('region', { name: SAMPLE_QUERY_TITLE }),
@@ -366,7 +397,7 @@ describe('CohortBuilder', () => {
     it('loads a sample query into the Query Builder, which Update Results applies', async () => {
       const user = userEvent.setup()
       renderCohortBuilder({ sampleQueries })
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
 
       await loadSampleQuery(user, sampleName)
 
@@ -424,7 +455,7 @@ describe('CohortBuilder', () => {
     it('replaces the Query Builder tree, and can reload a sample after it is edited', async () => {
       const user = userEvent.setup()
       renderCohortBuilder({ sampleQueries })
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
       const selector = await screen.findByRole('combobox', {
         name: /^Try a sample query/,
       })
@@ -481,7 +512,7 @@ describe('CohortBuilder', () => {
         sampleQueries: conditions,
         shouldDeepLink: true,
       })
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
       await user.click(
         await screen.findByRole('combobox', { name: /^Try a sample query/ }),
       )
@@ -673,7 +704,7 @@ describe('CohortBuilder', () => {
         'FULL',
       )
 
-      await screen.findByText(`${allParticipantsCount} participants`)
+      await screen.findByText(participantCount(allParticipantsCount))
       await waitFor(() => expect(isPermissionsServed).toBe(true))
       expect(
         screen.queryByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
@@ -681,6 +712,44 @@ describe('CohortBuilder', () => {
       expect(sentRequests.filter(r => r.aggregateDataPreview)).toEqual([])
     } finally {
       server.events.removeListener('response:mocked', recordPermissionsResponse)
+    }
+  })
+
+  it('approves only the participant VirtualTable in the preview when there is no Files/Datasets VirtualTable', async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...getCohortBuilderHandlers({
+        profile: ELITE_MOCK_PROFILE,
+        access: 'FULL',
+        isSourceAdministrator: true,
+      }),
+    )
+    render(
+      <CohortBuilder
+        participantsTableId={participantsTableId}
+        participantsSourceTableId={ELITE_MOCK_PROFILE.participantsSourceTableId}
+      />,
+      { wrapper: createWrapper() },
+    )
+    await screen.findByText(participantCount(allParticipantsCount))
+
+    await user.click(
+      await screen.findByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
+    )
+    await fillPreviewForm(user, ELITE_MOCK_PROFILE.suppressionThreshold)
+    const requestsBeforePreview = sentRequests.length
+    await user.click(
+      screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
+    )
+
+    await screen.findByText(COHORT_BUILDER_PREVIEW_NOTICE)
+    await waitFor(() =>
+      expect(sentRequests.length).toBeGreaterThan(requestsBeforePreview),
+    )
+    for (const request of sentRequests.slice(requestsBeforePreview)) {
+      expect(request.aggregateDataPreview?.approvedVirtualTableIds).toEqual([
+        participantsTableId,
+      ])
     }
   })
 
@@ -734,7 +803,7 @@ describe('CohortBuilder', () => {
             ELITE_MOCK_PROFILE.participantsSourceTableId,
         },
       )
-      await screen.findByText(`${allParticipantsCount} participants`)
+      await screen.findByText(participantCount(allParticipantsCount))
 
       // 1,200 participants, but only 3 datasets: an approved user sees them, an aggregate-only user wouldn't.
       await buildCohort('Study', ['LLFS'])
@@ -758,7 +827,7 @@ describe('CohortBuilder', () => {
         String(ELITE_MOCK_PROFILE.suppressionThreshold),
       )
       await user.click(
-        screen.getByRole('combobox', { name: 'Facet post-processing' }),
+        screen.getByRole('combobox', { name: /^Facet post-processing/ }),
       )
       await user.click(screen.getByRole('option', { name: 'Rounding' }))
       // Rounding needs its bin width.
@@ -779,9 +848,14 @@ describe('CohortBuilder', () => {
         screen.getByText(COHORT_BUILDER_PREVIEW_NOTICE),
       ).toBeInTheDocument()
       const expectedPreview: AggregateDataConfiguration = {
+        sourceTableId: ELITE_MOCK_PROFILE.participantsSourceTableId,
         suppressionThreshold: ELITE_MOCK_PROFILE.suppressionThreshold,
         quasiIdentifierColumnNames: ['individualId'],
         countSuppressionStrategy: 'EXCLUDE_ROW',
+        approvedVirtualTableIds: [
+          profile.participantsVirtualTableId,
+          profile.dataVirtualTableId,
+        ],
         facetPostProcessingConfig: ELITE_MOCK_PROFILE.facetPostProcessingConfig,
       }
       const previewRequests = sentRequests.slice(requestsBeforePreview)
@@ -816,6 +890,70 @@ describe('CohortBuilder', () => {
       }
     })
 
+    it('previews with noise, sending its bin size and epsilon', async () => {
+      const user = userEvent.setup()
+      renderWithFiles(
+        { access: 'FULL', isSourceAdministrator: true },
+        {
+          participantsSourceTableId:
+            ELITE_MOCK_PROFILE.participantsSourceTableId,
+        },
+      )
+      await screen.findByText(participantCount(allParticipantsCount))
+      await user.click(
+        await screen.findByRole('button', {
+          name: AGGREGATE_DATA_PREVIEW_TITLE,
+        }),
+      )
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+        String(ELITE_MOCK_PROFILE.suppressionThreshold),
+      )
+      await user.click(
+        screen.getByRole('combobox', { name: /^Facet post-processing/ }),
+      )
+      // The server requires every previewed count to be obscured, so there is no option for exact counts.
+      expect(
+        screen.getAllByRole('option').map(option => option.textContent),
+      ).toEqual(['Rounding', 'Noise'])
+      await user.click(screen.getByRole('option', { name: 'Noise' }))
+      const applyButton = screen.getByRole('button', {
+        name: APPLY_PREVIEW_BUTTON_TEXT,
+      })
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Epsilon/ }),
+        '0.5',
+      )
+      // Noise also needs the width of the bins its counts are released from.
+      expect(applyButton).toBeDisabled()
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Bin size/ }),
+        '5',
+      )
+      const requestsBeforePreview = sentRequests.length
+      await user.click(applyButton)
+
+      expect(
+        await screen.findByText(COHORT_BUILDER_PREVIEW_NOTICE),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(sentRequests.length).toBeGreaterThan(requestsBeforePreview),
+      )
+      for (const request of sentRequests.slice(requestsBeforePreview)) {
+        expect(request.aggregateDataPreview?.facetPostProcessingConfig).toEqual(
+          {
+            algorithm: 'NOISE',
+            parameters: {
+              concreteType:
+                'org.sagebionetworks.repo.model.FacetNoiseParameters',
+              binSize: 5,
+              epsilon: 0.5,
+            },
+          },
+        )
+      }
+    })
+
     async function openPreviewAsSourceAdministrator() {
       const user = userEvent.setup()
       renderWithFiles(
@@ -825,7 +963,7 @@ describe('CohortBuilder', () => {
             ELITE_MOCK_PROFILE.participantsSourceTableId,
         },
       )
-      await screen.findByText(`${allParticipantsCount} participants`)
+      await screen.findByText(participantCount(allParticipantsCount))
       await user.click(
         await screen.findByRole('button', {
           name: AGGREGATE_DATA_PREVIEW_TITLE,
@@ -837,10 +975,7 @@ describe('CohortBuilder', () => {
     it('brings the Query Builder back when a preview that withheld its values is stopped', async () => {
       const user = await openPreviewAsSourceAdministrator()
       // Above the source's 2,700 participants, so even the Query Builder's unfiltered value query is withheld.
-      await user.type(
-        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-        '5000',
-      )
+      await fillPreviewForm(user, 5000)
       await user.click(
         screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
       )
@@ -868,10 +1003,7 @@ describe('CohortBuilder', () => {
       await user.keyboard('{Backspace}')
       await user.type(quasiIdentifierInput, ' individualId {Enter}')
       await user.type(quasiIdentifierInput, '   {Enter}')
-      await user.type(
-        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
-        String(ELITE_MOCK_PROFILE.suppressionThreshold),
-      )
+      await fillPreviewForm(user, ELITE_MOCK_PROFILE.suppressionThreshold)
       const requestsBeforePreview = sentRequests.length
       await user.click(
         screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
@@ -918,7 +1050,7 @@ describe('CohortBuilder', () => {
           () => pendingFilesQuery.promise,
         ),
       )
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
 
       const filesPanel = screen.getByRole('region', {
         name: COHORT_FILES_TITLE,
@@ -938,7 +1070,7 @@ describe('CohortBuilder', () => {
 
     it("hands the participant cohort to the files query by reference, and lists the cohort's files and datasets", async () => {
       const profile = renderWithFiles()
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
 
       await buildCohort('Race', ['Black or African American'])
 
@@ -973,7 +1105,7 @@ describe('CohortBuilder', () => {
 
     it('shows a files-specific notice when a cohort matches fewer files and datasets than the threshold', async () => {
       renderWithFiles()
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
 
       // 1,200 participants, but only 3 datasets.
       await buildCohort('Study', ['LLFS'])
@@ -984,18 +1116,56 @@ describe('CohortBuilder', () => {
         ),
       ).toBeInTheDocument()
       expect(
-        screen.getByText(`≈ ${(1200).toLocaleString()} participants`),
+        screen.getByText(participantCount(`≈ ${(1200).toLocaleString()}`)),
       ).toBeInTheDocument()
+      expect(logClientError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        cohortFilesBoundaryReport,
+      )
     })
 
     it('shows the cohort-too-large state when the server rejects the cohort as too large', async () => {
       renderWithFiles({ maxCohortValues: 1000 })
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
 
       // 1,096 participants: more than this server's maximum of 1,000.
       await buildCohort('Sex', ['Male'])
 
       expect(await screen.findByText(COHORT_TOO_LARGE_TEXT)).toBeInTheDocument()
+      expect(logClientError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        cohortFilesBoundaryReport,
+      )
+    })
+
+    it('shows an error banner and reports the error when the files query fails unexpectedly', async () => {
+      renderWithFiles()
+      // Registered after the mock handlers so it runs first.
+      server.use(
+        http.post(
+          new RegExp(
+            `/entity/${ELITE_MOCK_PROFILE.dataVirtualTableId}/table/query/async/start$`,
+          ),
+          () =>
+            HttpResponse.json(
+              { reason: 'Files query failed' },
+              { status: 500 },
+            ),
+        ),
+      )
+
+      const filesPanel = await screen.findByRole('region', {
+        name: COHORT_FILES_TITLE,
+      })
+      expect(
+        await within(filesPanel).findByText('Files query failed'),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(logClientError).toHaveBeenCalledWith(
+          expect.objectContaining({ status: 500 }),
+          cohortFilesBoundaryReport,
+        ),
+      )
     })
 
     function getLargeProfile(
@@ -1014,7 +1184,9 @@ describe('CohortBuilder', () => {
         profile: getLargeProfile(MAX_COHORT_PARTICIPANTS + 1),
         access: 'FULL',
       })
-      const largeCount = `${(MAX_COHORT_PARTICIPANTS + 1).toLocaleString()} participants`
+      const largeCount = participantCount(
+        (MAX_COHORT_PARTICIPANTS + 1).toLocaleString(),
+      )
       await screen.findByText(largeCount)
 
       // Every participant, as a cohort.
@@ -1033,7 +1205,7 @@ describe('CohortBuilder', () => {
         profile: getLargeProfile(MAX_COHORT_PARTICIPANTS + 5),
       })
       await screen.findByText(
-        `≈ ${(MAX_COHORT_PARTICIPANTS + 5).toLocaleString()} participants`,
+        participantCount(`≈ ${(MAX_COHORT_PARTICIPANTS + 5).toLocaleString()}`),
       )
 
       // Every participant, as a cohort.
@@ -1068,7 +1240,7 @@ describe('CohortBuilder', () => {
       const { downloadListRequests, stop } = recordDownloadListRequests()
       const user = userEvent.setup()
       const profile = renderWithFiles()
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
       await buildCohort('Race', ['Black or African American'])
       await screen.findByText('≈ 190 files and datasets')
       const filesQuery = filesRequests(profile).at(-1)!.query
@@ -1126,7 +1298,7 @@ describe('CohortBuilder', () => {
       server.events.on('request:start', recordExportRequest)
       const user = userEvent.setup()
       const profile = renderWithFiles()
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
       await buildCohort('Race', ['Black or African American'])
       await screen.findByText('≈ 190 files and datasets')
       const filesQuery = filesRequests(profile).at(-1)!.query
@@ -1157,7 +1329,7 @@ describe('CohortBuilder', () => {
       const { downloadListRequests, stop } = recordDownloadListRequests()
       const user = userEvent.setup()
       renderWithFiles()
-      await screen.findByText(`${approximateAllParticipantsCount} participants`)
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
       await buildCohort('Race', ['Black or African American'])
       await screen.findByText('≈ 190 files and datasets')
 
@@ -1203,6 +1375,76 @@ describe('CohortBuilder', () => {
 
       expect(downloadListRequests).toEqual([selectedBatch, selectedBatch])
       expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
+    })
+
+    describe('individualCount, a count the files VirtualTable computes', () => {
+      /** The text of every individualCount cell in the files table, once its rows have loaded. */
+      async function getIndividualCountCells(): Promise<string[]> {
+        const filesPanel = await screen.findByRole('region', {
+          name: COHORT_FILES_TITLE,
+        })
+        const table = await within(filesPanel).findByRole('table')
+        await within(table).findAllByRole('checkbox', { name: 'Select row' })
+        const columnIndex = within(table)
+          .getAllByRole('columnheader')
+          .findIndex(header => header.textContent === 'Individual Count')
+        expect(columnIndex).toBeGreaterThan(-1)
+        return within(table)
+          .getAllByRole('row')
+          .slice(1)
+          .map(
+            row =>
+              within(row).getAllByRole('cell')[columnIndex].textContent ?? '',
+          )
+      }
+
+      it('shows each rounded count as its bin', async () => {
+        renderWithFiles()
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          const [, binMin, binMax] = /^([\d,]+)–([\d,]+)$/.exec(cell) ?? []
+          const roundTo = 5
+          expect(Number(binMin.replaceAll(',', '')) % roundTo).toBe(0)
+          expect(
+            Number(binMax.replaceAll(',', '')) -
+              Number(binMin.replaceAll(',', '')),
+          ).toBe(roundTo - 1)
+        }
+      })
+
+      it('shows a masked count as below the suppression threshold', async () => {
+        renderWithFiles({ profile: maskingEliteProfile })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).toContain(`< ${maskingEliteProfile.suppressionThreshold}`)
+        for (const cell of cells.filter(cell => !cell.startsWith('<'))) {
+          expect(cell).toMatch(/^[\d,]+–[\d,]+$/)
+        }
+      })
+
+      it('shows each noised count as approximate', async () => {
+        renderWithFiles({ profile: ADKP_MOCK_PROFILE })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          expect(cell).toMatch(/^≈ [\d,]+$/)
+        }
+      })
+
+      it('shows the exact counts of a full-access read', async () => {
+        renderWithFiles({ access: 'FULL' })
+
+        const cells = await getIndividualCountCells()
+        expect(cells).not.toHaveLength(0)
+        for (const cell of cells) {
+          expect(cell).toMatch(/^[\d,]+$/)
+        }
+        // Full access releases the counts below the suppression threshold too.
+        expect(cells).toContain('1')
+      })
     })
   })
 })

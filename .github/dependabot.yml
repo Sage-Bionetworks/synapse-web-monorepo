@@ -11,3 +11,61 @@ updates:
     directory: '/'
     schedule:
       interval: 'daily'
+    # Dependabot updates each pnpm catalog entry independently, so packages
+    # released in lockstep must be grouped to be bumped in a single PR.
+    # A dependency joins the first group whose patterns match it; anything
+    # unmatched still gets its own PR.
+    groups:
+      react-router:
+        patterns:
+          - 'react-router'
+          - '@react-router/*'
+      tanstack-query:
+        patterns:
+          - '@tanstack/query-core'
+          - '@tanstack/react-query'
+          - '@tanstack/react-query-devtools'
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+      storybook:
+        patterns:
+          - 'storybook'
+          - '@storybook/*'
+          - 'eslint-plugin-storybook'
+        exclude-patterns:
+          # Versioned independently of Storybook core
+          - '@storybook/addon-designs'
+      react:
+        patterns:
+          - 'react'
+          - 'react-dom'
+          - 'react-test-renderer'
+          - '@types/react'
+          - '@types/react-dom'
+      mui:
+        patterns:
+          - '@mui/material'
+          - '@mui/icons-material'
+          - '@mui/system'
+          - '@mui/utils'
+      mui-x:
+        patterns:
+          - '@mui/x-*'
+      emotion:
+        patterns:
+          - '@emotion/*'
+      rjsf:
+        patterns:
+          - '@rjsf/*'
+      dnd-kit:
+        patterns:
+          - '@dnd-kit/*'
+      aws-sdk:
+        patterns:
+          - '@aws-sdk/*'
+      playwright:
+        patterns:
+          - 'playwright'
+          - '@playwright/test'

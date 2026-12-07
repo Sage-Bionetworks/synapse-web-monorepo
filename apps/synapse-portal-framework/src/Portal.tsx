@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useMemo, useRef } from 'react'
 import { createBrowserRouter, Outlet, RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
+import { logRouterError } from 'synapse-react-client/utils/functions/clientLog'
 import { RouteErrorBoundary } from 'synapse-react-client/components/error/RouteErrorBoundary'
 import { ThemeProvider } from 'synapse-react-client/theme/ThemeProvider'
 import { DocumentMetadataProvider } from 'synapse-react-client/utils/context/DocumentMetadataContext'
@@ -67,7 +68,7 @@ function Portal(props: PortalProps) {
       <ThemeProvider theme={{ palette }} injectFirst>
         <QueryClientProvider client={queryClient}>
           <DocumentMetadataProvider defaultTitle={defaultTitle}>
-            <RouterProvider router={router} />
+            <RouterProvider router={router} onError={logRouterError} />
           </DocumentMetadataProvider>
         </QueryClientProvider>
       </ThemeProvider>

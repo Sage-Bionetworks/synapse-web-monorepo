@@ -8,6 +8,8 @@ const metadataPlotNavProps: QueryWrapperPlotNavProps = {
   shouldDeepLink: true,
   columnAliases: { study: 'On Synapse' },
   defaultShowPlots: false,
+  showQueryBuilderControl: true,
+  defaultShowQueryBuilder: true,
   visibleColumnCount: 14,
   hideAddToDownloadListMenuItem: true,
   hideProgrammaticOptionsMenuItem: true,

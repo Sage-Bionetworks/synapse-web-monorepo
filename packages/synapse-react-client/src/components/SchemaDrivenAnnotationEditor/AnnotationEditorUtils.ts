@@ -1,11 +1,15 @@
+import { ALLOWED_VALUES_MESSAGE } from '@/components/JsonSchemaForm/JsonSchemaFormValidator'
 import { AdditionalPropertiesSchemaField } from '@/components/SchemaDrivenAnnotationEditor/field/AdditionalPropertiesSchemaField'
 import { collectTopLevelProperties } from '@/utils/jsonschema/collectTopLevelProperties'
 import {
+  ADDITIONAL_PROPERTY_FLAG,
   englishStringTranslator,
+  hasSchemaMarker,
   RJSFValidationError,
+  SchemaUtilsType,
   TranslatableString,
 } from '@rjsf/utils'
-import { JSONSchema7 } from 'json-schema'
+import { JSONSchema7, JSONSchema7Definition } from 'json-schema'
 import { flatMap, groupBy, isEmpty } from 'lodash-es'
 
 /**
@@ -94,12 +98,16 @@ export function dropNullishArrayValues(
   return newFormData
 }
 
-export function dropNullValues(
+/**
+ * Removes the keys whose value is `null` or `undefined`, such as a cleared field, so that
+ * saving deletes those annotations.
+ */
+export function dropNullishValues(
   formData: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return Object.keys(formData).reduce(
     (acc: Record<string, unknown>, key: string) => {
-      if (formData[key] !== null) {
+      if (formData[key] != null) {
         acc[key] = formData[key]
       }
       return acc
@@ -124,6 +132,13 @@ export function getFriendlyPropertyName(error: RJSFValidationError): string {
   }
 }
 
+/** The error names (ajv keywords) a value missing every option of an anyOf enum produces. */
+const ANY_OF_ENUM_ERROR_NAMES: Record<string, true> = {
+  type: true,
+  const: true,
+  anyOf: true,
+}
+
 export function transformErrors(
   errors: RJSFValidationError[],
 ): RJSFValidationError[] {
@@ -138,28 +153,19 @@ export function transformErrors(
     const errorGroup = grouped[property]
 
     // First, see if it is an anyOf error
-    const hasAnyOfError = errorGroup.some(
-      e => e.message === 'should match some schema in anyOf',
-    )
+    const hasAnyOfError = errorGroup.some(e => e.name === 'anyOf')
 
-    // We determine if it's an anyOf *enum* error if all error messages in the property match one of these three messages:
+    // It's an anyOf *enum* error if every error on the property comes from the anyOf or one of
+    // its `type`/`const` options
     const isEnumError =
       hasAnyOfError &&
-      errorGroup.every(error => {
-        if (error.message === 'should be string') {
-          return true
-        } else if (error.message === 'should be equal to constant') {
-          return true
-        } else if (error.message === 'should match some schema in anyOf') {
-          return true
-        } else {
-          return false
-        }
-      })
+      errorGroup.every(
+        error => ANY_OF_ENUM_ERROR_NAMES[error.name ?? ''] === true,
+      )
 
     // If it's an anyOf enum error, we just modify the first message and drop the rest
     if (isEnumError && errorGroup.length > 0) {
-      errorGroup[0].message = 'should be equal to one of the allowed values'
+      errorGroup[0].message = ALLOWED_VALUES_MESSAGE
       grouped[property] = [errorGroup[0]]
     }
   })
@@ -182,6 +188,78 @@ export function convertToArray<T>(value: T): Array<unknown> {
   } else {
     return [value]
   }
+}
+
+export type AnnotationFormData = Record<string, unknown>
+
+function isDeclaredProperty(property: JSONSchema7Definition | undefined) {
+  return (
+    typeof property === 'object' &&
+    !hasSchemaMarker(property, ADDITIONAL_PROPERTY_FLAG)
+  )
+}
+
+/**
+ * Puts annotation form data in the shape Synapse stores annotations in, under the schema the data selects:
+ * - a custom annotation (an additional property) is an array;
+ * - a schema-defined property that is not an array holds a single value, so a custom annotation that the schema comes to
+ *   define (e.g. through a conditional) is joined into a string.
+ *
+ * Given the data before an edit, it also keeps the values of schema-defined properties that the edit took out of the
+ * schema (e.g. by flipping a conditional), as custom annotations. RJSF drops a value whose field left the form unless it
+ * can render the value as an additional property, which it can't for an array.
+ *
+ * Pure, so it can be the form's `transformChange`. Unchanged values are returned as they are.
+ */
+export function shapeAnnotationFormData(
+  schemaUtils: SchemaUtilsType<AnnotationFormData>,
+  schema: JSONSchema7,
+  next: AnnotationFormData | undefined,
+  previous?: AnnotationFormData,
+): AnnotationFormData | undefined {
+  if (!next) {
+    return next
+  }
+  const properties = schemaUtils.retrieveSchema(schema, next).properties ?? {}
+  let shaped = next
+  const set = (key: string, value: unknown) => {
+    if (shaped === next) {
+      shaped = { ...next }
+    }
+    shaped[key] = value
+  }
+  for (const [key, value] of Object.entries(next)) {
+    const property = properties[key]
+    if (typeof property !== 'object' || value === undefined) {
+      continue
+    }
+    if (hasSchemaMarker(property, ADDITIONAL_PROPERTY_FLAG)) {
+      if (!Array.isArray(value)) {
+        set(key, convertToArray(value))
+      }
+    } else if (
+      property.type !== undefined &&
+      property.type !== 'array' &&
+      Array.isArray(value)
+    ) {
+      set(key, value.map(v => `${v}`).join(', '))
+    }
+  }
+  if (previous) {
+    const previousProperties =
+      schemaUtils.retrieveSchema(schema, previous).properties ?? {}
+    for (const [key, value] of Object.entries(previous)) {
+      if (
+        value != null &&
+        !Object.hasOwn(next, key) &&
+        isDeclaredProperty(previousProperties[key]) &&
+        !isDeclaredProperty(properties[key])
+      ) {
+        set(key, convertToArray(value))
+      }
+    }
+  }
+  return shaped
 }
 
 /**

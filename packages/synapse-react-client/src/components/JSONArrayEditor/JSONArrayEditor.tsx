@@ -10,8 +10,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import RJSFForm from '@rjsf/core'
-import { GenericObjectType, RJSFSchema } from '@rjsf/utils'
+import { FormRef } from '@rjsf/core'
 import { JSONSchema7, JSONSchema7Definition } from 'json-schema'
 import type { ParseError } from 'papaparse'
 import { Ref, useCallback, useMemo, useState } from 'react'
@@ -25,7 +24,19 @@ export type JSONArrayEditorProps<T = unknown> = {
   arrayItemDefinition?: JSONSchema7Definition
   onChange: (newValue: T[]) => void
   onSubmit: (formData: T[]) => void
-  formRef?: Ref<RJSFForm<T, RJSFSchema, GenericObjectType>>
+  formRef?: Ref<FormRef<T[]>>
+}
+
+const UI_SCHEMA = {
+  'ui:submitButtonOptions': {
+    norender: true,
+  },
+}
+const FORM_CONTEXT = {
+  allowRemovingLastItemInArray: true,
+}
+const WIDGETS = {
+  TextWidget: TextWidget,
 }
 
 function getSchema(
@@ -85,25 +96,16 @@ function JSONArrayEditor<T = unknown>(props: JSONArrayEditorProps<T>) {
         },
       }}
     >
-      <JsonSchemaForm
+      <JsonSchemaForm<T[]>
         formRef={formRef}
         schema={schema}
-        noHtml5Validate
-        uiSchema={{
-          'ui:submitButtonOptions': {
-            norender: true,
-          },
-        }}
+        uiSchema={UI_SCHEMA}
         formData={value}
-        formContext={{
-          allowRemovingLastItemInArray: true,
-        }}
-        onChange={({ formData }) => onChange(formData)}
-        onSubmit={({ formData }) => onSubmit(formData)}
+        formContext={FORM_CONTEXT}
+        onChange={({ formData }) => onChange(formData ?? [])}
+        onSubmit={({ formData }) => onSubmit(formData ?? [])}
         transformErrors={transformErrors}
-        widgets={{
-          TextWidget: TextWidget,
-        }}
+        widgets={WIDGETS}
       />
       <Button onClick={() => setShowPasteNewValuesForm(true)}>
         Paste new values
@@ -116,7 +118,7 @@ function JSONArrayEditor<T = unknown>(props: JSONArrayEditorProps<T>) {
           value={pastedValues}
           onChange={e => setPastedValues(e.target.value)}
           slotProps={{
-            input: { inputProps: { 'aria-label': 'CSV or TSV to Append' } },
+            htmlInput: { 'aria-label': 'CSV or TSV to Append' },
           }}
         />
         <Box

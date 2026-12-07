@@ -4,13 +4,16 @@ import {
   ErrorBoundary,
   ErrorBoundaryPropsWithComponent,
 } from 'react-error-boundary'
+import {
+  ErrorBoundaryName,
+  isExpectedClientError,
+  logClientError,
+} from '@/utils/functions/clientLog'
 import { EntityActionsRequired } from './AccessRequirement/EntityActionsRequired'
 import { ErrorBanner } from './error/ErrorBanner'
 import { useQueryContext } from './QueryContext/QueryContext'
-import {
-  AggregateQueryErrorNotice,
-  getAggregateQueryError,
-} from './QueryWrapper/AggregateQueryErrorNotice'
+import { AggregateQueryErrorNotice } from './QueryWrapper/AggregateQueryErrorNotice'
+import { getAggregateQueryError } from '@/utils/functions/getAggregateQueryError'
 import SqlEditor from './SynapseTable/SqlEditor'
 
 /**
@@ -60,6 +63,12 @@ export function QueryWrapperErrorBoundary({
   return (
     <ErrorBoundary
       FallbackComponent={FallbackComponent}
+      onError={error => {
+        if (isExpectedClientError(error)) return
+        void logClientError(error, {
+          'error.boundary': ErrorBoundaryName.QUERY_WRAPPER,
+        })
+      }}
       resetKeys={[currentQueryRequest]}
     >
       {children}
