@@ -41,6 +41,7 @@ import {
 import {
   CohortBuilderMockProfile,
   DATA_REFERENCE_COLUMN_NAME,
+  INDIVIDUAL_COUNT_COLUMN_NAME,
   PARTICIPANT_ID_COLUMN_NAME,
   REFERENCE_TYPE_COLUMN_NAME,
   STUDY_COLUMN_NAME,
@@ -124,6 +125,7 @@ export function getCohortBuilderColumnModels(data: CohortBuilderSyntheticData) {
     column(REFERENCE_TYPE_COLUMN_NAME, 'STRING', true),
     column(STUDY_COLUMN_NAME, 'STRING', true),
     ...dataAttributeNames.map(name => column(name, 'STRING', true)),
+    column(INDIVIDUAL_COUNT_COLUMN_NAME, 'INTEGER', false),
   ]
   return { participants, dataReferences }
 }
@@ -338,8 +340,21 @@ function groupByDataReference(
   rows: readonly MaterialRow[],
   data: CohortBuilderSyntheticData,
 ): VirtualTableRow[] {
-  const referenceIds = new Set(rows.map(row => row[DATA_REFERENCE_COLUMN_NAME]))
-  return Array.from(referenceIds, referenceId => {
+  const participantsByReference = new Map<string, Set<string>>()
+  for (const row of rows) {
+    const participants = participantsByReference.get(
+      row[DATA_REFERENCE_COLUMN_NAME],
+    )
+    if (participants) {
+      participants.add(row[PARTICIPANT_ID_COLUMN_NAME])
+    } else {
+      participantsByReference.set(
+        row[DATA_REFERENCE_COLUMN_NAME],
+        new Set([row[PARTICIPANT_ID_COLUMN_NAME]]),
+      )
+    }
+  }
+  return Array.from(participantsByReference, ([referenceId, participants]) => {
     const reference = data.references.get(referenceId)!
     return {
       [DATA_VIRTUAL_TABLE_ID_COLUMN_NAME]: reference.id,
@@ -347,6 +362,7 @@ function groupByDataReference(
       [REFERENCE_TYPE_COLUMN_NAME]: reference.referenceType,
       [STUDY_COLUMN_NAME]: reference.study,
       ...reference.attributes,
+      [INDIVIDUAL_COUNT_COLUMN_NAME]: participants.size,
     }
   })
 }
@@ -407,8 +423,8 @@ function floorToBin(count: number, binSize: number): number {
   return Math.floor(count / binSize) * binSize
 }
 
-/** Obscures an aggregate-only query's total count with the same post-processing as its facet counts. */
-function obscureQueryCount(
+/** Obscures a count an aggregate read releases with the same post-processing as its facet counts. */
+function obscureCount(
   count: number,
   postProcessing: FacetPostProcessingConfig | undefined,
   noiseKey: string,
@@ -622,6 +638,50 @@ function getPerspective(
   })
 }
 
+/**
+ * Rejects a preview the way the backend's request parsing and AggregateDataConfigurationValidator do (PLFM-10146): it
+ * needs a sourceTableId in the queried VirtualTable's lineage, and a facet post-processing config whose NOISE
+ * parameters include a positive binSize.
+ */
+function assertValidPreview(
+  profile: CohortBuilderMockProfile,
+  entityId: string,
+  preview: AggregateDataConfiguration,
+): void {
+  const { sourceTableId, facetPostProcessingConfig } = preview
+  if (!sourceTableId) {
+    throw invalidQuery(
+      "Property: 'sourceTableId' is required and cannot be null",
+    )
+  }
+  // Both mock VirtualTables derive from the participant source table.
+  if (
+    sourceTableId !== entityId &&
+    sourceTableId !== profile.participantsSourceTableId
+  ) {
+    throw invalidQuery(
+      `aggregateDataConfiguration.sourceTableId must be the queried object or one of its dependencies: ${sourceTableId}`,
+    )
+  }
+  if (!facetPostProcessingConfig) {
+    throw invalidQuery(
+      'aggregateDataConfiguration.facetPostProcessingConfig is required.',
+    )
+  }
+  const { parameters } = facetPostProcessingConfig
+  if (
+    parameters?.concreteType ===
+    'org.sagebionetworks.repo.model.FacetNoiseParameters'
+  ) {
+    if (parameters.binSize === undefined) {
+      throw invalidQuery('binSize is required.')
+    }
+    if (parameters.binSize <= 0) {
+      throw invalidQuery('binSize must be a positive value')
+    }
+  }
+}
+
 function getAggregateConfig(
   profile: CohortBuilderMockProfile,
   request: QueryBundleRequest,
@@ -629,9 +689,14 @@ function getAggregateConfig(
 ): AggregateDataConfiguration | undefined {
   // A data manager's preview applies only to callers who already have full access.
   if (access === 'FULL') {
-    return request.aggregateDataPreview
+    const preview = request.aggregateDataPreview
+    if (preview) {
+      assertValidPreview(profile, request.entityId, preview)
+    }
+    return preview
   }
   return {
+    sourceTableId: profile.participantsSourceTableId,
     suppressionThreshold: profile.suppressionThreshold,
     countSuppressionStrategy: profile.countSuppressionStrategy,
     approvedVirtualTableIds: [
@@ -783,6 +848,46 @@ function getNoiseKeyPrefix(query: Query): string {
     query.additionalFilters ?? [],
     query.selectedFacets ?? [],
   ])
+}
+
+/**
+ * Protects each row's individualCount as the backend protects a count computed by a VirtualTable's defining SQL in the
+ * rows of an aggregate read (PLFM-10145): a count in (0, k) is masked as {@link SUPPRESSED_FACET_VALUE_COUNT} under
+ * MASK_BELOW_THRESHOLD, and its row is excluded otherwise; every other count is post-processed like the facet counts.
+ * Like the backend's, the queryCount and the facet counts are computed without this protection.
+ */
+function protectIndividualCounts(
+  rows: readonly VirtualTableRow[],
+  aggregateConfig: AggregateDataConfiguration,
+  noiseKeyPrefix: string,
+): VirtualTableRow[] {
+  const isMasked =
+    aggregateConfig.countSuppressionStrategy ===
+    AggregateDataConfigurationCountSuppressionStrategyEnum.MASK_BELOW_THRESHOLD
+  return rows.flatMap(row => {
+    const count = Number(row[INDIVIDUAL_COUNT_COLUMN_NAME])
+    if (count > 0 && count < aggregateConfig.suppressionThreshold) {
+      return isMasked
+        ? [
+            {
+              ...row,
+              [INDIVIDUAL_COUNT_COLUMN_NAME]: SUPPRESSED_FACET_VALUE_COUNT,
+            },
+          ]
+        : []
+    }
+    const noiseKey = `${noiseKeyPrefix}\u0000${String(row[DATA_VIRTUAL_TABLE_ID_COLUMN_NAME])}\u0000${INDIVIDUAL_COUNT_COLUMN_NAME}`
+    return [
+      {
+        ...row,
+        [INDIVIDUAL_COUNT_COLUMN_NAME]: obscureCount(
+          count,
+          aggregateConfig.facetPostProcessingConfig,
+          noiseKey,
+        ),
+      },
+    ]
+  })
 }
 
 function buildFacets(
@@ -1080,30 +1185,44 @@ function executeQuery(
 
   const bundle: QueryResultBundle = {
     concreteType: 'org.sagebionetworks.repo.model.table.QueryResultBundle',
-    suppressionThreshold: aggregateConfig?.suppressionThreshold,
   }
-  const selectColumns = columnModels.map(({ id, name, columnType }) => ({
-    id,
-    name,
-    columnType,
-  }))
+  if (aggregateConfig) {
+    bundle.aggregateResultSummary = {
+      aggregateDataConfiguration: aggregateConfig,
+      postProcessingApplied: true,
+    }
+  }
+  const selectColumns: TableSelectColumn[] = columnModels.map(
+    ({ id, name, columnType }) => ({
+      id,
+      name,
+      columnType,
+      ...(aggregateConfig &&
+        name === INDIVIDUAL_COUNT_COLUMN_NAME && { isPostProcessed: true }),
+    }),
+  )
   if (partMask & BUNDLE_MASK_QUERY_RESULTS) {
     bundle.queryResult = toQueryResult(
       request.entityId,
       columnModels,
       selectColumns,
-      matchedRows.rows,
+      perspective === 'DATA' && aggregateConfig
+        ? protectIndividualCounts(
+            matchedRows.rows,
+            aggregateConfig,
+            getNoiseKeyPrefix(query),
+          )
+        : matchedRows.rows,
       query,
     )
   }
   if (partMask & BUNDLE_MASK_QUERY_COUNT) {
     const postProcessing = aggregateConfig?.facetPostProcessingConfig
-    bundle.queryCount = obscureQueryCount(
+    bundle.queryCount = obscureCount(
       matchedRows.rows.length,
       postProcessing,
       `${getNoiseKeyPrefix(query)}\u0000queryCount`,
     )
-    bundle.queryCountPostProcessingApplied = postProcessing !== undefined
   }
   if (partMask & BUNDLE_MASK_QUERY_SELECT_COLUMNS) {
     bundle.selectColumns = selectColumns
@@ -1121,8 +1240,6 @@ function executeQuery(
       matchedRows,
       aggregateConfig,
     )
-    bundle.facetPostProcessingApplied =
-      aggregateConfig?.facetPostProcessingConfig !== undefined
   }
   if (partMask & BUNDLE_MASK_LAST_UPDATED_ON) {
     bundle.lastUpdatedOn = MOCK_LAST_UPDATED_ON

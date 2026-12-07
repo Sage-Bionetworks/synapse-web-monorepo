@@ -3,9 +3,10 @@ import SynapseClient from '@/synapse-client'
 import { SynapseConstants } from '@/utils'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
-  FacetCountDisplayOptions,
-  formatFacetValueCount,
-} from '@/utils/functions/facetCountUtils'
+  AggregateCountDisplayOptions,
+  isPostProcessingApplied,
+} from '@/utils/functions/aggregateCountUtils'
+import { formatFacetValueCount } from '@/utils/functions/facetCountUtils'
 import { getCorrespondingColumnForFacet } from '@/utils/functions/queryUtils'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import {
@@ -90,7 +91,7 @@ export async function extractPlotDataArray(
   index: number,
   plotType: PlotType,
   accessToken?: string,
-  countDisplayOptions: FacetCountDisplayOptions = {},
+  countDisplayOptions: AggregateCountDisplayOptions = {},
 ) {
   const colorPalette = getContrastColorPalette(
     // Use only the odd palette, using the same offset for all plots until palettes are improved.
@@ -214,8 +215,7 @@ export async function extractPlotDataArray(
     exactHoverCount = '%{x}'
   }
   const isHoveredAsCountText =
-    countDisplayOptions.facetPostProcessingApplied === true ||
-    isAnyCountSuppressed
+    isPostProcessingApplied(countDisplayOptions) || isAnyCountSuppressed
   const hoverCount = isHoveredAsCountText ? '%{customdata}' : exactHoverCount
   const singleChartData: Plotly.Data = {
     values: plotType === 'PIE' ? counts : undefined,
@@ -405,8 +405,7 @@ function FacetNavPanel(props: FacetNavPanelProps) {
       index,
       plotType,
       accessToken,
-      queryMetadata?.facetPostProcessingApplied,
-      queryMetadata?.suppressionThreshold,
+      queryMetadata?.aggregateResultSummary,
     ],
 
     queryFn: () =>

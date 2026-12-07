@@ -124,8 +124,7 @@ function FacetPlotsCard(props: FacetPlotsCardProps) {
       'facetPlotDataArray',
       facetsToPlot,
       facetDataArray,
-      queryMetadata.facetPostProcessingApplied,
-      queryMetadata.suppressionThreshold,
+      queryMetadata.aggregateResultSummary,
     ],
     queryFn: async () => {
       if (!facetsToPlot) {

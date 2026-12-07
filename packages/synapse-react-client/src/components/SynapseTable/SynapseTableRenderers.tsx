@@ -327,6 +327,11 @@ export function TableDataCell(props: CellContext<Row, string | null>) {
         rowId={entityOrRowId}
         rowVersionNumber={versionNumber}
         isRowEntityColumn={isRowEntityColumn(props)}
+        postProcessedCountSummary={
+          selectColumn.isPostProcessed
+            ? queryMetadata?.aggregateResultSummary
+            : undefined
+        }
       />
     )
   } else return <td key={cell.id}></td>

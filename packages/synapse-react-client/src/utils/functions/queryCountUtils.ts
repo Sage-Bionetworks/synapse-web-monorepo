@@ -1,27 +1,23 @@
 import { QueryResultBundle } from '@sage-bionetworks/synapse-types'
-
-/** Formats a count that post-processing (rounding or noise) obscured, e.g. `≈ 1,202`. */
-export function formatApproximateCount(count: number): string {
-  return `≈ ${count.toLocaleString()}`
-}
+import {
+  formatApproximateCount,
+  isPostProcessingApplied,
+} from './aggregateCountUtils'
 
 /**
- * Formats a QueryResultBundle's `queryCount` for display. A count obscured for an aggregate-only query
- * (`queryCountPostProcessingApplied`) shows as approximate, e.g. `≈ 1,200`; an exact count shows as-is.
+ * Formats a QueryResultBundle's `queryCount` for display. A count obscured for an aggregate-only read or an aggregate
+ * data preview shows as approximate, e.g. `≈ 1,200`; an exact count shows as-is.
  *
  * @returns the formatted count, or undefined when the bundle has no `queryCount`
  */
 export function formatQueryCount(
-  bundle: Pick<
-    QueryResultBundle,
-    'queryCount' | 'queryCountPostProcessingApplied'
-  >,
+  bundle: Pick<QueryResultBundle, 'queryCount' | 'aggregateResultSummary'>,
 ): string | undefined {
-  const { queryCount, queryCountPostProcessingApplied } = bundle
+  const { queryCount } = bundle
   if (queryCount === undefined) {
     return undefined
   }
-  return queryCountPostProcessingApplied
+  return isPostProcessingApplied(bundle)
     ? formatApproximateCount(queryCount)
     : queryCount.toLocaleString()
 }
