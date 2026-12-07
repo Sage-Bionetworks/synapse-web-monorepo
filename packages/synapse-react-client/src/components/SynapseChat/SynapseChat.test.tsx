@@ -17,6 +17,7 @@ import {
   AGENT_CHAT_TRACE,
   AGENT_SESSION,
   ASYNCHRONOUS_JOB_TOKEN,
+  FILE,
   UPDATE_AGENT_SESSION,
 } from '@/utils/APIConstants'
 import {
@@ -47,6 +48,10 @@ vi.mock('@/components/SynapseChat/useChatState')
 vi.mock('./components/AddFilesDialog/AddFilesDialog', () => ({
   AddFilesDialog: vi.fn(),
 }))
+
+const { AddFilesDialog: ActualAddFilesDialog } = await vi.importActual<
+  typeof import('./components/AddFilesDialog/AddFilesDialog')
+>('./components/AddFilesDialog/AddFilesDialog')
 
 const repoOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const mockUseChatState = vi.mocked(useChatState)
@@ -274,12 +279,13 @@ describe('SynapseChat - allowAttachments', () => {
     mockAddFilesDialogUpload()
   })
 
-  it('does not render the attach button when allowAttachments is false (default)', () => {
+  it('does not render the attach button or the Add files dialog when allowAttachments is false (default)', () => {
     renderComponent()
 
     expect(
       screen.queryByRole('button', { name: 'Add files' }),
     ).not.toBeInTheDocument()
+    expect(mockAddFilesDialog).not.toHaveBeenCalled()
   })
 
   it('renders an attach button when allowAttachments is true', () => {
@@ -350,6 +356,21 @@ describe('SynapseChat - allowAttachments', () => {
     expect(attachments[0].associateObjectId).toBe(attachments[0].fileHandleId)
     expect(screen.getByRole('textbox')).toHaveValue('')
     expect(screen.queryByText('report.pdf')).not.toBeInTheDocument()
+  })
+
+  it('does not send while an attachment is uploading', async () => {
+    const { user } = renderComponent({ allowAttachments: true })
+
+    await user.type(screen.getByRole('textbox'), 'hello')
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate upload started' }),
+    )
+    await user.type(screen.getByRole('textbox'), '{Enter}')
+
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
+    expect(mockSendChat).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox')).toHaveValue('hello')
   })
 
   it('sends without an attachments argument when there are no pending attachments', async () => {
@@ -473,6 +494,148 @@ describe('SynapseChat - allowAttachments', () => {
     expect(screen.getByText('report.pdf')).toBeInTheDocument()
     expect(screen.queryByText('4242424')).not.toBeInTheDocument()
   })
+})
+
+describe('SynapseChat - sending', () => {
+  beforeAll(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn()
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseChatState.mockReturnValue(defaultMockChatState)
+  })
+
+  it('sends the trimmed message on Enter, and does not send a blank one', async () => {
+    const { user } = renderComponent()
+    const textbox = screen.getByRole('textbox')
+
+    await user.type(textbox, '   {Enter}')
+    expect(mockSendChat).not.toHaveBeenCalled()
+
+    await user.clear(textbox)
+    await user.type(textbox, '  hello  {Enter}')
+    expect(mockSendChat).toHaveBeenCalledExactlyOnceWith(
+      'hello',
+      undefined,
+      undefined,
+    )
+    expect(textbox).toHaveValue('')
+  })
+
+  it('does not send on Enter while awaiting a response', async () => {
+    const { user } = renderComponent({
+      externalChatState: { ...defaultMockChatState, isAwaitingResponse: true },
+    })
+
+    await user.type(screen.getByRole('textbox'), 'hello{Enter}')
+
+    expect(mockSendChat).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox')).toHaveValue('hello')
+  })
+})
+
+/** Holds every file upload in progress until `releaseUploads` is called */
+function holdUploads() {
+  const { promise: uploadsReleased, resolve: releaseUploads } =
+    Promise.withResolvers<void>()
+  server.use(
+    // Returning nothing passes the request on to the default handler, which completes the upload
+    http.post(`${repoOrigin}${FILE}/file/multipart`, async () => {
+      await uploadsReleased
+    }),
+  )
+  return { releaseUploads }
+}
+
+async function uploadInAddFilesDialog(
+  user: ReturnType<typeof userEvent.setup>,
+  fileName: string,
+) {
+  await user.click(screen.getByRole('button', { name: 'Add files' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Add files' })
+  // The file input has no accessible name to query it by
+  const fileInput =
+    dialog.querySelector<HTMLInputElement>('input[type="file"]')!
+  await user.upload(
+    fileInput,
+    new File(['contents'], fileName, { type: 'application/pdf' }),
+  )
+  return dialog
+}
+
+async function closeAddFilesDialog(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+) {
+  await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+  // The dialog finishes its exit transition before the rest of the page is accessible again
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  )
+}
+
+describe('SynapseChat - Add files dialog', () => {
+  beforeAll(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn()
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseChatState.mockReturnValue(defaultMockChatState)
+    mockAddFilesDialog.mockImplementation(ActualAddFilesDialog)
+  })
+
+  it('attaches an upload that finishes after the dialog is closed, and then enables Send', async () => {
+    const { releaseUploads } = holdUploads()
+    const { user } = renderComponent({ allowAttachments: true })
+    await user.type(screen.getByRole('textbox'), 'hello')
+    const sendButton = screen.getByRole('button', { name: 'Send message' })
+
+    const dialog = await uploadInAddFilesDialog(user, 'report.pdf')
+    await waitFor(() => expect(sendButton).toBeDisabled())
+    await closeAddFilesDialog(user, dialog)
+    releaseUploads()
+
+    expect(
+      await screen.findByRole('button', { name: 'Remove report.pdf' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(sendButton).toBeEnabled())
+  })
+
+  it.each(['the Send button', 'a prompt'])(
+    'does not list the uploads of a message sent with %s when the dialog opens again',
+    async sentWith => {
+      // Only the refreshed design sends a clicked prompt
+      enableRefreshedDesign()
+      const { user, queryClient } = renderComponent({
+        allowAttachments: true,
+        ...withPrompts(mockPrompts),
+      })
+      await waitForFeatureFlags(queryClient)
+
+      const dialog = await uploadInAddFilesDialog(user, 'report.pdf')
+      expect(
+        await within(dialog).findByText('Uploaded 1 Item'),
+      ).toBeInTheDocument()
+      await closeAddFilesDialog(user, dialog)
+      if (sentWith === 'a prompt') {
+        await user.click(screen.getByRole('button', { name: mockPrompts[0] }))
+      } else {
+        await user.type(screen.getByRole('textbox'), 'hello')
+        await user.click(screen.getByRole('button', { name: 'Send message' }))
+      }
+      expect(mockSendChat).toHaveBeenCalledTimes(1)
+      await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+      const reopenedDialog = await screen.findByRole('dialog', {
+        name: 'Add files',
+      })
+      expect(
+        within(reopenedDialog).queryByText('Uploaded 1 Item'),
+      ).not.toBeInTheDocument()
+    },
+  )
 })
 
 describe('SynapseChat - creating the agent session', () => {

@@ -24,10 +24,8 @@ import {
   ChatAttachmentPolicy,
   ChatEmptyState,
 } from './utils/types'
-import {
-  ChatInputArea,
-  ChatInputAreaHandle,
-} from './components/ChatInputArea/ChatInputArea'
+import { AddFilesDialog } from './components/AddFilesDialog/AddFilesDialog'
+import { ChatInputArea } from './components/ChatInputArea/ChatInputArea'
 import {
   ChatWelcome,
   hasChatWelcomeContent,
@@ -251,7 +249,6 @@ export function SynapseChat({
       : undefined)
   const showLegacyCurieGreeting =
     isConversationEmpty && !resolvedEmptyState && variant === 'curie'
-  const chatInputAreaRef = useRef<ChatInputAreaHandle>(null)
 
   const curieAccessLevelSuffix =
     variant === 'curie' ? CURIE_ACCESS_LEVEL_SUFFIX[agentAccessLevel] : ''
@@ -285,6 +282,12 @@ export function SynapseChat({
     ChatAttachment[]
   >([])
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
+  const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
+  // Each message gets a new Add files dialog, so it lists only that message's uploads
+  const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
+
+  const isBusy = isCreatingAgentSession || isAwaitingResponse
+  const canSend = !isBusy && !isUploadingAttachments
 
   const canAttachMoreFiles =
     allowAttachments &&
@@ -295,21 +298,13 @@ export function SynapseChat({
     orientationText: resolvedEmptyState?.orientationText,
     onUploadClick:
       resolvedEmptyState?.showUploadWidget && canAttachMoreFiles
-        ? () => chatInputAreaRef.current?.openAddFilesDialog()
+        ? () => setIsAddFilesDialogOpen(true)
         : undefined,
   }
   const showWelcome = isConversationEmpty && hasChatWelcomeContent(welcomeProps)
   const suggestedPrompts = isConversationEmpty
     ? (resolvedEmptyState?.suggestedPrompts ?? [])
     : []
-
-  // Without the refreshed design, clicking a prompt fills in the composer instead of sending it
-  const handlePromptSelect = refreshedDesign
-    ? (prompt: string) => chatInputAreaRef.current?.sendMessage(prompt)
-    : setUserChatTextfieldValue
-  // A prompt is sent with the composer's attachments, so it waits for them to finish uploading
-  const arePromptsDisabled =
-    isCreatingAgentSession || (refreshedDesign && isUploadingAttachments)
 
   // A copy of the attachments sent with the last interaction, so it can still show rich
   // (name/type) chips after the composer's attachments are cleared. This is passed to
@@ -448,8 +443,16 @@ export function SynapseChat({
     }
   }, [initialMessage, agentSession, sendMessage, startSessionAndSend])
 
-  const handleSend = (message: string, attachments: ChatAttachment[]) => {
-    const outgoing = { message, attachments }
+  /** Sends `message` with the composer's attachments, unless a message can't be sent right now */
+  const send = (message: string) => {
+    const trimmedMessage = message.trim()
+    if (!canSend || !trimmedMessage) {
+      return
+    }
+    const outgoing = {
+      message: trimmedMessage,
+      attachments: composerAttachments,
+    }
     if (agentSession) {
       sendMessage(outgoing)
       clearSentMessage(outgoing)
@@ -457,7 +460,13 @@ export function SynapseChat({
       // The message stays in the composer until it is sent, so a failed session creation keeps it
       void startSessionAndSend(outgoing)
     }
+    setAddFilesDialogKey(key => key + 1)
   }
+
+  // Without the refreshed design, clicking a prompt fills in the composer instead of sending it
+  const handlePromptSelect = refreshedDesign ? send : setUserChatTextfieldValue
+  // A sent prompt goes out with the composer's attachments, so it waits for them to finish uploading
+  const arePromptsDisabled = refreshedDesign ? !canSend : isCreatingAgentSession
 
   const sessionCreationError = isDeferredToLogin(createAgentSessionError)
     ? null
@@ -619,22 +628,42 @@ export function SynapseChat({
         )}
         <Box sx={{ mt: '5px' }}>
           <ChatInputArea
-            ref={chatInputAreaRef}
             value={userChatTextfieldValue}
             onValueChange={setUserChatTextfieldValue}
             attachments={composerAttachments}
-            onAttachmentsChange={setComposerAttachments}
-            onSend={handleSend}
+            onRemoveAttachment={fileHandleId =>
+              setComposerAttachments(prev =>
+                prev.filter(a => a.fileHandleId !== fileHandleId),
+              )
+            }
+            onSend={() => send(userChatTextfieldValue)}
+            canSend={canSend}
+            // While busy, the attachments may already be on their way with a message
+            canEditAttachments={!isBusy}
             placeholder={
               inputPlaceholder ??
               (variant === 'curie' ? 'Ask anything' : `Message ${chatbotName}`)
             }
-            disabled={isCreatingAgentSession || isAwaitingResponse}
             allowAttachments={allowAttachments}
             attachmentPolicy={attachmentPolicy}
-            onUploadingChange={setIsUploadingAttachments}
+            onAddFilesClick={() => setIsAddFilesDialogOpen(true)}
             refreshedDesign={refreshedDesign}
           />
+          {allowAttachments && (
+            <AddFilesDialog
+              key={addFilesDialogKey}
+              open={isAddFilesDialogOpen}
+              onClose={() => setIsAddFilesDialogOpen(false)}
+              currentAttachmentCount={composerAttachments.length}
+              attachmentPolicy={attachmentPolicy}
+              onAttachmentUploaded={attachment =>
+                setComposerAttachments(prev => [...prev, attachment])
+              }
+              onUploadStateChange={state =>
+                setIsUploadingAttachments(state === 'UPLOADING')
+              }
+            />
+          )}
         </Box>
       </Box>
       <Typography variant="smallText1" sx={{ pt: '8px', textAlign: 'center' }}>

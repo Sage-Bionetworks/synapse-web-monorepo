@@ -3,18 +3,8 @@ import ArrowUpward from '@mui/icons-material/ArrowUpward'
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined'
 import SendOutlined from '@mui/icons-material/SendOutlined'
 import { Box, IconButton, TextareaAutosize, Tooltip } from '@mui/material'
-import {
-  Dispatch,
-  FormEventHandler,
-  KeyboardEventHandler,
-  Ref,
-  SetStateAction,
-  useImperativeHandle,
-  useMemo,
-  useState,
-} from 'react'
+import { FormEventHandler, KeyboardEventHandler, useMemo } from 'react'
 import { getAllowedFileTypesLabel } from '../../utils/attachmentLabels'
-import { AddFilesDialog } from '../AddFilesDialog/AddFilesDialog'
 import {
   AttachmentStripItem,
   ChatAttachmentStrip,
@@ -25,38 +15,36 @@ import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 /** Max number of visible rows the textarea grows to before it scrolls internally. */
 export const MAX_CHAT_INPUT_ROWS = 6
 
-export type ChatInputAreaHandle = {
-  /** Opens the Add files dialog, attaching uploaded files to the next message. */
-  openAddFilesDialog: () => void
-  /**
-   * Sends `message` with the composer's attachments, as Send does with the typed text. Does nothing
-   * while the composer is disabled or an attachment is uploading.
-   */
-  sendMessage: (message: string) => void
-}
-
 export type ChatInputAreaProps = {
   value: string
   onValueChange: (value: string) => void
   attachments: ChatAttachment[]
-  onAttachmentsChange: Dispatch<SetStateAction<ChatAttachment[]>>
-  /** The caller clears `value` and `attachments` once the message has been sent. */
-  onSend: (message: string, attachments: ChatAttachment[]) => void
+  onRemoveAttachment: (fileHandleId: string) => void
+  /**
+   * Invoked when the user sends `value`, with Send or Enter. The caller decides whether it can go
+   * out, and clears `value` and `attachments` once it has been sent.
+   */
+  onSend: () => void
+  /** Whether a message can be sent now. Send is also disabled while `value` is blank. */
+  canSend: boolean
+  /**
+   * Whether attachments can be added or removed. Turn this off while a message may be on its way
+   * with them.
+   * @default true
+   */
+  canEditAttachments?: boolean
   placeholder?: string
-  /** A session is being created, or a response is in flight. */
-  disabled?: boolean
   /** @default false */
   allowAttachments?: boolean
   /** The limits on the files the user can attach, when `allowAttachments` is on */
   attachmentPolicy: ChatAttachmentPolicy
-  /** Called when attachments start or finish uploading. Nothing can be sent while they upload. */
-  onUploadingChange?: (isUploading: boolean) => void
+  /** Invoked when the user asks to add files, when `allowAttachments` is on */
+  onAddFilesClick: () => void
   /**
    * Uses upload and send icons for the composer's buttons, instead of add and arrow icons.
    * @default false
    */
   refreshedDesign?: boolean
-  ref?: Ref<ChatInputAreaHandle>
 }
 
 const ORIGINAL_ACTION_ICONS = { attach: <Add />, send: <ArrowUpward /> }
@@ -76,53 +64,32 @@ const actionButtonSx = {
 /**
  * The chat composer: a bordered card containing a conditional attachment strip, an
  * auto-growing borderless text input, and a right-aligned row of actions (attach + send).
- * Owns attachment upload progress. The message text and attachments are controlled by the caller,
- * which sets the text from outside the card (e.g. suggested-prompt pills) and clears both only
- * once a send goes through, so a failed send keeps them.
+ * The caller owns the message text, the attachments and their uploads, and decides when a message
+ * can be sent. It sets the text from outside the card (e.g. suggested-prompt pills) and clears the
+ * text and attachments only once a send goes through, so a failed send keeps them.
  */
 export function ChatInputArea({
   value,
   onValueChange,
   attachments,
-  onAttachmentsChange,
+  onRemoveAttachment,
   onSend,
+  canSend,
+  canEditAttachments = true,
   placeholder,
-  disabled = false,
   allowAttachments = false,
   attachmentPolicy,
-  onUploadingChange,
+  onAddFilesClick,
   refreshedDesign = false,
-  ref,
 }: ChatInputAreaProps) {
   const actionIcons = refreshedDesign
     ? REFRESHED_ACTION_ICONS
     : ORIGINAL_ACTION_ICONS
-  const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
-  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
-  // Each message gets a new Add files dialog, so it lists only that message's uploads
-  const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
-
-  const isSendBlocked = disabled || isUploadingAttachments
-  const isSendDisabled = isSendBlocked || !value.trim()
-
-  const send = (message: string) => {
-    const trimmedMessage = message.trim()
-    if (isSendBlocked || !trimmedMessage) {
-      return
-    }
-    onSend(trimmedMessage, attachments)
-    setAddFilesDialogKey(key => key + 1)
-  }
-
-  // Recreated on every render, so `sendMessage` sends the current attachments
-  useImperativeHandle(ref, () => ({
-    openAddFilesDialog: () => setIsAddFilesDialogOpen(true),
-    sendMessage: send,
-  }))
+  const isSendDisabled = !canSend || !value.trim()
 
   const handleFormSubmit: FormEventHandler<HTMLFormElement> = event => {
     event.preventDefault()
-    send(value)
+    onSend()
   }
 
   const handleTextareaKeyDown: KeyboardEventHandler<
@@ -130,7 +97,7 @@ export function ChatInputArea({
   > = event => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      send(value)
+      onSend()
     }
   }
 
@@ -145,76 +112,49 @@ export function ChatInputArea({
   )
 
   return (
-    <>
-      <Box component="form" className={styles.card} onSubmit={handleFormSubmit}>
-        {allowAttachments && (
-          <ChatAttachmentStrip
-            items={attachmentItems}
-            // While disabled, the attachments may already be on their way with a message
-            onRemove={
-              disabled
-                ? undefined
-                : fileHandleId =>
-                    onAttachmentsChange(prev =>
-                      prev.filter(a => a.fileHandleId !== fileHandleId),
-                    )
-            }
-          />
-        )}
-        <TextareaAutosize
-          className={styles.textarea}
-          minRows={1}
-          maxRows={MAX_CHAT_INPUT_ROWS}
-          value={value}
-          onChange={e => onValueChange(e.target.value)}
-          onKeyDown={handleTextareaKeyDown}
-          placeholder={placeholder}
-        />
-        <div className={styles.actions}>
-          {allowAttachments && (
-            <Tooltip
-              title={`Upload files (${getAllowedFileTypesLabel(attachmentPolicy)})`}
-              placement="left"
-            >
-              <IconButton
-                type="button"
-                aria-label="Add files"
-                disabled={disabled}
-                onClick={() => setIsAddFilesDialogOpen(true)}
-                sx={actionButtonSx}
-              >
-                {actionIcons.attach}
-              </IconButton>
-            </Tooltip>
-          )}
-          <IconButton
-            type="submit"
-            aria-label="Send message"
-            disabled={isSendDisabled}
-            sx={actionButtonSx}
-          >
-            {actionIcons.send}
-          </IconButton>
-        </div>
-      </Box>
+    <Box component="form" className={styles.card} onSubmit={handleFormSubmit}>
       {allowAttachments && (
-        <AddFilesDialog
-          key={addFilesDialogKey}
-          open={isAddFilesDialogOpen}
-          onClose={() => setIsAddFilesDialogOpen(false)}
-          currentAttachmentCount={attachments.length}
-          attachmentPolicy={attachmentPolicy}
-          onAttachmentUploaded={attachment =>
-            onAttachmentsChange(prev => [...prev, attachment])
-          }
-          onUploadStateChange={state => {
-            const isUploading = state === 'UPLOADING'
-            setIsUploadingAttachments(isUploading)
-            onUploadingChange?.(isUploading)
-          }}
+        <ChatAttachmentStrip
+          items={attachmentItems}
+          onRemove={canEditAttachments ? onRemoveAttachment : undefined}
         />
       )}
-    </>
+      <TextareaAutosize
+        className={styles.textarea}
+        minRows={1}
+        maxRows={MAX_CHAT_INPUT_ROWS}
+        value={value}
+        onChange={e => onValueChange(e.target.value)}
+        onKeyDown={handleTextareaKeyDown}
+        placeholder={placeholder}
+      />
+      <div className={styles.actions}>
+        {allowAttachments && (
+          <Tooltip
+            title={`Upload files (${getAllowedFileTypesLabel(attachmentPolicy)})`}
+            placement="left"
+          >
+            <IconButton
+              type="button"
+              aria-label="Add files"
+              disabled={!canEditAttachments}
+              onClick={onAddFilesClick}
+              sx={actionButtonSx}
+            >
+              {actionIcons.attach}
+            </IconButton>
+          </Tooltip>
+        )}
+        <IconButton
+          type="submit"
+          aria-label="Send message"
+          disabled={isSendDisabled}
+          sx={actionButtonSx}
+        >
+          {actionIcons.send}
+        </IconButton>
+      </div>
+    </Box>
   )
 }
 
