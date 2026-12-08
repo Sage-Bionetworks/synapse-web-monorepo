@@ -38,9 +38,9 @@ const NO_FILE_DRAG: UseFileDropResult = {
 // The type browsers list in `DataTransfer.types` while files are dragged
 const FILES_DATA_TYPE = 'Files'
 
-function isFileDrag(event: DragEvent): event is DragEvent & {
-  dataTransfer: DataTransfer
-} {
+type FileDragEvent = DragEvent & { dataTransfer: DataTransfer }
+
+function isFileDrag(event: DragEvent): event is FileDragEvent {
   return event.dataTransfer?.types.includes(FILES_DATA_TYPE) ?? false
 }
 
@@ -84,6 +84,12 @@ export function useFileDrop({
     // instead of counted, because an element removed from under the pointer never fires its
     // dragleave, and a count would then never return to zero.
     const enteredNodes = new Set<Node>()
+    // Browsers list an image dragged from the page among dragged files, too. Only a drag that
+    // starts on the page fires dragstart there.
+    let isDragFromPage = false
+
+    const isFileDragFromOutside = (event: DragEvent): event is FileDragEvent =>
+      !isDragFromPage && isFileDrag(event)
 
     const isOverTarget = (event: DragEvent) =>
       event.target instanceof Node && target.contains(event.target)
@@ -98,8 +104,16 @@ export function useFileDrop({
       setFileDrag(NO_FILE_DRAG)
     }
 
+    const onWindowDragStart = () => {
+      isDragFromPage = true
+    }
+
+    const onWindowDragEnd = () => {
+      isDragFromPage = false
+    }
+
     const onWindowDragEnter = (event: DragEvent) => {
-      if (!isFileDrag(event)) {
+      if (!isFileDragFromOutside(event)) {
         return
       }
       event.preventDefault()
@@ -116,7 +130,7 @@ export function useFileDrop({
     }
 
     const onWindowDragOver = (event: DragEvent) => {
-      if (!isFileDrag(event)) {
+      if (!isFileDragFromOutside(event)) {
         return
       }
       const overTarget = isOverTarget(event)
@@ -131,7 +145,7 @@ export function useFileDrop({
     }
 
     const onWindowDragLeave = (event: DragEvent) => {
-      if (!isFileDrag(event)) {
+      if (!isFileDragFromOutside(event)) {
         return
       }
       if (event.target instanceof Node) {
@@ -148,7 +162,7 @@ export function useFileDrop({
     }
 
     const onWindowDrop = (event: DragEvent) => {
-      if (!isFileDrag(event)) {
+      if (!isFileDragFromOutside(event)) {
         return
       }
       event.preventDefault()
@@ -158,11 +172,15 @@ export function useFileDrop({
       }
     }
 
+    window.addEventListener('dragstart', onWindowDragStart)
+    window.addEventListener('dragend', onWindowDragEnd)
     window.addEventListener('dragenter', onWindowDragEnter)
     window.addEventListener('dragover', onWindowDragOver)
     window.addEventListener('dragleave', onWindowDragLeave)
     window.addEventListener('drop', onWindowDrop)
     return () => {
+      window.removeEventListener('dragstart', onWindowDragStart)
+      window.removeEventListener('dragend', onWindowDragEnd)
       window.removeEventListener('dragenter', onWindowDragEnter)
       window.removeEventListener('dragover', onWindowDragOver)
       window.removeEventListener('dragleave', onWindowDragLeave)

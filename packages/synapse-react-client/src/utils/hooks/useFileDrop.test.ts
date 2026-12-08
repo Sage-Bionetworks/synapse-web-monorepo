@@ -7,6 +7,7 @@ import { useFileDrop, UseFileDropOptions } from './useFileDrop'
 
 const CSV_FILE = new File(['a,b'], 'data.csv', { type: 'text/csv' })
 const PDF_FILE = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' })
+const PNG_FILE = new File([''], 'photo.png', { type: 'image/png' })
 
 function renderUseFileDrop(options: Partial<UseFileDropOptions> = {}) {
   const target = document.createElement('div')
@@ -163,6 +164,38 @@ describe('useFileDrop', () => {
     expect(fireEvent.drop(target, createTextDragEventInit())).toBe(true)
     expect(onDrop).not.toHaveBeenCalled()
     expect(onDragStart).not.toHaveBeenCalled()
+  })
+
+  describe('a drag that starts on the page', () => {
+    // Browsers list an image dragged from the page among dragged files
+    function startImageDrag() {
+      const image = document.createElement('img')
+      document.body.append(image)
+      fireEvent.dragStart(image, fileDrag([PNG_FILE]))
+      return image
+    }
+
+    it('is ignored, leaving its drop to the browser', () => {
+      const { result, target, onDrop, onDragStart } = renderUseFileDrop()
+      startImageDrag()
+
+      fireEvent.dragEnter(target, fileDrag([PNG_FILE]))
+      expect(result.current.dragState).toBe('idle')
+
+      expect(fireEvent.drop(target, fileDrag([PNG_FILE]))).toBe(true)
+      expect(onDrop).not.toHaveBeenCalled()
+      expect(onDragStart).not.toHaveBeenCalled()
+    })
+
+    it('stops being ignored once it ends', () => {
+      const { result, target } = renderUseFileDrop()
+      const image = startImageDrag()
+      fireEvent.dragEnd(image, fileDrag([PNG_FILE]))
+
+      fireEvent.dragEnter(target, fileDrag())
+
+      expect(result.current.dragState).toBe('overTarget')
+    })
   })
 
   it('ignores drags, leaving drops to the browser, while there is no target', () => {
