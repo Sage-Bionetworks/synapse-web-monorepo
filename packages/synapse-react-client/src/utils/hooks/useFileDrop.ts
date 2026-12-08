@@ -53,7 +53,8 @@ function getDraggedFileTypes(dataTransfer: DataTransfer): string[] {
 /**
  * Tracks files dragged from outside the browser, such as from the desktop, over the page and over
  * `target`, and reports the files dropped on `target`. While `target` is set, a file dropped
- * anywhere else on the page does nothing, instead of the browser navigating away to open it.
+ * anywhere else on the page goes to another drop zone that accepted the drag, or else does nothing,
+ * instead of the browser navigating away to open it.
  */
 export function useFileDrop({
   target,
@@ -118,10 +119,14 @@ export function useFileDrop({
       if (!isFileDrag(event)) {
         return
       }
+      const overTarget = isOverTarget(event)
+      // A drop zone elsewhere on the page that already accepted the drag, such as SWC's uploader,
+      // keeps the drop
+      if (overTarget || !event.defaultPrevented) {
+        event.dataTransfer.dropEffect = getDropEffect(overTarget)
+      }
       // Cancelling dragover is what lets a drop happen here, instead of the browser opening the file
       event.preventDefault()
-      const overTarget = isOverTarget(event)
-      event.dataTransfer.dropEffect = getDropEffect(overTarget)
       setDragState(overTarget ? 'overTarget' : 'overPage')
     }
 

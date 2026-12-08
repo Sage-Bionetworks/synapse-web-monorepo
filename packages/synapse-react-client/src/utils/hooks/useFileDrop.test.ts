@@ -77,6 +77,22 @@ describe('useFileDrop', () => {
     expect(overPage.dataTransfer.dropEffect).toBe('none')
   })
 
+  it('leaves the drop to another drop zone on the page that accepted the drag', () => {
+    const { outside } = renderUseFileDrop()
+    outside.addEventListener('dragover', event => {
+      event.preventDefault()
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = 'copy'
+      }
+    })
+    fireEvent.dragEnter(outside, fileDrag())
+
+    const overOtherDropZone = fileDrag()
+    fireEvent.dragOver(outside, overOtherDropZone)
+
+    expect(overOtherDropZone.dataTransfer.dropEffect).toBe('copy')
+  })
+
   it('calls onDragStart once each time a drag of files enters the page', () => {
     const { outside, target, onDragStart } = renderUseFileDrop()
 
