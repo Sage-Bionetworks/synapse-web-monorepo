@@ -16,7 +16,10 @@ import {
 } from '@/mocks/msw/handlers/cohortBuilderHandlers'
 import { registerTableQueryResult } from '@/mocks/msw/handlers/tableQueryService'
 import { server } from '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
 import {
   ENTITY_DATATYPE,
   ENTITY_PERMISSIONS,
@@ -31,6 +34,11 @@ import {
   generateCompressedQueryURL,
   getQueryRequestFromLink,
 } from '@/utils/functions/deepLinkingUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
+import { YOU_ARE_NOT_AUTHORIZED_MESSAGE } from '@/components/error/ErrorBanner'
 import {
   AddToDownloadListRequest,
   AggregateDataConfiguration,
@@ -54,6 +62,7 @@ import {
 } from '@testing-library/react'
 import userEvent, { UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { toast } from 'react-hot-toast'
 import {
   AGGREGATE_DATA_PREVIEW_TITLE,
   APPLY_PREVIEW_BUTTON_TEXT,
@@ -696,35 +705,30 @@ describe('CohortBuilder', () => {
     })
   })
 
-  it('does not offer the aggregate-only preview to a user who does not administer the participant source table', async () => {
-    const permissionsPath = ENTITY_PERMISSIONS(
-      ELITE_MOCK_PROFILE.participantsSourceTableId,
+  it('does not offer the aggregate-only preview to a user who neither administers the participant source table nor is an ACT member', async () => {
+    server.use(
+      ...getCohortBuilderHandlers({
+        profile: ELITE_MOCK_PROFILE,
+        access: 'FULL',
+        isACTMember: false,
+      }),
     )
-    let isPermissionsServed = false
-    const recordPermissionsResponse = ({ request }: { request: Request }) => {
-      if (new URL(request.url).pathname.endsWith(permissionsPath)) {
-        isPermissionsServed = true
-      }
-    }
-    server.events.on('response:mocked', recordPermissionsResponse)
-    try {
-      renderCohortBuilder(
-        {
-          participantsSourceTableId:
-            ELITE_MOCK_PROFILE.participantsSourceTableId,
-        },
-        'FULL',
-      )
+    const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+    render(
+      <CohortBuilder
+        participantsTableId={participantsTableId}
+        participantsSourceTableId={ELITE_MOCK_PROFILE.participantsSourceTableId}
+      />,
+      { wrapper: wrapperFn },
+    )
 
-      await screen.findByText(participantCount(allParticipantsCount))
-      await waitFor(() => expect(isPermissionsServed).toBe(true))
-      expect(
-        screen.queryByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
-      ).not.toBeInTheDocument()
-      expect(sentRequests.filter(r => r.aggregateDataPreview)).toEqual([])
-    } finally {
-      server.events.removeListener('response:mocked', recordPermissionsResponse)
-    }
+    await screen.findByText(participantCount(allParticipantsCount))
+    // The preview stays hidden while its permission and user bundle queries load, so wait for them to settle.
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(
+      screen.queryByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
+    ).not.toBeInTheDocument()
+    expect(sentRequests.filter(r => r.aggregateDataPreview)).toEqual([])
   })
 
   it('approves only the participant VirtualTable in the preview when there is no Files/Datasets VirtualTable', async () => {
@@ -801,6 +805,8 @@ describe('CohortBuilder', () => {
       server.events.removeListener('request:start', recordDataTypeRequest)
       server.events.removeListener('response:mocked', recordServedPath)
       vi.unstubAllGlobals()
+      // Toasts live in a module-level store, so one test's success toast would otherwise show in the next test.
+      toast.remove()
     })
 
     function renderPreview(handlerOptions: CohortBuilderHandlersOptions) {
@@ -892,6 +898,101 @@ describe('CohortBuilder', () => {
           aggregateDataConfiguration: expectedConfiguration,
         },
       ])
+    })
+
+    async function openApplyDialog(user: UserEvent) {
+      renderPreview({ access: 'FULL', isACTMember: true })
+      await screen.findByText(participantCount(allParticipantsCount))
+      await startPreview(user)
+      await user.click(
+        screen.getByRole('button', { name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT }),
+      )
+      return screen.findByRole('dialog', {
+        name: getApplyToSourceTableTitle(sourceTableId),
+      })
+    }
+
+    const dataTypeUrl = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${ENTITY_DATATYPE(sourceTableId)}`
+
+    it('keeps the dialog open with the server error when binding fails, and clears the error when reopened', async () => {
+      const user = userEvent.setup()
+      const dialog = await openApplyDialog(user)
+      server.use(
+        http.put(dataTypeUrl, () =>
+          HttpResponse.json(
+            {
+              reason:
+                "Must be a member of the 'Synapse Access and Compliance Team'",
+            },
+            { status: 403 },
+          ),
+        ),
+      )
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT,
+        }),
+      )
+
+      expect(
+        await within(dialog).findByText(YOU_ARE_NOT_AUTHORIZED_MESSAGE),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText(getApplyToSourceTableSuccessMessage(sourceTableId)),
+      ).not.toBeInTheDocument()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      await user.click(
+        screen.getByRole('button', { name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT }),
+      )
+      const reopenedDialog = await screen.findByRole('dialog', {
+        name: getApplyToSourceTableTitle(sourceTableId),
+      })
+      expect(
+        within(reopenedDialog).queryByText(YOU_ARE_NOT_AUTHORIZED_MESSAGE),
+      ).not.toBeInTheDocument()
+    })
+
+    // Regression: closing the dialog mid-request used to hide the result of a bind the server still applied.
+    it('cannot be closed while binding is in progress, and reports the result when the server answers', async () => {
+      const user = userEvent.setup()
+      const dialog = await openApplyDialog(user)
+      const serverResponse = Promise.withResolvers<void>()
+      server.use(
+        http.put(dataTypeUrl, async () => {
+          await serverResponse.promise
+          return HttpResponse.json({
+            objectId: sourceTableId,
+            objectType: 'ENTITY',
+            dataType: 'AGGREGATE_DATA',
+          })
+        }),
+      )
+      const confirmButton = within(dialog).getByRole('button', {
+        name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT,
+      })
+
+      await user.click(confirmButton)
+      await waitFor(() => expect(confirmButton).toBeDisabled())
+      expect(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      ).toBeDisabled()
+      await user.keyboard('{Escape}')
+      expect(dialog).toBeInTheDocument()
+
+      serverResponse.resolve()
+      expect(
+        await screen.findByText(
+          getApplyToSourceTableSuccessMessage(sourceTableId),
+        ),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
     })
 
     it('does not let an administrator of the source table who is not an ACT member bind the preview', async () => {

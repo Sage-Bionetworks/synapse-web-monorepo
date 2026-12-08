@@ -54,7 +54,11 @@ export function ApplyAggregateDataConfigurationDialog(
   const { sourceTableId } = configuration
   const { mutate, isPending, error, reset } = useChangeEntityDataType()
 
-  function close() {
+  function cancel() {
+    // Closing can't stop a request already sent, so the dialog stays open until the server answers.
+    if (isPending) {
+      return
+    }
     reset()
     onClose()
   }
@@ -73,7 +77,8 @@ export function ApplyAggregateDataConfigurationDialog(
       },
       {
         onSuccess: () => {
-          close()
+          reset()
+          onClose()
           displayToast(
             getApplyToSourceTableSuccessMessage(sourceTableId),
             'success',
@@ -86,13 +91,14 @@ export function ApplyAggregateDataConfigurationDialog(
   return (
     <ConfirmationDialog
       open={open}
-      onCancel={close}
+      onCancel={cancel}
       onConfirm={apply}
       title={getApplyToSourceTableTitle(sourceTableId)}
       confirmButtonProps={{
         children: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT,
         disabled: isPending,
       }}
+      cancelButtonProps={{ disabled: isPending }}
       content={
         <div className={styles.preview}>
           {/* The server has no read for the bound configuration, so the ACT can't be shown what this replaces. */}
