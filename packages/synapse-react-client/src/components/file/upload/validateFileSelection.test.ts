@@ -92,6 +92,33 @@ describe('validateFileSelection', () => {
     expect(result?.reason).toBe('tooManyFiles')
   })
 
+  describe('of files only partly known, such as files being dragged', () => {
+    const constraints = {
+      acceptedContentTypes: ['text/plain'],
+      maxFileSizeBytes: 1000,
+      maxFiles: 2,
+    }
+
+    it('counts each file', () => {
+      expect(validateFileSelection([{}, {}, {}], constraints)?.reason).toBe(
+        'tooManyFiles',
+      )
+    })
+
+    it('passes the size and type checks of a file whose size and type are unknown', () => {
+      expect(validateFileSelection([{}], constraints)).toBeNull()
+    })
+
+    it('rejects a file of a known unsupported type, naming its type when its name is unknown', () => {
+      expect(
+        validateFileSelection([{ type: 'application/zip' }], constraints),
+      ).toEqual({
+        reason: 'unsupportedType',
+        message: 'Unsupported file type: application/zip.',
+      })
+    })
+  })
+
   it('checks file size before type', () => {
     const bigUnsupportedFile = new File(['x'.repeat(2000)], 'big.exe', {
       type: 'application/x-msdownload',

@@ -8,6 +8,7 @@ import { UploaderState } from '@/utils/hooks/useUploadFileEntity/useUploadFiles'
 import { Alert, AlertTitle, Button } from '@mui/material'
 import { useRef, useState } from 'react'
 import { DialogBase } from '@/components/DialogBase'
+import { getAttachmentConstraints } from '../../utils/attachmentConstraints'
 import {
   getAttachmentErrorMessage,
   getAttachmentLimitations,
@@ -73,10 +74,10 @@ export function AddFilesDialog({
             allowMultipleUpload={true}
             disableFolderUpload={true}
             disableDragAndDrop={true}
-            acceptedContentTypes={attachmentPolicy.acceptedContentTypes}
-            maxFileSizeBytes={attachmentPolicy.maxFileSizeBytes}
-            maxFiles={attachmentPolicy.maxAttachments}
-            currentFileCount={currentAttachmentCount}
+            {...getAttachmentConstraints(
+              attachmentPolicy,
+              currentAttachmentCount,
+            )}
             onValidationError={setValidationError}
             onStateChange={onUploadStateChange}
             onFileUploadComplete={(fileHandleId, file) => {
