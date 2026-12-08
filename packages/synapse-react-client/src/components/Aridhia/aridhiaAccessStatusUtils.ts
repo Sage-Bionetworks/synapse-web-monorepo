@@ -1,4 +1,3 @@
-import { RestrictionUiType } from '../HasAccess/AccessIcon'
 import type { AridhiaError } from '@/aridhia-queries'
 import {
   RequestListItem,
@@ -9,7 +8,7 @@ export type RequestStatus = NonNullable<RequestListItem['status']>
 
 /**
  * A user may hold several DARs for one dataset (e.g. different tables, or a resubmission after
- * a denial). The icon reflects the most favorable one: any approval grants access to some of
+ * a denial). The access control reflects the most favorable one: any approval grants access to some of
  * the data, and any pending request means a decision is still outstanding.
  */
 const STATUS_PRECEDENCE: readonly RequestStatus[] = [
@@ -18,16 +17,6 @@ const STATUS_PRECEDENCE: readonly RequestStatus[] = [
   'denied',
   'error',
 ]
-
-const RESTRICTION_UI_TYPE_BY_STATUS: Record<RequestStatus, RestrictionUiType> =
-  {
-    approved: RestrictionUiType.AccessibleOnRDCADAP,
-    pending:
-      RestrictionUiType.AccessBlockedByRestrictionWithPendingRDCADAPRequest,
-    denied:
-      RestrictionUiType.AccessBlockedByRestrictionWithRejectedRDCADAPRequest,
-    error: RestrictionUiType.AccessBlockedByACL,
-  }
 
 /**
  * The status that summarizes a user's Aridhia requests for one dataset: the highest-precedence
@@ -38,22 +27,6 @@ export function getAridhiaRequestsStatus(
 ): RequestStatus | undefined {
   const statuses = new Set(requests.map(request => request.status))
   return STATUS_PRECEDENCE.find(candidate => statuses.has(candidate))
-}
-
-/**
- * Maps a user's Aridhia requests for one dataset to the RestrictionUiType for display.
- *
- * @param requests - Every request the user holds for the dataset (may be empty)
- * @returns The RestrictionUiType of the highest-precedence status present, or
- *   `AccessBlockedByRestriction` when no request has a recognized status
- */
-export function getRestrictionUiTypeFromAridhiaRequests(
-  requests: readonly RequestListItem[],
-): RestrictionUiType {
-  const status = getAridhiaRequestsStatus(requests)
-  return status
-    ? RESTRICTION_UI_TYPE_BY_STATUS[status]
-    : RestrictionUiType.AccessBlockedByRestriction
 }
 
 /**

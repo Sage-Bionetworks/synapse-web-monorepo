@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { DialogBase } from '../DialogBase'
 import AridhiaAccessStatusButton from './AridhiaAccessStatusButton'
-import AridhiaAccessStatusIcon from './AridhiaAccessStatusIcon'
 import AridhiaDarStatusPopover from './AridhiaDarStatusPopover'
 import { useAridhiaDarWizardParts } from './DarWizard/AridhiaDarWizard'
 import RdcaDapEligibilityDialog from './RdcaDapEligibilityDialog'
@@ -10,8 +9,6 @@ import {
   useAridhiaAccessState,
 } from './useAridhiaAccessState'
 
-export type AridhiaAccessStatusVariant = 'icon' | 'button'
-
 export type AridhiaAccessStatusProps = {
   /**
    * dataset code
@@ -19,23 +16,18 @@ export type AridhiaAccessStatusProps = {
   datasetCode: string
   /** Base URL of the RDCA-DAP FAIR portal's browsable UI, e.g. `https://fair.dap.c-path.org`. */
   fairPortalUrl?: string
-  /**
-   * `icon` (default) renders a compact access icon, e.g. for a table column. `button` renders a
-   * labelled card action button.
-   */
-  variant?: AridhiaAccessStatusVariant
-  /** The dataset's name, included in the `button` variant's accessible name. */
+  /** The dataset's name, included in the button's accessible name. */
   datasetName?: string
 }
 
 /**
- * Component that displays the Aridhia data access request status.
- * If the user is not authenticated with Synapse, shows a sign-in control.
+ * A card action button that displays the Aridhia data access request status.
+ * If the user is not authenticated with Synapse, the button prompts sign-in.
  * Otherwise, shows the access status based on the data access requests, and lets the user
  * request access, review their requests, or link their RDCA-DAP account.
  */
 export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
-  const { datasetCode, fairPortalUrl, variant = 'icon', datasetName } = props
+  const { datasetCode, fairPortalUrl, datasetName } = props
   const state = useAridhiaAccessState(datasetCode, fairPortalUrl)
 
   const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLElement | null>(
@@ -60,10 +52,12 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
     openEligibilityDialog: () => setEligibilityDialogOpen(true),
   }
 
-  const Control =
-    variant === 'button' ? AridhiaAccessStatusButton : AridhiaAccessStatusIcon
   const control = (
-    <Control state={state} actions={actions} datasetName={datasetName} />
+    <AridhiaAccessStatusButton
+      state={state}
+      actions={actions}
+      datasetName={datasetName}
+    />
   )
   if (state.kind === 'signedOut') {
     return control

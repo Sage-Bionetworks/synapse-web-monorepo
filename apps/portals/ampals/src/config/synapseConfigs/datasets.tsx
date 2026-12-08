@@ -1,14 +1,12 @@
-import ampAlsAccessColumn from '@/components/AmpAlsAccessColumn'
 import AmpAlsCardPrimaryAction from '@/components/AmpAlsCardPrimaryAction'
 import type { CardConfiguration } from 'synapse-react-client/components/CardContainer/CardConfiguration'
 import type { CardLink } from 'synapse-react-client/components/CardContainer/CardLink'
 import type { LabelLinkConfig } from 'synapse-react-client/components/CardContainerLogic/CardContainerLogic'
-import type { QueryWrapperPlotNavProps } from 'synapse-react-client/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import type { QueryWrapperSynapsePlotProps } from 'synapse-react-client/components/QueryWrapperPlotNav/QueryWrapperSynapsePlot'
 import * as SynapseConstants from 'synapse-react-client/utils/SynapseConstants'
 import { TableToGenericCardMapping } from 'synapse-react-client/components/GenericCard/TableRowGenericCard'
 import columnAliases from '../columnAliases'
-import { datasetsSearchIndexId, datasetsSql } from '../resources'
+import { datasetsSearchIndexId } from '../resources'
 import { SearchQueryWrapperPlotNavProps } from 'synapse-react-client/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
 
 const rgbIndex = 0
@@ -73,27 +71,6 @@ export const datasetColumnLinks: LabelLinkConfig = [
     matchColumnName: 'source',
   },
 ]
-
-export const datasetQueryWrapperPlotNavProps: QueryWrapperPlotNavProps = {
-  rgbIndex,
-  shouldDeepLink: true,
-  sql: datasetsSql,
-  name: 'Datasets',
-  columnAliases,
-  tableConfiguration: {
-    columnLinks: datasetColumnLinks,
-    showAccessColumn: false, // use custom access column instead
-    customColumns: [ampAlsAccessColumn],
-  },
-  defaultShowSearchBox: true,
-  facetsToPlot: ['program', 'project', 'datasetType', 'assay'],
-  searchConfiguration: {
-    searchable: ['name', 'program', 'project', 'datasetType', 'assay'],
-  },
-  isInfinite: true,
-  initialLimit: 50,
-  customPlots: [datasetItemCountPlotConfig, datasetSizePlotConfig],
-}
 
 export const datasetSchema: TableToGenericCardMapping = {
   type: SynapseConstants.DATASET,

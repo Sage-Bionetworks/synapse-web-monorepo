@@ -25,7 +25,6 @@ export default function AmpAlsCardPrimaryAction(props: CardPrimaryActionProps) {
   }
   return (
     <AridhiaAccessStatus
-      variant="button"
       datasetCode={datasetCode}
       datasetName={data[schema[DATASET_NAME_COLUMN_NAME]]}
       fairPortalUrl={fairPortalUrl}

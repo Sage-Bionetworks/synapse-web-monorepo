@@ -22,6 +22,7 @@ import { MOCK_PORTAL_ORIGIN } from '@/utils/functions/getEndpoint'
 import AridhiaAccessStatus, {
   AridhiaAccessStatusProps,
 } from './AridhiaAccessStatus'
+import { ARIDHIA_ACCESS_BUTTON_LABEL } from './AridhiaAccessStatusButton'
 import { DAR_DATA_ACCESS_TEXT } from './AridhiaDarStatusPopover'
 
 const PENDING = mockAridhiaRequestListItem({
@@ -113,13 +114,24 @@ function handlers(options: {
   }
 }
 
+const DATASET_NAME = 'Example C-Path dataset'
+
+/** The accessible names of the button when it opens the status popover. */
+const STATUS_POPOVER_BUTTON_NAMES: ReadonlySet<string> = new Set(
+  [
+    ...Object.values(ARIDHIA_ACCESS_BUTTON_LABEL.requestStatus),
+    ARIDHIA_ACCESS_BUTTON_LABEL.viewRequests,
+  ].map(label => `${label}, ${DATASET_NAME}`),
+)
+
 async function openStatusPopover(canvasElement: HTMLElement) {
   const canvas = within(canvasElement)
   await userEvent.click(
-    // The icon appears only after the token exchange and the requests fetch both resolve.
+    // The button opens the popover only after the token exchange and the requests fetch both
+    // resolve.
     await canvas.findByRole(
       'button',
-      { name: 'View data access request status' },
+      { name: name => STATUS_POPOVER_BUTTON_NAMES.has(name) },
       { timeout: 10_000 },
     ),
   )
@@ -152,6 +164,7 @@ const meta: Meta<AridhiaAccessStatusProps & { isAuthenticated: boolean }> = {
   args: {
     datasetCode: MOCK_ARIDHIA_DATASET_CODE,
     fairPortalUrl: MOCK_ARIDHIA_FAIR_PORTAL_URL,
+    datasetName: DATASET_NAME,
     isAuthenticated: true,
   },
   decorators: [
@@ -367,35 +380,8 @@ export const NewRequestFromPopover: Story = {
   },
 }
 
-/** The labelled `button` variant, as shown in a dataset card's action area. */
-export const CardButtonNoRequests: Story = {
-  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
-  parameters: {
-    msw: { handlers: handlers({ formEnabled: true, requests: [] }) },
-  },
-}
-
-export const CardButtonPendingRequest: Story = {
-  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
-  parameters: {
-    msw: { handlers: handlers({ formEnabled: true, requests: [PENDING] }) },
-  },
-}
-
-export const CardButtonApprovedRequest: Story = {
-  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
-  parameters: {
-    msw: {
-      handlers: handlers({
-        formEnabled: true,
-        requests: [TRANSFERRED_TO_WORKSPACE_A, DENIED],
-      }),
-    },
-  },
-}
-
-export const CardButtonFormDisabled: Story = {
-  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
+/** Without the in-app form and with no request yet, the button links out to RDCA-DAP. */
+export const NoRequestsFormDisabled: Story = {
   parameters: {
     msw: { handlers: handlers({ formEnabled: false, requests: [] }) },
   },

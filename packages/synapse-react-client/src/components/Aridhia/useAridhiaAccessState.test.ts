@@ -1,6 +1,5 @@
 import { RequestListItem } from '@sage-bionetworks/aridhia-client/generated/models'
 import { describe, expect, it } from 'vitest'
-import { RestrictionUiType } from '../HasAccess/AccessIcon'
 import { getAridhiaFairPortalDatasetUrl } from './aridhiaFairPortalUrls'
 import {
   AridhiaAccessStateInput,
@@ -63,16 +62,12 @@ describe('getAridhiaAccessState', () => {
   })
 
   it('is request when there is no request and the in-app form is enabled', () => {
-    expect(getAridhiaAccessState(input())).toEqual({
-      kind: 'request',
-      restrictionUiType: RestrictionUiType.AccessBlockedByRestriction,
-    })
+    expect(getAridhiaAccessState(input())).toEqual({ kind: 'request' })
   })
 
   it('links out to the dataset on RDCA-DAP when there is no request and the in-app form is disabled', () => {
     expect(getAridhiaAccessState(input({ isDarFormEnabled: false }))).toEqual({
       kind: 'linkOut',
-      restrictionUiType: RestrictionUiType.AccessBlockedByRestriction,
       status: undefined,
       href: getAridhiaFairPortalDatasetUrl(FAIR_PORTAL_URL, DATASET_CODE),
     })
@@ -97,7 +92,6 @@ describe('getAridhiaAccessState', () => {
     ).toMatchObject({
       kind: 'linkOut',
       status: 'approved',
-      restrictionUiType: RestrictionUiType.AccessibleOnRDCADAP,
     })
   })
 
@@ -111,8 +105,6 @@ describe('getAridhiaAccessState', () => {
         ),
       ).toEqual({
         kind: 'requests',
-        restrictionUiType:
-          RestrictionUiType.AccessBlockedByRestrictionWithPendingRDCADAPRequest,
         status: 'pending',
         requests,
         canRequestAgain: isDarFormEnabled,

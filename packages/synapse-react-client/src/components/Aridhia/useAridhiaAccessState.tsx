@@ -3,19 +3,16 @@ import { useGetAridhiaRequests } from '@/aridhia-queries'
 import { useGetFeatureFlag } from '@/synapse-queries'
 import { useSynapseContext } from '@/utils'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
-import { RestrictionUiType } from '../HasAccess/AccessIcon'
 import {
   findRequestsForDataset,
   getAridhiaRequestsStatus,
-  getRestrictionUiTypeFromAridhiaRequests,
   RequestStatus,
 } from './aridhiaAccessStatusUtils'
 import { getAridhiaFairPortalDatasetUrl } from './aridhiaFairPortalUrls'
 
 /**
  * The user's access to an RDCA-DAP dataset, and what the access control offers in response.
- * `status` summarizes the user's requests for the dataset (see `getAridhiaRequestsStatus`), and
- * `restrictionUiType` is that summary as an access icon.
+ * `status` summarizes the user's requests for the dataset (see `getAridhiaRequestsStatus`).
  */
 export type AridhiaAccessState =
   /** Not signed in to Synapse: the control prompts sign-in. */
@@ -25,23 +22,17 @@ export type AridhiaAccessState =
   /** No linked RDCA-DAP account: the control opens the eligibility dialog. */
   | { kind: 'accountNotLinked' }
   /** RDCA-DAP itself is where the user accesses or requests the data. */
-  | {
-      kind: 'linkOut'
-      restrictionUiType: RestrictionUiType
-      status?: RequestStatus
-      href?: string
-    }
+  | { kind: 'linkOut'; status?: RequestStatus; href?: string }
   /** The user holds requests for this dataset: the control opens the status popover. */
   | {
       kind: 'requests'
-      restrictionUiType: RestrictionUiType
       status?: RequestStatus
       requests: RequestListItem[]
       /** Whether the popover offers another request (more tables, or after a denial). */
       canRequestAgain: boolean
     }
   /** No request yet, and the in-app request form is enabled: the control opens the wizard. */
-  | { kind: 'request'; restrictionUiType: RestrictionUiType }
+  | { kind: 'request' }
 
 /** Handlers the access control calls to open its popover and dialogs. */
 export type AridhiaAccessStatusControlActions = {
@@ -99,7 +90,6 @@ export function getAridhiaAccessState(
     requestsQuery.items ?? [],
     datasetCode,
   )
-  const restrictionUiType = getRestrictionUiTypeFromAridhiaRequests(requests)
   const status = getAridhiaRequestsStatus(requests)
 
   if (!isDarFormEnabled && (requests.length === 0 || status === 'approved')) {
@@ -107,7 +97,6 @@ export function getAridhiaAccessState(
     // data — link straight out to it.
     return {
       kind: 'linkOut',
-      restrictionUiType,
       status,
       href: fairPortalUrl
         ? getAridhiaFairPortalDatasetUrl(fairPortalUrl, datasetCode)
@@ -117,13 +106,12 @@ export function getAridhiaAccessState(
   if (requests.length > 0) {
     return {
       kind: 'requests',
-      restrictionUiType,
       status,
       requests,
       canRequestAgain: isDarFormEnabled,
     }
   }
-  return { kind: 'request', restrictionUiType }
+  return { kind: 'request' }
 }
 
 /**
