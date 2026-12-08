@@ -112,11 +112,7 @@ export function useFileDrop({
       isDragFromPage = false
     }
 
-    const onWindowDragEnter = (event: DragEvent) => {
-      if (!isFileDragFromOutside(event)) {
-        return
-      }
-      event.preventDefault()
+    const enterNode = (event: FileDragEvent) => {
       if (enteredNodes.size === 0) {
         setFileDrag({
           dragState: isOverTarget(event) ? 'overTarget' : 'overPage',
@@ -129,9 +125,22 @@ export function useFileDrop({
       }
     }
 
+    const onWindowDragEnter = (event: DragEvent) => {
+      if (!isFileDragFromOutside(event)) {
+        return
+      }
+      event.preventDefault()
+      enterNode(event)
+    }
+
     const onWindowDragOver = (event: DragEvent) => {
       if (!isFileDragFromOutside(event)) {
         return
+      }
+      // A drag already over the page when the target was set entered its element before these
+      // listeners were added
+      if (enteredNodes.size === 0) {
+        enterNode(event)
       }
       const overTarget = isOverTarget(event)
       // A drop zone elsewhere on the page that already accepted the drag, such as SWC's uploader,

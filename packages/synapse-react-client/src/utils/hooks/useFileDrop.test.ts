@@ -208,6 +208,22 @@ describe('useFileDrop', () => {
     expect(onDrop).not.toHaveBeenCalled()
   })
 
+  it('picks up a drag that was already over the page when the target is set', () => {
+    const { result, rerender, target, outside, onDragStart } =
+      renderUseFileDrop({ target: null })
+    fireEvent.dragEnter(outside, fileDrag([CSV_FILE, PDF_FILE]))
+
+    rerender({})
+    fireEvent.dragOver(target, fileDrag([CSV_FILE, PDF_FILE]))
+    fireEvent.dragOver(target, fileDrag([CSV_FILE, PDF_FILE]))
+
+    expect(result.current).toEqual({
+      dragState: 'overTarget',
+      draggedFileTypes: ['text/csv', 'application/pdf'],
+    })
+    expect(onDragStart).toHaveBeenCalledTimes(1)
+  })
+
   it('returns to idle when the target is unset during a drag', () => {
     const { result, rerender, outside } = renderUseFileDrop()
     fireEvent.dragEnter(outside, fileDrag())
