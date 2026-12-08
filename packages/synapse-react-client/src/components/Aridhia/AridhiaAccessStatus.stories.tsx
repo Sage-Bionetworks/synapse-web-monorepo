@@ -366,3 +366,37 @@ export const NewRequestFromPopover: Story = {
     ).toBeVisible()
   },
 }
+
+/** The labelled `button` variant, as shown in a dataset card's action area. */
+export const CardButtonNoRequests: Story = {
+  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
+  parameters: {
+    msw: { handlers: handlers({ formEnabled: true, requests: [] }) },
+  },
+}
+
+export const CardButtonPendingRequest: Story = {
+  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
+  parameters: {
+    msw: { handlers: handlers({ formEnabled: true, requests: [PENDING] }) },
+  },
+}
+
+export const CardButtonApprovedRequest: Story = {
+  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
+  parameters: {
+    msw: {
+      handlers: handlers({
+        formEnabled: true,
+        requests: [TRANSFERRED_TO_WORKSPACE_A, DENIED],
+      }),
+    },
+  },
+}
+
+export const CardButtonFormDisabled: Story = {
+  args: { variant: 'button', datasetName: 'Example C-Path dataset' },
+  parameters: {
+    msw: { handlers: handlers({ formEnabled: false, requests: [] }) },
+  },
+}

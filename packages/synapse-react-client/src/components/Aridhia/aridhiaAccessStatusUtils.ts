@@ -30,6 +30,17 @@ const RESTRICTION_UI_TYPE_BY_STATUS: Record<RequestStatus, RestrictionUiType> =
   }
 
 /**
+ * The status that summarizes a user's Aridhia requests for one dataset: the highest-precedence
+ * status present, or `undefined` when no request has a recognized status.
+ */
+export function getAridhiaRequestsStatus(
+  requests: readonly RequestListItem[],
+): RequestStatus | undefined {
+  const statuses = new Set(requests.map(request => request.status))
+  return STATUS_PRECEDENCE.find(candidate => statuses.has(candidate))
+}
+
+/**
  * Maps a user's Aridhia requests for one dataset to the RestrictionUiType for display.
  *
  * @param requests - Every request the user holds for the dataset (may be empty)
@@ -39,8 +50,7 @@ const RESTRICTION_UI_TYPE_BY_STATUS: Record<RequestStatus, RestrictionUiType> =
 export function getRestrictionUiTypeFromAridhiaRequests(
   requests: readonly RequestListItem[],
 ): RestrictionUiType {
-  const statuses = new Set(requests.map(request => request.status))
-  const status = STATUS_PRECEDENCE.find(candidate => statuses.has(candidate))
+  const status = getAridhiaRequestsStatus(requests)
   return status
     ? RESTRICTION_UI_TYPE_BY_STATUS[status]
     : RestrictionUiType.AccessBlockedByRestriction

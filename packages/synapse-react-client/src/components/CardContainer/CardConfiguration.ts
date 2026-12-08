@@ -49,6 +49,15 @@ type GenericCardConfiguration = {
   genericCardSchema: TableToGenericCardMapping
 }
 
+export type CardPrimaryActionProps = {
+  /** Mapping of column name to row data index */
+  schema: Record<string, number>
+  /** The row data */
+  data: string[]
+  /** The action the card renders when no `CardPrimaryAction` is configured; may be `null`. */
+  defaultAction: React.ReactNode
+}
+
 /** The set of props that are common to all card configurations */
 export type CommonCardProps = {
   /** The maximum number of labels to initially show in the card footer */
@@ -87,6 +96,12 @@ export type CommonCardProps = {
     schema: Record<string, number>
     data: string[]
   }>
+  /**
+   * Optional component that renders a GENERIC_CARD's primary action (the Download or hosting-aware
+   * action) in place of the default. It receives the row and the default action, and renders
+   * `defaultAction` for rows it doesn't handle.
+   */
+  CardPrimaryAction?: React.ComponentType<CardPrimaryActionProps>
   /**
    * The variant of the HeaderCard to use, if `isHeader` is true
    * @default 'HeaderCard'

@@ -21,6 +21,7 @@ import {
 import MarkdownSynapse from 'synapse-react-client/components/Markdown/MarkdownSynapse'
 import QueryWrapperPlotNav from 'synapse-react-client/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import { filesQueryWrapperPlotNavProps } from '@/config/synapseConfigs/data'
+import AmpAlsCardPrimaryAction from '@/components/AmpAlsCardPrimaryAction'
 
 export default function DatasetDetailsPage() {
   const searchParams = useGetPortalComponentSearchParams()
@@ -36,6 +37,7 @@ export default function DatasetDetailsPage() {
             },
             secondaryLabelLimit: 4,
             isHeader: true,
+            CardPrimaryAction: AmpAlsCardPrimaryAction,
           }}
           sql={datasetsSql}
           searchParams={searchParams}

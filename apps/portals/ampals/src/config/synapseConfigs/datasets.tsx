@@ -1,4 +1,5 @@
 import ampAlsAccessColumn from '@/components/AmpAlsAccessColumn'
+import AmpAlsCardPrimaryAction from '@/components/AmpAlsCardPrimaryAction'
 import type { CardConfiguration } from 'synapse-react-client/components/CardContainer/CardConfiguration'
 import type { CardLink } from 'synapse-react-client/components/CardContainer/CardLink'
 import type { LabelLinkConfig } from 'synapse-react-client/components/CardContainerLogic/CardContainerLogic'
@@ -119,12 +120,12 @@ export const datasetCardConfiguration: CardConfiguration = {
   labelLinkConfig: datasetColumnLinks,
 }
 
-// Explore cards open the dataset's details page from the title; the adornment
-// carries access status and the direct link to the files.
 /**
  * Opt-in dataset card hosting features: a chip showing where the files live
  * and a Download / "Access at {repository}" action, driven by the `hosting`,
- * `repository` and `url` columns.
+ * `repository` and `url` columns. Cards using these should also set
+ * `CardPrimaryAction: AmpAlsCardPrimaryAction`, so C-Path datasets offer
+ * RDCA-DAP access in place of the "Access at {repository}" link.
  */
 export const datasetHostingSchemaFields: Pick<
   TableToGenericCardMapping,
@@ -142,6 +143,7 @@ const datasetExploreCardConfiguration: CardConfiguration = {
   ...datasetCardConfiguration,
   genericCardSchema: { ...datasetSchema, ...datasetHostingSchemaFields },
   titleLinkConfig: datasetDetailsPageLink,
+  CardPrimaryAction: AmpAlsCardPrimaryAction,
 }
 
 export const datasetsSearch: SearchQueryWrapperPlotNavProps = {
