@@ -1,3 +1,9 @@
+/** Columns of the ALS KP datasets table that determine how a dataset is accessed. */
+export const DATASET_ID_COLUMN_NAME = 'id'
+export const DATASET_NAME_COLUMN_NAME = 'name'
+export const DATASET_SOURCE_COLUMN_NAME = 'source'
+export const DATASET_CODE_COLUMN_NAME = 'dataset_code'
+
 /**
  * How a dataset's data is accessed, derived from the dataset's `source` column.
  * - `open`: publicly available in an external repository (no request needed)

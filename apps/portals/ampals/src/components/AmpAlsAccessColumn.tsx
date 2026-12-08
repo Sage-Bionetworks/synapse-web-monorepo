@@ -7,11 +7,12 @@ import AccessIcon, {
 import HasAccessV2 from 'synapse-react-client/components/HasAccess/HasAccessV2'
 import AridhiaAccessStatus from 'synapse-react-client/components/Aridhia/AridhiaAccessStatus'
 import { getColumnIndex } from 'synapse-react-client/utils/functions/index'
-import { getDatasetAccessRoute } from './datasetSource'
-
-const ID_COLUMN_NAME = 'id'
-const SOURCE_COLUMN_NAME = 'source'
-const DATASET_CODE_COLUMN_NAME = 'dataset_code'
+import {
+  DATASET_CODE_COLUMN_NAME,
+  DATASET_ID_COLUMN_NAME,
+  DATASET_SOURCE_COLUMN_NAME,
+  getDatasetAccessRoute,
+} from './datasetSource'
 
 function AccessBySource(props: {
   source: string | null
@@ -46,8 +47,11 @@ function AmpAlsAccessColumnCell<TValue = unknown>(
 
   const selectColumns = table.options.meta?.rowSet?.headers ?? []
 
-  const idColumnIndex = getColumnIndex(ID_COLUMN_NAME, selectColumns)
-  const sourceColumnIndex = getColumnIndex(SOURCE_COLUMN_NAME, selectColumns)
+  const idColumnIndex = getColumnIndex(DATASET_ID_COLUMN_NAME, selectColumns)
+  const sourceColumnIndex = getColumnIndex(
+    DATASET_SOURCE_COLUMN_NAME,
+    selectColumns,
+  )
   const datasetCodeColumnIndex = getColumnIndex(
     DATASET_CODE_COLUMN_NAME,
     selectColumns,

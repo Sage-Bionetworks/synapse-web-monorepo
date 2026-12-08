@@ -121,29 +121,28 @@ export const datasetCardConfiguration: CardConfiguration = {
 }
 
 /**
- * Opt-in dataset card hosting features: a chip showing where the files live
- * and a Download / "Access at {repository}" action, driven by the `hosting`,
- * `repository` and `url` columns. Cards using these should also set
- * `CardPrimaryAction: AmpAlsCardPrimaryAction`, so C-Path datasets offer
- * RDCA-DAP access in place of the "Access at {repository}" link.
+ * Dataset cards with hosting features: a chip showing where the files live and
+ * a Download / "Access at {repository}" action, driven by the `hosting`,
+ * `repository` and `url` columns. C-Path datasets offer RDCA-DAP access in
+ * place of the "Access at {repository}" link.
  */
-export const datasetHostingSchemaFields: Pick<
-  TableToGenericCardMapping,
-  'synapseEntityConfig' | 'hostingConfig'
-> = {
-  synapseEntityConfig: { id: { source: 'column', columnName: 'id' } },
-  hostingConfig: {
-    hostingColumn: 'hosting',
-    repositoryColumn: 'repository',
-    externalUrlColumn: 'url',
+export const datasetHostingCardConfiguration: CardConfiguration = {
+  ...datasetCardConfiguration,
+  genericCardSchema: {
+    ...datasetSchema,
+    synapseEntityConfig: { id: { source: 'column', columnName: 'id' } },
+    hostingConfig: {
+      hostingColumn: 'hosting',
+      repositoryColumn: 'repository',
+      externalUrlColumn: 'url',
+    },
   },
+  CardPrimaryAction: AmpAlsCardPrimaryAction,
 }
 
 const datasetExploreCardConfiguration: CardConfiguration = {
-  ...datasetCardConfiguration,
-  genericCardSchema: { ...datasetSchema, ...datasetHostingSchemaFields },
+  ...datasetHostingCardConfiguration,
   titleLinkConfig: datasetDetailsPageLink,
-  CardPrimaryAction: AmpAlsCardPrimaryAction,
 }
 
 export const datasetsSearch: SearchQueryWrapperPlotNavProps = {

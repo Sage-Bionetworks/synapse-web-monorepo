@@ -13,15 +13,12 @@ import {
 import { CardContainerLogic } from 'synapse-react-client/components/CardContainerLogic/CardContainerLogic'
 import { datasetsSql } from '../config/resources'
 import {
-  datasetCardConfiguration,
-  datasetHostingSchemaFields,
-  datasetSchema,
   datasetColumnAliases,
+  datasetHostingCardConfiguration,
 } from '../config/synapseConfigs/datasets'
 import MarkdownSynapse from 'synapse-react-client/components/Markdown/MarkdownSynapse'
 import QueryWrapperPlotNav from 'synapse-react-client/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import { filesQueryWrapperPlotNavProps } from '@/config/synapseConfigs/data'
-import AmpAlsCardPrimaryAction from '@/components/AmpAlsCardPrimaryAction'
 
 export default function DatasetDetailsPage() {
   const searchParams = useGetPortalComponentSearchParams()
@@ -30,14 +27,9 @@ export default function DatasetDetailsPage() {
       header={
         <CardContainerLogic
           cardConfiguration={{
-            ...datasetCardConfiguration,
-            genericCardSchema: {
-              ...datasetSchema,
-              ...datasetHostingSchemaFields,
-            },
+            ...datasetHostingCardConfiguration,
             secondaryLabelLimit: 4,
             isHeader: true,
-            CardPrimaryAction: AmpAlsCardPrimaryAction,
           }}
           sql={datasetsSql}
           searchParams={searchParams}

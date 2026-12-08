@@ -1,8 +1,10 @@
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import { Button } from '@mui/material'
+import { ReactNode } from 'react'
+import AccessIcon, { RestrictionUiType } from '../HasAccess/AccessIcon'
 import {
+  AridhiaAccessState,
   AridhiaAccessStatusTriggerProps,
-  getAccessStateIcon,
 } from './useAridhiaAccessState'
 
 const buttonSx = { p: '0px', minWidth: 'unset' }
@@ -86,5 +88,28 @@ export default function AridhiaAccessStatusIcon(
           {icon}
         </Button>
       )
+  }
+}
+
+function getAccessStateIcon(state: AridhiaAccessState): ReactNode {
+  switch (state.kind) {
+    case 'signedOut':
+      return (
+        <AccessIcon
+          restrictionUiType={RestrictionUiType.AccessBlockedToAnonymous}
+        />
+      )
+    case 'loading':
+      return null
+    case 'accountNotLinked':
+      return (
+        <AccessIcon
+          restrictionUiType={
+            RestrictionUiType.AccessBlockedByRDCADAPAccountNotLinked
+          }
+        />
+      )
+    default:
+      return <AccessIcon restrictionUiType={state.restrictionUiType} />
   }
 }

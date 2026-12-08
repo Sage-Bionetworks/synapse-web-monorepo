@@ -33,7 +33,7 @@ import { AridhiaContextProvider } from '@/utils/context/AridhiaContext'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
-import { HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import AridhiaAccessStatus, {
   AridhiaAccessStatusVariant,
 } from './AridhiaAccessStatus'
@@ -779,10 +779,75 @@ describe('AridhiaAccessStatus', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
   })
 
+  it('shows a sign-in icon button when signed out of Synapse', async () => {
+    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL, { signedOut: true })
+
+    expect(
+      await screen.findByRole('img', {
+        name: 'You must sign in to access this item.',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button')).toHaveClass(SRC_SIGN_IN_CLASS)
+  })
+
   describe('button variant', () => {
     function buttonName(label: string) {
       return `${label}, ${MOCK_DATASET_NAME}`
     }
+
+    it('shows a disabled checking-access button while the requests load', async () => {
+      server.use(
+        darFormFeatureFlagOverride(true),
+        getAridhiaAuthenticateHandler(),
+        http.get(`${MOCK_ARIDHIA_GATEWAY}/fair/requests/`, async () => {
+          await delay('infinite')
+        }),
+      )
+      renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL, { variant: 'button' })
+
+      expect(
+        await screen.findByRole('button', {
+          name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.loading),
+        }),
+      ).toBeDisabled()
+    })
+
+    it('disables the link out when the FAIR portal URL is unknown', async () => {
+      server.use(
+        darFormFeatureFlagOverride(false),
+        getAridhiaAuthenticateHandler(),
+        getAridhiaRequestsHandler(),
+      )
+      renderStatus(undefined, { variant: 'button' })
+
+      expect(
+        await screen.findByRole('button', {
+          name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.requestOnRdcaDap),
+        }),
+      ).toBeDisabled()
+    })
+
+    it('labels the button generically when no request has a recognized status', async () => {
+      server.use(
+        darFormFeatureFlagOverride(true),
+        getAridhiaAuthenticateHandler(),
+        getAridhiaRequestsHandler([
+          mockAridhiaRequestListItem({
+            code: `ampals-${MOCK_ARIDHIA_DATASET_CODE}-unknown`,
+            name: 'Unknown status',
+            status: undefined,
+            updatedAt: '2026-01-01T00:00:00Z',
+          }),
+        ]),
+      )
+      renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL, { variant: 'button' })
+
+      expect(
+        await screen.findByRole('button', {
+          name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.viewRequests),
+        }),
+      ).toBeInTheDocument()
+    })
 
     it('prompts sign-in when signed out of Synapse', async () => {
       renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL, {

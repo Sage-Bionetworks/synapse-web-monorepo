@@ -12,10 +12,7 @@ import { ComponentType } from 'react'
 import { TargetEnum } from '@/utils/html/TargetEnum'
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import GenericCardActionButton from '../GenericCard/GenericCardActionButton'
-import {
-  getAridhiaRequestsStatus,
-  RequestStatus,
-} from './aridhiaAccessStatusUtils'
+import { RequestStatus } from './aridhiaAccessStatusUtils'
 import { AridhiaAccessStatusTriggerProps } from './useAridhiaAccessState'
 
 /** The visible labels of {@link AridhiaAccessStatusButton}, one per access state. */
@@ -130,11 +127,12 @@ export default function AridhiaAccessStatusButton(
     case 'linkOut':
       return render(
         {
-          label: state.hasApprovedRequest
-            ? ARIDHIA_ACCESS_BUTTON_LABEL.accessOnRdcaDap
-            : ARIDHIA_ACCESS_BUTTON_LABEL.requestOnRdcaDap,
+          label:
+            state.status === 'approved'
+              ? ARIDHIA_ACCESS_BUTTON_LABEL.accessOnRdcaDap
+              : ARIDHIA_ACCESS_BUTTON_LABEL.requestOnRdcaDap,
           Icon: OpenInNew,
-          color: state.hasApprovedRequest ? 'success' : 'primary',
+          color: state.status === 'approved' ? 'success' : 'primary',
         },
         state.href
           ? {
@@ -145,7 +143,7 @@ export default function AridhiaAccessStatusButton(
           : { disabled: true },
       )
     case 'requests': {
-      const status = getAridhiaRequestsStatus(state.requests)
+      const { status } = state
       const appearance = status
         ? {
             label: ARIDHIA_ACCESS_BUTTON_LABEL.requestStatus[status],

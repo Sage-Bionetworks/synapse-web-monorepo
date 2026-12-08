@@ -49,11 +49,15 @@ type GenericCardConfiguration = {
   genericCardSchema: TableToGenericCardMapping
 }
 
-export type CardPrimaryActionProps = {
+/** A card's table row, as passed to the card's custom components. */
+export type CardRowProps = {
   /** Mapping of column name to row data index */
   schema: Record<string, number>
   /** The row data */
   data: string[]
+}
+
+export type CardPrimaryActionProps = CardRowProps & {
   /** The action the card renders when no `CardPrimaryAction` is configured; may be `null`. */
   defaultAction: React.ReactNode
 }
@@ -92,10 +96,7 @@ export type CommonCardProps = {
    */
   sharePageLinkButtonProps?: ShareThisPageProps
   /** Optional component that receives schema and data and returns a ReactNode to be rendered next to the card type */
-  CardTypeAdornment?: React.ComponentType<{
-    schema: Record<string, number>
-    data: string[]
-  }>
+  CardTypeAdornment?: React.ComponentType<CardRowProps>
   /**
    * Optional component that renders a GENERIC_CARD's primary action (the Download or hosting-aware
    * action) in place of the default. It receives the row and the default action, and renders

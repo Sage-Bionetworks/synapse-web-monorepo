@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { useGetFeatureFlag } from '@/synapse-queries'
-import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { DialogBase } from '../DialogBase'
 import AridhiaAccessStatusButton from './AridhiaAccessStatusButton'
 import AridhiaAccessStatusIcon from './AridhiaAccessStatusIcon'
@@ -40,9 +38,6 @@ export type AridhiaAccessStatusProps = {
 export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
   const { datasetCode, fairPortalUrl, variant = 'icon', datasetName } = props
   const state = useAridhiaAccessState(datasetCode, fairPortalUrl)
-  const isDarFormEnabled = useGetFeatureFlag(
-    FeatureFlagEnum.AMPALS_RDCA_DAP_FORM_ENABLED,
-  )
 
   const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLElement | null>(
     null,
@@ -66,25 +61,21 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
     openEligibilityDialog: () => setEligibilityDialogOpen(true),
   }
 
+  const trigger = (
+    <Trigger
+      variant={variant}
+      state={state}
+      actions={actions}
+      datasetName={datasetName}
+    />
+  )
   if (state.kind === 'signedOut') {
-    return (
-      <Trigger
-        variant={variant}
-        state={state}
-        actions={actions}
-        datasetName={datasetName}
-      />
-    )
+    return trigger
   }
 
   return (
     <>
-      <Trigger
-        variant={variant}
-        state={state}
-        actions={actions}
-        datasetName={datasetName}
-      />
+      {trigger}
       {state.kind === 'accountNotLinked' && (
         <RdcaDapEligibilityDialog
           open={eligibilityDialogOpen}
@@ -92,8 +83,6 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
         />
       )}
       {state.kind === 'requests' && (
-        // The popover lists every request for this dataset; with the in-app form enabled it also
-        // offers another request (more tables, or a resubmission after a denial).
         <AridhiaDarStatusPopover
           open={!!popoverAnchorEl}
           anchorEl={popoverAnchorEl}
@@ -101,7 +90,7 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
           datasetCode={datasetCode}
           requests={state.requests}
           fairPortalUrl={fairPortalUrl}
-          onNewRequest={isDarFormEnabled ? openRequestWizard : undefined}
+          onNewRequest={state.canRequestAgain ? openRequestWizard : undefined}
         />
       )}
       {/*  Ensure all authenticated return paths render the wizard dialog to prevent flicker as the DAR state changes (e.g. on the confirmation screen). */}
@@ -128,6 +117,10 @@ function Trigger(
   )
 }
 
+/**
+ * The request wizard in a dialog. The same wizard also renders at the route-based, non-modal
+ * `AridhiaDarWizard` page for a full-page entry point.
+ */
 function AridhiaDarWizardDialog(props: {
   datasetCode: string
   open: boolean
