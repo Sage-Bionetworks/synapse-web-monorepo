@@ -177,15 +177,21 @@ describe('useFileDrop', () => {
   })
 
   describe('while disabled', () => {
-    it('stays idle and offers no drop over the target', () => {
-      const { result, target } = renderUseFileDrop({ disabled: true })
+    it('reports no drag and offers no drop over the target, but still reports that a drag started', () => {
+      const { result, target, onDragStart } = renderUseFileDrop({
+        disabled: true,
+      })
 
       fireEvent.dragEnter(target, fileDrag())
       const overTarget = fileDrag()
       fireEvent.dragOver(target, overTarget)
 
-      expect(result.current.dragState).toBe('idle')
+      expect(result.current).toEqual({
+        dragState: 'idle',
+        draggedFileTypes: [],
+      })
       expect(overTarget.dataTransfer.dropEffect).toBe('none')
+      expect(onDragStart).toHaveBeenCalledTimes(1)
     })
 
     it('reports no dropped files, but still keeps the browser from opening them', () => {
@@ -203,9 +209,14 @@ describe('useFileDrop', () => {
       fireEvent.dragEnter(target, fileDrag())
 
       rerender({ disabled: false })
-      fireEvent.dragOver(target, fileDrag())
+      const overTarget = fileDrag()
+      fireEvent.dragOver(target, overTarget)
 
-      expect(result.current.dragState).toBe('overTarget')
+      expect(result.current).toEqual({
+        dragState: 'overTarget',
+        draggedFileTypes: ['text/csv'],
+      })
+      expect(overTarget.dataTransfer.dropEffect).toBe('copy')
     })
   })
 })

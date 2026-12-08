@@ -10,12 +10,12 @@ export type UseFileDropOptions = {
    */
   target: HTMLElement | null
   /**
-   * While true, the target accepts no files and the drag state stays `idle`, but a file dropped
+   * While true, the target accepts no files and the hook reports no drag, but a file dropped
    * anywhere on the page is still kept from opening in the browser.
    * @default false
    */
   disabled?: boolean
-  /** Called when a drag of files enters the page */
+  /** Called when a drag of files enters the page, including while `disabled` */
   onDragStart?: () => void
   /** Called with the files dropped on the target */
   onDrop: (files: File[]) => void
@@ -30,12 +30,10 @@ export type UseFileDropResult = {
   draggedFileTypes: string[]
 }
 
-type FileDrag = {
-  position: FileDragState
-  fileTypes: string[]
+const NO_FILE_DRAG: UseFileDropResult = {
+  dragState: 'idle',
+  draggedFileTypes: [],
 }
-
-const NO_FILE_DRAG: FileDrag = { position: 'idle', fileTypes: [] }
 
 // The type browsers list in `DataTransfer.types` while files are dragged
 const FILES_DATA_TYPE = 'Files'
@@ -63,7 +61,7 @@ export function useFileDrop({
   onDragStart,
   onDrop,
 }: UseFileDropOptions): UseFileDropResult {
-  const [fileDrag, setFileDrag] = useState<FileDrag>(NO_FILE_DRAG)
+  const [fileDrag, setFileDrag] = useState<UseFileDropResult>(NO_FILE_DRAG)
 
   const handleDragStart = useEffectEvent(() => onDragStart?.())
   const handleDrop = useEffectEvent((files: File[]) => {
@@ -89,9 +87,9 @@ export function useFileDrop({
     const isOverTarget = (event: DragEvent) =>
       event.target instanceof Node && target.contains(event.target)
 
-    const setPosition = (position: FileDragState) =>
+    const setDragState = (dragState: FileDragState) =>
       setFileDrag(current =>
-        current.position === position ? current : { ...current, position },
+        current.dragState === dragState ? current : { ...current, dragState },
       )
 
     const endDrag = () => {
@@ -106,8 +104,8 @@ export function useFileDrop({
       event.preventDefault()
       if (enteredNodes.size === 0) {
         setFileDrag({
-          position: isOverTarget(event) ? 'overTarget' : 'overPage',
-          fileTypes: getDraggedFileTypes(event.dataTransfer),
+          dragState: isOverTarget(event) ? 'overTarget' : 'overPage',
+          draggedFileTypes: getDraggedFileTypes(event.dataTransfer),
         })
         handleDragStart()
       }
@@ -124,7 +122,7 @@ export function useFileDrop({
       event.preventDefault()
       const overTarget = isOverTarget(event)
       event.dataTransfer.dropEffect = getDropEffect(overTarget)
-      setPosition(overTarget ? 'overTarget' : 'overPage')
+      setDragState(overTarget ? 'overTarget' : 'overPage')
     }
 
     const onWindowDragLeave = (event: DragEvent) => {
@@ -168,8 +166,5 @@ export function useFileDrop({
     }
   }, [target])
 
-  return {
-    dragState: disabled ? 'idle' : fileDrag.position,
-    draggedFileTypes: fileDrag.fileTypes,
-  }
+  return disabled ? NO_FILE_DRAG : fileDrag
 }
