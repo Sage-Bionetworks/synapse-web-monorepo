@@ -76,6 +76,14 @@ describe('useFileDrop', () => {
     expect(result.current.dragState).toBe('overPage')
   })
 
+  it('reports a drag that enters the page on the target as over the target', () => {
+    const { result, targetChild } = renderUseFileDrop()
+
+    fireEvent.dragEnter(targetChild, fileDrag())
+
+    expect(result.current.dragState).toBe('overTarget')
+  })
+
   it('offers to copy dragged files only over the target', () => {
     const { target, outside } = renderUseFileDrop()
     fireEvent.dragEnter(target, fileDrag())
@@ -153,6 +161,18 @@ describe('useFileDrop', () => {
     expect(isDefaultAllowed).toBe(false)
     expect(onDrop).toHaveBeenCalledExactlyOnceWith([CSV_FILE, PDF_FILE])
     expect(result.current.dragState).toBe('idle')
+  })
+
+  it('reports the files dropped on the target to the latest onDrop', () => {
+    const { rerender, target, onDrop } = renderUseFileDrop()
+    const latestOnDrop = vi.fn()
+
+    rerender({ onDrop: latestOnDrop })
+    fireEvent.dragEnter(target, fileDrag())
+    fireEvent.drop(target, fileDrag())
+
+    expect(latestOnDrop).toHaveBeenCalledExactlyOnceWith([CSV_FILE])
+    expect(onDrop).not.toHaveBeenCalled()
   })
 
   it('keeps a file dropped outside the target from opening in the browser, without reporting it', () => {
@@ -241,7 +261,7 @@ describe('useFileDrop', () => {
 
     rerender({ target: null })
 
-    expect(result.current.dragState).toBe('idle')
+    expect(result.current).toEqual({ dragState: 'idle', draggedFileTypes: [] })
   })
 
   it('leaves drops to the browser once unmounted', () => {
@@ -274,6 +294,20 @@ describe('useFileDrop', () => {
       const { target, onDrop } = renderUseFileDrop({ disabled: true })
       fireEvent.dragEnter(target, fileDrag())
 
+      expect(fireEvent.drop(target, fileDrag())).toBe(false)
+      expect(onDrop).not.toHaveBeenCalled()
+    })
+
+    it('takes no files once disabled during a drag, but still keeps the browser from opening them', () => {
+      const { result, rerender, target, onDrop } = renderUseFileDrop()
+      fireEvent.dragEnter(target, fileDrag())
+
+      rerender({ disabled: true })
+      const overTarget = fileDrag()
+      fireEvent.dragOver(target, overTarget)
+
+      expect(result.current.dragState).toBe('idle')
+      expect(overTarget.dataTransfer.dropEffect).toBe('none')
       expect(fireEvent.drop(target, fileDrag())).toBe(false)
       expect(onDrop).not.toHaveBeenCalled()
     })
