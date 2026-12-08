@@ -4,16 +4,16 @@ import { ReactNode } from 'react'
 import AccessIcon, { RestrictionUiType } from '../HasAccess/AccessIcon'
 import {
   AridhiaAccessState,
-  AridhiaAccessStatusTriggerProps,
+  AridhiaAccessStatusControlProps,
 } from './useAridhiaAccessState'
 
 const buttonSx = { p: '0px', minWidth: 'unset' }
 
 /**
- * The compact, icon-only trigger for {@link AridhiaAccessStatus}, e.g. for a table column.
+ * The compact, icon-only control for {@link AridhiaAccessStatus}, e.g. for a table column.
  */
 export default function AridhiaAccessStatusIcon(
-  props: AridhiaAccessStatusTriggerProps,
+  props: AridhiaAccessStatusControlProps,
 ) {
   const { state, actions } = props
   const icon = getAccessStateIcon(state)

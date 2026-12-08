@@ -43,16 +43,16 @@ export type AridhiaAccessState =
   /** No request yet, and the in-app request form is enabled: the control opens the wizard. */
   | { kind: 'request'; restrictionUiType: RestrictionUiType }
 
-/** Handlers the access control's trigger calls to open its popover and dialogs. */
-export type AridhiaAccessStatusTriggerActions = {
+/** Handlers the access control calls to open its popover and dialogs. */
+export type AridhiaAccessStatusControlActions = {
   openStatusPopover: (anchorEl: HTMLElement) => void
   openRequestWizard: () => void
   openEligibilityDialog: () => void
 }
 
-export type AridhiaAccessStatusTriggerProps = {
+export type AridhiaAccessStatusControlProps = {
   state: AridhiaAccessState
-  actions: AridhiaAccessStatusTriggerActions
+  actions: AridhiaAccessStatusControlActions
   datasetName?: string
 }
 

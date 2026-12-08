@@ -6,8 +6,7 @@ import AridhiaDarStatusPopover from './AridhiaDarStatusPopover'
 import { useAridhiaDarWizardParts } from './DarWizard/AridhiaDarWizard'
 import RdcaDapEligibilityDialog from './RdcaDapEligibilityDialog'
 import {
-  AridhiaAccessStatusTriggerActions,
-  AridhiaAccessStatusTriggerProps,
+  AridhiaAccessStatusControlActions,
   useAridhiaAccessState,
 } from './useAridhiaAccessState'
 
@@ -55,27 +54,24 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
     setRequestDialogOpen(true)
   }
 
-  const actions: AridhiaAccessStatusTriggerActions = {
+  const actions: AridhiaAccessStatusControlActions = {
     openStatusPopover: setPopoverAnchorEl,
     openRequestWizard,
     openEligibilityDialog: () => setEligibilityDialogOpen(true),
   }
 
-  const trigger = (
-    <Trigger
-      variant={variant}
-      state={state}
-      actions={actions}
-      datasetName={datasetName}
-    />
+  const Control =
+    variant === 'button' ? AridhiaAccessStatusButton : AridhiaAccessStatusIcon
+  const control = (
+    <Control state={state} actions={actions} datasetName={datasetName} />
   )
   if (state.kind === 'signedOut') {
-    return trigger
+    return control
   }
 
   return (
     <>
-      {trigger}
+      {control}
       {state.kind === 'accountNotLinked' && (
         <RdcaDapEligibilityDialog
           open={eligibilityDialogOpen}
@@ -101,19 +97,6 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
         onClose={() => setRequestDialogOpen(false)}
       />
     </>
-  )
-}
-
-function Trigger(
-  props: AridhiaAccessStatusTriggerProps & {
-    variant: AridhiaAccessStatusVariant
-  },
-) {
-  const { variant, ...triggerProps } = props
-  return variant === 'button' ? (
-    <AridhiaAccessStatusButton {...triggerProps} />
-  ) : (
-    <AridhiaAccessStatusIcon {...triggerProps} />
   )
 }
 

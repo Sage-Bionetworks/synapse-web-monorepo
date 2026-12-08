@@ -13,7 +13,7 @@ import { TargetEnum } from '@/utils/html/TargetEnum'
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import GenericCardActionButton from '../GenericCard/GenericCardActionButton'
 import { RequestStatus } from './aridhiaAccessStatusUtils'
-import { AridhiaAccessStatusTriggerProps } from './useAridhiaAccessState'
+import { AridhiaAccessStatusControlProps } from './useAridhiaAccessState'
 
 /** The visible labels of {@link AridhiaAccessStatusButton}, one per access state. */
 export const ARIDHIA_ACCESS_BUTTON_LABEL = {
@@ -61,11 +61,11 @@ const LABEL_SX = {
 } as const
 
 /**
- * The labelled card action trigger for {@link AridhiaAccessStatus}. Its appearance follows the
+ * The labelled card action control for {@link AridhiaAccessStatus}. Its appearance follows the
  * nearest `CardActionButtonStyleContext`, like the card's other action buttons.
  */
 export default function AridhiaAccessStatusButton(
-  props: AridhiaAccessStatusTriggerProps,
+  props: AridhiaAccessStatusControlProps,
 ) {
   const { state, actions, datasetName } = props
 
