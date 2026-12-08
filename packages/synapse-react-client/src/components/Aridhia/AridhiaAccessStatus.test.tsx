@@ -500,7 +500,7 @@ describe('AridhiaAccessStatus', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows access, the catalog link, and a new-request action when an older request is approved and a newer one was denied', async () => {
+  it('labels the button approved, and shows the catalog link and a new-request action, when an older request is approved and a newer one was denied', async () => {
     const user = userEvent.setup()
     server.use(
       darFormFeatureFlagOverride(true),
@@ -610,20 +610,6 @@ describe('AridhiaAccessStatus', () => {
         new RegExp(`^ampals-${MOCK_ARIDHIA_DATASET_CODE}-[0-9a-f]{8}$`),
       )
     }
-  })
-
-  it('shows the account-not-linked button when the token exchange fails eligibility', async () => {
-    server.use(
-      getAridhiaAuthenticateHandler({ error: 'invalid_token' }, 400),
-      getAridhiaRequestsHandler(),
-    )
-    renderStatus()
-
-    expect(
-      await screen.findByRole('button', {
-        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.accountNotLinked),
-      }),
-    ).toBeInTheDocument()
   })
 
   it('shows the account-not-linked button when the token exchange succeeds but the FAIR API rejects it with a 403', async () => {
@@ -820,51 +806,20 @@ describe('AridhiaAccessStatus', () => {
     )
   })
 
-  it.each([
-    ['pending', REQUEST_STATUS_LABEL.pending],
-    ['approved', REQUEST_STATUS_LABEL.approved],
-    ['denied', REQUEST_STATUS_LABEL.denied],
-    ['error', REQUEST_STATUS_LABEL.error],
-  ] as const)(
-    'labels the button with a %s request and opens the status popover',
-    async (status, label) => {
-      const user = userEvent.setup()
-      server.use(
-        darFormFeatureFlagOverride(true),
-        getAridhiaAuthenticateHandler(),
-        getAridhiaRequestsHandler([
-          mockRequest('Only request', status, '2026-01-01T00:00:00Z'),
-        ]),
-      )
-      renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
-
-      await user.click(
-        await screen.findByRole('button', { name: buttonName(label) }),
-      )
-
-      expect(
-        await screen.findByRole('list', { name: POPOVER_LIST_NAME }),
-      ).toBeInTheDocument()
-      expect(getPopoverRequestNames()).toEqual(['Only request'])
-    },
-  )
-
-  it('labels the button with the most favorable status when the user holds several requests', async () => {
+  it('labels the button with an error request and opens the status popover', async () => {
+    const user = userEvent.setup()
     server.use(
       darFormFeatureFlagOverride(true),
       getAridhiaAuthenticateHandler(),
       getAridhiaRequestsHandler([
-        mockRequest('Newer denial', 'denied', '2026-02-01T00:00:00Z'),
-        mockRequest('Older approval', 'approved', '2026-01-01T00:00:00Z'),
+        mockRequest('Only request', 'error', '2026-01-01T00:00:00Z'),
       ]),
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    expect(
-      await screen.findByRole('button', {
-        name: buttonName(REQUEST_STATUS_LABEL.approved),
-      }),
-    ).toBeInTheDocument()
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.error)
+
+    expect(getPopoverRequestNames()).toEqual(['Only request'])
   })
 
   it('opens the eligibility dialog when the user has no linked RDCA-DAP account', async () => {

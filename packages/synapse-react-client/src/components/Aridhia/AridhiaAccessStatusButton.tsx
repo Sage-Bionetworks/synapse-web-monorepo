@@ -13,7 +13,21 @@ import { TargetEnum } from '@/utils/html/TargetEnum'
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import GenericCardActionButton from '../GenericCard/GenericCardActionButton'
 import { RequestStatus } from './aridhiaAccessStatusUtils'
-import { AridhiaAccessStatusControlProps } from './useAridhiaAccessState'
+import { AridhiaAccessState } from './useAridhiaAccessState'
+
+/** Handlers the button calls to open its popover and dialogs. */
+export type AridhiaAccessStatusButtonActions = {
+  openStatusPopover: (anchorEl: HTMLElement) => void
+  openRequestWizard: () => void
+  openEligibilityDialog: () => void
+}
+
+export type AridhiaAccessStatusButtonProps = {
+  state: AridhiaAccessState
+  actions: AridhiaAccessStatusButtonActions
+  /** The dataset's name, included in the button's accessible name. */
+  datasetName?: string
+}
 
 /** The visible labels of {@link AridhiaAccessStatusButton}, one per access state. */
 export const ARIDHIA_ACCESS_BUTTON_LABEL = {
@@ -61,11 +75,11 @@ const LABEL_SX = {
 } as const
 
 /**
- * The labelled card action control for {@link AridhiaAccessStatus}. Its appearance follows the
+ * The labelled card action button for {@link AridhiaAccessStatus}. Its appearance follows the
  * nearest `CardActionButtonStyleContext`, like the card's other action buttons.
  */
 export default function AridhiaAccessStatusButton(
-  props: AridhiaAccessStatusControlProps,
+  props: AridhiaAccessStatusButtonProps,
 ) {
   const { state, actions, datasetName } = props
 

@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { DialogBase } from '../DialogBase'
-import AridhiaAccessStatusButton from './AridhiaAccessStatusButton'
+import AridhiaAccessStatusButton, {
+  AridhiaAccessStatusButtonActions,
+} from './AridhiaAccessStatusButton'
 import AridhiaDarStatusPopover from './AridhiaDarStatusPopover'
 import { useAridhiaDarWizardParts } from './DarWizard/AridhiaDarWizard'
 import RdcaDapEligibilityDialog from './RdcaDapEligibilityDialog'
-import {
-  AridhiaAccessStatusControlActions,
-  useAridhiaAccessState,
-} from './useAridhiaAccessState'
+import { useAridhiaAccessState } from './useAridhiaAccessState'
 
 export type AridhiaAccessStatusProps = {
   /**
@@ -46,13 +45,13 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
     setRequestDialogOpen(true)
   }
 
-  const actions: AridhiaAccessStatusControlActions = {
+  const actions: AridhiaAccessStatusButtonActions = {
     openStatusPopover: setPopoverAnchorEl,
     openRequestWizard,
     openEligibilityDialog: () => setEligibilityDialogOpen(true),
   }
 
-  const control = (
+  const button = (
     <AridhiaAccessStatusButton
       state={state}
       actions={actions}
@@ -60,12 +59,12 @@ export default function AridhiaAccessStatus(props: AridhiaAccessStatusProps) {
     />
   )
   if (state.kind === 'signedOut') {
-    return control
+    return button
   }
 
   return (
     <>
-      {control}
+      {button}
       {state.kind === 'accountNotLinked' && (
         <RdcaDapEligibilityDialog
           open={eligibilityDialogOpen}

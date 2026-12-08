@@ -7,13 +7,9 @@ export enum RestrictionUiType {
   AccessBlockedByRestriction = 'AccessBlockedByRestriction',
   AccessBlockedByRestrictionWithPendingRequest = 'AccessBlockedByRestrictionWithPendingRequest',
   AccessBlockedByRestrictionWithPendingExternalRequest = 'AccessBlockedByRestrictionWithPendingExternalRequest',
-  AccessBlockedByRestrictionWithPendingRDCADAPRequest = 'AccessBlockedByRestrictionWithPendingRDCADAPRequest',
-  AccessBlockedByRestrictionWithRejectedRDCADAPRequest = 'AccessBlockedByRestrictionWithRejectedRDCADAPRequest',
   AccessBlockedByACL = 'AccessBlockedByACL',
   AccessBlockedToAnonymous = 'AccessBlockedToAnonymous',
   AccessibleExternalFileHandle = 'AccessibleExternalFileHandle',
-  AccessibleOnRDCADAP = 'AccessibleOnRDCADAP',
-  AccessBlockedByRDCADAPAccountNotLinked = 'AccessBlockedByRDCADAPAccountNotLinked',
 }
 
 const iconConfiguration: Record<
@@ -41,21 +37,6 @@ const iconConfiguration: Record<
     tooltipText:
       'Your access request is pending approval from an external system.',
   },
-  [RestrictionUiType.AccessBlockedByRestrictionWithPendingRDCADAPRequest]: {
-    icon: 'accessPendingCloud',
-    color: theme => theme.palette.warning.main,
-    tooltipText: 'Your access request is pending approval by RDCA-DAP.',
-  },
-  [RestrictionUiType.AccessBlockedByRestrictionWithRejectedRDCADAPRequest]: {
-    icon: 'accessClosed',
-    color: theme => theme.palette.warning.main,
-    tooltipText: 'Your access request has been denied by RDCA-DAP.',
-  },
-  [RestrictionUiType.AccessBlockedByRDCADAPAccountNotLinked]: {
-    icon: 'linkOff',
-    color: theme => theme.palette.warning.main,
-    tooltipText: 'Link your RDCA-DAP account to request access to this item.',
-  },
   [RestrictionUiType.AccessBlockedByACL]: {
     icon: 'accessClosed',
     color: theme => theme.palette.warning.main,
@@ -70,11 +51,6 @@ const iconConfiguration: Record<
     icon: 'accessOpen',
     color: theme => theme.palette.success.main,
     tooltipText: 'You have access to this item.',
-  },
-  [RestrictionUiType.AccessibleOnRDCADAP]: {
-    icon: 'accessOpen',
-    color: theme => theme.palette.success.main,
-    tooltipText: 'You have access to this item on RDCA-DAP.',
   },
   [RestrictionUiType.AccessibleExternalFileHandle]: {
     icon: 'linkOff',

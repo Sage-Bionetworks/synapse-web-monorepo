@@ -8,7 +8,7 @@ export type RequestStatus = NonNullable<RequestListItem['status']>
 
 /**
  * A user may hold several DARs for one dataset (e.g. different tables, or a resubmission after
- * a denial). The access control reflects the most favorable one: any approval grants access to some of
+ * a denial). The access button reflects the most favorable one: any approval grants access to some of
  * the data, and any pending request means a decision is still outstanding.
  */
 const STATUS_PRECEDENCE: readonly RequestStatus[] = [

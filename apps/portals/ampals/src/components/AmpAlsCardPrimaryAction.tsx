@@ -5,7 +5,7 @@ import {
   DATASET_CODE_COLUMN_NAME,
   DATASET_NAME_COLUMN_NAME,
   DATASET_SOURCE_COLUMN_NAME,
-  getDatasetAccessRoute,
+  isCpathDataset,
 } from './datasetSource'
 
 /**
@@ -20,7 +20,7 @@ export default function AmpAlsCardPrimaryAction(props: CardPrimaryActionProps) {
   const source = data[schema[DATASET_SOURCE_COLUMN_NAME]]
   const datasetCode = data[schema[DATASET_CODE_COLUMN_NAME]]
 
-  if (getDatasetAccessRoute(source) !== 'cpath' || !datasetCode) {
+  if (!isCpathDataset(source) || !datasetCode) {
     return defaultAction
   }
   return (

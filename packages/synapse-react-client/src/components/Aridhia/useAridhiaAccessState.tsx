@@ -11,19 +11,19 @@ import {
 import { getAridhiaFairPortalDatasetUrl } from './aridhiaFairPortalUrls'
 
 /**
- * The user's access to an RDCA-DAP dataset, and what the access control offers in response.
+ * The user's access to an RDCA-DAP dataset, and what the access button offers in response.
  * `status` summarizes the user's requests for the dataset (see `getAridhiaRequestsStatus`).
  */
 export type AridhiaAccessState =
-  /** Not signed in to Synapse: the control prompts sign-in. */
+  /** Not signed in to Synapse: the button prompts sign-in. */
   | { kind: 'signedOut' }
   /** The user's requests are still loading. */
   | { kind: 'loading' }
-  /** No linked RDCA-DAP account: the control opens the eligibility dialog. */
+  /** No linked RDCA-DAP account: the button opens the eligibility dialog. */
   | { kind: 'accountNotLinked' }
   /** RDCA-DAP itself is where the user accesses or requests the data. */
   | { kind: 'linkOut'; status?: RequestStatus; href?: string }
-  /** The user holds requests for this dataset: the control opens the status popover. */
+  /** The user holds requests for this dataset: the button opens the status popover. */
   | {
       kind: 'requests'
       status?: RequestStatus
@@ -31,21 +31,8 @@ export type AridhiaAccessState =
       /** Whether the popover offers another request (more tables, or after a denial). */
       canRequestAgain: boolean
     }
-  /** No request yet, and the in-app request form is enabled: the control opens the wizard. */
+  /** No request yet, and the in-app request form is enabled: the button opens the wizard. */
   | { kind: 'request' }
-
-/** Handlers the access control calls to open its popover and dialogs. */
-export type AridhiaAccessStatusControlActions = {
-  openStatusPopover: (anchorEl: HTMLElement) => void
-  openRequestWizard: () => void
-  openEligibilityDialog: () => void
-}
-
-export type AridhiaAccessStatusControlProps = {
-  state: AridhiaAccessState
-  actions: AridhiaAccessStatusControlActions
-  datasetName?: string
-}
 
 export type AridhiaAccessStateInput = {
   isAuthenticated: boolean
