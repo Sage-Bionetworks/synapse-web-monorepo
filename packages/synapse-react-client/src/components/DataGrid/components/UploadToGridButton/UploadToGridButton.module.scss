@@ -1,8 +1,11 @@
-.menu {
+// Compounded with MUI's class to outrank the Popover paper's max-width, which MUI injects later
+.menu:global(.MuiPaper-root) {
   max-width: 360px;
 }
 
-// Each option's description wraps within the menu, instead of widening it to fit on one line
+// Each option's description wraps within the menu, instead of widening it to fit on one line.
+// The theme fixes menu items at a one-line height, which a title and description would overflow.
 .option:global(.MuiMenuItem-root) {
   white-space: normal;
+  height: auto;
 }
