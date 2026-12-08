@@ -1,41 +1,42 @@
 import { formatDate } from '@/utils/functions/DateFormatter'
 import { Skeleton } from '@mui/material'
-import { SubmissionInfo } from '@sage-bionetworks/synapse-types'
+import { PublicSubmissionInfo } from '@sage-bionetworks/synapse-client'
 import dayjs from 'dayjs'
 import MarkdownSynapse from '../Markdown/MarkdownSynapse'
 import { SkeletonTable } from '../Skeleton/SkeletonTable'
 import { UserBadge } from '../UserCard/UserBadge'
 
-export type SubmissionInfoCardProps = {
-  info: SubmissionInfo
+/** The public research project of a submission made without a form template. */
+type ResearchProjectPublicValues = {
+  institution?: string
+  projectLead?: string
+  intendedDataUseStatement?: string
 }
 
-export function SubmissionInfoCard({ info }: SubmissionInfoCardProps) {
+export type ResearchProjectSubmissionInfoCardProps = {
+  /** A row without a templateRef, whose publicValues hold its research project. */
+  info: PublicSubmissionInfo
+}
+
+/** The Intended Data Use of an approved submission to a ManagedACTAccessRequirement. */
+export function ResearchProjectSubmissionInfoCard({
+  info,
+}: ResearchProjectSubmissionInfoCardProps) {
+  const { institution, projectLead, intendedDataUseStatement } =
+    info.publicValues as ResearchProjectPublicValues
   return (
-    <>
-      {info && (
-        <div className="SubmissionInfoCard">
-          <strong> Project Lead: </strong> <span>{info.projectLead}</span>{' '}
-          <br />
-          <strong> Institution: </strong> <span>{info.institution}</span> <br />
-          <strong> Data Access Request Submitted By: </strong>{' '}
-          <UserBadge userId={info.submittedBy} /> <br />
-          <strong>
-            {' '}
-            Intended Data Use Statement &#40;accepted on{' '}
-            {formatDate(dayjs(info.modifiedOn), 'M/D/YYYY')}&#41;:
-          </strong>
-          <MarkdownSynapse markdown={info.intendedDataUseStatement} />
-          {info.accessorChanges &&
-            info.accessorChanges.map(accessorChange => (
-              <div key={`${accessorChange.userId}-${accessorChange.type}`}>
-                <UserBadge userId={accessorChange.userId} />{' '}
-                {accessorChange.type}
-              </div>
-            ))}
-        </div>
-      )}
-    </>
+    <div className="SubmissionInfoCard">
+      <strong> Project Lead: </strong> <span>{projectLead}</span> <br />
+      <strong> Institution: </strong> <span>{institution}</span> <br />
+      <strong> Data Access Request Submitted By: </strong>{' '}
+      <UserBadge userId={info.submittedBy} /> <br />
+      <strong>
+        {' '}
+        Intended Data Use Statement &#40;accepted on{' '}
+        {formatDate(dayjs(info.modifiedOn), 'M/D/YYYY')}&#41;:
+      </strong>
+      <MarkdownSynapse markdown={intendedDataUseStatement} />
+    </div>
   )
 }
 

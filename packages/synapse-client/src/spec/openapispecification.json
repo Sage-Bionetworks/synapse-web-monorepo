@@ -3975,6 +3975,43 @@
         }
       }
     },
+    "/repo/v1/accessRequirement/{requirementId}/publicSubmissionInfo": {
+      "post": {
+        "tags": ["Data Access Services"],
+        "operationId": "post-/repo/v1/accessRequirement/{requirementId}/publicSubmissionInfo",
+        "parameters": [
+          {
+            "name": "requirementId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.PublicSubmissionInfoPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Auto-generated description",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.PublicSubmissionInfoPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/repo/v1/accessRequirement/{requirementId}/status": {
       "get": {
         "tags": ["Data Access Services"],
@@ -30480,20 +30517,6 @@
         "description": "A list of EntityUpdateResults",
         "required": ["concreteType"]
       },
-      "org.sagebionetworks.repo.model.dataaccess.schema.PublicSubmissionTemplateBundle": {
-        "type": "object",
-        "properties": {
-          "templateRef": {
-            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.FormTemplateReference",
-            "description": "Used to reference a specific FormTemplate id and version."
-          },
-          "generatedSchema": {
-            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.GenerateDataAccessSchemaResponse",
-            "description": "Response body for a Generate Data Access Schema request. Returns one (jsonSchema, uiSchema) pair per step in the source FormTemplate."
-          }
-        },
-        "description": "The rendered form schema and UI Schema for a single FormTemplate version, reused across all result rows that were submitted against that version. Reuses the same GenerateDataAccessSchemaResponse shape returned by the schema generation service so clients can render public submission info through the identical path as the live form. Includes definitions for all fields (both public and private); privacy is enforced solely by which values appear in each row's publicValues."
-      },
       "org.sagebionetworks.repo.model.principal.PrincipalAliasResponse": {
         "type": "object",
         "properties": {
@@ -38461,10 +38484,10 @@
         "properties": {
           "templateRef": {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.FormTemplateReference",
-            "description": "Used to reference a specific FormTemplate id and version."
+            "description": "The FormTemplate id and version this submission was made against. Not set for a submission made without a form template, such as one against a ManagedACTAccessRequirement."
           },
           "publicValues": {
-            "description": "A sparse map of the submission's public answers. Keys are top-level property names (schema paths) that were marked isPublic; values are the submitter's answers for those properties. Non-public properties are omitted entirely."
+            "description": "A sparse copy of the submission's answers holding only those marked isPublic, in the same shape as the submission's schemaData. Non-public properties are omitted entirely. For a submission made without a form template, holds the research project fields (institution, projectLead and intendedDataUseStatement) when they are public, and is otherwise empty. They are public when the ManagedACTAccessRequirement's isIDUPublic is true."
           },
           "submittedBy": {
             "type": "string",
@@ -49772,14 +49795,14 @@
         "properties": {
           "accessRequirementId": {
             "type": "string",
-            "description": "The ID of the JsonSchemaAccessRequirement whose approved submissions should be listed."
+            "description": "The ID of the JsonSchemaAccessRequirement or ManagedACTAccessRequirement whose approved submissions should be listed."
           },
           "nextPageToken": {
             "type": "string",
             "description": "A token used to get the next page of a particular list request."
           }
         },
-        "description": "A request body to list publicly-disclosable information from approved submissions for a JsonSchemaAccessRequirement. Only fields whose FormTemplateField is marked isPublic (as of the FormTemplate version each submission was made against) are returned.",
+        "description": "A request body to list publicly-disclosable information from approved submissions for a JsonSchemaAccessRequirement or a ManagedACTAccessRequirement. Only fields whose FormTemplateField is marked isPublic (as of the FormTemplate version each submission was made against) are returned.",
         "required": ["accessRequirementId"]
       },
       "org.sagebionetworks.repo.model.form.StateEnum": {
@@ -52138,14 +52161,6 @@
       "org.sagebionetworks.repo.model.dataaccess.schema.PublicSubmissionInfoPage": {
         "type": "object",
         "properties": {
-          "templateBundles": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.PublicSubmissionTemplateBundle",
-              "description": "The rendered form schema and UI Schema for a single FormTemplate version, reused across all result rows that were submitted against that version. Reuses the same GenerateDataAccessSchemaResponse shape returned by the schema generation service so clients can render public submission info through the identical path as the live form. Includes definitions for all fields (both public and private); privacy is enforced solely by which values appear in each row's publicValues."
-            },
-            "description": "The form schema/UI bundles for each distinct FormTemplate version referenced by the results on this page. One entry per distinct template version. A result row is joined to its bundle by matching templateRef."
-          },
           "results": {
             "type": "array",
             "items": {
@@ -52159,8 +52174,8 @@
             "description": "A token used to get the next page of a particular list request."
           }
         },
-        "description": "A single page of publicly-disclosable information from approved submissions. Field definitions are deduplicated by FormTemplate version (templateBundles) since many submissions typically share few template versions; each result row carries only its public values plus a reference to the applicable bundle.",
-        "required": ["templateBundles", "results"]
+        "description": "A single page of publicly-disclosable information from approved submissions. Each result row carries only its public values. To render a row with its field labels, retrieve the FormTemplate version referenced by the row's templateRef.",
+        "required": ["results"]
       },
       "org.sagebionetworks.repo.model.file.PartPresignedUrl": {
         "type": "object",
@@ -52934,6 +52949,10 @@
           "formTemplateRef": {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.FormTemplateReference",
             "description": "Used to reference a specific FormTemplate id and version."
+          },
+          "areApprovedSubmissionsPublic": {
+            "type": "boolean",
+            "description": "If true, the approved submissions to this access requirement are listed publicly through POST /accessRequirement/{requirementId}/publicSubmissionInfo, each with the answers its FormTemplate version marks isPublic. If not true, they are not listed at all. Default is false."
           }
         },
         "description": "A Synapse 'Access Control Team' controlled Access Requirement, a 'tier 3' Access Requirement. In addition to the functionality provided by the Managed ACT Access Requirement, this Access Requirement type also supports collecting information described by a JSON Schema and rendered using a FormTemplate. The data contract (JSON Schema) is resolved transitively through the referenced FormTemplate.",
