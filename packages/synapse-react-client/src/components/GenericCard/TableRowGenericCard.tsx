@@ -278,6 +278,7 @@ export function TableRowGenericCard(props: TableRowGenericCardProps) {
     descriptionConfig,
     columnIconOptions,
     CardTypeAdornment,
+    CardPrimaryAction,
     charCountCutoff,
     actionButtonStyle = 'button',
   } = props
@@ -659,6 +660,38 @@ export function TableRowGenericCard(props: TableRowGenericCardProps) {
     )
   }
 
+  let defaultPrimaryAction: React.ReactNode = null
+  if (hostingConfig) {
+    // Hosting-aware action (opt-in via schema.hostingConfig): downloadable hosting shows the
+    // standard dataset download options; non-downloadable hosting links out to the external
+    // repository or is non-actionable.
+    if (resolvedDownloadCartSynIdValue || !hostingIsDownloadable) {
+      defaultPrimaryAction = (
+        <DatasetDownloadButton
+          entityId={resolvedDownloadCartSynIdValue}
+          name={title}
+          hosting={hostingType}
+          repository={hostingRepository}
+          externalUrl={hostingExternalUrl}
+          onDownloadClick={() => setShowDownloadConfirmation(val => !val)}
+          isDownloading={downloadButtonLoading}
+        />
+      )
+    }
+  } else if (resolvedDownloadCartSynIdValue) {
+    // PORTALS-3386 Use synapseLink in schema to add entity to download cart
+    defaultPrimaryAction = (
+      <GenericCardActionButton
+        onClick={() => setShowDownloadConfirmation(val => !val)}
+        variant="outlined"
+        startIcon={<GetAppTwoTone sx={{ height: '12px' }} />}
+        loading={downloadButtonLoading}
+      >
+        Download
+      </GenericCardActionButton>
+    )
+  }
+
   let isRenderingIcon = true
   if (isHeader && !imageFileHandleIdValue && !iconValue) {
     // For header cards, if there is no image or explicit icon value, we don't show an icon at all
@@ -749,33 +782,14 @@ export function TableRowGenericCard(props: TableRowGenericCardProps) {
         <CardActionButtonStyleContext.Provider value={actionButtonStyle}>
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
             {croissantButton}
-            {/* Hosting-aware action (opt-in via schema.hostingConfig): downloadable
-              hosting shows the standard dataset download options; non-downloadable
-              hosting links out to the external repository or is non-actionable. */}
-            {hostingConfig &&
-              (resolvedDownloadCartSynIdValue || !hostingIsDownloadable) && (
-                <DatasetDownloadButton
-                  entityId={resolvedDownloadCartSynIdValue}
-                  name={title}
-                  hosting={hostingType}
-                  repository={hostingRepository}
-                  externalUrl={hostingExternalUrl}
-                  onDownloadClick={() =>
-                    setShowDownloadConfirmation(val => !val)
-                  }
-                  isDownloading={downloadButtonLoading}
-                />
-              )}
-            {/* PORTALS-3386 Use synapseLink in schema to add entity to download cart */}
-            {!hostingConfig && resolvedDownloadCartSynIdValue && (
-              <GenericCardActionButton
-                onClick={() => setShowDownloadConfirmation(val => !val)}
-                variant="outlined"
-                startIcon={<GetAppTwoTone sx={{ height: '12px' }} />}
-                loading={downloadButtonLoading}
-              >
-                Download
-              </GenericCardActionButton>
+            {CardPrimaryAction ? (
+              <CardPrimaryAction
+                schema={schema}
+                data={data}
+                defaultAction={defaultPrimaryAction}
+              />
+            ) : (
+              defaultPrimaryAction
             )}
             {includeCitation && doiValue && (
               <CitationPopover

@@ -1,13 +1,12 @@
-import ampAlsAccessColumn from '@/components/AmpAlsAccessColumn'
+import AmpAlsCardPrimaryAction from '@/components/AmpAlsCardPrimaryAction'
 import type { CardConfiguration } from 'synapse-react-client/components/CardContainer/CardConfiguration'
 import type { CardLink } from 'synapse-react-client/components/CardContainer/CardLink'
 import type { LabelLinkConfig } from 'synapse-react-client/components/CardContainerLogic/CardContainerLogic'
-import type { QueryWrapperPlotNavProps } from 'synapse-react-client/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import type { QueryWrapperSynapsePlotProps } from 'synapse-react-client/components/QueryWrapperPlotNav/QueryWrapperSynapsePlot'
 import * as SynapseConstants from 'synapse-react-client/utils/SynapseConstants'
 import { TableToGenericCardMapping } from 'synapse-react-client/components/GenericCard/TableRowGenericCard'
 import columnAliases from '../columnAliases'
-import { datasetsSearchIndexId, datasetsSql } from '../resources'
+import { datasetsSearchIndexId } from '../resources'
 import { SearchQueryWrapperPlotNavProps } from 'synapse-react-client/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
 
 const rgbIndex = 0
@@ -73,27 +72,6 @@ export const datasetColumnLinks: LabelLinkConfig = [
   },
 ]
 
-export const datasetQueryWrapperPlotNavProps: QueryWrapperPlotNavProps = {
-  rgbIndex,
-  shouldDeepLink: true,
-  sql: datasetsSql,
-  name: 'Datasets',
-  columnAliases,
-  tableConfiguration: {
-    columnLinks: datasetColumnLinks,
-    showAccessColumn: false, // use custom access column instead
-    customColumns: [ampAlsAccessColumn],
-  },
-  defaultShowSearchBox: true,
-  facetsToPlot: ['program', 'project', 'datasetType', 'assay'],
-  searchConfiguration: {
-    searchable: ['name', 'program', 'project', 'datasetType', 'assay'],
-  },
-  isInfinite: true,
-  initialLimit: 50,
-  customPlots: [datasetItemCountPlotConfig, datasetSizePlotConfig],
-}
-
 export const datasetSchema: TableToGenericCardMapping = {
   type: SynapseConstants.DATASET,
   title: 'name',
@@ -119,28 +97,28 @@ export const datasetCardConfiguration: CardConfiguration = {
   labelLinkConfig: datasetColumnLinks,
 }
 
-// Explore cards open the dataset's details page from the title; the adornment
-// carries access status and the direct link to the files.
 /**
- * Opt-in dataset card hosting features: a chip showing where the files live
- * and a Download / "Access at {repository}" action, driven by the `hosting`,
- * `repository` and `url` columns.
+ * Dataset cards with hosting features: a chip showing where the files live and
+ * a Download / "Access at {repository}" action, driven by the `hosting`,
+ * `repository` and `url` columns. C-Path datasets offer RDCA-DAP access in
+ * place of the "Access at {repository}" link.
  */
-export const datasetHostingSchemaFields: Pick<
-  TableToGenericCardMapping,
-  'synapseEntityConfig' | 'hostingConfig'
-> = {
-  synapseEntityConfig: { id: { source: 'column', columnName: 'id' } },
-  hostingConfig: {
-    hostingColumn: 'hosting',
-    repositoryColumn: 'repository',
-    externalUrlColumn: 'url',
+export const datasetHostingCardConfiguration: CardConfiguration = {
+  ...datasetCardConfiguration,
+  genericCardSchema: {
+    ...datasetSchema,
+    synapseEntityConfig: { id: { source: 'column', columnName: 'id' } },
+    hostingConfig: {
+      hostingColumn: 'hosting',
+      repositoryColumn: 'repository',
+      externalUrlColumn: 'url',
+    },
   },
+  CardPrimaryAction: AmpAlsCardPrimaryAction,
 }
 
 const datasetExploreCardConfiguration: CardConfiguration = {
-  ...datasetCardConfiguration,
-  genericCardSchema: { ...datasetSchema, ...datasetHostingSchemaFields },
+  ...datasetHostingCardConfiguration,
   titleLinkConfig: datasetDetailsPageLink,
 }
 
