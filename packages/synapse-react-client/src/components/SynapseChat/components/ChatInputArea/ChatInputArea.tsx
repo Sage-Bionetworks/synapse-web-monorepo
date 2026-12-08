@@ -14,7 +14,10 @@ import {
   useState,
 } from 'react'
 import { getAllowedFileTypesLabel } from '../../utils/attachmentLabels'
-import { AddFilesDialog } from '../AddFilesDialog/AddFilesDialog'
+import {
+  AddFilesDialog,
+  AddFilesDialogProps,
+} from '../AddFilesDialog/AddFilesDialog'
 import {
   AttachmentStripItem,
   ChatAttachmentStrip,
@@ -25,9 +28,12 @@ import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
 /** Max number of visible rows the textarea grows to before it scrolls internally. */
 export const MAX_CHAT_INPUT_ROWS = 6
 
+/** How the Add files dialog looks when it opens from outside the composer */
+export type AddFilesDialogOptions = Pick<AddFilesDialogProps, 'title'>
+
 export type ChatInputAreaHandle = {
   /** Opens the Add files dialog, attaching uploaded files to the next message. */
-  openAddFilesDialog: () => void
+  openAddFilesDialog: (options?: AddFilesDialogOptions) => void
   /**
    * Sends `message` with the composer's attachments, as Send does with the typed text. Does nothing
    * while the composer is disabled or an attachment is uploading.
@@ -98,6 +104,8 @@ export function ChatInputArea({
     ? REFRESHED_ACTION_ICONS
     : ORIGINAL_ACTION_ICONS
   const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
+  const [addFilesDialogOptions, setAddFilesDialogOptions] =
+    useState<AddFilesDialogOptions>({})
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
   // Each message gets a new Add files dialog, so it lists only that message's uploads
   const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
@@ -114,9 +122,14 @@ export function ChatInputArea({
     setAddFilesDialogKey(key => key + 1)
   }
 
+  const openAddFilesDialog = (options: AddFilesDialogOptions = {}) => {
+    setAddFilesDialogOptions(options)
+    setIsAddFilesDialogOpen(true)
+  }
+
   // Recreated on every render, so `sendMessage` sends the current attachments
   useImperativeHandle(ref, () => ({
-    openAddFilesDialog: () => setIsAddFilesDialogOpen(true),
+    openAddFilesDialog,
     sendMessage: send,
   }))
 
@@ -180,7 +193,7 @@ export function ChatInputArea({
                 type="button"
                 aria-label="Add files"
                 disabled={disabled}
-                onClick={() => setIsAddFilesDialogOpen(true)}
+                onClick={() => openAddFilesDialog()}
                 sx={actionButtonSx}
               >
                 {actionIcons.attach}
@@ -200,6 +213,7 @@ export function ChatInputArea({
       {allowAttachments && (
         <AddFilesDialog
           key={addFilesDialogKey}
+          {...addFilesDialogOptions}
           open={isAddFilesDialogOpen}
           onClose={() => setIsAddFilesDialogOpen(false)}
           currentAttachmentCount={attachments.length}
