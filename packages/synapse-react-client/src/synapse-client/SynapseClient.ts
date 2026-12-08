@@ -122,6 +122,8 @@ import {
   AgentChatResponse,
 } from '@sage-bionetworks/synapse-client'
 import { TwoFactorAuthErrorResponse } from '@sage-bionetworks/synapse-client/generated/models/TwoFactorAuthErrorResponse'
+// Exposed to SWC as SRC.SynapseClient.fetchWithExponentialTimeout
+export { fetchWithExponentialTimeout } from '@sage-bionetworks/synapse-client'
 import {
   ACCESS_TYPE,
   AccessApproval,
