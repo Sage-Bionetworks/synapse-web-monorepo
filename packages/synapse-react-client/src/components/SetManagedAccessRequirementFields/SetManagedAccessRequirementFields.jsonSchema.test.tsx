@@ -14,6 +14,7 @@ import { http, HttpResponse } from 'msw'
 import { createRef } from 'react'
 import { IDENTITY_PROVIDERS_FIELD_LABEL } from '../SetBasicAccessRequirementFields/AccessorRequirements'
 import {
+  APPROVED_SUBMISSIONS_PUBLIC_LABEL,
   SetManagedAccessRequirementFields,
   SetManagedAccessRequirementFieldsHandle,
 } from './SetManagedAccessRequirementFields'
@@ -25,11 +26,13 @@ const updateAccessRequirementSpy = vi.spyOn(
   'updateAccessRequirement',
 )
 
-async function renderForJsonSchemaAccessRequirement() {
+async function renderForJsonSchemaAccessRequirement(
+  accessRequirement = mockEditableJsonSchemaAR,
+) {
   server.use(
     http.get(
       `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${ACCESS_REQUIREMENT_BY_ID(':id')}`,
-      () => HttpResponse.json(mockEditableJsonSchemaAR, { status: 200 }),
+      () => HttpResponse.json(accessRequirement, { status: 200 }),
     ),
   )
   const ref = createRef<SetManagedAccessRequirementFieldsHandle>()
@@ -110,6 +113,49 @@ describe('SetManagedAccessRequirementFields for a JsonSchemaAccessRequirement', 
         { ...mockEditableJsonSchemaAR, isTwoFaRequired: false },
       )
       expect(onSave).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  test('saves whether approved submissions are public', async () => {
+    const user = userEvent.setup()
+    const { ref } = await renderForJsonSchemaAccessRequirement()
+
+    const checkbox = screen.getByRole('checkbox', {
+      name: APPROVED_SUBMISSIONS_PUBLIC_LABEL,
+    })
+    expect(checkbox).not.toBeChecked()
+    await user.click(checkbox)
+    ref.current?.save()
+
+    await waitFor(() => {
+      expect(updateAccessRequirementSpy).toHaveBeenCalledWith(
+        MOCK_ACCESS_TOKEN,
+        { ...mockEditableJsonSchemaAR, areApprovedSubmissionsPublic: true },
+      )
+      expect(onSave).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  test('shows and clears approved submissions being public', async () => {
+    const user = userEvent.setup()
+    const publicAR = {
+      ...mockEditableJsonSchemaAR,
+      areApprovedSubmissionsPublic: true,
+    }
+    const { ref } = await renderForJsonSchemaAccessRequirement(publicAR)
+
+    const checkbox = screen.getByRole('checkbox', {
+      name: APPROVED_SUBMISSIONS_PUBLIC_LABEL,
+    })
+    expect(checkbox).toBeChecked()
+    await user.click(checkbox)
+    ref.current?.save()
+
+    await waitFor(() => {
+      expect(updateAccessRequirementSpy).toHaveBeenCalledWith(
+        MOCK_ACCESS_TOKEN,
+        { ...publicAR, areApprovedSubmissionsPublic: false },
+      )
     })
   })
 

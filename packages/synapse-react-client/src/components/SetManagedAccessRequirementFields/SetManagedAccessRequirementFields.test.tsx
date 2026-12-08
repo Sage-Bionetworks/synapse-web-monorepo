@@ -38,6 +38,7 @@ import { IDENTITY_PROVIDERS_FIELD_LABEL } from '../SetBasicAccessRequirementFiel
 import { DUC_TEMPLATE_UPLOAD_ERROR } from './DataUseCertificateFields'
 import { getValidExpirationPeriodOrErrorMessage } from './ExpirationPeriodField'
 import {
+  APPROVED_SUBMISSIONS_PUBLIC_LABEL,
   SetManagedAccessRequirementFields,
   SetManagedAccessRequirementFieldsHandle,
   SetManagedAccessRequirementFieldsProps,
@@ -193,6 +194,11 @@ describe('SetManagedAccessRequirementFields', () => {
 
     expect(checkboxes.isIDURequired).toBeChecked()
     expect(checkboxes.isIDUPublic).toBeChecked()
+    expect(
+      screen.queryByRole('checkbox', {
+        name: APPROVED_SUBMISSIONS_PUBLIC_LABEL,
+      }),
+    ).not.toBeInTheDocument()
   })
 
   test('displays managed AR with wiki content', async () => {

@@ -11,7 +11,10 @@ import {
   Typography,
 } from '@mui/material'
 import { RequestableAccessRequirement } from '@/utils/types/RequestableAccessRequirement'
-import { MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE } from '@sage-bionetworks/synapse-types'
+import {
+  JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
+  MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
+} from '@sage-bionetworks/synapse-types'
 import {
   ForwardedRef,
   forwardRef,
@@ -29,6 +32,9 @@ import {
   ExpirationPeriodField,
   getValidExpirationPeriodOrErrorMessage,
 } from './ExpirationPeriodField'
+
+export const APPROVED_SUBMISSIONS_PUBLIC_LABEL =
+  'Approved submissions and their answers to public fields will be publicly available.'
 
 export type SetManagedAccessRequirementFieldsHandle = {
   /* Allow the parent component to trigger saving the AR, so this may be embedded in an arbitrary modal. */
@@ -116,6 +122,9 @@ export const SetManagedAccessRequirementFields = forwardRef(
     const isManagedAr =
       updatedAr.concreteType ===
       MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE
+    const isJsonSchemaAr =
+      updatedAr.concreteType ===
+      JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE
 
     return (
       <>
@@ -230,6 +239,25 @@ export const SetManagedAccessRequirementFields = forwardRef(
                       setUpdatedAr({
                         ...updatedAr,
                         isIDUPublic: checked,
+                      })
+                    }
+                  />
+                </Box>
+              )}
+              {isJsonSchemaAr && (
+                <Box
+                  sx={{
+                    mt: 1,
+                  }}
+                >
+                  <FormControlLabel
+                    control={<Checkbox />}
+                    label={APPROVED_SUBMISSIONS_PUBLIC_LABEL}
+                    checked={updatedAr.areApprovedSubmissionsPublic ?? false}
+                    onChange={(_event, checked: boolean) =>
+                      setUpdatedAr({
+                        ...updatedAr,
+                        areApprovedSubmissionsPublic: checked,
                       })
                     }
                   />
