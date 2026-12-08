@@ -153,6 +153,7 @@ export const GridAgentChat = memo(function GridAgentChat({
   )
 
   const isSidebar = variant === 'sidebar'
+  const [sidebarElement, setSidebarElement] = useState<HTMLElement | null>(null)
   const chat = (
     <SynapseChat
       ref={ref}
@@ -173,6 +174,8 @@ export const GridAgentChat = memo(function GridAgentChat({
       externalChatState={chatState}
       allowAttachments={true}
       attachmentPolicy={GRID_AGENT_ATTACHMENT_POLICY}
+      // Files dropped anywhere on the open sidebar are attached; a closed one takes no drops
+      fileDropTarget={isSidebar && open ? sidebarElement : null}
       textboxPositionOffset={
         isSidebar ? undefined : DIALOG_TEXTBOX_POSITION_OFFSET
       }
@@ -182,7 +185,12 @@ export const GridAgentChat = memo(function GridAgentChat({
 
   if (isSidebar) {
     return (
-      <GridAgentSidebar open={open} onOpen={onOpen} onClose={onClose}>
+      <GridAgentSidebar
+        ref={setSidebarElement}
+        open={open}
+        onOpen={onOpen}
+        onClose={onClose}
+      >
         {chat}
       </GridAgentSidebar>
     )

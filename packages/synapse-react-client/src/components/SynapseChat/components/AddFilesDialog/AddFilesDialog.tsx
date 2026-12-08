@@ -6,7 +6,7 @@ import { UploadLimitations } from '@/components/file/upload/UploadLimitations'
 import { FileSelectionError } from '@/components/file/upload/validateFileSelection'
 import { UploaderState } from '@/utils/hooks/useUploadFileEntity/useUploadFiles'
 import { Alert, AlertTitle, Button } from '@mui/material'
-import { useRef, useState } from 'react'
+import { Ref, useState } from 'react'
 import { DialogBase } from '@/components/DialogBase'
 import { getAttachmentConstraints } from '../../utils/attachmentConstraints'
 import {
@@ -35,6 +35,12 @@ export type AddFilesDialogProps = {
   onAttachmentUploaded: (attachment: ChatAttachment) => void
   /** Invoked whenever the uploader's state changes, so the caller can disable Send while uploading. */
   onUploadStateChange?: (state: UploaderState) => void
+  /**
+   * The dialog's uploader, which also uploads files chosen outside the dialog, such as files dropped
+   * on the chat. It stays mounted while the dialog is closed. It uploads files as they are, so check
+   * them against the attachment policy first.
+   */
+  ref?: Ref<FileUploadHandle>
 }
 
 /**
@@ -50,10 +56,10 @@ export function AddFilesDialog({
   attachmentPolicy,
   onAttachmentUploaded,
   onUploadStateChange,
+  ref,
 }: AddFilesDialogProps) {
   const [validationError, setValidationError] =
     useState<FileSelectionError | null>(null)
-  const uploadRef = useRef<FileUploadHandle | null>(null)
   const validationErrorMessage =
     validationError &&
     getAttachmentErrorMessage(validationError.reason, attachmentPolicy)
@@ -70,7 +76,7 @@ export function AddFilesDialog({
       content={
         <>
           <BasicFileHandleUpload
-            ref={uploadRef}
+            ref={ref}
             allowMultipleUpload={true}
             disableFolderUpload={true}
             disableDragAndDrop={true}
