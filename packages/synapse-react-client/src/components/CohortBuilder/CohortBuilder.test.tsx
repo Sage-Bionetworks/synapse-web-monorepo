@@ -17,7 +17,11 @@ import {
 import { registerTableQueryResult } from '@/mocks/msw/handlers/tableQueryService'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { ENTITY_PERMISSIONS } from '@/utils/APIConstants'
+import {
+  ENTITY_DATATYPE,
+  ENTITY_PERMISSIONS,
+  USER_BUNDLE,
+} from '@/utils/APIConstants'
 import {
   BUNDLE_MASK_QUERY_RESULTS,
   DEFAULT_PAGE_SIZE,
@@ -30,6 +34,7 @@ import {
 import {
   AddToDownloadListRequest,
   AggregateDataConfiguration,
+  ChangeDataTypeRequest,
 } from '@sage-bionetworks/synapse-client'
 import {
   ColumnSingleValueFilterOperator,
@@ -54,6 +59,11 @@ import {
   APPLY_PREVIEW_BUTTON_TEXT,
   STOP_PREVIEW_BUTTON_TEXT,
 } from './AggregateDataPreviewControls'
+import {
+  APPLY_TO_SOURCE_TABLE_BUTTON_TEXT,
+  getApplyToSourceTableSuccessMessage,
+  getApplyToSourceTableTitle,
+} from './ApplyAggregateDataConfigurationDialog'
 import {
   COHORT_BUILDER_PART_MASK,
   COHORT_BUILDER_PREVIEW_NOTICE,
@@ -753,6 +763,171 @@ describe('CohortBuilder', () => {
         participantsTableId,
       ])
     }
+  })
+
+  describe('applying the preview to the participant source table', () => {
+    const sourceTableId = ELITE_MOCK_PROFILE.participantsSourceTableId
+    let sentDataTypeRequests: ChangeDataTypeRequest[]
+    let servedPaths: string[]
+    const recordDataTypeRequest = async ({ request }: { request: Request }) => {
+      if (
+        request.method === 'PUT' &&
+        new URL(request.url).pathname.endsWith(ENTITY_DATATYPE(sourceTableId))
+      ) {
+        sentDataTypeRequests.push(
+          (await request.clone().json()) as ChangeDataTypeRequest,
+        )
+      }
+    }
+    const recordServedPath = ({ request }: { request: Request }) => {
+      servedPaths.push(new URL(request.url).pathname)
+    }
+    beforeEach(() => {
+      sentDataTypeRequests = []
+      servedPaths = []
+      server.events.on('request:start', recordDataTypeRequest)
+      server.events.on('response:mocked', recordServedPath)
+      // The toast container reads the reduced-motion preference, which jsdom lacks.
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: false,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      )
+    })
+    afterEach(() => {
+      server.events.removeListener('request:start', recordDataTypeRequest)
+      server.events.removeListener('response:mocked', recordServedPath)
+      vi.unstubAllGlobals()
+    })
+
+    function renderPreview(handlerOptions: CohortBuilderHandlersOptions) {
+      server.use(
+        ...getCohortBuilderHandlers({
+          profile: ELITE_MOCK_PROFILE,
+          ...handlerOptions,
+        }),
+      )
+      render(
+        <>
+          <SynapseToastContainer />
+          <CohortBuilder
+            participantsTableId={participantsTableId}
+            participantsSourceTableId={sourceTableId}
+          />
+        </>,
+        { wrapper: createWrapper() },
+      )
+    }
+
+    async function startPreview(user: UserEvent) {
+      await user.click(
+        await screen.findByRole('button', {
+          name: AGGREGATE_DATA_PREVIEW_TITLE,
+        }),
+      )
+      await fillPreviewForm(user, ELITE_MOCK_PROFILE.suppressionThreshold)
+      await user.click(
+        screen.getByRole('button', { name: APPLY_PREVIEW_BUTTON_TEXT }),
+      )
+      await screen.findByText(COHORT_BUILDER_PREVIEW_NOTICE)
+    }
+
+    it('lets an ACT member who can download the source table, but does not administer it, bind the previewed configuration once confirmed', async () => {
+      const user = userEvent.setup()
+      renderPreview({ access: 'FULL', isACTMember: true })
+      await screen.findByText(participantCount(allParticipantsCount))
+
+      await startPreview(user)
+      // Only the previewed configuration is bound, not later edits to the form.
+      await user.type(
+        screen.getByRole('spinbutton', { name: /^Suppression threshold/ }),
+        '0',
+      )
+
+      await user.click(
+        screen.getByRole('button', { name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT }),
+      )
+      const cancelledDialog = await screen.findByRole('dialog', {
+        name: getApplyToSourceTableTitle(sourceTableId),
+      })
+      await user.click(
+        within(cancelledDialog).getByRole('button', { name: 'Cancel' }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      expect(sentDataTypeRequests).toEqual([])
+
+      await user.click(
+        screen.getByRole('button', { name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT }),
+      )
+      const dialog = await screen.findByRole('dialog', {
+        name: getApplyToSourceTableTitle(sourceTableId),
+      })
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT,
+        }),
+      )
+
+      expect(
+        await screen.findByText(
+          getApplyToSourceTableSuccessMessage(sourceTableId),
+        ),
+      ).toBeInTheDocument()
+      const expectedConfiguration: AggregateDataConfiguration = {
+        sourceTableId,
+        suppressionThreshold: ELITE_MOCK_PROFILE.suppressionThreshold,
+        quasiIdentifierColumnNames: ['individualId'],
+        countSuppressionStrategy: 'EXCLUDE_ROW',
+        approvedVirtualTableIds: [participantsTableId],
+        facetPostProcessingConfig: ELITE_MOCK_PROFILE.facetPostProcessingConfig,
+      }
+      expect(sentDataTypeRequests).toEqual([
+        {
+          dataType: 'AGGREGATE_DATA',
+          aggregateDataConfiguration: expectedConfiguration,
+        },
+      ])
+    })
+
+    it('does not let an administrator of the source table who is not an ACT member bind the preview', async () => {
+      const user = userEvent.setup()
+      renderPreview({
+        access: 'FULL',
+        isSourceAdministrator: true,
+        isACTMember: false,
+      })
+      await screen.findByText(participantCount(allParticipantsCount))
+
+      await startPreview(user)
+
+      expect(
+        screen.queryByRole('button', {
+          name: APPLY_TO_SOURCE_TABLE_BUTTON_TEXT,
+        }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('does not offer the preview to an ACT member with only aggregate-only access, whose previews the server ignores', async () => {
+      renderPreview({ access: 'AGGREGATE_ONLY', isACTMember: true })
+
+      await screen.findByText(participantCount(approximateAllParticipantsCount))
+      await waitFor(() =>
+        expect(servedPaths).toEqual(
+          expect.arrayContaining([
+            ENTITY_PERMISSIONS(sourceTableId),
+            USER_BUNDLE,
+          ]),
+        ),
+      )
+      expect(
+        screen.queryByRole('button', { name: AGGREGATE_DATA_PREVIEW_TITLE }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   // Each test builds a cohort with the Query Builder, then each result waits on chained async query jobs (participants,

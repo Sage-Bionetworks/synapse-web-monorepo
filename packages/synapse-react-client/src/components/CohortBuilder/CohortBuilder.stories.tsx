@@ -223,6 +223,25 @@ export const ElitePreview: Story = {
   },
 }
 
+/**
+ * An ACT member who can download the ELITE participant source table, but doesn't administer it, previewing what
+ * unapproved ELITE users see. They can apply the previewed configuration to the source table, after confirming.
+ */
+export const EliteACTPreview: Story = {
+  args: ElitePreview.args,
+  parameters: {
+    stack: 'mock',
+    msw: {
+      handlers: getCohortBuilderStorybookHandlers({
+        profile: ELITE_MOCK_PROFILE,
+        access: 'FULL',
+        isACTMember: true,
+      }),
+    },
+  },
+  play: ElitePreview.play,
+}
+
 const emptyTableId = 'syn90000099'
 /** No participants match. */
 export const ZeroParticipants: Story = {
