@@ -50,6 +50,17 @@ describe('useFileDrop', () => {
     })
   })
 
+  it('reports the types of only the files among the dragged data', () => {
+    const { result, outside } = renderUseFileDrop()
+
+    fireEvent.dragEnter(
+      outside,
+      createFileDragEventInit([PNG_FILE], ['text/uri-list']),
+    )
+
+    expect(result.current.draggedFileTypes).toEqual(['image/png'])
+  })
+
   it('reports the drag as over the target while it is over the target or its descendants', () => {
     const { result, outside, targetChild } = renderUseFileDrop()
 
