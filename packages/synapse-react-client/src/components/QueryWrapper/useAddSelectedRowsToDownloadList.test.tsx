@@ -12,7 +12,11 @@ import { registerTableQueryResult } from '@/mocks/msw/handlers/tableQueryService
 import { server } from '@/mocks/msw/server'
 import { MAX_DOWNLOAD_LIST_BATCH_SIZE } from '@/synapse-queries/download/useDownloadList'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
-import { ENTITY_HEADERS, ENTITY_ID } from '@/utils/APIConstants'
+import {
+  ASYNCHRONOUS_JOB_TOKEN,
+  ENTITY_HEADERS,
+  ENTITY_ID,
+} from '@/utils/APIConstants'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -36,9 +40,10 @@ import {
   Row,
 } from '@sage-bionetworks/synapse-types'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import {
   getDatasetFilesRequest,
+  MAX_CONCURRENT_DOWNLOAD_LIST_ADDS,
   NO_FILES_IN_SELECTED_ROWS_MESSAGE,
   NO_NEW_FILES_ADDED_MESSAGE,
   TOO_MANY_SELECTED_ROWS_MESSAGE,
@@ -95,11 +100,15 @@ async function addSelectedRows(options: {
   selectedRows: Row[]
   /** The current version of each selected entity that is a dataset; the others are files. */
   datasets?: Record<string, number>
-  response?: (body: AddBatchOfFilesToDownloadListRequest) => AddResponse
+  response?: (
+    body: AddBatchOfFilesToDownloadListRequest,
+  ) => AddResponse | Promise<AddResponse>
   /** The number of files that adding a dataset's query adds, or the job's failure. */
   datasetResponse?: (
     request: AddToDownloadListRequest,
   ) => number | AsyncJobFailure
+  /** How long each job status check takes; every mocked job completes on its first check. */
+  jobStatusDelayMs?: number
 }) {
   const {
     concreteType,
@@ -107,9 +116,14 @@ async function addSelectedRows(options: {
     datasets = {},
     response = body => ({ numberOfFilesAdded: body.batchToAdd.length }),
     datasetResponse = () => 0,
+    jobStatusDelayMs = 0,
   } = options
   const entity: Entity = { id: TABLE_ID, name: 'table', concreteType }
   server.use(
+    // Delays the job status checks, then falls through to the async job handlers below.
+    http.get(`${REPO_ENDPOINT}${ASYNCHRONOUS_JOB_TOKEN(':id')}`, async () => {
+      await delay(jobStatusDelayMs)
+    }),
     http.post(`${REPO_ENDPOINT}${ENTITY_HEADERS}`, async ({ request }) => {
       const { references } = (await request.json()) as {
         references: ReferenceList
@@ -158,7 +172,7 @@ async function addSelectedRows(options: {
       const body =
         (await request.request.json()) as AddBatchOfFilesToDownloadListRequest
       batches.push(body)
-      const result = response(body)
+      const result = await response(body)
       return 'status' in result
         ? HttpResponse.json(
             { reason: result.reason },
@@ -198,7 +212,11 @@ async function addSelectedRows(options: {
     wrapper: wrapperFn,
   })
   await act(() => result.current.addSelectedRowsToDownloadList())
-  await waitFor(() => expect(result.current.isPending).toBe(false))
+  // Every add ends with a toast; the mutation's callbacks have run once it is no longer pending.
+  await waitFor(() => {
+    expect(mockDisplayToast).toHaveBeenCalled()
+    expect(result.current.isPending).toBe(false)
+  })
   return {
     isDownloadListInvalidated:
       queryClient.getQueryState(downloadListQueryKey)?.isInvalidated ?? false,
@@ -263,7 +281,13 @@ describe('useAddSelectedRowsToDownloadList', () => {
     )
   })
 
-  it("shows the server's reason when adding a dataset fails, and refreshes the Download List the files were added to", async () => {
+  it("waits for every request before showing the server's reason for a failed dataset add, and refreshes the Download List the files were added to", async () => {
+    let isBatchAdded = false
+    let wasBatchAddedWhenReported: boolean | undefined
+    mockDisplayToast.mockImplementationOnce(() => {
+      wasBatchAddedWhenReported = isBatchAdded
+      return () => {}
+    })
     const { isDownloadListInvalidated } = await addSelectedRows({
       concreteType: 'org.sagebionetworks.repo.model.table.VirtualTable',
       selectedRows: [
@@ -271,6 +295,12 @@ describe('useAddSelectedRowsToDownloadList', () => {
         { values: ['dataset', 'syn5'] },
       ],
       datasets: { syn5: 1 },
+      // The batch outlasts the dataset job, which fails at once.
+      response: async body => {
+        await delay(300)
+        isBatchAdded = true
+        return { numberOfFilesAdded: body.batchToAdd.length }
+      },
       datasetResponse: () =>
         new AsyncJobFailure(400, {
           concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
@@ -278,12 +308,60 @@ describe('useAddSelectedRowsToDownloadList', () => {
         }),
     })
 
-    expect(batches).toHaveLength(1)
     expect(mockDisplayToast).toHaveBeenCalledWith(
       'Download list is full',
       'danger',
     )
+    expect(wasBatchAddedWhenReported).toBe(true)
     expect(isDownloadListInvalidated).toBe(true)
+  })
+
+  it(`runs at most ${MAX_CONCURRENT_DOWNLOAD_LIST_ADDS} dataset adds at once`, async () => {
+    const datasetIds = Array.from(
+      { length: MAX_CONCURRENT_DOWNLOAD_LIST_ADDS * 2 },
+      (_, index) => `syn${index + 10}`,
+    )
+    // The add begins with the entity type lookup; status checks before it are for the table's query job.
+    let isAdding = false
+    let running = 0
+    let mostRunning = 0
+    const onRequestStart = ({ request }: { request: Request }) => {
+      if (request.url.endsWith(ENTITY_HEADERS)) {
+        isAdding = true
+      }
+      if (request.url.endsWith('/download/list/add/async/start')) {
+        running++
+        mostRunning = Math.max(mostRunning, running)
+      }
+    }
+    // Each mocked job completes on its first status check, which is held so that the jobs overlap.
+    const onResponse = ({ request }: { request: Request }) => {
+      if (isAdding && request.url.includes('/asynchronous/job/')) {
+        running--
+      }
+    }
+    server.events.on('request:start', onRequestStart)
+    server.events.on('response:mocked', onResponse)
+    onTestFinished(() => {
+      server.events.removeListener('request:start', onRequestStart)
+      server.events.removeListener('response:mocked', onResponse)
+    })
+
+    await addSelectedRows({
+      concreteType: 'org.sagebionetworks.repo.model.table.VirtualTable',
+      selectedRows: datasetIds.map(id => ({ values: ['dataset', id] })),
+      datasets: Object.fromEntries(datasetIds.map(id => [id, 1])),
+      datasetResponse: () => 1,
+      jobStatusDelayMs: 250,
+    })
+
+    expect(queryAdds).toHaveLength(datasetIds.length)
+    expect(mostRunning).toBe(MAX_CONCURRENT_DOWNLOAD_LIST_ADDS)
+    expect(mockDisplayToast).toHaveBeenCalledWith(
+      `${datasetIds.length} files were added to your Download List.`,
+      'success',
+      expect.anything(),
+    )
   })
 
   it("adds a dataset without a known version at its current version, and sends no batch when there's no file", async () => {

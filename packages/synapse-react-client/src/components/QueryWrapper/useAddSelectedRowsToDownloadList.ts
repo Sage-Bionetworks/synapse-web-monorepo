@@ -18,6 +18,7 @@ import {
   Table,
 } from '@sage-bionetworks/synapse-types'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import pLimit from 'p-limit'
 import { useCallback } from 'react'
 import {
   getDownloadListFileColumns,
@@ -29,6 +30,13 @@ export const NO_FILES_IN_SELECTED_ROWS_MESSAGE =
 export const TOO_MANY_SELECTED_ROWS_MESSAGE = `Select at most ${MAX_DOWNLOAD_LIST_BATCH_SIZE.toLocaleString()} files and datasets to add to your Download List at once.`
 export const NO_NEW_FILES_ADDED_MESSAGE =
   'No new files were added to your Download List.'
+
+/**
+ * The most add requests sent at once, about as many dataset rows as a user selects at a time. Synapse answers a user's
+ * requests beyond its concurrent-connection limit with 429, which the client retries with exponential backoff; a cap
+ * keeps a large selection from starting hundreds of jobs at once and pushing those backoffs high.
+ */
+export const MAX_CONCURRENT_DOWNLOAD_LIST_ADDS = 10
 
 /**
  * Returns the item's dataset query when it is one of the given datasets. A dataset's current version is always its
@@ -81,7 +89,7 @@ async function getDatasetCurrentVersions(
 /**
  * Adds files and datasets to the Download List, each dataset as the files it contains, and returns how many files the
  * server added. The files go in one all-or-nothing batch and each dataset in a request of its own, so a failed request
- * can leave the others' files on the list.
+ * can leave the others' files on the list. Settles once every request has, rejecting with the first failure.
  */
 async function addFilesAndDatasetsToDownloadList(
   synapseClient: SynapseContextType['synapseClient'],
@@ -101,23 +109,31 @@ async function addFilesAndDatasetsToDownloadList(
       files.push(item)
     }
   }
-  // The batch request skips datasets, but adding a query of a dataset adds the files it contains.
-  const responses = await Promise.all([
+  const limit = pLimit(MAX_CONCURRENT_DOWNLOAD_LIST_ADDS)
+  // The batch request skips datasets, but adding a query of a dataset adds the files it contains. Every request is
+  // awaited, even after one fails, so the add stays pending, and the Download List unread, until no job is still adding.
+  const results = await Promise.allSettled([
     ...(files.length > 0
       ? [
-          synapseClient.downloadListServicesClient.postRepoV1DownloadListAdd({
-            addBatchOfFilesToDownloadListRequest: { batchToAdd: files },
-          }),
+          limit(() =>
+            synapseClient.downloadListServicesClient.postRepoV1DownloadListAdd({
+              addBatchOfFilesToDownloadListRequest: { batchToAdd: files },
+            }),
+          ),
         ]
       : []),
     ...datasetRequests.map(request =>
-      addToDownloadList(synapseClient, request),
+      limit(() => addToDownloadList(synapseClient, request)),
     ),
   ])
-  return responses.reduce(
-    (total, response) => total + (response.numberOfFilesAdded ?? 0),
-    0,
-  )
+  let numberOfFilesAdded = 0
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      throw result.reason
+    }
+    numberOfFilesAdded += result.value.numberOfFilesAdded ?? 0
+  }
+  return numberOfFilesAdded
 }
 
 /**
