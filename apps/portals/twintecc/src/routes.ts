@@ -18,6 +18,8 @@ export default [
 
       index('pages/HomePage.tsx'),
       route('Explore/Models', 'pages/ExploreModels.tsx'),
+      route('ModelEvaluation', 'pages/ModelEvaluation.tsx'),
+      route('DigitwinTrials', 'pages/DigitwinTrials.tsx'),
     ]),
   ]),
 ] satisfies RouteConfig

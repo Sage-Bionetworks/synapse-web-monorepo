@@ -1,0 +1,24 @@
+// Child rules are nested under .comingSoon so they outrank MUI Typography and global portal element styles
+.comingSoon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 80px 16px;
+  text-align: center;
+
+  .illustration {
+    width: 240px;
+    height: auto;
+  }
+
+  .title {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 700;
+  }
+
+  .message {
+    font-size: 18px;
+  }
+}
