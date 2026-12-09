@@ -8,7 +8,9 @@ import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { entityJsonKeys } from '@/utils/functions/EntityTypeUtils'
 import { createTableUpdateTransactionRequest } from '@/utils/functions/TableColumnSchemaUtils'
 import {
+  DataTypeResponse,
   EntityLookupRequest,
+  PutRepoV1EntityIdDatatypeRequest,
   SynapseClientError,
 } from '@sage-bionetworks/synapse-client'
 import {
@@ -610,6 +612,38 @@ export function useUpdateTableColumns(
       if (options?.onSuccess) {
         await options.onSuccess(response, variables, ctx, ...rest)
       }
+    },
+  })
+}
+
+/**
+ * Changes the DataType of an entity, binding an aggregate data configuration when the type is AGGREGATE_DATA. Only ACT
+ * members may set OPEN_DATA or AGGREGATE_DATA.
+ */
+export function useChangeEntityDataType(
+  options?: Partial<
+    UseMutationOptions<
+      DataTypeResponse,
+      SynapseClientError,
+      PutRepoV1EntityIdDatatypeRequest
+    >
+  >,
+) {
+  const queryClient = useQueryClient()
+  const { keyFactory, synapseClient } = useSynapseContext()
+
+  return useMutation<
+    DataTypeResponse,
+    SynapseClientError,
+    PutRepoV1EntityIdDatatypeRequest
+  >({
+    ...options,
+    mutationFn: request =>
+      synapseClient.entityServicesClient.putRepoV1EntityIdDatatype(request),
+    onSuccess: async (response, variables, ...rest) => {
+      // The DataType changes who may download the entity, so its permissions and query results are stale.
+      await invalidateAllQueriesForEntity(queryClient, keyFactory, variables.id)
+      await options?.onSuccess?.(response, variables, ...rest)
     },
   })
 }

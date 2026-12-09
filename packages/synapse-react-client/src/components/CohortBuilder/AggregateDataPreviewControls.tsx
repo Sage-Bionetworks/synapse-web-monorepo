@@ -1,4 +1,5 @@
 import { useGetEntityPermissions } from '@/synapse-queries/entity/useEntity'
+import { useIsCurrentUserACTMember } from '@/synapse-queries/user/useUserBundle'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import {
   Accordion,
@@ -22,6 +23,10 @@ import {
 import { FacetRoundingParametersConcreteTypeEnum } from '@sage-bionetworks/synapse-client/generated/models/FacetRoundingParameters'
 import { useState } from 'react'
 import { useQueryContext } from '../QueryContext/QueryContext'
+import {
+  APPLY_TO_SOURCE_TABLE_BUTTON_TEXT,
+  ApplyAggregateDataConfigurationDialog,
+} from './ApplyAggregateDataConfigurationDialog'
 import styles from './CohortBuilder.module.scss'
 import { COHORT_PARTICIPANT_ID_COLUMN_NAME } from './cohortHandOff'
 
@@ -173,31 +178,45 @@ export type AggregateDataPreviewControlsProps = {
 }
 
 /**
- * Lets an administrator of the source table set the `aggregateDataPreview` of the enclosing QueryWrapper's query, to see
- * the results that users with aggregate-only access would get under that configuration. Renders nothing for anyone
+ * Lets an administrator of the source table, or an ACT member who can download it, set the `aggregateDataPreview` of
+ * the enclosing QueryWrapper's query, to see the results that users with aggregate-only access would get under that
+ * configuration. ACT members can also bind the previewed configuration to the source table. Renders nothing for anyone
  * else.
  */
 export function AggregateDataPreviewControls(
   props: AggregateDataPreviewControlsProps,
 ) {
   const { data: permissions } = useGetEntityPermissions(props.sourceTableId)
-  // Only the Administrator permission level grants CHANGE_PERMISSIONS.
-  if (!permissions?.canChangePermissions) {
+  const { data: isACTMember = false } = useIsCurrentUserACTMember()
+  // Only the Administrator permission level grants CHANGE_PERMISSIONS. The server ignores a preview from a caller
+  // without full read access, so an ACT member must be able to download the source to see the preview.
+  const canPreview =
+    permissions != null &&
+    (permissions.canChangePermissions ||
+      (isACTMember && permissions.canDownload))
+  if (!canPreview) {
     return null
   }
-  return <AggregateDataPreviewForm {...props} />
+  return <AggregateDataPreviewForm {...props} canApplyToSource={isACTMember} />
 }
 
-function AggregateDataPreviewForm(props: AggregateDataPreviewControlsProps) {
-  const { sourceTableId, approvedVirtualTableIds } = props
+function AggregateDataPreviewForm(
+  props: AggregateDataPreviewControlsProps & {
+    /** Only the ACT may set an object's DataType to AGGREGATE_DATA. */
+    canApplyToSource: boolean
+  },
+) {
+  const { sourceTableId, approvedVirtualTableIds, canApplyToSource } = props
   const { currentQueryRequest, executeQueryRequest } = useQueryContext()
   const [form, setForm] = useState<PreviewForm>(DEFAULT_PREVIEW_FORM)
+  const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false)
   const configuration = toAggregateDataConfiguration(
     form,
     sourceTableId,
     approvedVirtualTableIds,
   )
-  const isPreviewing = currentQueryRequest.aggregateDataPreview !== undefined
+  const { aggregateDataPreview } = currentQueryRequest
+  const isPreviewing = aggregateDataPreview !== undefined
 
   function updateForm(changes: Partial<PreviewForm>) {
     setForm(previous => ({ ...previous, ...changes }))
@@ -231,7 +250,10 @@ function AggregateDataPreviewForm(props: AggregateDataPreviewControlsProps) {
           Results are processed as they would be for users with aggregate-only
           access, reading only the approved VirtualTables (
           {approvedVirtualTableIds.join(', ')}). Only administrators of the
-          participant source table see this option.
+          participant source table, and ACT members who can download it, see
+          this option.
+          {canApplyToSource &&
+            ' As an ACT member, you can apply the configuration you are previewing to the source table.'}
         </Typography>
         <div className={styles.previewFields}>
           <TextField
@@ -353,6 +375,22 @@ function AggregateDataPreviewForm(props: AggregateDataPreviewControlsProps) {
             <Button variant="outlined" onClick={() => setPreview(undefined)}>
               {STOP_PREVIEW_BUTTON_TEXT}
             </Button>
+          )}
+          {canApplyToSource && aggregateDataPreview && (
+            <>
+              <Button
+                variant="outlined"
+                color="warning"
+                onClick={() => setIsApplyDialogOpen(true)}
+              >
+                {APPLY_TO_SOURCE_TABLE_BUTTON_TEXT}
+              </Button>
+              <ApplyAggregateDataConfigurationDialog
+                open={isApplyDialogOpen}
+                onClose={() => setIsApplyDialogOpen(false)}
+                configuration={aggregateDataPreview}
+              />
+            </>
           )}
         </div>
       </AccordionDetails>
