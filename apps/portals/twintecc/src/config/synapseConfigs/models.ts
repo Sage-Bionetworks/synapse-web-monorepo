@@ -5,23 +5,9 @@ import {
   MODEL,
   GENERIC_CARD,
 } from 'synapse-react-client/utils/SynapseConstants'
+import RunModelInSandboxButton from '@/components/RunModelInSandboxButton'
 import { modelsSearchIndexId, rgbIndex } from '../resources'
-
-const MODEL_COLUMN_NAMES = {
-  NAME: 'ModelViewName',
-  DESCRIPTION: 'ModelViewDescription',
-  CONTEXT_OF_USE: 'ModelViewContextOfUse',
-  TYPES: 'ModelViewTypes',
-  PROJECT_NAMES: 'ModelViewProjectNames',
-  INSTITUTION_NAMES: 'ModelViewInstitutionNames',
-  ACCESS_STATUS: 'ModelViewAccessStatus',
-  ACCESS_URL: 'ModelViewAccessUrl',
-  DOCUMENTATION_URLS: 'ModelViewDocumentationUrls',
-  LICENSE_EXPRESSION: 'ModelViewLicenseExpression',
-  DOI: 'ModelViewDoi',
-  VERSION_LABEL: 'ModelViewVersionLabel',
-  RELEASED_ON: 'ModelViewReleasedOn',
-} as const
+import { MODEL_COLUMN_NAMES } from './modelColumnNames'
 
 // Without aliases, every label would read "Model View …" (unCamelCase of the column name).
 const modelColumnAliases: Record<string, string> = {
@@ -32,7 +18,6 @@ const modelColumnAliases: Record<string, string> = {
   [MODEL_COLUMN_NAMES.PROJECT_NAMES]: 'Projects',
   [MODEL_COLUMN_NAMES.INSTITUTION_NAMES]: 'Institutions',
   [MODEL_COLUMN_NAMES.ACCESS_STATUS]: 'Access Status',
-  [MODEL_COLUMN_NAMES.ACCESS_URL]: 'Access URL',
   [MODEL_COLUMN_NAMES.DOCUMENTATION_URLS]: 'Documentation',
   [MODEL_COLUMN_NAMES.LICENSE_EXPRESSION]: 'License',
   [MODEL_COLUMN_NAMES.DOI]: 'DOI',
@@ -49,7 +34,6 @@ const modelOverviewLabels = [
 
 const modelAccessAndReleaseLabels = [
   MODEL_COLUMN_NAMES.ACCESS_STATUS,
-  MODEL_COLUMN_NAMES.ACCESS_URL,
   MODEL_COLUMN_NAMES.DOCUMENTATION_URLS,
   MODEL_COLUMN_NAMES.LICENSE_EXPRESSION,
   MODEL_COLUMN_NAMES.DOI,
@@ -60,6 +44,7 @@ const modelAccessAndReleaseLabels = [
 const modelCardSchema: TableToGenericCardMapping = {
   type: MODEL,
   title: MODEL_COLUMN_NAMES.NAME,
+  link: MODEL_COLUMN_NAMES.ACCESS_URL,
   description: MODEL_COLUMN_NAMES.DESCRIPTION,
   secondaryLabels: [...modelOverviewLabels, ...modelAccessAndReleaseLabels],
 }
@@ -69,10 +54,7 @@ const modelCardConfiguration: CardConfiguration = {
   genericCardSchema: modelCardSchema,
   // Overview labels show by default; access and release details sit behind "Show More".
   secondaryLabelLimit: modelOverviewLabels.length,
-  ctaLinkConfig: {
-    text: 'Access Model',
-    link: MODEL_COLUMN_NAMES.ACCESS_URL,
-  },
+  CardPrimaryAction: RunModelInSandboxButton,
 }
 
 export const modelsSearch: SearchQueryWrapperPlotNavProps = {

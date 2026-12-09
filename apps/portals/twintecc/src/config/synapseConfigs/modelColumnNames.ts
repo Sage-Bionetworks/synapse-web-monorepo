@@ -1,0 +1,15 @@
+export const MODEL_COLUMN_NAMES = {
+  NAME: 'ModelViewName',
+  DESCRIPTION: 'ModelViewDescription',
+  CONTEXT_OF_USE: 'ModelViewContextOfUse',
+  TYPES: 'ModelViewTypes',
+  PROJECT_NAMES: 'ModelViewProjectNames',
+  INSTITUTION_NAMES: 'ModelViewInstitutionNames',
+  ACCESS_STATUS: 'ModelViewAccessStatus',
+  ACCESS_URL: 'ModelViewAccessUrl',
+  DOCUMENTATION_URLS: 'ModelViewDocumentationUrls',
+  LICENSE_EXPRESSION: 'ModelViewLicenseExpression',
+  DOI: 'ModelViewDoi',
+  VERSION_LABEL: 'ModelViewVersionLabel',
+  RELEASED_ON: 'ModelViewReleasedOn',
+} as const
