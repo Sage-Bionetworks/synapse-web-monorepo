@@ -49,16 +49,15 @@ export default function HomeHero() {
           </span>
         </Typography>
         <Typography variant="h1" className={styles.title}>
-          A shared home for researchers advancing ICU care under ARPA-H’s CIRCLE
-          program.
+          Lets reimagine critical care in America.
         </Typography>
         <Typography className={styles.summary}>
-          The Twin-TECC Portal is the intake and discovery hub for digital twin
-          models developed through CIRCLE, ARPA-H’s program to transform care
-          for critically ill patients. CIRCLE teams are building computational
-          models that track how a patient’s immune system responds during
-          critical illness, with the goal of helping clinicians intervene before
-          organ damage takes hold.
+          Welcome to Twin-TECC! 
+          Evaluate digital twin models for critical care ..
+          Discover existing digital twin models ..
+          Launch in-silico clinical trials to test the potential of a control point in critical care ..
+          ARPA-h CIRCLE program members are building digital twin models for patients' trajectory during critical illness to help clinicians intervene before
+          organ damage takes hold and reduce ICU stay.
         </Typography>
         <Typography className={styles.performerTeams}>
           For Performer Teams
