@@ -139,12 +139,31 @@
         }
       }
     }
+
+    // Without a search box the MENU button shares the logo row, so the header
+    // collapses to the same single-row height as the default layout.
+    &.top-nav--without-search {
+      .nav-logo-and-search-container {
+        flex: 1 1 0;
+        padding: 12px 24px;
+      }
+
+      .mb-open,
+      .mb-close {
+        align-self: center;
+        padding: 0 18px;
+      }
+    }
   }
 }
 
 @media screen and (max-width: 1280px) {
   body {
     --synapse-nav-top-height: 140px;
+  }
+
+  body:has(.top-nav--without-search) {
+    --synapse-header-height-with-sticky-search: var(--synapse-header-height);
   }
 }
 

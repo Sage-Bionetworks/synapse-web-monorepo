@@ -7,4 +7,6 @@ export const navbarConfig: NavbarConfig = {
     { name: 'Models', path: MODELS_EXPLORE_PATH },
   ],
   isPortalsDropdownEnabled: false,
+  layout: 'with-sticky-search',
+  hideSearchBox: true,
 }
