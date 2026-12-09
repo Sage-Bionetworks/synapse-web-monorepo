@@ -5,6 +5,7 @@ import {
 import { JsonSchemaForm } from '@/components/JsonSchemaForm/JsonSchemaForm'
 import { FileHandleWidget } from '@/components/JsonSchemaForm/widgets/FileHandleWidget'
 import { explainMustCheckErrors } from '@/components/JsonSchemaForm/mustCheckBoolean'
+import { getTopLevelPropertyKey } from '@/components/JsonSchemaForm/errorPaths'
 import { GeneratedFormStepForRjsf } from '@/utils/jsonschema/generateDataAccessSchema'
 import {
   getStepData,
@@ -12,7 +13,8 @@ import {
   SYNAPSE_FILE_HANDLE_ID_FORMAT,
 } from '@/utils/jsonschema/schemaData'
 import { FormRef } from '@rjsf/core'
-import { RJSFSchema, RJSFValidationError } from '@rjsf/utils'
+import { ErrorSchema, RJSFSchema, RJSFValidationError } from '@rjsf/utils'
+import isEmpty from 'lodash-es/isEmpty'
 import { Ref, useCallback, useImperativeHandle, useMemo, useRef } from 'react'
 
 const SCHEMA_STEP_FORM_CONTEXT: CustomFormContext = {
@@ -36,6 +38,46 @@ function withoutRequiredFileErrors(
       property.format === SYNAPSE_FILE_HANDLE_ID_FORMAT
     )
   })
+}
+
+/** A message for each of a step's fields, keyed by the field's top-level property. */
+export type FieldErrors = Record<string, string>
+
+/**
+ * The errors the step shows for its own validation: without those of fields given a {@link FieldErrors} message, which
+ * replaces them, and without "required" file errors when those are ignored.
+ */
+export function getStepErrors(
+  step: GeneratedFormStepForRjsf,
+  errors: RJSFValidationError[],
+  options: { fieldErrors?: FieldErrors; ignoreRequiredFileAnswers: boolean },
+): RJSFValidationError[] {
+  const { fieldErrors, ignoreRequiredFileAnswers } = options
+  const unreplaced = fieldErrors
+    ? errors.filter(error => {
+        const key = getTopLevelPropertyKey(error)
+        return !key || !Object.hasOwn(fieldErrors, key)
+      })
+    : errors
+  return explainMustCheckErrors(
+    step.jsonSchema,
+    ignoreRequiredFileAnswers
+      ? withoutRequiredFileErrors(step.jsonSchema, unreplaced)
+      : unreplaced,
+  )
+}
+
+/** The field errors as RJSF `extraErrors`, or undefined when there are none. */
+function toExtraErrors(fieldErrors?: FieldErrors): ErrorSchema | undefined {
+  if (!fieldErrors || isEmpty(fieldErrors)) {
+    return undefined
+  }
+  return Object.fromEntries(
+    Object.entries(fieldErrors).map(([key, message]) => [
+      key,
+      { __errors: [message] },
+    ]),
+  ) as ErrorSchema
 }
 
 /**
@@ -68,6 +110,13 @@ export type SchemaStepFormProps = {
    * template preview), where such a question could never be answered and would block the step.
    */
   ignoreRequiredFileAnswers?: boolean
+  /**
+   * Messages shown against the given fields, in place of the errors the step's own validation finds for them. They do
+   * not fail the step: the answer that fixes one can be on another step.
+   */
+  fieldErrors?: FieldErrors
+  /** If true, the step's answers cannot be changed, as while they are being submitted */
+  disabled?: boolean
 }
 
 /**
@@ -84,6 +133,8 @@ export default function SchemaStepForm(props: SchemaStepFormProps) {
     onInvalid,
     fileHandleWidgetContext,
     ignoreRequiredFileAnswers = false,
+    fieldErrors,
+    disabled = false,
   } = props
   const formRef = useRef<FormRef<SchemaData>>(null)
   const formContext = useMemo<CustomFormContext>(
@@ -98,15 +149,11 @@ export default function SchemaStepForm(props: SchemaStepFormProps) {
     submit: () => formRef.current?.submit(),
   }))
 
+  const extraErrors = useMemo(() => toExtraErrors(fieldErrors), [fieldErrors])
   const transformErrors = useCallback(
     (errors: RJSFValidationError[]) =>
-      explainMustCheckErrors(
-        step.jsonSchema,
-        ignoreRequiredFileAnswers
-          ? withoutRequiredFileErrors(step.jsonSchema, errors)
-          : errors,
-      ),
-    [step.jsonSchema, ignoreRequiredFileAnswers],
+      getStepErrors(step, errors, { fieldErrors, ignoreRequiredFileAnswers }),
+    [step, fieldErrors, ignoreRequiredFileAnswers],
   )
 
   return (
@@ -117,7 +164,11 @@ export default function SchemaStepForm(props: SchemaStepFormProps) {
       formData={getStepData(schemaData, step)}
       formContext={formContext}
       widgets={WIDGETS}
+      disabled={disabled}
       defaultFormStateBehavior={DEFAULT_FORM_STATE_BEHAVIOR}
+      extraErrors={extraErrors}
+      // A field error does not fail the step: the answer that fixes it can be on another step
+      extraErrorsAreWarnings
       transformErrors={transformErrors}
       onChange={event =>
         onSchemaDataChange({ ...schemaData, ...event.formData })
