@@ -46,8 +46,7 @@ function HowToUseCohortDiscoveryContent() {
       </li>
       <li>
         Add <strong>NOT</strong> to a condition group to exclude everything
-        inside it; for a single condition, use the &quot;is none of&quot;
-        operator instead.
+        inside it.
       </li>
       <li>
         A <strong>condition</strong> filters one property — click its property,
