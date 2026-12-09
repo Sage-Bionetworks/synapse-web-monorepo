@@ -371,10 +371,12 @@ function FacetPillGroup(props: FacetPillGroupProps) {
   )
 
   // Sort alphabetically by the user-facing label so the pill order is
-  // predictable regardless of the backend's facet-result ordering.
+  // predictable regardless of the backend's facet-result ordering. Numeric
+  // collation keeps numeric interval labels ("0-5", "6-10") in interval order.
   const sortedValues = useMemo(() => {
     return [...facetValues].toSorted((a, b) =>
       labelForValue(a).localeCompare(labelForValue(b), undefined, {
+        numeric: true,
         sensitivity: 'base',
       }),
     )
