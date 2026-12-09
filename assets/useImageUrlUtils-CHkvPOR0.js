@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{Vt as t,r as n}from"./useLogin-B7KNJn7w.js";import{X as r,t as i}from"./dist-Ds8zUrYM.js";var a;function o(){return(o=e((()=>{n(),i(),a=(e,n)=>{let i={associateObjectId:n,associateObjectType:r.TableEntity,fileHandleId:e||``};return t(i,!1,{enabled:!!e})?.dataUrl}})))()}export{a as n,o as t};
