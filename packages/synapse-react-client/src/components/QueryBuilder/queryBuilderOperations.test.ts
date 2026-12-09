@@ -1,6 +1,5 @@
 import {
-  addChildGroup,
-  addConditionToGroup,
+  addNodeToGroup,
   clearGroup,
   defaultOpForColumnType,
   defaultQBGroup,
@@ -99,66 +98,34 @@ describe('defaultQBGroup', () => {
   })
 })
 
-describe('addConditionToGroup', () => {
-  it('prepends a blank condition to the target group', () => {
-    const root = makeGroup({ id: 'root' })
-    const next = addConditionToGroup(root, 'root', 'sex', 'STRING')
-    expect(next.children).toHaveLength(1)
-    expect(next.children[0]).toMatchObject({
-      kind: 'condition',
-      columnName: 'sex',
-      columnType: 'STRING',
-      op: 'contains',
-    })
-  })
-
-  it('prepends the new condition ahead of any existing children', () => {
-    const existing = makeCondition({ id: 'existing', columnName: 'first' })
+describe('addNodeToGroup', () => {
+  it('appends the node after any existing children', () => {
+    const existing = makeCondition({ id: 'existing' })
     const root = makeGroup({ id: 'root', children: [existing] })
-    const next = addConditionToGroup(root, 'root', 'sex', 'STRING')
-    expect(next.children).toHaveLength(2)
-    expect(next.children[0]).toMatchObject({
-      kind: 'condition',
-      columnName: 'sex',
-    })
-    expect(next.children[1]).toBe(existing)
+    const added = makeGroup({ id: 'added' })
+    const next = addNodeToGroup(root, 'root', added)
+    expect(next.children).toEqual([existing, added])
   })
 
-  it('prepends to a nested group by id, leaving siblings untouched', () => {
-    const sibling = makeCondition({ id: 'sibling', columnName: 'existing' })
-    const inner = makeGroup({ id: 'inner' })
+  it('appends to a nested group by id, leaving siblings untouched', () => {
+    const sibling = makeCondition({ id: 'sibling' })
+    const innerExisting = makeCondition({ id: 'inner-existing' })
+    const inner = makeGroup({ id: 'inner', children: [innerExisting] })
     const root = makeGroup({ id: 'root', children: [sibling, inner] })
+    const added = makeCondition({ id: 'added' })
 
-    const next = addConditionToGroup(root, 'inner', 'age', 'INTEGER')
+    const next = addNodeToGroup(root, 'inner', added)
 
-    // sibling untouched (by reference)
     expect(next.children[0]).toBe(sibling)
-    const nextInner = next.children[1] as QBGroup
-    expect(nextInner.children).toHaveLength(1)
-    expect(nextInner.children[0]).toMatchObject({
-      columnName: 'age',
-      op: 'between',
-    })
+    expect((next.children[1] as QBGroup).children).toEqual([
+      innerExisting,
+      added,
+    ])
   })
 
   it('returns the tree unchanged when the target group id does not exist', () => {
     const root = makeGroup({ id: 'root' })
-    const next = addConditionToGroup(root, 'ghost', null, null)
-    expect(next).toBe(root)
-  })
-})
-
-describe('addChildGroup', () => {
-  it('prepends an empty AND child group', () => {
-    const root = makeGroup({ id: 'root' })
-    const next = addChildGroup(root, 'root')
-    expect(next.children).toHaveLength(1)
-    expect(next.children[0]).toMatchObject({
-      kind: 'group',
-      combinator: 'AND',
-      not: false,
-      children: [],
-    })
+    expect(addNodeToGroup(root, 'ghost', makeCondition())).toBe(root)
   })
 })
 
@@ -463,21 +430,26 @@ describe('moveNodeIntoGroup', () => {
     return group.children.map(child => child.id)
   }
 
-  it('prepends into the target group', () => {
+  it('appends into the target group', () => {
     const next = moveNodeIntoGroup(makeFixture(), 'a', 'g1')
     expect(childIds(next, 'root')).toEqual(['b', 'g1'])
-    expect(childIds(next, 'g1')).toEqual(['a', 'c'])
+    expect(childIds(next, 'g1')).toEqual(['c', 'a'])
   })
 
-  it('prepends regardless of where the node started', () => {
+  it('appends regardless of where the node started', () => {
     const next = moveNodeIntoGroup(makeFixture(), 'b', 'g1')
-    expect(childIds(next, 'g1')).toEqual(['b', 'c'])
+    expect(childIds(next, 'g1')).toEqual(['c', 'b'])
   })
 
   it('moves a node back up to the root', () => {
     const next = moveNodeIntoGroup(makeFixture(), 'c', 'root')
-    expect(childIds(next, 'root')).toEqual(['c', 'a', 'b', 'g1'])
+    expect(childIds(next, 'root')).toEqual(['a', 'b', 'g1', 'c'])
     expect(childIds(next, 'g1')).toEqual([])
+  })
+
+  it('leaves a node in place when dropped into the group it is already in', () => {
+    const root = makeFixture()
+    expect(moveNodeIntoGroup(root, 'a', 'root')).toBe(root)
   })
 
   it('moves an entire subgroup, preserving its subtree', () => {
@@ -517,11 +489,6 @@ describe('moveNodeIntoGroup', () => {
       ],
     })
     expect(moveNodeIntoGroup(root, 'outer', 'inner')).toBe(root)
-  })
-
-  it('returns the tree unchanged when the node is already in that position', () => {
-    const root = makeFixture()
-    expect(moveNodeIntoGroup(root, 'a', 'root')).toBe(root)
   })
 })
 

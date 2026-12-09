@@ -16,7 +16,7 @@ import {
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cloneDeep } from 'lodash-es'
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { useQueryContext } from '../QueryContext/QueryContext'
 import { QueryVisualizationWrapper } from '../QueryVisualizationWrapper/QueryVisualizationWrapper'
 import { QueryWrapper } from '../QueryWrapper/QueryWrapper'
@@ -293,5 +293,50 @@ describe('QueryBuilderControls', () => {
     expect(
       await screen.findByRole('group', { name: 'Filter condition on sex' }),
     ).toBe(row)
+  })
+
+  it('adds conditions and condition groups at the end of the group and scrolls to them', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView
+    function StatefulQueryBuilder() {
+      const [tree, setTree] = useState<QBGroup>(() => ({
+        ...newEmptyGroup(),
+        children: [newBlankCondition('sex', 'STRING')],
+      }))
+      return <QueryBuilderControls tree={tree} onTreeChange={setTree} />
+    }
+    render(
+      <QueryWrapper initQueryRequest={queryRequest}>
+        <QueryVisualizationWrapper>
+          <Suspense fallback={null}>
+            <StatefulQueryBuilder />
+          </Suspense>
+        </QueryVisualizationWrapper>
+      </QueryWrapper>,
+      { wrapper: createWrapper() },
+    )
+    const existingRow = await screen.findByRole('group', {
+      name: 'Filter condition on sex',
+    })
+
+    await user.click(screen.getByRole('button', { name: '+ Condition' }))
+
+    const rows = screen.getAllByRole('group', { name: /^Filter condition/ })
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toBe(existingRow)
+    const addedRow = rows[1]
+    expect(scrollIntoView.mock.contexts).toEqual([addedRow])
+
+    await user.click(screen.getByRole('button', { name: '+ Condition Group' }))
+
+    const [, addedGroup] = screen.getAllByRole('group', {
+      name: 'AND filter group',
+    })
+    expect(
+      addedRow.compareDocumentPosition(addedGroup) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(scrollIntoView.mock.contexts).toEqual([addedRow, addedGroup])
   })
 })

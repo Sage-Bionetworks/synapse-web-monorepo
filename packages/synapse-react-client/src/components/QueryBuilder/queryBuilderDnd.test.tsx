@@ -133,14 +133,14 @@ describe('useQueryBuilderDrag', () => {
     }
   }
 
-  it('prepends the dragged node into the hovered group', () => {
+  it('appends the dragged node into the hovered group', () => {
     const drag = renderDrag(makeTree())
 
     drag.start()
     drag.over('a', groupDropZoneData('nested'))
 
     expect(childIdsOf(drag.tree, 'root')).toEqual(['b', 'nested'])
-    expect(childIdsOf(drag.tree, 'nested')).toEqual(['a', 'c'])
+    expect(childIdsOf(drag.tree, 'nested')).toEqual(['c', 'a'])
   })
 
   it('follows the pointer from one group to the next', () => {
@@ -151,7 +151,7 @@ describe('useQueryBuilderDrag', () => {
     drag.over('a', groupDropZoneData('root'))
     drag.end()
 
-    expect(childIdsOf(drag.tree, 'root')).toEqual(['a', 'b', 'nested'])
+    expect(childIdsOf(drag.tree, 'root')).toEqual(['b', 'nested', 'a'])
     expect(childIdsOf(drag.tree, 'nested')).toEqual(['c'])
   })
 
@@ -172,7 +172,7 @@ describe('useQueryBuilderDrag', () => {
     drag.over('a', groupDropZoneData('nested'))
     drag.end()
 
-    expect(childIdsOf(drag.tree, 'nested')).toEqual(['a', 'c'])
+    expect(childIdsOf(drag.tree, 'nested')).toEqual(['c', 'a'])
   })
 
   it('restores the pre-drag tree when the gesture is canceled', () => {
@@ -198,7 +198,7 @@ describe('useQueryBuilderDrag', () => {
     expect(childIdsOf(drag.tree, 'nested')).toEqual(['c'])
   })
 
-  it('does not re-render when the node is already at the front of the group', () => {
+  it('does not re-render while the pointer is over the group the node is already in', () => {
     const before = makeTree()
     const drag = renderDrag(before)
 
