@@ -9,6 +9,7 @@ import {
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
+import { createFileDragEventInit } from '@/testutils/FileDragTestUtils'
 import {
   createWrapper,
   createWrapperAndQueryClient,
@@ -32,15 +33,28 @@ import {
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { AgentAccessLevel } from '@sage-bionetworks/synapse-types'
 import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { createRef } from 'react'
 import {
   AddFilesDialog,
   AddFilesDialogProps,
 } from './components/AddFilesDialog/AddFilesDialog'
 import { UPLOAD_SUPPORTING_DOCUMENTS_LABEL } from './components/ChatWelcome/ChatWelcome'
-import { CURIE_GREETING, SynapseChat, SynapseChatProps } from './SynapseChat'
+import {
+  CURIE_GREETING,
+  SynapseChat,
+  SynapseChatHandle,
+  SynapseChatProps,
+} from './SynapseChat'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './utils/constants'
 import { ChatAttachmentPolicy, ChatEmptyState } from './utils/types'
 
@@ -636,6 +650,38 @@ describe('SynapseChat - Add files dialog', () => {
       ).not.toBeInTheDocument()
     },
   )
+
+  it('opens the dialog from the ref with the given title, and with its own title from the Add files button', async () => {
+    const chatRef = createRef<SynapseChatHandle>()
+    const { user } = renderComponent({ allowAttachments: true, ref: chatRef })
+
+    act(() =>
+      chatRef.current!.openAddFilesDialog({ title: 'Send Files to Curie' }),
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Send Files to Curie',
+    })
+    await closeAddFilesDialog(user, dialog)
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Add files' }),
+    ).toBeInTheDocument()
+  })
+
+  it('attaches files dropped on fileDropTarget once they upload', async () => {
+    renderComponent({ allowAttachments: true, fileDropTarget: document.body })
+    const drag = createFileDragEventInit([
+      new File(['contents'], 'report.pdf', { type: 'application/pdf' }),
+    ])
+
+    fireEvent.dragEnter(document.body, drag)
+    fireEvent.drop(document.body, drag)
+
+    expect(
+      await screen.findByRole('button', { name: 'Remove report.pdf' }),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('SynapseChat - creating the agent session', () => {

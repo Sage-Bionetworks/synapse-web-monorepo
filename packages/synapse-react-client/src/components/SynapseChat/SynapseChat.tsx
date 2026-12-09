@@ -6,6 +6,7 @@ import {
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { SynapseClientError, useSynapseContext } from '@/utils'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { FileUploadHandle } from '@/components/file/upload/BasicFileHandleUpload'
 import { Alert, Box, List, ListItem, Typography } from '@mui/material'
 import {
   AgentSession,
@@ -14,7 +15,14 @@ import {
 } from '@sage-bionetworks/synapse-client'
 import { AgentAccessLevel } from '@sage-bionetworks/synapse-types'
 import { useIsMounted } from '@react-hookz/web'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { SkeletonParagraph } from '../Skeleton'
 import { displayToast } from '../ToastMessage'
 import AccessLevelMenu from './AccessLevelMenu'
@@ -24,7 +32,11 @@ import {
   ChatAttachmentPolicy,
   ChatEmptyState,
 } from './utils/types'
-import { AddFilesDialog } from './components/AddFilesDialog/AddFilesDialog'
+import {
+  AddFilesDialog,
+  AddFilesDialogProps,
+} from './components/AddFilesDialog/AddFilesDialog'
+import { ChatFileDropZone } from './components/ChatFileDropZone/ChatFileDropZone'
 import { ChatInputArea } from './components/ChatInputArea/ChatInputArea'
 import {
   ChatWelcome,
@@ -149,6 +161,12 @@ export type SynapseChatProps = {
    */
   attachmentPolicy?: ChatAttachmentPolicy
   /**
+   * While set and `allowAttachments` is on, files dragged anywhere over the page cover the chat with
+   * a drop zone, and files dropped on this element are attached to the message. While unset or
+   * null, dragging files over the page does nothing.
+   */
+  fileDropTarget?: HTMLElement | null
+  /**
    * Invoked when creating the agent session fails because the current (anonymous) user is not
    * authorized to start a session with this agent. Callers should use this to prompt the user to
    * log in, and can keep `unsentMessage` to send once they have. When omitted, the session creation
@@ -157,6 +175,18 @@ export type SynapseChatProps = {
   onSessionCreationUnauthenticated?: (unsentMessage: string) => void
   /** Placeholder for the message input. Defaults to a prompt naming the chatbot. */
   inputPlaceholder?: string
+  ref?: Ref<SynapseChatHandle>
+}
+
+/** How the Add files dialog looks when it opens from outside the chat */
+export type AddFilesDialogOptions = Pick<AddFilesDialogProps, 'title'>
+
+export type SynapseChatHandle = {
+  /**
+   * Opens the composer's Add files dialog, attaching uploaded files to the next message. Does
+   * nothing unless `allowAttachments` is on.
+   */
+  openAddFilesDialog: (options?: AddFilesDialogOptions) => void
 }
 
 type OutgoingMessage = {
@@ -193,8 +223,10 @@ export function SynapseChat({
   emptyState,
   allowAttachments = false,
   attachmentPolicy = DEFAULT_CHAT_ATTACHMENT_POLICY,
+  fileDropTarget = null,
   onSessionCreationUnauthenticated,
   inputPlaceholder,
+  ref,
 }: SynapseChatProps) {
   const { isAuthenticated } = useSynapseContext()
   const { userId } = useApplicationSessionContext()
@@ -283,8 +315,17 @@ export function SynapseChat({
   >([])
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
   const [isAddFilesDialogOpen, setIsAddFilesDialogOpen] = useState(false)
+  const [addFilesDialogOptions, setAddFilesDialogOptions] =
+    useState<AddFilesDialogOptions>({})
   // Each message gets a new Add files dialog, so it lists only that message's uploads
   const [addFilesDialogKey, setAddFilesDialogKey] = useState(0)
+  const uploaderRef = useRef<FileUploadHandle>(null)
+
+  const openAddFilesDialog = (options: AddFilesDialogOptions = {}) => {
+    setAddFilesDialogOptions(options)
+    setIsAddFilesDialogOpen(true)
+  }
+  useImperativeHandle(ref, () => ({ openAddFilesDialog }))
 
   const isBusy = isCreatingAgentSession || isAwaitingResponse
   const canSend = !isBusy && !isUploadingAttachments
@@ -298,7 +339,7 @@ export function SynapseChat({
     orientationText: resolvedEmptyState?.orientationText,
     onUploadClick:
       resolvedEmptyState?.showUploadWidget && canAttachMoreFiles
-        ? () => setIsAddFilesDialogOpen(true)
+        ? () => openAddFilesDialog()
         : undefined,
   }
   const showWelcome = isConversationEmpty && hasChatWelcomeContent(welcomeProps)
@@ -475,6 +516,8 @@ export function SynapseChat({
   return (
     <Box
       sx={{
+        // The file drop zone covers the chat
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: variant === 'curie' ? 'flex-start' : 'space-between',
@@ -646,12 +689,14 @@ export function SynapseChat({
             }
             allowAttachments={allowAttachments}
             attachmentPolicy={attachmentPolicy}
-            onAddFilesClick={() => setIsAddFilesDialogOpen(true)}
+            onAddFilesClick={() => openAddFilesDialog()}
             refreshedDesign={refreshedDesign}
           />
           {allowAttachments && (
             <AddFilesDialog
               key={addFilesDialogKey}
+              {...addFilesDialogOptions}
+              ref={uploaderRef}
               open={isAddFilesDialogOpen}
               onClose={() => setIsAddFilesDialogOpen(false)}
               currentAttachmentCount={composerAttachments.length}
@@ -669,6 +714,16 @@ export function SynapseChat({
       <Typography variant="smallText1" sx={{ pt: '8px', textAlign: 'center' }}>
         {disclaimerText}
       </Typography>
+      {allowAttachments && (
+        <ChatFileDropZone
+          target={fileDropTarget}
+          // Like the composer's Add files button, which takes no files while a message is on its way
+          disabled={isBusy}
+          attachmentPolicy={attachmentPolicy}
+          currentAttachmentCount={composerAttachments.length}
+          onDropFiles={files => uploaderRef.current?.handleUploads(files)}
+        />
+      )}
     </Box>
   )
 }

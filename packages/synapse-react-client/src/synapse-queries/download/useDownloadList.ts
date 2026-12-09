@@ -32,6 +32,7 @@ import {
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query'
+import { addToDownloadList } from './addToDownloadList'
 
 export function useGetAvailableFilesToDownload(
   request: AvailableFilesRequest,
@@ -250,24 +251,8 @@ export function useAddToDownloadList(
   const queryClient = useQueryClient()
   return useMutation({
     ...options,
-    mutationFn: async addToDownloadListRequest => {
-      const jobId = (
-        await synapseClient.downloadListServicesClient.postRepoV1DownloadListAddAsyncStart(
-          {
-            addToDownloadListRequest,
-          },
-        )
-      ).token!
-
-      const asyncJobResponse = await waitForAsyncResult(() =>
-        synapseClient.asynchronousJobServicesClient.getRepoV1AsynchronousJobJobId(
-          {
-            jobId,
-          },
-        ),
-      )
-      return asyncJobResponse.responseBody as AddToDownloadListResponse
-    },
+    mutationFn: addToDownloadListRequest =>
+      addToDownloadList(synapseClient, addToDownloadListRequest),
     mutationKey: ['addQueryToDownloadList'],
     onSuccess: async (data, variables, ctx, ...rest) => {
       // Invalidate all download list queries

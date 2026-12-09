@@ -1,8 +1,7 @@
 import { describe, test, expect } from 'vitest'
-import { RestrictionUiType } from '../HasAccess/AccessIcon'
 import {
-  getRestrictionUiTypeFromAridhiaRequests,
   findRequestsForDataset,
+  getAridhiaRequestsStatus,
   getRequestDataAccess,
   needsWorkspace,
   RequestDataAccess,
@@ -12,16 +11,7 @@ import {
 import { RequestListItem } from '@sage-bionetworks/aridhia-client/generated/models'
 import { AridhiaError } from '@/aridhia-queries'
 
-const EXPECTED_BY_STATUS: Record<RequestStatus, RestrictionUiType> = {
-  approved: RestrictionUiType.AccessibleOnRDCADAP,
-  pending:
-    RestrictionUiType.AccessBlockedByRestrictionWithPendingRDCADAPRequest,
-  denied:
-    RestrictionUiType.AccessBlockedByRestrictionWithRejectedRDCADAPRequest,
-  error: RestrictionUiType.AccessBlockedByACL,
-}
-
-// Most favorable first: see `getRestrictionUiTypeFromAridhiaRequests`.
+// Most favorable first: see `getAridhiaRequestsStatus`.
 const PRECEDENCE: RequestStatus[] = ['approved', 'pending', 'denied', 'error']
 
 function request(status: RequestStatus | undefined, updated_at?: string) {
@@ -29,17 +19,13 @@ function request(status: RequestStatus | undefined, updated_at?: string) {
 }
 
 describe('aridhiaAccessStatusUtils', () => {
-  describe('getRestrictionUiTypeFromAridhiaRequests', () => {
-    test('returns AccessBlockedByRestriction when there are no requests', () => {
-      expect(getRestrictionUiTypeFromAridhiaRequests([])).toBe(
-        RestrictionUiType.AccessBlockedByRestriction,
-      )
+  describe('getAridhiaRequestsStatus', () => {
+    test('is undefined when there are no requests', () => {
+      expect(getAridhiaRequestsStatus([])).toBeUndefined()
     })
 
-    test.each(PRECEDENCE)('maps a lone %s request', status => {
-      expect(getRestrictionUiTypeFromAridhiaRequests([request(status)])).toBe(
-        EXPECTED_BY_STATUS[status],
-      )
+    test.each(PRECEDENCE)('is the status of a lone %s request', status => {
+      expect(getAridhiaRequestsStatus([request(status)])).toBe(status)
     })
 
     test.each(
@@ -51,28 +37,21 @@ describe('aridhiaAccessStatusUtils', () => {
       (winner, loser) => {
         const older = request(winner, '2024-01-01T00:00:00Z')
         const newer = request(loser, '2025-01-01T00:00:00Z')
-        expect(getRestrictionUiTypeFromAridhiaRequests([older, newer])).toBe(
-          EXPECTED_BY_STATUS[winner],
-        )
-        expect(getRestrictionUiTypeFromAridhiaRequests([newer, older])).toBe(
-          EXPECTED_BY_STATUS[winner],
-        )
+        expect(getAridhiaRequestsStatus([older, newer])).toBe(winner)
+        expect(getAridhiaRequestsStatus([newer, older])).toBe(winner)
       },
     )
 
     test('ignores requests with an unrecognized or missing status', () => {
       expect(
-        getRestrictionUiTypeFromAridhiaRequests([
+        getAridhiaRequestsStatus([
           request(undefined),
           { status: 'unknown' } as unknown as RequestListItem,
         ]),
-      ).toBe(RestrictionUiType.AccessBlockedByRestriction)
+      ).toBeUndefined()
       expect(
-        getRestrictionUiTypeFromAridhiaRequests([
-          request(undefined),
-          request('denied'),
-        ]),
-      ).toBe(EXPECTED_BY_STATUS.denied)
+        getAridhiaRequestsStatus([request(undefined), request('denied')]),
+      ).toBe('denied')
     })
   })
 

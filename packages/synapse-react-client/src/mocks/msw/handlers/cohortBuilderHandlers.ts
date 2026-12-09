@@ -17,18 +17,25 @@ import {
   createCohortBuilderSyntheticData,
 } from '@/mocks/cohortBuilder/cohortBuilderSyntheticData'
 import {
+  ENTITY_DATATYPE,
   ENTITY_HEADERS,
   ENTITY_ID,
   ENTITY_PERMISSIONS,
   TABLE_QUERY_ASYNC_GET,
   TABLE_QUERY_ASYNC_START,
+  USER_BUNDLE,
 } from '@/utils/APIConstants'
+import { mockUserBundle } from '@/mocks/user/mock_user_profile'
 import { BUNDLE_MASK_QUERY_COUNT } from '@/utils/SynapseConstants'
 import {
   BackendDestinationEnum,
   getEndpoint,
   MOCK_REPO_ORIGIN,
 } from '@/utils/functions/getEndpoint'
+import {
+  ChangeDataTypeRequest,
+  DataTypeResponse,
+} from '@sage-bionetworks/synapse-client'
 import {
   AddBatchOfFilesToDownloadListRequest,
   ColumnSingleValueFilterOperator,
@@ -63,6 +70,9 @@ const DOWNLOAD_LIST_ADD_BATCH = '/repo/v1/download/list/add'
 export const MOCK_COHORT_FILE_SIZE_BYTES = 10 * 1024 * 1024
 /** The file handle of every mock Files/Datasets CSV export. */
 export const MOCK_COHORT_CSV_FILE_HANDLE_ID = '90000003'
+/** The number of files each synthetic dataset contains, all of which adding the dataset's query adds. */
+export const MOCK_COHORT_DATASET_FILE_COUNT = 25
+const DATASET_QUERY_SQL_PATTERN = /^SELECT \* FROM (syn\d+)(?:\.\d+)?$/
 
 const syntheticDataByProfile = new Map<
   CohortBuilderMockProfile,
@@ -145,11 +155,14 @@ export type CohortBuilderHandlersOptions = CohortBuilderMockQueryOptions & {
   access?: CohortBuilderAccess
   /** Whether the caller has the Administrator permission on the participant source table. Defaults to false. */
   isSourceAdministrator?: boolean
+  /** When set, the caller's user bundle reports whether they are an ACT member. */
+  isACTMember?: boolean
   backendOrigin?: string
 }
 
 function getSourceTablePermissions(
   isSourceAdministrator: boolean,
+  access: CohortBuilderAccess,
 ): UserEntityPermissions {
   return {
     canView: true,
@@ -162,7 +175,8 @@ function getSourceTablePermissions(
     canChangePermissions: isSourceAdministrator,
     canChangeSettings: isSourceAdministrator,
     canDelete: isSourceAdministrator,
-    canDownload: isSourceAdministrator,
+    // An aggregate-only caller is denied DOWNLOAD on the AGGREGATE_DATA source.
+    canDownload: access === 'FULL',
     canUpload: isSourceAdministrator,
     canEnableInheritance: isSourceAdministrator,
     ownerPrincipalId: 0,
@@ -186,6 +200,7 @@ export function getCohortBuilderHandlers(
     profile = ELITE_MOCK_PROFILE,
     access = 'AGGREGATE_ONLY',
     isSourceAdministrator = false,
+    isACTMember,
     maxCohortValues,
     backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
   } = options
@@ -198,7 +213,34 @@ export function getCohortBuilderHandlers(
   )
   const sourceTablePermissionsHandler = http.get(
     `${backendOrigin}${ENTITY_PERMISSIONS(profile.participantsSourceTableId)}`,
-    () => HttpResponse.json(getSourceTablePermissions(isSourceAdministrator)),
+    () =>
+      HttpResponse.json(
+        getSourceTablePermissions(isSourceAdministrator, access),
+      ),
+  )
+  const userBundleHandlers =
+    isACTMember === undefined
+      ? []
+      : [
+          http.get(`${backendOrigin}${USER_BUNDLE}`, () =>
+            HttpResponse.json({ ...mockUserBundle, isACTMember }),
+          ),
+        ]
+  // Binds whatever the caller sends; the server only lets the ACT set AGGREGATE_DATA.
+  const sourceTableDataTypeHandler = http.put(
+    `${backendOrigin}${ENTITY_DATATYPE(profile.participantsSourceTableId)}`,
+    async ({ request }) => {
+      const changeRequest = (await request.json()) as ChangeDataTypeRequest
+      const response: DataTypeResponse = {
+        objectId: profile.participantsSourceTableId,
+        objectType: 'ENTITY',
+        dataType: changeRequest.dataType,
+        aggregateDataConfiguration: changeRequest.aggregateDataConfiguration,
+        updatedBy: mockUserBundle.userId,
+        updatedOn: '2026-10-01T00:00:00.000Z',
+      }
+      return HttpResponse.json(response)
+    },
   )
 
   // Headers for the synthetic files and datasets; other references fall through to the next handler.
@@ -339,6 +381,19 @@ export function getCohortBuilderHandlers(
       dispatchEntry(
         'org.sagebionetworks.repo.model.download.AddToDownloadListRequest',
         request => {
+          const datasetId = DATASET_QUERY_SQL_PATTERN.exec(
+            request.query?.sql ?? '',
+          )?.[1]
+          if (
+            datasetId !== undefined &&
+            data.references.get(datasetId)?.referenceType === 'DATASET'
+          ) {
+            return {
+              concreteType:
+                'org.sagebionetworks.repo.model.download.AddToDownloadListResponse',
+              numberOfFilesAdded: MOCK_COHORT_DATASET_FILE_COUNT,
+            }
+          }
           if (
             request.useVersionNumber !== false &&
             request.query?.selectFileVersionColumn === undefined
@@ -409,6 +464,8 @@ export function getCohortBuilderHandlers(
   return [
     ...entityHandlers,
     sourceTablePermissionsHandler,
+    ...userBundleHandlers,
+    sourceTableDataTypeHandler,
     entityHeaderHandler,
     ...queryHandlers,
     ...downloadListHandlers,

@@ -27,6 +27,7 @@ import { cloneDeep } from 'lodash-es'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { beforeEach, describe, it, test, vi } from 'vitest'
 import { ColumnIconConfigs } from '../CardContainerLogic'
+import type { CardPrimaryActionProps } from '../CardContainer/CardConfiguration'
 import { EntityDownloadConfirmation } from '../EntityDownloadConfirmation'
 import { QueryVisualizationWrapper } from '../QueryVisualizationWrapper'
 import { QueryWrapper } from '../QueryWrapper/QueryWrapper'
@@ -556,6 +557,39 @@ describe('TableRowGenericCard tests', () => {
       )
       expect(await screen.findByText('CustomAdornment')).toBeVisible()
       expect(screen.queryByText('Synapse Hosted')).not.toBeInTheDocument()
+    })
+
+    it('renders a CardPrimaryAction in place of the hosting-aware action, given the row', async () => {
+      const CardPrimaryAction = vi.fn((_props: CardPrimaryActionProps) => (
+        <button>Custom action</button>
+      ))
+      const props = propsWithHosting('Externally Hosted')
+      renderComponent({ ...props, CardPrimaryAction }, 'TableEntity')
+
+      expect(
+        await screen.findByRole('button', { name: 'Custom action' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: /access externally/i }),
+      ).not.toBeInTheDocument()
+      expect(CardPrimaryAction.mock.calls[0]?.[0]).toMatchObject({
+        schema: props.schema,
+        data: props.data,
+      })
+    })
+
+    it('renders the default hosting-aware action when CardPrimaryAction returns it', async () => {
+      renderComponent(
+        {
+          ...propsWithHosting('Synapse Hosted'),
+          CardPrimaryAction: ({ defaultAction }) => defaultAction,
+        },
+        'TableEntity',
+      )
+
+      expect(
+        await screen.findByRole('button', { name: /download/i }),
+      ).toBeVisible()
     })
 
     it('opens the download confirmation when the HOW TO DOWNLOAD link is clicked for a downloadable hosting type', async () => {

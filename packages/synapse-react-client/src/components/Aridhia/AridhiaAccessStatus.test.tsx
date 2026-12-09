@@ -31,27 +31,29 @@ import {
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import { AridhiaContextProvider } from '@/utils/context/AridhiaContext'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
-import { HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import AridhiaAccessStatus from './AridhiaAccessStatus'
+import { ARIDHIA_ACCESS_BUTTON_LABEL } from './AridhiaAccessStatusButton'
 import { DAR_DATA_ACCESS_TEXT } from './AridhiaDarStatusPopover'
 import {
   getAridhiaFairPortalDatasetUrl,
   getAridhiaFairPortalRequestUrl,
 } from './aridhiaFairPortalUrls'
 
-// The tooltip text `AccessIcon` gives each state, which is also the icon's accessible name.
-const NO_ACCESS_ICON_NAME = 'You must request access to this restricted item.'
-const PENDING_ACCESS_ICON_NAME =
-  'Your access request is pending approval by RDCA-DAP.'
-const HAS_ACCESS_ICON_NAME = 'You have access to this item on RDCA-DAP.'
-const DENIED_ACCESS_ICON_NAME =
-  'Your access request has been denied by RDCA-DAP.'
 const POPOVER_LIST_NAME = 'Your data access requests'
+const MOCK_DATASET_NAME = 'Clinical Trial Ceftriaxone in Subjects With ALS'
 const {
   transferPending: TRANSFER_PENDING_NOTE,
   openWorkspace: OPEN_WORKSPACE,
 } = DAR_DATA_ACCESS_TEXT
+const { requestStatus: REQUEST_STATUS_LABEL } = ARIDHIA_ACCESS_BUTTON_LABEL
+
+/** The button's accessible name: its visible label, followed by the dataset's name. */
+function buttonName(label: string) {
+  return `${label}, ${MOCK_DATASET_NAME}`
+}
 
 /** The request's name, which the popover shows, deliberately differs from its code. */
 function mockRequest(
@@ -86,10 +88,9 @@ function getPopoverListItems() {
   ).getAllByRole('listitem')
 }
 
-async function openStatusPopover(user: UserEvent, iconName: string) {
-  await screen.findByRole('img', { name: iconName })
+async function openStatusPopover(user: UserEvent, label: string) {
   await user.click(
-    screen.getByRole('button', { name: 'View data access request status' }),
+    await screen.findByRole('button', { name: buttonName(label) }),
   )
   await screen.findByRole('list', { name: POPOVER_LIST_NAME })
 }
@@ -121,8 +122,15 @@ function darFormFeatureFlagOverride(enabled: boolean) {
   })
 }
 
-function renderStatus(fairPortalUrl?: string) {
-  const { wrapperFn: Wrapper, queryClient } = createWrapperAndQueryClient()
+function renderStatus(
+  fairPortalUrl?: string,
+  options: { signedOut?: boolean } = {},
+) {
+  const { wrapperFn: Wrapper, queryClient } = createWrapperAndQueryClient(
+    options.signedOut
+      ? { accessToken: undefined, isAuthenticated: false }
+      : undefined,
+  )
   const result = render(
     <MemoryRouter>
       <Wrapper>
@@ -133,6 +141,7 @@ function renderStatus(fairPortalUrl?: string) {
           <AridhiaAccessStatus
             datasetCode={MOCK_ARIDHIA_DATASET_CODE}
             fairPortalUrl={fairPortalUrl}
+            datasetName={MOCK_DATASET_NAME}
           />
         </AridhiaContextProvider>
       </Wrapper>
@@ -155,13 +164,14 @@ function wizardHandlers() {
   ]
 }
 
-function findNoAccessIcon() {
-  return screen.findByRole('img', { name: NO_ACCESS_ICON_NAME })
+function findRequestButton() {
+  return screen.findByRole('button', {
+    name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.request),
+  })
 }
 
 async function openWizard(user: UserEvent) {
-  await findNoAccessIcon()
-  await user.click(screen.getByRole('button', { name: 'Request data access' }))
+  await user.click(await findRequestButton())
 }
 
 async function fillAndSubmitWizard(user: UserEvent) {
@@ -204,12 +214,10 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus()
 
-    await findNoAccessIcon()
+    const requestButton = await findRequestButton()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await user.click(
-      screen.getByRole('button', { name: 'Request data access' }),
-    )
+    await user.click(requestButton)
 
     expect(
       screen.getByRole('heading', { name: 'Request Data Access' }),
@@ -225,11 +233,10 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await findNoAccessIcon()
-    expect(
-      screen.queryByRole('button', { name: 'Request data access' }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole('link')).toHaveAttribute(
+    const link = await screen.findByRole('link', {
+      name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.requestOnRdcaDap),
+    })
+    expect(link).toHaveAttribute(
       'href',
       getAridhiaFairPortalDatasetUrl(
         MOCK_ARIDHIA_FAIR_PORTAL_URL,
@@ -237,7 +244,7 @@ describe('AridhiaAccessStatus', () => {
       ),
     )
 
-    await user.click(screen.getByRole('link'))
+    await user.click(link)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -258,20 +265,8 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await waitFor(() =>
-      expect(
-        screen.getByRole('img', { name: PENDING_ACCESS_ICON_NAME }),
-      ).toBeInTheDocument(),
-    )
-    await user.click(
-      screen.getByRole('button', { name: 'View data access request status' }),
-    )
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.pending)
 
-    await waitFor(() =>
-      expect(
-        screen.getByText('My Request', { exact: false }),
-      ).toBeInTheDocument(),
-    )
     expect(screen.getByRole('link', { name: 'My Request' })).toHaveAttribute(
       'href',
       getAridhiaFairPortalRequestUrl(
@@ -292,7 +287,7 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await openStatusPopover(user, PENDING_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.pending)
 
     expect(getPopoverRequestNames()).toEqual(['Biomarker tables'])
     const [item] = getPopoverListItems()
@@ -322,7 +317,7 @@ describe('AridhiaAccessStatus', () => {
     )
     const { queryClient } = renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await openStatusPopover(user, HAS_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.approved)
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
 
     const [item] = getPopoverListItems()
@@ -361,11 +356,13 @@ describe('AridhiaAccessStatus', () => {
     )
     const { queryClient } = renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await screen.findByRole('img', { name: HAS_ACCESS_ICON_NAME })
+    await screen.findByRole('button', {
+      name: buttonName(REQUEST_STATUS_LABEL.approved),
+    })
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     expect(workspaceRequestCodes).toEqual([])
 
-    await openStatusPopover(user, HAS_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.approved)
 
     expect(
       await screen.findByRole('link', { name: OPEN_WORKSPACE }),
@@ -388,7 +385,7 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await openStatusPopover(user, HAS_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.approved)
 
     const [clinicalItem, genomicsItem] = getPopoverListItems()
     for (const [item, name, workspaceName] of [
@@ -458,7 +455,7 @@ describe('AridhiaAccessStatus', () => {
       )
       renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-      await openStatusPopover(user, HAS_ACCESS_ICON_NAME)
+      await openStatusPopover(user, REQUEST_STATUS_LABEL.approved)
 
       const [item] = getPopoverListItems()
       await within(item).findByText(note)
@@ -492,7 +489,7 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await openStatusPopover(user, PENDING_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.pending)
 
     expect(getPopoverRequestNames()).toEqual(['newer-pending', 'older-denied'])
     const [newerItem, olderItem] = getPopoverListItems()
@@ -503,7 +500,7 @@ describe('AridhiaAccessStatus', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows access, the catalog link, and a new-request action when an older request is approved and a newer one was denied', async () => {
+  it('labels the button approved, and shows the catalog link and a new-request action, when an older request is approved and a newer one was denied', async () => {
     const user = userEvent.setup()
     server.use(
       darFormFeatureFlagOverride(true),
@@ -515,7 +512,7 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await openStatusPopover(user, HAS_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.approved)
 
     expect(getPopoverRequestNames()).toEqual([
       'denied-table-c',
@@ -543,7 +540,7 @@ describe('AridhiaAccessStatus', () => {
     )
     renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
 
-    await openStatusPopover(user, DENIED_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.denied)
     await user.click(
       screen.getByRole('button', { name: 'Submit a new request' }),
     )
@@ -589,7 +586,7 @@ describe('AridhiaAccessStatus', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
 
-    await openStatusPopover(user, PENDING_ACCESS_ICON_NAME)
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.pending)
     await user.click(
       screen.getByRole('button', { name: 'Submit a new request' }),
     )
@@ -615,47 +612,7 @@ describe('AridhiaAccessStatus', () => {
     }
   })
 
-  it('links out to the dataset on the FAIR portal when the request is approved and the feature flag is disabled', async () => {
-    server.use(
-      darFormFeatureFlagOverride(false),
-      getAridhiaAuthenticateHandler(),
-      getAridhiaRequestsHandler([
-        {
-          code: 'ampals-sdtm_als1003-abc12345',
-          status: 'approved',
-          datasets: [{ code: MOCK_ARIDHIA_DATASET_CODE }],
-        },
-      ]),
-    )
-    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
-
-    expect(
-      await screen.findByRole('img', { name: HAS_ACCESS_ICON_NAME }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link')).toHaveAttribute(
-      'href',
-      getAridhiaFairPortalDatasetUrl(
-        MOCK_ARIDHIA_FAIR_PORTAL_URL,
-        MOCK_ARIDHIA_DATASET_CODE,
-      ),
-    )
-  })
-
-  it('shows the account-not-linked icon when the token exchange fails eligibility', async () => {
-    server.use(
-      getAridhiaAuthenticateHandler({ error: 'invalid_token' }, 400),
-      getAridhiaRequestsHandler(),
-    )
-    renderStatus()
-
-    expect(
-      await screen.findByRole('img', {
-        name: 'Link your RDCA-DAP account to request access to this item.',
-      }),
-    ).toBeInTheDocument()
-  })
-
-  it('shows the account-not-linked icon when the token exchange succeeds but the FAIR API rejects it with a 403', async () => {
+  it('shows the account-not-linked button when the token exchange succeeds but the FAIR API rejects it with a 403', async () => {
     server.use(
       getAridhiaAuthenticateHandler(),
       getAridhiaRequestsHandler([], MOCK_ARIDHIA_NOT_AUTHORIZED_ERROR),
@@ -663,8 +620,8 @@ describe('AridhiaAccessStatus', () => {
     renderStatus()
 
     expect(
-      await screen.findByRole('img', {
-        name: 'Link your RDCA-DAP account to request access to this item.',
+      await screen.findByRole('button', {
+        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.accountNotLinked),
       }),
     ).toBeInTheDocument()
   })
@@ -714,7 +671,7 @@ describe('AridhiaAccessStatus', () => {
     )
   })
 
-  it('keeps the submitted confirmation screen open when the post-submission requests refetch changes the background access icon', async () => {
+  it('keeps the submitted confirmation screen open when the post-submission requests refetch changes the background access button', async () => {
     const user = userEvent.setup()
     server.use(
       ...wizardHandlers(),
@@ -746,13 +703,13 @@ describe('AridhiaAccessStatus', () => {
       await screen.findByRole('button', { name: 'Close' }),
     ).toBeInTheDocument()
 
-    // Wait for the invalidated requests query to refetch and flip the access icon to "pending".
+    // Wait for the invalidated requests query to refetch and flip the access button to "pending".
     await waitFor(() =>
       expect(
-        screen.getByRole('img', {
-          name: PENDING_ACCESS_ICON_NAME,
-          // The icon is behind the open dialog, so it's excluded from the accessibility tree by default —
-          // `hidden: true` can find it.
+        screen.getByRole('button', {
+          name: buttonName(REQUEST_STATUS_LABEL.pending),
+          // The button is behind the open dialog, so it's excluded from the accessibility tree by
+          // default — `hidden: true` can find it.
           hidden: true,
         }),
       ).toBeInTheDocument(),
@@ -760,5 +717,127 @@ describe('AridhiaAccessStatus', () => {
     // The confirmation screen must still be showing afterward since it wasn't closed by the user.
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+  })
+
+  it('shows a disabled checking-access button while the requests load', async () => {
+    server.use(
+      darFormFeatureFlagOverride(true),
+      getAridhiaAuthenticateHandler(),
+      http.get(`${MOCK_ARIDHIA_GATEWAY}/fair/requests/`, async () => {
+        await delay('infinite')
+      }),
+    )
+    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
+
+    expect(
+      await screen.findByRole('button', {
+        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.loading),
+      }),
+    ).toBeDisabled()
+  })
+
+  it('disables the link out when the FAIR portal URL is unknown', async () => {
+    server.use(
+      darFormFeatureFlagOverride(false),
+      getAridhiaAuthenticateHandler(),
+      getAridhiaRequestsHandler(),
+    )
+    renderStatus()
+
+    expect(
+      await screen.findByRole('button', {
+        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.requestOnRdcaDap),
+      }),
+    ).toBeDisabled()
+  })
+
+  it('labels the button generically when no request has a recognized status', async () => {
+    server.use(
+      darFormFeatureFlagOverride(true),
+      getAridhiaAuthenticateHandler(),
+      getAridhiaRequestsHandler([
+        mockAridhiaRequestListItem({
+          code: `ampals-${MOCK_ARIDHIA_DATASET_CODE}-unknown`,
+          name: 'Unknown status',
+          status: undefined,
+          updatedAt: '2026-01-01T00:00:00Z',
+        }),
+      ]),
+    )
+    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
+
+    expect(
+      await screen.findByRole('button', {
+        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.viewRequests),
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('prompts sign-in when signed out of Synapse', async () => {
+    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL, { signedOut: true })
+
+    expect(
+      await screen.findByRole('button', {
+        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.signedOut),
+      }),
+    ).toHaveClass(SRC_SIGN_IN_CLASS)
+  })
+
+  it('links out to the dataset on the FAIR portal when a request is approved and the feature flag is disabled', async () => {
+    server.use(
+      darFormFeatureFlagOverride(false),
+      getAridhiaAuthenticateHandler(),
+      getAridhiaRequestsHandler([
+        mockRequest('Approved request', 'approved', '2026-01-01T00:00:00Z'),
+      ]),
+    )
+    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
+
+    expect(
+      await screen.findByRole('link', {
+        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.accessOnRdcaDap),
+      }),
+    ).toHaveAttribute(
+      'href',
+      getAridhiaFairPortalDatasetUrl(
+        MOCK_ARIDHIA_FAIR_PORTAL_URL,
+        MOCK_ARIDHIA_DATASET_CODE,
+      ),
+    )
+  })
+
+  it('labels the button with an error request and opens the status popover', async () => {
+    const user = userEvent.setup()
+    server.use(
+      darFormFeatureFlagOverride(true),
+      getAridhiaAuthenticateHandler(),
+      getAridhiaRequestsHandler([
+        mockRequest('Only request', 'error', '2026-01-01T00:00:00Z'),
+      ]),
+    )
+    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
+
+    await openStatusPopover(user, REQUEST_STATUS_LABEL.error)
+
+    expect(getPopoverRequestNames()).toEqual(['Only request'])
+  })
+
+  it('opens the eligibility dialog when the user has no linked RDCA-DAP account', async () => {
+    const user = userEvent.setup()
+    server.use(
+      getAridhiaAuthenticateHandler({ error: 'invalid_token' }, 400),
+      getAridhiaRequestsHandler(),
+    )
+    renderStatus(MOCK_ARIDHIA_FAIR_PORTAL_URL)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: buttonName(ARIDHIA_ACCESS_BUTTON_LABEL.accountNotLinked),
+      }),
+    )
+
+    expect(
+      screen.getByRole('dialog', { name: 'Link your RDCA-DAP account' }),
+    ).toBeInTheDocument()
   })
 })
