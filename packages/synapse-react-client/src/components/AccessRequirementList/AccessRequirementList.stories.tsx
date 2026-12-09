@@ -44,6 +44,7 @@ import { getWikiHandlers } from '@/mocks/msw/handlers/wikiHandlers'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
 import {
   ACCESS_APPROVAL,
+  ACCESS_REQUIREMENT_BY_ID,
   ACCESS_REQUIREMENT_WIKI_PAGE_KEY,
   DATA_ACCESS_REQUEST_PREVIEW,
   WIKI_PAGE_ID,
@@ -642,6 +643,11 @@ export const SchemaDrivenRequirementWithEDuc: Story = {
   parameters: {
     msw: {
       handlers: [
+        // The wizard fetches the access requirement as it is on the server
+        http.get(
+          `${MOCK_REPO_ORIGIN}${ACCESS_REQUIREMENT_BY_ID(eDucSchemaDrivenAccessRequirement.id)}`,
+          () => HttpResponse.json(eDucSchemaDrivenAccessRequirement),
+        ),
         http.get(
           `${MOCK_REPO_ORIGIN}${DATA_ACCESS_REQUEST_PREVIEW(':id')}`,
           () =>

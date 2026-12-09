@@ -1,3 +1,4 @@
+import { getTopLevelPropertyKey } from '@/components/JsonSchemaForm/errorPaths'
 import { RJSFSchema, RJSFValidationError } from '@rjsf/utils'
 
 /** Shown against a must-be-true boolean that a requester has not checked. */
@@ -14,7 +15,7 @@ export function isMustCheckBoolean(schema: RJSFSchema | undefined): boolean {
 /** The validator names a field `.key` in a `const` error and `key` in a `required` one. */
 function errorPropertyKey(error: RJSFValidationError): string | undefined {
   if (error.name !== 'required' && error.name !== 'const') return undefined
-  return error.property?.replace(/^\./, '')
+  return getTopLevelPropertyKey(error)
 }
 
 /**

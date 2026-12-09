@@ -172,11 +172,11 @@ export const cohortBuilderV2Props: CohortBuilderProps = {
       combinator: 'AND',
       children: [
         {
-          columnName: 'binnedAges',
+          columnName: 'binnedAge',
           op: 'is_any_of',
           values: ['71-75', '76-80', '81-85', '86-89', '90+'],
         },
-        { columnName: 'apoe4Statuses', op: 'is_any_of', values: ['no', 'yes'] },
+        { columnName: 'apoe4Status', op: 'is_any_of', values: ['no', 'yes'] },
         multiomeAssays,
         allBraakStages,
         neocorticalTissues,

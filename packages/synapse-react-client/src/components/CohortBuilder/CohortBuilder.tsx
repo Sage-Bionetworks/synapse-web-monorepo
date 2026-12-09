@@ -51,8 +51,9 @@ export type CohortBuilderProps = {
   participantsTableId: string
   /**
    * The AGGREGATE_DATA source table that the participant VirtualTable derives from. When set, users with the
-   * Administrator permission on it can preview the results that users with aggregate-only access see. The preview
-   * approves the participant and Files/Datasets VirtualTables for aggregate-only reads.
+   * Administrator permission on it, and ACT members who can download it, can preview the results that users with
+   * aggregate-only access see. The preview approves the participant and Files/Datasets VirtualTables for aggregate-only
+   * reads. ACT members can bind the previewed configuration to the source table.
    */
   participantsSourceTableId?: string
   /**

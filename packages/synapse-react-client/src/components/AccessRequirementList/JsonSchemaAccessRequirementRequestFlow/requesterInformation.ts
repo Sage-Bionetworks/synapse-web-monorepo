@@ -86,12 +86,31 @@ export function toRequesterInformationValues(
 }
 
 /**
- * The request to save for the answers given so far. Institution, PI, and signing official are only written when
- * the AR uses an eDUC; otherwise the request's existing values are kept.
- *
- * `attachments` always lists exactly the file handles that the saved `schemaData` answers reference, replacing any
- * earlier list: Synapse does not find file handles inside `schemaData`. The DUC is not an attachment. Answers that
- * apply only to the other request type are not saved (see `withSubmissionContext`), so they list no attachment.
+ * The request with the given answers, as it is saved. `attachments` always lists exactly the file handles that the saved
+ * `schemaData` answers reference, replacing any earlier list: Synapse does not find file handles inside `schemaData`.
+ * The DUC is not an attachment. Answers that apply only to the other request type are not saved (see
+ * `withSubmissionContext`), so they list no attachment.
+ */
+export function withAnswers<T extends Request | Renewal>(
+  request: T,
+  schemaData: SchemaData,
+  schema: RJSFSchema,
+): T {
+  const submittedSchemaData = withSubmissionContext(
+    schema,
+    schemaData,
+    getRequestType(request),
+  )
+  return {
+    ...request,
+    schemaData: submittedSchemaData,
+    attachments: getSchemaDataFileHandleIds(schema, submittedSchemaData),
+  }
+}
+
+/**
+ * The request to save for the answers given so far (see {@link withAnswers}). Institution, PI, and signing official are
+ * only written when the AR uses an eDUC; otherwise the request's existing values are kept.
  */
 export function buildRequest(
   request: Request | Renewal,
@@ -100,16 +119,9 @@ export function buildRequest(
   schema: RJSFSchema,
   isEDucEnabled: boolean,
 ): Request | Renewal {
-  const submittedSchemaData = withSubmissionContext(
-    schema,
-    schemaData,
-    getRequestType(request),
-  )
   return {
-    ...request,
+    ...withAnswers(request, schemaData, schema),
     accessorChanges: values.accessorChanges,
-    schemaData: submittedSchemaData,
-    attachments: getSchemaDataFileHandleIds(schema, submittedSchemaData),
     ...(isEDucEnabled
       ? {
           institution: values.institution,

@@ -1,10 +1,12 @@
 import { RJSFSchema } from '@rjsf/utils'
+import { GeneratedFormStepForRjsf } from './generateDataAccessSchema'
 import {
   fileAnswersChanged,
   getAttachmentsNotInSchemaData,
   getSchemaDataFileHandleIds,
   isFileHandleIdValue,
   SYNAPSE_FILE_HANDLE_ID_FORMAT,
+  withoutUnaskedAnswers,
 } from './schemaData'
 import { SUBMISSION_CONTEXT_PROPERTY } from './submissionContext'
 
@@ -122,4 +124,34 @@ describe('isFileHandleIdValue', () => {
       expect(isFileHandleIdValue(value)).toBe(false)
     },
   )
+})
+
+describe('withoutUnaskedAnswers', () => {
+  it('keeps the answers the steps ask for and the submission context, and drops the rest', () => {
+    const steps: GeneratedFormStepForRjsf[] = [
+      {
+        jsonSchema: { type: 'object', properties: { title: {} } },
+        uiSchema: {},
+      },
+      {
+        jsonSchema: { type: 'object', properties: { agreement: {} } },
+        uiSchema: {},
+      },
+    ]
+    expect(
+      withoutUnaskedAnswers(
+        {
+          title: 'Trial',
+          agreement: 123,
+          retiredQuestion: 'An earlier answer',
+          [SUBMISSION_CONTEXT_PROPERTY]: 'REQUEST',
+        },
+        steps,
+      ),
+    ).toEqual({
+      title: 'Trial',
+      agreement: 123,
+      [SUBMISSION_CONTEXT_PROPERTY]: 'REQUEST',
+    })
+  })
 })
