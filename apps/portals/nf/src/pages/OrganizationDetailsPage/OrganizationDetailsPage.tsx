@@ -51,7 +51,7 @@ function OrganizationDetailsPage() {
     : {}
 
   if (!abbreviation) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

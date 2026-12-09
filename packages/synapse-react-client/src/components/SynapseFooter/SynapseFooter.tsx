@@ -16,6 +16,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
+import { Link } from 'react-router'
 import ExperimentalFeatures from '../ExperimentalFeatures/ExperimentalFeatures'
 import { PLANS_LINK } from '../SynapseHomepageV2/SynapseHomepageNavBar'
 import { SynapseLinksColumn } from './SynapseLinksColumn'
@@ -27,7 +28,6 @@ export type SynapseFooterProps = {
   portalVersion: string
   srcVersion: string
   repoVersion: string
-  gotoPlace: (href: string) => void
   /** Called after the user saves their Experimental Features choices; SWC reloads the page */
   onExperimentalFeaturesSaved: () => void
 }
@@ -37,7 +37,6 @@ export function SynapseFooter({
   portalVersion,
   srcVersion,
   repoVersion,
-  gotoPlace,
   onExperimentalFeaturesSaved,
 }: SynapseFooterProps) {
   const { isAuthenticated, clearSession } = useApplicationSessionContext()
@@ -89,9 +88,8 @@ export function SynapseFooter({
                 <Button
                   variant="outlined"
                   color="lightPrimary"
-                  onClick={() => {
-                    gotoPlace('/LoginPlace:0')
-                  }}
+                  component={Link}
+                  to="/LoginPlace:0"
                 >
                   Login to Synapse
                 </Button>

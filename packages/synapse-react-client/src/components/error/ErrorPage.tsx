@@ -4,6 +4,7 @@ import { ReactComponent as UnavailableSvg } from '@/assets/icons/error_page/unav
 import { useSynapseContext } from '@/utils'
 import { Box, Link, Typography } from '@mui/material'
 import { useCallback, useMemo, useState } from 'react'
+import { Link as RouterLink } from 'react-router'
 import SynapseObjectDOIInfo from './SynapseObjectDOIInfo'
 import SendMessageToEntityOwnerDialog from './SendMessageToEntityOwnerDialog'
 import { DoiObjectType } from '@sage-bionetworks/synapse-client/generated/models/DoiObjectType'
@@ -19,8 +20,6 @@ export type ErrorPageProps = {
   objectType?: DoiObjectType
   /** If on a portal that may mint DOIs, this portal ID may be used to find a DOI to show a 'tombstone' */
   portalId?: string
-
-  gotoPlace: (href: string) => void
 }
 
 export const SYNAPSE_DOWN_TITLE = 'Synapse is down for maintenance.'
@@ -91,12 +90,11 @@ const getTitle = (type: SynapseErrorType) => {
 
 type ErrorPageAction = {
   linkText: string
-  onClick: () => void
   description: string
-}
+} & ({ to: string } | { onClick: () => void })
 
 function ErrorPage(props: ErrorPageProps) {
-  const { type, message, gotoPlace, id, version, objectType, portalId } = props
+  const { type, message, id, version, objectType, portalId } = props
   const [isSendMessageToAdminDialogOpen, setIsSendMessageToAdminDialogOpen] =
     useState<boolean>(false)
   const { isAuthenticated } = useSynapseContext()
@@ -129,7 +127,7 @@ function ErrorPage(props: ErrorPageProps) {
       if (!isAuthenticated) {
         acts.push({
           linkText: LOG_IN_LINK_TEXT,
-          onClick: () => gotoPlace('/LoginPlace:0'),
+          to: '/LoginPlace:0',
           description: ACCESS_DENIED_ANONYMOUS_ACTION_DESCRIPTION,
         })
       } else if (id) {
@@ -151,7 +149,7 @@ function ErrorPage(props: ErrorPageProps) {
       }
     }
     return acts
-  }, [type, isAuthenticated, id, gotoPlace])
+  }, [type, isAuthenticated, id])
 
   const handleCloseDialog = useCallback(
     () => setIsSendMessageToAdminDialogOpen(false),
@@ -205,12 +203,22 @@ function ErrorPage(props: ErrorPageProps) {
             )
           })}
           {actions.map(action => {
-            const { onClick, linkText, description } = action
+            const { linkText, description } = action
             return (
               <Box key={linkText}>
-                <Link sx={{ fontSize: '16px' }} onClick={onClick}>
-                  {linkText}
-                </Link>
+                {'to' in action ? (
+                  <Link
+                    sx={{ fontSize: '16px' }}
+                    component={RouterLink}
+                    to={action.to}
+                  >
+                    {linkText}
+                  </Link>
+                ) : (
+                  <Link sx={{ fontSize: '16px' }} onClick={action.onClick}>
+                    {linkText}
+                  </Link>
+                )}
                 <Typography variant="body1">{description}</Typography>
               </Box>
             )

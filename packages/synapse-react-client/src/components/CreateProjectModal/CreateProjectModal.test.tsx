@@ -10,6 +10,7 @@ import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { SynapseContextType } from '@/utils/context/SynapseContext'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router'
 import { ACCESS_TYPE } from '@sage-bionetworks/synapse-types'
 import { CANCEL_BUTTON_TEXT } from '../ConfirmationDialog/ConfirmationDialog'
 import { CLOSE_BUTTON_LABEL } from '../DialogBase'
@@ -30,10 +31,18 @@ const defaultProps: CreateProjectModalProps = {
   onClose: vi.fn(),
 }
 
+function CurrentPath() {
+  return <p>{`Current path: ${useLocation().pathname}`}</p>
+}
+
 function renderComponent(wrapperProps?: SynapseContextType) {
-  render(<CreateProjectModal {...defaultProps} />, {
-    wrapper: createWrapper(wrapperProps),
-  })
+  render(
+    <MemoryRouter>
+      <CreateProjectModal {...defaultProps} />
+      <CurrentPath />
+    </MemoryRouter>,
+    { wrapper: createWrapper(wrapperProps) },
+  )
 }
 
 function setUp(wrapperProps?: SynapseContextType) {
@@ -253,10 +262,7 @@ describe('CreateProjectModal tests', () => {
         Object.assign(new Error(), { reason: 'ACL update failed' }),
       )
 
-      const gotoPlace = vi.fn()
-      render(<CreateProjectModal {...defaultProps} gotoPlace={gotoPlace} />, {
-        wrapper: createWrapper(),
-      })
+      renderComponent()
       const user = userEvent.setup()
       const input = screen.getByRole<HTMLInputElement>('textbox', {
         name: /project name/i,
@@ -274,9 +280,9 @@ describe('CreateProjectModal tests', () => {
       })
       // Dialog should have been closed and navigation still happens
       expect(defaultProps.onClose).toHaveBeenCalled()
-      expect(gotoPlace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/Synapse:syn/),
-      )
+      expect(
+        await screen.findByText(/^Current path: \/Synapse:syn/),
+      ).toBeInTheDocument()
     })
 
     it('merges access types when a principal already exists in the ACL', async () => {

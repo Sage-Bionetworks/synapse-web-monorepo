@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { SYNAPSE_REALM } from '@/utils/SynapseConstants'
 import { SynapseClientError, useApplicationSessionContext } from '@/utils'
@@ -35,14 +36,16 @@ const defaultProps: SynapseFooterProps = {
   portalVersion: '1.0.0',
   srcVersion: '2.0.0',
   repoVersion: '3.0.0',
-  gotoPlace: vi.fn(),
   onExperimentalFeaturesSaved: vi.fn(),
 }
 
 function renderComponent(props: SynapseFooterProps = defaultProps) {
-  return render(<SynapseFooter {...props} />, {
-    wrapper: createWrapper(),
-  })
+  return render(
+    <MemoryRouter>
+      <SynapseFooter {...props} />
+    </MemoryRouter>,
+    { wrapper: createWrapper() },
+  )
 }
 
 const mockClearSession = vi.fn()
@@ -52,6 +55,22 @@ describe('SynapseFooter', () => {
     vi.clearAllMocks()
 
     mockUseOneSageURL.mockReturnValue(new URL('https://example.org'))
+  })
+
+  it('links a signed-out user to the login page of the host app', () => {
+    mockUseApplicationSessionContext.mockReturnValue({
+      isAuthenticated: false,
+      clearSession: mockClearSession,
+    } as unknown as ApplicationSessionContextType)
+    mockUseGetCurrentRealm.mockReturnValue({
+      data: undefined,
+    } as UseQueryResult<Realm, SynapseClientError>)
+
+    renderComponent()
+
+    expect(
+      screen.getByRole('link', { name: 'Login to Synapse' }),
+    ).toHaveAttribute('href', '/LoginPlace:0')
   })
 
   describe('Realm support', () => {

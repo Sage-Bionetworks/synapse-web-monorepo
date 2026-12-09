@@ -104,14 +104,7 @@ function HostedRoutes(props: { basePath: string; routes: RouteObject[] }) {
   const { basePath, routes } = props
   const element = useRoutes(routes)
   useScrollToTopOnNewPage(basePath)
-  return (
-    element ?? (
-      <ErrorPage
-        type={SynapseErrorType.NOT_FOUND}
-        gotoPlace={path => navigate(path, false)}
-      />
-    )
-  )
+  return element ?? <ErrorPage type={SynapseErrorType.NOT_FOUND} />
 }
 
 function useScrollToTopOnNewPage(basePath: string) {

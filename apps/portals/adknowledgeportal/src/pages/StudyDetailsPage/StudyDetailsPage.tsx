@@ -54,7 +54,7 @@ function StudyDetailsPage() {
   const studyName = searchParams[STUDY_TABLE_COLUMN_NAMES.STUDY_NAME]
 
   if (study == null && studyName == null) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (
