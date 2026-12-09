@@ -286,15 +286,10 @@ describe('EnumFacetFilter', () => {
         expect(counts[2]).toHaveTextContent(`${stringFacetValues[2].count}`)
       })
 
-      it('should sort numeric interval values numerically, even when columnModel has facetSortConfig', async () => {
+      it('should keep numeric interval values in interval order when sorting client-side', async () => {
         registerTableQueryResult(nextQueryRequest.query, {
           ...mockQueryResponseData,
-          columnModels: [
-            {
-              ...columnModel,
-              facetSortConfig: { property: 'VALUE', direction: 'ASC' },
-            },
-          ],
+          columnModels: [columnModel],
         })
         const intervalFacetValues = [
           '11-15',
@@ -397,20 +392,19 @@ describe('EnumFacetFilter', () => {
 
         // First item (0) is select all
         expect(checkboxes[0]).toHaveAccessibleName('All')
-        // Wait for the user info to populate and replace the ID
-        await waitFor(() =>
-          expect(checkboxes[1]).toHaveAccessibleName(
+        // Wait for the user info to populate and replace the ID. The values are re-sorted by user name, so query the
+        // checkboxes again rather than reusing the ones rendered with IDs.
+        await waitFor(() => {
+          const labeledCheckboxes = screen.getAllByRole('checkbox')
+          expect(labeledCheckboxes[1]).toHaveAccessibleName(
             mockUserProfileData2.userName,
-          ),
-        )
+          )
+          expect(labeledCheckboxes[2]).toHaveAccessibleName(
+            mockUserProfileData.userName,
+          )
+        })
         expect(counts.item(0)).toHaveTextContent(
           userFacetValues[2].count.toLocaleString(),
-        )
-
-        await waitFor(() =>
-          expect(checkboxes[2]).toHaveAccessibleName(
-            mockUserProfileData.userName,
-          ),
         )
         expect(counts.item(1)).toHaveTextContent(
           userFacetValues[1].count.toLocaleString(),

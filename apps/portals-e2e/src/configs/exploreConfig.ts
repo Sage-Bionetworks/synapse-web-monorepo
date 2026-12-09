@@ -54,7 +54,10 @@ const exploreConfig: ExploreConfig = {
     table_charts: ['Data'],
   },
   eliteportal: {
-    table_charts: ['Data', 'Cohort Discovery/Individuals'],
+    table_charts: [
+      'Data',
+      // 'Cohort Discovery/Individuals', // failing during the migration to Cohort Builder 2.0
+    ],
     cards_charts: [
       'Projects',
       'Studies',

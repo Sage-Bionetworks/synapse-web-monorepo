@@ -9,6 +9,7 @@ import {
   partitionQueryBundleRequestIntoRowsAndMetadata,
   removeLockedColumnFromFacetData,
 } from '@/utils/functions/queryUtils'
+import { sortNumericIntervalFacetValues } from '@/utils/functions/numericIntervalValueSort'
 import { LockedColumn } from '@/utils/types/LockedColumn'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client'
 import {
@@ -98,7 +99,9 @@ export function getTableQueryUseQueryOptions(
 
       select: data =>
         omit(
-          removeLockedColumnFromFacetData(data.responseBody, lockedColumn),
+          sortNumericIntervalFacetValues(
+            removeLockedColumnFromFacetData(data.responseBody, lockedColumn),
+          ),
           'queryResults',
         ),
     }

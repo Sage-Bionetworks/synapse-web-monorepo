@@ -14,7 +14,6 @@ import {
 import { FacetColumnResult } from '@sage-bionetworks/synapse-types'
 import { useCallback, useMemo, useState } from 'react'
 import { getEnumerationFacet } from '../../utils/functions/enumerationFacet'
-import { sortNumericIntervalValues } from '../../utils/functions/numericIntervalValueSort'
 import { splitAndTrim } from '../../utils/functions/StringUtils'
 import { useQueryBuilderInternalContext } from './QueryBuilderInternalContext'
 import {
@@ -371,17 +370,15 @@ function FacetPillGroup(props: FacetPillGroupProps) {
     [getValueDisplayName, columnName],
   )
 
-  // Numeric interval values ("0-5", "6-10") sort numerically; everything else sorts
-  // alphabetically by the user-facing label so the pill order is predictable
-  // regardless of the backend's facet-result ordering.
+  // Sort alphabetically by the user-facing label so the pill order is
+  // predictable regardless of the backend's facet-result ordering. Numeric
+  // collation keeps numeric interval labels ("0-5", "6-10") in interval order.
   const sortedValues = useMemo(() => {
-    return (
-      sortNumericIntervalValues(facetValues, value => value) ??
-      [...facetValues].toSorted((a, b) =>
-        labelForValue(a).localeCompare(labelForValue(b), undefined, {
-          sensitivity: 'base',
-        }),
-      )
+    return [...facetValues].toSorted((a, b) =>
+      labelForValue(a).localeCompare(labelForValue(b), undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      }),
     )
   }, [facetValues, labelForValue])
 

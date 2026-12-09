@@ -4,7 +4,6 @@ import {
   getCorrespondingColumnForFacet,
   getCorrespondingSelectedFacet,
 } from '@/utils/functions/queryUtils'
-import { sortNumericIntervalValues } from '@/utils/functions/numericIntervalValueSort'
 import useGetInfoFromIds from '@/utils/hooks/useGetInfoFromIds'
 import { EnumerationFacet } from '@/utils/functions/enumerationFacet'
 import {
@@ -177,21 +176,19 @@ function EnumFacetFilterInternal(props: EnumFacetFilterProps) {
     const valueNotSetFacetArray = partitions[0]
     const restOfFacetValuesArray = partitions[1]
 
-    // Numeric interval values ("0-5", "6-10") sort numerically, overriding any server-side sort
-    const intervalSortedValues = sortNumericIntervalValues(
-      restOfFacetValuesArray,
-      fv => fv.value,
-    )
+    // Apply client-side sorting if no server-side sort is specified
     let sortedValues: RenderedFacetValue[] = restOfFacetValuesArray
     const isClientSideSort = columnModel?.facetSortConfig == undefined
-    if (intervalSortedValues) {
-      sortedValues = intervalSortedValues
-    } else if (isClientSideSort) {
+    if (isClientSideSort) {
       if (isNumberColumnType) {
         sortedValues = sortBy(restOfFacetValuesArray, fv => Number(fv.value))
       } else {
-        sortedValues = sortBy(restOfFacetValuesArray, fv =>
-          fv.displayText.toLowerCase(),
+        // Numeric collation keeps numeric interval labels ("0-5", "6-10") in interval order
+        sortedValues = restOfFacetValuesArray.toSorted((a, b) =>
+          a.displayText.localeCompare(b.displayText, undefined, {
+            numeric: true,
+            sensitivity: 'base',
+          }),
         )
       }
     }
