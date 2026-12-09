@@ -183,8 +183,12 @@ function EnumFacetFilterInternal(props: EnumFacetFilterProps) {
       if (isNumberColumnType) {
         sortedValues = sortBy(restOfFacetValuesArray, fv => Number(fv.value))
       } else {
-        sortedValues = sortBy(restOfFacetValuesArray, fv =>
-          fv.displayText.toLowerCase(),
+        // Numeric collation keeps numeric interval labels ("0-5", "6-10") in interval order
+        sortedValues = restOfFacetValuesArray.toSorted((a, b) =>
+          a.displayText.localeCompare(b.displayText, undefined, {
+            numeric: true,
+            sensitivity: 'base',
+          }),
         )
       }
     }

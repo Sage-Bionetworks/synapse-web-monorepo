@@ -8,6 +8,7 @@ import {
 } from '@/utils/functions/aggregateCountUtils'
 import { formatFacetValueCount } from '@/utils/functions/facetCountUtils'
 import { getCorrespondingColumnForFacet } from '@/utils/functions/queryUtils'
+import { isNumericIntervalFacet } from '@/utils/functions/numericIntervalValueSort'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import {
   Box,
@@ -81,6 +82,8 @@ export type GraphData = {
 }
 
 /**
+ * Pie slices of a numeric interval facet ("0-5", "6-10") keep the facet's value order; other pies order slices by size.
+ *
  * @param countDisplayOptions the QueryResultBundle that the facet belongs to. Counts are shown as formatted by
  * `formatFacetValueCount`. When the facet counts are post-processed, or any count is suppressed, hover text shows that
  * formatted count instead of the exact value and pie percentages are omitted; a suppressed count is plotted as 0.
@@ -236,6 +239,11 @@ export async function extractPlotDataArray(
     ),
     name: facetToPlot.columnName,
     textposition: plotType === 'PIE' ? 'inside' : 'none',
+    // Plotly orders pie slices by size unless told to keep the interval order
+    sort:
+      plotType === 'PIE' && isNumericIntervalFacet(facetToPlot.facetValues)
+        ? false
+        : undefined,
     hovertemplate: `<b>%{text}: </b><br>${hoverCount} <br><extra></extra>`,
     textinfo: 'none',
     type: plotType === 'PIE' ? 'pie' : 'bar',
