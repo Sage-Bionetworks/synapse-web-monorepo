@@ -121,12 +121,12 @@ const multiomeAssays: QBGroupDefinition = {
     {
       columnName: 'Assays',
       op: 'is_any_of',
-      values: ['10x multiome, snrnaSeq', 'snrnaSeq'],
+      values: ['10x multiome', 'snrnaSeq'],
     },
     {
       columnName: 'Assays',
       op: 'is_any_of',
-      values: ['10x multiome, snATACSeq', 'snATACSeq'],
+      values: ['10x multiome', 'snATACSeq'],
     },
   ],
 }
