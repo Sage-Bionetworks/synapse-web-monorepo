@@ -367,14 +367,14 @@ describe('extractPlotDataArray', () => {
     })
   })
 
-  it('plots range values in numeric order and keeps that order in pie slices', async () => {
+  it('plots numeric interval values in numeric order, keeping click, selection, and pie slice order aligned', async () => {
     const plotData = await extractPlotDataArray(
       {
         ...facet,
         facetValues: ['56-60', '6-10', '0-5', '90+'].map((value, index) => ({
           value,
           count: index + 1,
-          isSelected: false,
+          isSelected: value === '0-5',
         })),
       },
       ColumnTypeEnum.STRING,
@@ -391,6 +391,10 @@ describe('extractPlotDataArray', () => {
     expect(plotData.data[0]).toMatchObject({
       values: [3, 2, 1, 4],
       sort: false,
+      // Clicks resolve the clicked value by index into facetEnumerationValues
+      facetEnumerationValues: ['0-5', '6-10', '56-60', '90+'],
+      selectedpoints: [0],
+      pull: [0.1, 0, 0, 0],
     })
   })
 })

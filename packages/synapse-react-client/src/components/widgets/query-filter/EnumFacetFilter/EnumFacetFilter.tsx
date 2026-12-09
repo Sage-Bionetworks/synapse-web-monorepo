@@ -4,7 +4,7 @@ import {
   getCorrespondingColumnForFacet,
   getCorrespondingSelectedFacet,
 } from '@/utils/functions/queryUtils'
-import { sortRangeFacetValues } from '@/utils/functions/rangeFacetValueSort'
+import { sortNumericIntervalValues } from '@/utils/functions/numericIntervalValueSort'
 import useGetInfoFromIds from '@/utils/hooks/useGetInfoFromIds'
 import { EnumerationFacet } from '@/utils/functions/enumerationFacet'
 import {
@@ -177,15 +177,15 @@ function EnumFacetFilterInternal(props: EnumFacetFilterProps) {
     const valueNotSetFacetArray = partitions[0]
     const restOfFacetValuesArray = partitions[1]
 
-    // Range-like values ("0-5", "6-10") sort numerically, overriding any server-side sort
-    const rangeSortedValues = sortRangeFacetValues(
+    // Numeric interval values ("0-5", "6-10") sort numerically, overriding any server-side sort
+    const intervalSortedValues = sortNumericIntervalValues(
       restOfFacetValuesArray,
       fv => fv.value,
     )
     let sortedValues: RenderedFacetValue[] = restOfFacetValuesArray
     const isClientSideSort = columnModel?.facetSortConfig == undefined
-    if (rangeSortedValues) {
-      sortedValues = rangeSortedValues
+    if (intervalSortedValues) {
+      sortedValues = intervalSortedValues
     } else if (isClientSideSort) {
       if (isNumberColumnType) {
         sortedValues = sortBy(restOfFacetValuesArray, fv => Number(fv.value))

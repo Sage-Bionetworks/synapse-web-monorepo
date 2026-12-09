@@ -8,7 +8,7 @@ import {
 } from '@/utils/functions/aggregateCountUtils'
 import { formatFacetValueCount } from '@/utils/functions/facetCountUtils'
 import { getCorrespondingColumnForFacet } from '@/utils/functions/queryUtils'
-import { sortRangeFacetValues } from '@/utils/functions/rangeFacetValueSort'
+import { sortNumericIntervalValues } from '@/utils/functions/numericIntervalValueSort'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import {
   Box,
@@ -82,7 +82,7 @@ export type GraphData = {
 }
 
 /**
- * Facet values that are all numeric ranges ("0-5", "6-10") are plotted in numeric order; otherwise the facet's
+ * Facet values that are all numeric intervals ("0-5", "6-10") are plotted in numeric order; otherwise the facet's
  * order is kept.
  *
  * @param countDisplayOptions the QueryResultBundle that the facet belongs to. Counts are shown as formatted by
@@ -97,12 +97,12 @@ export async function extractPlotDataArray(
   accessToken?: string,
   countDisplayOptions: AggregateCountDisplayOptions = {},
 ) {
-  const rangeSortedFacetValues = sortRangeFacetValues(
+  const intervalSortedFacetValues = sortNumericIntervalValues(
     unsortedFacet.facetValues,
     facetValue => facetValue.value,
   )
-  const facetToPlot: EnumerationFacet = rangeSortedFacetValues
-    ? { ...unsortedFacet, facetValues: rangeSortedFacetValues }
+  const facetToPlot: EnumerationFacet = intervalSortedFacetValues
+    ? { ...unsortedFacet, facetValues: intervalSortedFacetValues }
     : unsortedFacet
 
   const colorPalette = getContrastColorPalette(
@@ -248,8 +248,8 @@ export async function extractPlotDataArray(
     ),
     name: facetToPlot.columnName,
     textposition: plotType === 'PIE' ? 'inside' : 'none',
-    // Plotly orders pie slices by size unless told to keep the range order
-    sort: plotType === 'PIE' && rangeSortedFacetValues ? false : undefined,
+    // Plotly orders pie slices by size unless told to keep the interval order
+    sort: plotType === 'PIE' && intervalSortedFacetValues ? false : undefined,
     hovertemplate: `<b>%{text}: </b><br>${hoverCount} <br><extra></extra>`,
     textinfo: 'none',
     type: plotType === 'PIE' ? 'pie' : 'bar',

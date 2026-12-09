@@ -119,7 +119,7 @@ describe('ColumnFilter tests', () => {
     expect(chipLabel).toHaveClass('MuiChip-label')
   })
 
-  it('offers range values in numeric order', () => {
+  it('offers numeric interval values in numeric order', () => {
     mockUseQuery.mockReturnValue({
       data: {
         facets: [

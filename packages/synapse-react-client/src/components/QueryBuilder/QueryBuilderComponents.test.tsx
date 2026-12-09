@@ -375,7 +375,7 @@ describe('FilterConditionRow', () => {
     ])
   })
 
-  it('sorts range-valued pills numerically', () => {
+  it('sorts numeric-interval-valued pills numerically', () => {
     const condition = {
       ...newBlankCondition('binnedAge', 'STRING'),
       op: 'is_any_of' as const,

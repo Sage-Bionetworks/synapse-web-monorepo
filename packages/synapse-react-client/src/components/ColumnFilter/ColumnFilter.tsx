@@ -4,7 +4,7 @@ import {
   getCorrespondingSelectedFacet,
 } from '@/utils/functions/queryUtils'
 import { getEnumerationFacets } from '@/utils/functions/enumerationFacet'
-import { sortRangeFacetValues } from '@/utils/functions/rangeFacetValueSort'
+import { sortNumericIntervalValues } from '@/utils/functions/numericIntervalValueSort'
 import { Autocomplete, TextField } from '@mui/material'
 import { FacetColumnValuesRequest } from '@sage-bionetworks/synapse-types'
 import { SyntheticEvent } from 'react'
@@ -32,9 +32,9 @@ function ColumnFilter(props: FilterProps) {
   )
 
   const facetValues = activeFacet?.facetValues.map(({ value }) => value) ?? []
-  // Range-like values ("0-5", "6-10") are offered in numeric order
+  // Numeric interval values ("0-5", "6-10") are offered in numeric order
   const filterOptions =
-    sortRangeFacetValues(facetValues, value => value) ?? facetValues
+    sortNumericIntervalValues(facetValues, value => value) ?? facetValues
 
   const selectedFacetFromQuery = getCorrespondingSelectedFacet(
     topLevelEnumeratedFacetToFilter,

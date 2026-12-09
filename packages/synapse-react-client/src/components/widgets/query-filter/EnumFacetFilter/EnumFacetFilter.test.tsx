@@ -286,7 +286,7 @@ describe('EnumFacetFilter', () => {
         expect(counts[2]).toHaveTextContent(`${stringFacetValues[2].count}`)
       })
 
-      it('should sort range values numerically, even when columnModel has facetSortConfig', async () => {
+      it('should sort numeric interval values numerically, even when columnModel has facetSortConfig', async () => {
         registerTableQueryResult(nextQueryRequest.query, {
           ...mockQueryResponseData,
           columnModels: [
@@ -296,11 +296,15 @@ describe('EnumFacetFilter', () => {
             },
           ],
         })
-        const rangeFacetValues = ['11-15', '56-60', '6-10', '0-5', '90+'].map(
-          value => ({ value, count: 1, isSelected: false }),
-        )
+        const intervalFacetValues = [
+          '11-15',
+          '56-60',
+          '6-10',
+          '0-5',
+          '90+',
+        ].map(value => ({ value, count: 1, isSelected: false }))
 
-        await init({ facet: { ...facet, facetValues: rangeFacetValues } })
+        await init({ facet: { ...facet, facetValues: intervalFacetValues } })
 
         const checkboxes =
           await screen.findAllByRole<HTMLInputElement>('checkbox')
