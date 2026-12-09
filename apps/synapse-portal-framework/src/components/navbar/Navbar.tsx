@@ -53,6 +53,8 @@ export type NavbarConfig = {
   stickyNavTextColor?: string
   /** Search index used to power autocomplete suggestions in the sticky search nav bar. */
   searchIndexConfig?: SearchIndexConfig
+  /** Omit the search box from the 'with-sticky-search' layout, keeping the layout itself. Defaults to false. */
+  hideSearchBox?: boolean
 }
 
 type ConditionalNavRouteProps = {
@@ -129,6 +131,7 @@ export default function Navbar({ layout: layoutProp }: NavbarProps = {}) {
     stickyNavBackgroundColor,
     stickyNavTextColor,
     searchIndexConfig,
+    hideSearchBox = false,
   } = navbarConfig
   const layout: NavbarLayout = layoutProp ?? navbarConfig.layout ?? 'default'
   const isStickySearch = layout === 'with-sticky-search'
@@ -230,7 +233,8 @@ export default function Navbar({ layout: layoutProp }: NavbarProps = {}) {
         className={
           `flex-display nav top-nav mui-fixed` +
           (showMenu ? ' mb-active' : '') +
-          (isStickySearch ? ' top-nav--with-sticky-search' : '')
+          (isStickySearch ? ' top-nav--with-sticky-search' : '') +
+          (isStickySearch && hideSearchBox ? ' top-nav--without-search' : '')
         }
         sx={isStickySearch ? undefined : RESPONSIVE_SIDE_PADDING}
         style={
@@ -245,13 +249,15 @@ export default function Navbar({ layout: layoutProp }: NavbarProps = {}) {
         {isStickySearch ? (
           <div className="nav-logo-and-search-container">
             <>{navLogoContainer}</>
-            <HeaderSearchBox
-              variant="v3"
-              path="/Search"
-              searchPlaceholder="Search"
-              hideChatOption={true}
-              searchIndexConfig={searchIndexConfig}
-            />
+            {!hideSearchBox && (
+              <HeaderSearchBox
+                variant="v3"
+                path="/Search"
+                searchPlaceholder="Search"
+                hideChatOption={true}
+                searchIndexConfig={searchIndexConfig}
+              />
+            )}
           </div>
         ) : (
           <>{navLogoContainer}</>
