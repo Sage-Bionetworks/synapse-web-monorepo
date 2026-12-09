@@ -6,7 +6,16 @@ import {
   Typography,
 } from '@mui/material'
 import { DragDropProvider } from '@dnd-kit/react'
-import { lazy, Suspense, useCallback, useId, useMemo, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useConstant } from '@/utils/hooks/useConstant'
 import { useDeepCompareMemoize } from 'use-deep-compare-effect'
 import { isFilterGroup } from '../../utils/types/IsType'
@@ -28,16 +37,17 @@ import {
 } from './queryBuilderLimits'
 import styles from './QueryBuilderControls.module.scss'
 import {
-  addChildGroup,
-  addConditionToGroup,
+  addNodeToGroup,
   clearGroup,
   defaultQBGroup,
+  newBlankCondition,
+  newEmptyGroup,
   removeNode,
   updateCondition,
   updateGroup,
 } from './queryBuilderOperations'
 import { QBSqlPreviewPlaceholder } from './QBSqlPreviewPlaceholder'
-import { QBCondition, QBGroup } from './QueryBuilderTypes'
+import { QBCondition, QBGroup, QBNode } from './QueryBuilderTypes'
 import { useQBFacetSourceMetadata } from './useQBFacetSourceMetadata'
 import { useQBValueDisplayName } from './useQBValueDisplayName'
 
@@ -133,17 +143,34 @@ export function QueryBuilderControls(props: QueryBuilderControlsProps) {
 
   const [summaryMode, setSummaryMode] = useState<SummaryMode>('plain-english')
 
-  const addConditionAt = useCallback(
-    (groupId: string) => {
-      onTreeChange(addConditionToGroup(activeTree, groupId, null, null))
+  const rootRef = useRef<HTMLDivElement>(null)
+  // A node added by the user may land below the fold; it is revealed once the parent renders the updated tree.
+  const nodeIdToRevealRef = useRef<string | null>(null)
+  useEffect(() => {
+    const nodeId = nodeIdToRevealRef.current
+    if (nodeId == null) return
+    const element = rootRef.current?.querySelector(
+      `[data-qb-node-id="${CSS.escape(nodeId)}"]`,
+    )
+    if (element == null) return
+    nodeIdToRevealRef.current = null
+    element.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [activeTree])
+
+  const addNodeAt = useCallback(
+    (groupId: string, node: QBNode) => {
+      nodeIdToRevealRef.current = node.id
+      onTreeChange(addNodeToGroup(activeTree, groupId, node))
     },
     [activeTree, onTreeChange],
   )
+  const addConditionAt = useCallback(
+    (groupId: string) => addNodeAt(groupId, newBlankCondition(null, null)),
+    [addNodeAt],
+  )
   const addChildGroupAt = useCallback(
-    (groupId: string) => {
-      onTreeChange(addChildGroup(activeTree, groupId))
-    },
-    [activeTree, onTreeChange],
+    (groupId: string) => addNodeAt(groupId, newEmptyGroup()),
+    [addNodeAt],
   )
   const clearGroupAt = useCallback(
     (groupId: string) => {
@@ -225,7 +252,7 @@ export function QueryBuilderControls(props: QueryBuilderControlsProps) {
   return (
     <QueryBuilderInternalContextProvider value={contextValue}>
       <DragDropProvider {...dragHandlers}>
-        <div className={styles.root}>
+        <div ref={rootRef} className={styles.root}>
           {isAppliedFilterGroupInexpressible && (
             <Alert severity="warning">
               {QB_INEXPRESSIBLE_APPLIED_CONDITIONS_TEXT}

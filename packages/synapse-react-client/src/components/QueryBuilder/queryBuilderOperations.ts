@@ -138,18 +138,19 @@ export function withColumnTypes<T extends QBNode>(
 // Add / clear
 // -----------------------------------------------------------------------------
 
-export function addConditionToGroup(
+/**
+ * Append `node` to the end of the group identified by `targetGroupId`. If the
+ * group can't be found, returns the tree unchanged.
+ */
+export function addNodeToGroup(
   root: QBGroup,
   targetGroupId: string,
-  columnName: string | null,
-  columnType: string | null,
+  node: QBNode,
 ): QBGroup {
-  const condition = newBlankCondition(columnName, columnType)
-  return prependChild(root, targetGroupId, condition)
-}
-
-export function addChildGroup(root: QBGroup, targetGroupId: string): QBGroup {
-  return prependChild(root, targetGroupId, newEmptyGroup())
+  return mapGroup(root, targetGroupId, group => ({
+    ...group,
+    children: [...group.children, node],
+  }))
 }
 
 /**
@@ -280,24 +281,28 @@ export function moveNode(
 }
 
 /**
- * Move the node identified by `nodeId` to the front of the group identified
- * by `groupId`.
+ * Move the node identified by `nodeId` to the end of the group identified by
+ * `groupId`.
  *
  * This is the operation behind drag-and-drop: only groups are drop targets,
- * so every drag resolves to "put this node in that group". The node always
- * lands first, matching where `addConditionToGroup` puts a new row — within
- * an AND/OR group the order carries no meaning, so there is nothing for a
- * drop position to express. Enforces the same invariants as `moveNode`, and
- * additionally returns the tree unchanged when `groupId` names something that
- * is not a group.
+ * so every drag resolves to "put this node in that group". The node lands
+ * last, matching where `addNodeToGroup` puts a new node — within an AND/OR
+ * group the order carries no meaning, so there is nothing for a drop position
+ * to express, and a node already in `groupId` stays where it is. Enforces the
+ * same invariants as `moveNode`, and additionally returns the tree unchanged
+ * when `groupId` names something that is not a group.
  */
 export function moveNodeIntoGroup(
   root: QBGroup,
   nodeId: string,
   groupId: string,
 ): QBGroup {
-  if (findGroup(root, groupId) == null) return root
-  return moveNode(root, nodeId, groupId, 0)
+  const group = findGroup(root, groupId)
+  if (group == null) return root
+  // Drag-over fires for the source's own group as soon as a drag starts; moving the node there would shift the
+  // layout under the pointer and carry the node into whichever group slides beneath it.
+  if (group.children.some(child => child.id === nodeId)) return root
+  return moveNode(root, nodeId, groupId, group.children.length)
 }
 
 // -----------------------------------------------------------------------------
@@ -368,13 +373,6 @@ function isBlank(value: string | null | undefined): boolean {
 // -----------------------------------------------------------------------------
 // Internal traversal helpers
 // -----------------------------------------------------------------------------
-
-function prependChild(root: QBGroup, groupId: string, node: QBNode): QBGroup {
-  return mapGroup(root, groupId, group => ({
-    ...group,
-    children: [node, ...group.children],
-  }))
-}
 
 /**
  * Replace the group identified by `targetId` with `transform(group)`. If the
