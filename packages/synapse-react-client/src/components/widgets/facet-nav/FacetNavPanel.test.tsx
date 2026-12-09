@@ -366,4 +366,31 @@ describe('extractPlotDataArray', () => {
       hovertemplate: '<b>%{text}: </b><br>%{customdata} <br><extra></extra>',
     })
   })
+
+  it('plots range values in numeric order and keeps that order in pie slices', async () => {
+    const plotData = await extractPlotDataArray(
+      {
+        ...facet,
+        facetValues: ['56-60', '6-10', '0-5', '90+'].map((value, index) => ({
+          value,
+          count: index + 1,
+          isSelected: false,
+        })),
+      },
+      ColumnTypeEnum.STRING,
+      0,
+      'PIE',
+    )
+
+    expect(plotData.labels.map(label => label.label)).toEqual([
+      '0-5',
+      '6-10',
+      '56-60',
+      '90+',
+    ])
+    expect(plotData.data[0]).toMatchObject({
+      values: [3, 2, 1, 4],
+      sort: false,
+    })
+  })
 })

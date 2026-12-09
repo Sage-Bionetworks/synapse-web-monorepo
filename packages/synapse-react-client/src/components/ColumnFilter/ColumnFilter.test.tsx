@@ -118,4 +118,31 @@ describe('ColumnFilter tests', () => {
     const chipLabel = screen.getByText('AMP-AD')
     expect(chipLabel).toHaveClass('MuiChip-label')
   })
+
+  it('offers range values in numeric order', () => {
+    mockUseQuery.mockReturnValue({
+      data: {
+        facets: [
+          {
+            concreteType:
+              'org.sagebionetworks.repo.model.table.FacetColumnResultValues',
+            columnName: 'program',
+            facetType: 'enumeration',
+            facetValues: ['56-60', '6-10', '0-5'].map(value => ({
+              value,
+              count: 1,
+              isSelected: false,
+            })),
+          },
+        ],
+      },
+    } as UseQueryResult<unknown, unknown>)
+    render(<ColumnFilter {...props} />)
+
+    openDropdown()
+
+    expect(
+      screen.getAllByRole('option').map(option => option.textContent),
+    ).toEqual(['0-5', '6-10', '56-60'])
+  })
 })

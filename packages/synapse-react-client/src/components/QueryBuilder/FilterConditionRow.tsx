@@ -14,6 +14,7 @@ import {
 import { FacetColumnResult } from '@sage-bionetworks/synapse-types'
 import { useCallback, useMemo, useState } from 'react'
 import { getEnumerationFacet } from '../../utils/functions/enumerationFacet'
+import { sortRangeFacetValues } from '../../utils/functions/rangeFacetValueSort'
 import { splitAndTrim } from '../../utils/functions/StringUtils'
 import { useQueryBuilderInternalContext } from './QueryBuilderInternalContext'
 import {
@@ -370,13 +371,17 @@ function FacetPillGroup(props: FacetPillGroupProps) {
     [getValueDisplayName, columnName],
   )
 
-  // Sort alphabetically by the user-facing label so the pill order is
-  // predictable regardless of the backend's facet-result ordering.
+  // Range-like values ("0-5", "6-10") sort numerically; everything else sorts
+  // alphabetically by the user-facing label so the pill order is predictable
+  // regardless of the backend's facet-result ordering.
   const sortedValues = useMemo(() => {
-    return [...facetValues].toSorted((a, b) =>
-      labelForValue(a).localeCompare(labelForValue(b), undefined, {
-        sensitivity: 'base',
-      }),
+    return (
+      sortRangeFacetValues(facetValues, value => value) ??
+      [...facetValues].toSorted((a, b) =>
+        labelForValue(a).localeCompare(labelForValue(b), undefined, {
+          sensitivity: 'base',
+        }),
+      )
     )
   }, [facetValues, labelForValue])
 

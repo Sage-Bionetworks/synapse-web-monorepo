@@ -8,6 +8,7 @@ import {
 } from '@/utils/functions/aggregateCountUtils'
 import { formatFacetValueCount } from '@/utils/functions/facetCountUtils'
 import { getCorrespondingColumnForFacet } from '@/utils/functions/queryUtils'
+import { sortRangeFacetValues } from '@/utils/functions/rangeFacetValueSort'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import {
   Box,
@@ -81,18 +82,29 @@ export type GraphData = {
 }
 
 /**
+ * Facet values that are all numeric ranges ("0-5", "6-10") are plotted in numeric order; otherwise the facet's
+ * order is kept.
+ *
  * @param countDisplayOptions the QueryResultBundle that the facet belongs to. Counts are shown as formatted by
  * `formatFacetValueCount`. When the facet counts are post-processed, or any count is suppressed, hover text shows that
  * formatted count instead of the exact value and pie percentages are omitted; a suppressed count is plotted as 0.
  */
 export async function extractPlotDataArray(
-  facetToPlot: EnumerationFacet,
+  unsortedFacet: EnumerationFacet,
   columnType: ColumnTypeEnum | undefined,
   index: number,
   plotType: PlotType,
   accessToken?: string,
   countDisplayOptions: AggregateCountDisplayOptions = {},
 ) {
+  const rangeSortedFacetValues = sortRangeFacetValues(
+    unsortedFacet.facetValues,
+    facetValue => facetValue.value,
+  )
+  const facetToPlot: EnumerationFacet = rangeSortedFacetValues
+    ? { ...unsortedFacet, facetValues: rangeSortedFacetValues }
+    : unsortedFacet
+
   const colorPalette = getContrastColorPalette(
     // Use only the odd palette, using the same offset for all plots until palettes are improved.
     // See PORTALS-2916
@@ -236,6 +248,8 @@ export async function extractPlotDataArray(
     ),
     name: facetToPlot.columnName,
     textposition: plotType === 'PIE' ? 'inside' : 'none',
+    // Plotly orders pie slices by size unless told to keep the range order
+    sort: plotType === 'PIE' && rangeSortedFacetValues ? false : undefined,
     hovertemplate: `<b>%{text}: </b><br>${hoverCount} <br><extra></extra>`,
     textinfo: 'none',
     type: plotType === 'PIE' ? 'pie' : 'bar',

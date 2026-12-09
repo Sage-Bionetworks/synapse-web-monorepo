@@ -375,6 +375,42 @@ describe('FilterConditionRow', () => {
     ])
   })
 
+  it('sorts range-valued pills numerically', () => {
+    const condition = {
+      ...newBlankCondition('binnedAge', 'STRING'),
+      op: 'is_any_of' as const,
+    }
+    renderWithContext(
+      <FilterConditionRow
+        condition={condition}
+        parentGroupId="root"
+        index={0}
+      />,
+      {
+        columnModels: [{ ...sexColumnModel, name: 'binnedAge' }],
+        facetResults: [
+          {
+            ...sexFacetResult,
+            columnName: 'binnedAge',
+            facetValues: ['56-60', '6-10', '0-5', '90+'].map(value => ({
+              value,
+              count: 1,
+              isSelected: false,
+            })),
+          },
+        ],
+      },
+    )
+    const pillGroup = screen.getByRole('group', { name: /Selected values/ })
+    const pills = within(pillGroup).getAllByRole('button')
+    expect(pills.map(pill => pill.textContent)).toEqual([
+      '0-5',
+      '6-10',
+      '56-60',
+      '90+',
+    ])
+  })
+
   it('filters pills labeled with a display name by pasted Synapse ID', async () => {
     const user = userEvent.setup()
     // The filter input only appears once the pill count exceeds the threshold.

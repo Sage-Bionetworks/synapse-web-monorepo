@@ -286,6 +286,31 @@ describe('EnumFacetFilter', () => {
         expect(counts[2]).toHaveTextContent(`${stringFacetValues[2].count}`)
       })
 
+      it('should sort range values numerically, even when columnModel has facetSortConfig', async () => {
+        registerTableQueryResult(nextQueryRequest.query, {
+          ...mockQueryResponseData,
+          columnModels: [
+            {
+              ...columnModel,
+              facetSortConfig: { property: 'VALUE', direction: 'ASC' },
+            },
+          ],
+        })
+        const rangeFacetValues = ['11-15', '56-60', '6-10', '0-5', '90+'].map(
+          value => ({ value, count: 1, isSelected: false }),
+        )
+
+        await init({ facet: { ...facet, facetValues: rangeFacetValues } })
+
+        const checkboxes =
+          await screen.findAllByRole<HTMLInputElement>('checkbox')
+        const expectedOrder = ['All', '0-5', '6-10', '11-15', '56-60', '90+']
+        expect(checkboxes).toHaveLength(expectedOrder.length)
+        expectedOrder.forEach((name, index) => {
+          expect(checkboxes[index]).toHaveAccessibleName(name)
+        })
+      })
+
       it('should set labels correctly for ENTITYID type', async () => {
         const entityColumnModel: ColumnModel = {
           ...columnModel,
@@ -461,7 +486,7 @@ describe('EnumFacetFilter', () => {
       await waitFor(() => {
         expect(
           currentQueryContext?.nextQueryRequest.query.selectedFacets,
-        ).not.toBeDefined()
+        ).toBeUndefined()
       })
     })
   })
