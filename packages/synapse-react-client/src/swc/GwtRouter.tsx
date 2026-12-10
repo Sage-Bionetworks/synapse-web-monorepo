@@ -1,3 +1,4 @@
+import ErrorPage, { SynapseErrorType } from '@/components/error/ErrorPage'
 import { RouteErrorPage } from '@/components/error/RouteErrorBoundary'
 import { logRouterError } from '@/utils/functions/clientLog'
 import { ReactNode, useEffect, useMemo, useSyncExternalStore } from 'react'
@@ -102,26 +103,50 @@ export function GwtRouter(props: { basename?: string; children: ReactNode }) {
 function HostedRoutes(props: { basePath: string; routes: RouteObject[] }) {
   const { basePath, routes } = props
   const element = useRoutes(routes)
+  useScrollToTopOnNewPage(basePath)
+  return (
+    element ?? (
+      <ErrorPage
+        type={SynapseErrorType.NOT_FOUND}
+        gotoPlace={path => navigate(path, false)}
+      />
+    )
+  )
+}
+
+function useScrollToTopOnNewPage(basePath: string) {
   useEffect(() => {
-    // A new page of the feature starts at the top. On Back/Forward the browser restores the scroll position.
+    // A new page of the feature starts at the top. A push that changes only the search params or hash (e.g. opening a
+    // task's result) stays on the same page, so it keeps the scroll position. On Back/Forward the browser restores it.
+    let pathname = window.location.pathname
     function onLocationChange(event: Event) {
-      const { detail } = event as CustomEvent<LocationChangeEventDetail>
-      if (!detail.replace && window.location.pathname.startsWith(basePath)) {
+      const previousPathname = pathname
+      pathname = window.location.pathname
+      const isPush =
+        event.type === LOCATION_CHANGE_EVENT &&
+        !(event as CustomEvent<LocationChangeEventDetail>).detail.replace
+      if (
+        isPush &&
+        pathname !== previousPathname &&
+        pathname.startsWith(basePath)
+      ) {
         window.scrollTo(0, 0)
       }
     }
     window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange)
-    return () =>
+    window.addEventListener('popstate', onLocationChange)
+    return () => {
       window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange)
+      window.removeEventListener('popstate', onLocationChange)
+    }
   }, [basePath])
-  return element
 }
 
 /**
  * Mounts the routes of a feature with several pages (a `RouteObject[]` it exports) where GWT shows the feature, at the
  * path GWT chose for it (e.g. `/Synapse:syn123/metadata`), in a {@link GwtRouter}. The path is the router's
  * `basename`, so paths inside the feature are written from its root (`/Submissions`). A push to another page of the
- * feature scrolls to the top. For a single page with no routes, use {@link GwtRouter} directly.
+ * feature scrolls to the top; a path that matches none of its routes shows the "not found" {@link ErrorPage}. For a single page with no routes, use {@link GwtRouter} directly.
  */
 export function GwtHostedRoutes(props: {
   basePath: string

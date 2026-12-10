@@ -1,3 +1,5 @@
+import { NOT_FOUND_TITLE } from '@/components/error/ErrorPage'
+import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { logRouterError } from '@/utils/functions/clientLog'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -93,7 +95,9 @@ describe('GwtHostedRoutes', () => {
 
   function renderAt(path: string, basePath = BASE_PATH) {
     window.history.replaceState(null, '', path)
-    return render(<GwtHostedRoutes basePath={basePath} routes={routes} />)
+    return render(<GwtHostedRoutes basePath={basePath} routes={routes} />, {
+      wrapper: createWrapper(),
+    })
   }
 
   it('shows the route for the current URL', () => {
@@ -151,6 +155,21 @@ describe('GwtHostedRoutes', () => {
 
     expect(await screen.findByText('Submissions page')).toBeInTheDocument()
     expect(scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('keeps the scroll position for a push that changes only the search params', () => {
+    renderAt(`${BASE_PATH}/Submissions`)
+
+    act(() => gwtWritesUrl(`${BASE_PATH}/Submissions?taskId=1`))
+
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('shows the not found page for a path that matches none of the routes', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderAt(`${BASE_PATH}/NoSuchPage`)
+
+    expect(screen.getByText(NOT_FOUND_TITLE)).toBeInTheDocument()
   })
 
   it('does not scroll when GWT moves to a URL outside the feature', () => {
