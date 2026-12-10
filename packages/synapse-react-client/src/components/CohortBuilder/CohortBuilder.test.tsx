@@ -91,9 +91,9 @@ import { COHORT_COUNT_INDICATOR_PREFIX } from './CohortCount'
 import { MAX_COHORT_PARTICIPANTS } from './cohortHandOff'
 import {
   COHORT_DISCOVERY_DESCRIPTION,
-  HOW_TO_USE_COHORT_DISCOVERY_CONFIRM_TEXT,
   HOW_TO_USE_COHORT_DISCOVERY_TITLE,
 } from './CohortDiscoveryBanner'
+import { HOW_TO_USE_QUERY_BUILDER_CONFIRM_TEXT } from '../QueryBuilder/QueryBuilderHelpBanner'
 import {
   SAMPLE_QUERY_PLACEHOLDER,
   SAMPLE_QUERY_TITLE,
@@ -361,7 +361,7 @@ describe('CohortBuilder', () => {
 
     await user.click(
       within(dialog).getByRole('button', {
-        name: HOW_TO_USE_COHORT_DISCOVERY_CONFIRM_TEXT,
+        name: HOW_TO_USE_QUERY_BUILDER_CONFIRM_TEXT,
       }),
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
