@@ -2,6 +2,7 @@ import {
   addIdsToReferenceWidgets,
   addIdsToTocWidgets,
   decodeXml,
+  getNodesTextContent,
   handleLinkClicks,
   processMath,
   fixInvalidNesting,
@@ -25,6 +26,7 @@ import {
 } from 'html-react-parser'
 import { ErrorBanner } from '../error/ErrorBanner'
 import { SkeletonTable } from '../Skeleton'
+import MarkdownCodeBlock from './MarkdownCodeBlock'
 import MarkdownWidget from './MarkdownWidget'
 import { SynapseWikiContextProvider } from './SynapseWikiContext'
 import { synapseMarkdownIt as md } from './synapseMarkdownIt'
@@ -141,8 +143,9 @@ function MapParamsToMarkdownWidget(props: {
  * Builds the `html-react-parser` options used to convert the parsed markdown
  * HTML tree into React elements.
  *
- * The `replace` callback handles the Synapse-specific cases (widgets, and the
- * elements we render via MUI `Typography`/`Link`); every other element falls
+ * The `replace` callback handles the Synapse-specific cases (widgets, the
+ * elements we render via MUI `Typography`/`Link`, and `<pre>` code blocks,
+ * which get a copy-to-clipboard button); every other element falls
  * through to html-react-parser's default conversion, which maps attributes
  * (e.g. `class` -> `className`, inline `style` string -> object), handles void
  * elements, and assigns React keys to sibling elements.
@@ -226,6 +229,20 @@ function getParserOptions(markdown: string): HTMLReactParserOptions {
             <Link {...props} component={tag as ElementType}>
               {children}
             </Link>
+          )
+        case 'pre':
+          return (
+            <MarkdownCodeBlock
+              {...attributesToProps(domNode.attribs)}
+              // markdown-it ends fenced and indented code with a newline that
+              // is not part of the code
+              code={getNodesTextContent(domNode.children as DOMNode[]).replace(
+                /\n$/,
+                '',
+              )}
+            >
+              {children}
+            </MarkdownCodeBlock>
           )
         default:
           // Let html-react-parser render the element with default handling.

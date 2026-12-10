@@ -130,6 +130,24 @@ export function handleLinkClicks(event: MouseEvent) {
 }
 
 /**
+ * Concatenates the text of the given parsed HTML nodes and all of their
+ * descendants, like the DOM's `textContent`, without needing browser globals.
+ */
+export function getNodesTextContent(nodes: DOMNode[]): string {
+  return nodes
+    .map(node => {
+      if (node instanceof DomText) {
+        return node.data
+      }
+      if (node instanceof DomElement) {
+        return getNodesTextContent(node.children as DOMNode[])
+      }
+      return ''
+    })
+    .join('')
+}
+
+/**
  * Extracts the plain text content from an HTML string. Implemented with an
  * isomorphic HTML parser (rather than `document.createElement`) so it can run
  * during server-side rendering / SSG prerender as well as in the browser.
@@ -138,20 +156,7 @@ export function stripHTML(myHtmlString: string): string {
   if (!myHtmlString) {
     return ''
   }
-  const collectText = (nodes: DOMNode[]): string =>
-    nodes
-      .map(node => {
-        if (node instanceof DomText) {
-          return node.data
-        }
-        if (node instanceof DomElement) {
-          return collectText(node.children as DOMNode[])
-        }
-        return ''
-      })
-      .join('')
-
-  return collectText(htmlToDOM(myHtmlString))
+  return getNodesTextContent(htmlToDOM(myHtmlString))
 }
 
 export function transformStringIntoMarkdownProps(

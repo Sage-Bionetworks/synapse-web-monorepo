@@ -10,6 +10,7 @@ import {
 import { ObjectType, WikiPageKey } from '@sage-bionetworks/synapse-types'
 import { http, HttpResponse } from 'msw'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, vi } from 'vitest'
 import MarkdownSynapse, {
   MarkdownSynapseProps,
@@ -318,6 +319,54 @@ describe('MarkdownSynapse tests', () => {
 
     renderComponent(props)
     await screen.findByRole('button')
+  })
+
+  describe('code blocks', () => {
+    it('adds a copy button to each fenced, indented, and HTML code block, but not to inline code', () => {
+      renderComponent({
+        markdown: [
+          'Run `ls` first.',
+          '```bash\nls -la\n```',
+          '    indented code',
+          '<pre>html code</pre>',
+        ].join('\n\n'),
+      })
+
+      expect(
+        screen.getAllByRole('button', { name: 'Copy to clipboard' }),
+      ).toHaveLength(3)
+    })
+
+    it('copies the code exactly as written, without the trailing newline', async () => {
+      const user = userEvent.setup()
+      const code = 'import os\nprint("<a & b>")'
+      renderComponent({ markdown: '```python\n' + code + '\n```' })
+
+      await user.click(
+        screen.getByRole('button', { name: 'Copy to clipboard' }),
+      )
+
+      await waitFor(async () =>
+        expect(await navigator.clipboard.readText()).toBe(code),
+      )
+    })
+
+    it('copies the text of a code block nested in a list item', async () => {
+      const user = userEvent.setup()
+      renderComponent({
+        markdown: '1. Install:\n\n   ```\n   pip install synapseclient\n   ```',
+      })
+
+      await user.click(
+        screen.getByRole('button', { name: 'Copy to clipboard' }),
+      )
+
+      await waitFor(async () =>
+        expect(await navigator.clipboard.readText()).toBe(
+          'pip install synapseclient',
+        ),
+      )
+    })
   })
 
   describe('Snapshot tests', () => {
