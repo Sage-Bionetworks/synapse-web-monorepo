@@ -42,11 +42,16 @@ async function waitForAnswersToLoad() {
   )
 }
 
-function renderComponent(accessRequirementId: string | number | undefined) {
+function renderComponent(
+  accessRequirementId: string | number | undefined,
+  { isSignedIn = true }: { isSignedIn?: boolean } = {},
+) {
   return render(
     <IDUReport accessRequirementId={String(accessRequirementId)} />,
     {
-      wrapper: createWrapper(),
+      wrapper: createWrapper(
+        isSignedIn ? undefined : { accessToken: undefined },
+      ),
     },
   )
 }
@@ -109,6 +114,32 @@ describe('IDUReport', () => {
       await screen.findByText('Prof. Farnsworth')
       expect(screen.queryByText(/GAIN_ACCESS/)).not.toBeInTheDocument()
     })
+
+    it('shows who was approved, without empty labels, when the research project is not public', async () => {
+      server.use(
+        ...getPublicSubmissionInfoHandlers(REPO_ENDPOINT, {
+          [String(mockManagedACTAccessRequirement.id)]: [
+            {
+              publicValues: {},
+              submittedBy: MOCK_USER_ID.toString(),
+              modifiedOn: '2026-09-15T12:01:45.223Z',
+            },
+          ],
+        }),
+      )
+      renderComponent(mockManagedACTAccessRequirement.id)
+
+      await screen.findByText('Accepted on:')
+      expect(screen.getByText('9/15/2026')).toBeInTheDocument()
+      expect(
+        screen.getByText('Data Access Request Submitted By:'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Project Lead:')).not.toBeInTheDocument()
+      expect(screen.queryByText('Institution:')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/Intended Data Use Statement/),
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('for a JsonSchemaAccessRequirement', () => {
@@ -131,6 +162,17 @@ describe('IDUReport', () => {
       expect(within(v1Row).getByRole('term')).toHaveTextContent(
         'Intended Data Use Statement',
       )
+    })
+
+    it('shows anonymous users the same public answers', async () => {
+      renderComponent(mockJsonSchemaAR1.id, { isSignedIn: false })
+
+      const answer = await screen.findByText(/Train a variant-calling model/)
+      const row = answer.closest('.SubmissionInfoCard') as HTMLElement
+      expect(within(row).getByRole('term')).toHaveTextContent(
+        'Research Summary',
+      )
+      expect(screen.queryByText(GENOMICS_TERMS_LABEL)).not.toBeInTheDocument()
     })
 
     it('lists only the answers in publicValues', async () => {

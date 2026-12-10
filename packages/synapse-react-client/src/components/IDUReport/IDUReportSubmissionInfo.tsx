@@ -24,18 +24,36 @@ export function ResearchProjectSubmissionInfoCard({
 }: ResearchProjectSubmissionInfoCardProps) {
   const { institution, projectLead, intendedDataUseStatement } =
     info.publicValues as ResearchProjectPublicValues
+  const acceptedOn = formatDate(dayjs(info.modifiedOn), 'M/D/YYYY')
+  // Each field is public only when the access requirement's Intended Data Use is public
   return (
     <div className="SubmissionInfoCard">
-      <strong> Project Lead: </strong> <span>{projectLead}</span> <br />
-      <strong> Institution: </strong> <span>{institution}</span> <br />
+      {projectLead && (
+        <>
+          <strong> Project Lead: </strong> <span>{projectLead}</span> <br />
+        </>
+      )}
+      {institution && (
+        <>
+          <strong> Institution: </strong> <span>{institution}</span> <br />
+        </>
+      )}
       <strong> Data Access Request Submitted By: </strong>{' '}
       <UserBadge userId={info.submittedBy} /> <br />
-      <strong>
-        {' '}
-        Intended Data Use Statement &#40;accepted on{' '}
-        {formatDate(dayjs(info.modifiedOn), 'M/D/YYYY')}&#41;:
-      </strong>
-      <MarkdownSynapse markdown={intendedDataUseStatement} />
+      {intendedDataUseStatement ? (
+        <>
+          <strong>
+            {' '}
+            Intended Data Use Statement &#40;accepted on {acceptedOn}&#41;:
+          </strong>
+          <MarkdownSynapse markdown={intendedDataUseStatement} />
+        </>
+      ) : (
+        <>
+          <strong> Accepted on: </strong>
+          {acceptedOn}
+        </>
+      )}
     </div>
   )
 }
