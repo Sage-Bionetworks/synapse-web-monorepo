@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use 'synapse-react-client/style/abstracts/variables' as SrcVariables;
+@use '../components/displayHeading';
 
 $content-max-width: 900px;
 $content-side-padding: 16px;
@@ -22,27 +23,20 @@ $badge-gap: 20px;
     margin: 0 auto;
     // Lines the title up with the step cards below it
     padding: 0 $content-side-padding;
-    font-family: 'DM Serif Display', serif;
-    font-weight: 400;
-    font-size: 32px;
-    line-height: 1.15;
-    color: #fff;
-
-    @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
-      font-size: 38px;
-    }
+    @include displayHeading.display-heading;
   }
 }
 
-// Each `{row}` container in the wiki markdown is one step. The step number
-// comes from a CSS counter, so reordering steps in the wiki keeps them numbered.
+// Each top-level `{row}` container in the wiki markdown is one step; rows
+// nested inside a step are ordinary wiki layout. The step number comes from a
+// CSS counter, so reordering steps in the wiki keeps them numbered.
 .steps {
   max-width: $content-max-width;
   margin: 0 auto;
   padding: 48px $content-side-padding 64px;
   counter-reset: step;
 
-  :global(.container-fluid) {
+  > :global(.markdown) > :global(.container-fluid) {
     position: relative;
     // Contains buttonlink widgets that the wiki floats with align=left/right
     display: flow-root;
@@ -50,9 +44,11 @@ $badge-gap: 20px;
     padding: $step-padding $step-padding $step-padding
       ($step-padding + $badge-size + $badge-gap);
     background-color: #fff;
-    border: 1px solid rgba(15, 11, 61, 0.12);
+    border: 1px solid
+      color-mix(in srgb, var(--twintecc-hero-bg) 12%, transparent);
     border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(15, 11, 61, 0.06);
+    box-shadow: 0 2px 8px
+      color-mix(in srgb, var(--twintecc-hero-bg) 6%, transparent);
 
     &::before {
       counter-increment: step;
@@ -102,8 +98,12 @@ $badge-gap: 20px;
     }
 
     pre {
-      padding: 16px 52px 16px 16px;
-      background-color: #f4f3fe;
+      --synapse-markdown-code-block-padding: 16px;
+      background-color: color-mix(
+        in srgb,
+        var(--synapse-primary-action-color) 6%,
+        #fff
+      );
       border-left: 3px solid var(--synapse-primary-action-color);
       border-radius: 8px;
       font-size: 13px;

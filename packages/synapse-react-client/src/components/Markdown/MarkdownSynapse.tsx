@@ -21,6 +21,7 @@ import {
   domToReact,
   attributesToProps,
   Element as DomElement,
+  Text as DomText,
   type DOMNode,
   type HTMLReactParserOptions,
 } from 'html-react-parser'
@@ -140,12 +141,33 @@ function MapParamsToMarkdownWidget(props: {
 }
 
 /**
+ * Whether a `<pre>` holds only text, directly or inside a single `<code>`: the
+ * shapes markdown-it produces for fenced and indented code. Any other markup in
+ * a `<pre>` could hide text from the reader (e.g. with a `display: none` class)
+ * that a copy button would still put on the clipboard.
+ */
+function isPlainCodeBlock(preNode: DomElement): boolean {
+  const isText = (node: DOMNode) => node instanceof DomText
+  const children = preNode.children as DOMNode[]
+  if (children.every(isText)) {
+    return true
+  }
+  const [onlyChild] = children
+  return (
+    children.length === 1 &&
+    onlyChild instanceof DomElement &&
+    onlyChild.name === 'code' &&
+    (onlyChild.children as DOMNode[]).every(isText)
+  )
+}
+
+/**
  * Builds the `html-react-parser` options used to convert the parsed markdown
  * HTML tree into React elements.
  *
  * The `replace` callback handles the Synapse-specific cases (widgets, the
- * elements we render via MUI `Typography`/`Link`, and `<pre>` code blocks,
- * which get a copy-to-clipboard button); every other element falls
+ * elements we render via MUI `Typography`/`Link`, and plain-text `<pre>` code
+ * blocks, which get a copy-to-clipboard button); every other element falls
  * through to html-react-parser's default conversion, which maps attributes
  * (e.g. `class` -> `className`, inline `style` string -> object), handles void
  * elements, and assigns React keys to sibling elements.
@@ -175,9 +197,8 @@ function getParserOptions(markdown: string): HTMLReactParserOptions {
       const tag = domNode.name.toLowerCase()
       // attributesToProps remaps `class` -> `className`, parses the inline
       // `style` string into an object, etc.
-      const props = attributesToProps(domNode.attribs) as ComponentProps<
-        typeof Typography
-      >
+      const attributeProps = attributesToProps(domNode.attribs)
+      const props = attributeProps as ComponentProps<typeof Typography>
       const children = domToReact(domNode.children as DOMNode[], options)
 
       switch (tag) {
@@ -231,9 +252,12 @@ function getParserOptions(markdown: string): HTMLReactParserOptions {
             </Link>
           )
         case 'pre':
+          if (!isPlainCodeBlock(domNode)) {
+            return undefined
+          }
           return (
             <MarkdownCodeBlock
-              {...attributesToProps(domNode.attribs)}
+              {...attributeProps}
               // markdown-it ends fenced and indented code with a newline that
               // is not part of the code
               code={getNodesTextContent(domNode.children as DOMNode[]).replace(

@@ -1,0 +1,15 @@
+@use 'sass:map';
+@use 'synapse-react-client/style/abstracts/variables' as SrcVariables;
+
+// Twin-TECC display heading on a dark hero background (home hero and page headers)
+@mixin display-heading {
+  font-family: 'DM Serif Display', serif;
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1.15;
+  color: #fff;
+
+  @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
+    font-size: 38px;
+  }
+}

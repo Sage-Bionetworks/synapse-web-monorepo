@@ -1,7 +1,10 @@
+// Room the copy button needs beside the first line of code
+$copy-button-clearance: 36px;
+
 // The wrapper takes over the browser's default <pre> margin so the copy button
 // stays pinned to the block's top-right corner. Code blocks have no border or
-// background, so the wrapper is only as wide as the code to keep the button
-// next to it instead of at the far edge of the page.
+// background by default, so the wrapper is only as wide as the code to keep the
+// button next to it instead of at the far edge of the page.
 .codeBlock {
   position: relative;
   width: fit-content;
@@ -11,8 +14,14 @@
   .pre {
     margin: 0;
     overflow-x: auto;
-    // Keeps the first line of code from running under the copy button
-    padding-right: 36px;
+    // A page that gives code blocks a background sets
+    // --synapse-markdown-code-block-padding; the button clearance is added on
+    // top of it so code never runs under the button.
+    padding: var(--synapse-markdown-code-block-padding, 0);
+    padding-right: calc(
+      var(--synapse-markdown-code-block-padding, 0px) +
+        #{$copy-button-clearance}
+    );
 
     // The inline-code padding from the global markdown styles would indent
     // only the first line of the block
