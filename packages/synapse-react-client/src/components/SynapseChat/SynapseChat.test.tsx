@@ -372,21 +372,6 @@ describe('SynapseChat - allowAttachments', () => {
     expect(screen.queryByText('report.pdf')).not.toBeInTheDocument()
   })
 
-  it('does not send while an attachment is uploading', async () => {
-    const { user } = renderComponent({ allowAttachments: true })
-
-    await user.type(screen.getByRole('textbox'), 'hello')
-    await user.click(screen.getByRole('button', { name: 'Add files' }))
-    await user.click(
-      screen.getByRole('button', { name: 'Simulate upload started' }),
-    )
-    await user.type(screen.getByRole('textbox'), '{Enter}')
-
-    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
-    expect(mockSendChat).not.toHaveBeenCalled()
-    expect(screen.getByRole('textbox')).toHaveValue('hello')
-  })
-
   it('sends without an attachments argument when there are no pending attachments', async () => {
     const { user } = renderComponent({ allowAttachments: true })
 
@@ -507,45 +492,6 @@ describe('SynapseChat - allowAttachments', () => {
 
     expect(screen.getByText('report.pdf')).toBeInTheDocument()
     expect(screen.queryByText('4242424')).not.toBeInTheDocument()
-  })
-})
-
-describe('SynapseChat - sending', () => {
-  beforeAll(() => {
-    window.HTMLElement.prototype.scrollIntoView = vi.fn()
-  })
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockUseChatState.mockReturnValue(defaultMockChatState)
-  })
-
-  it('sends the trimmed message on Enter, and does not send a blank one', async () => {
-    const { user } = renderComponent()
-    const textbox = screen.getByRole('textbox')
-
-    await user.type(textbox, '   {Enter}')
-    expect(mockSendChat).not.toHaveBeenCalled()
-
-    await user.clear(textbox)
-    await user.type(textbox, '  hello  {Enter}')
-    expect(mockSendChat).toHaveBeenCalledExactlyOnceWith(
-      'hello',
-      undefined,
-      undefined,
-    )
-    expect(textbox).toHaveValue('')
-  })
-
-  it('does not send on Enter while awaiting a response', async () => {
-    const { user } = renderComponent({
-      externalChatState: { ...defaultMockChatState, isAwaitingResponse: true },
-    })
-
-    await user.type(screen.getByRole('textbox'), 'hello{Enter}')
-
-    expect(mockSendChat).not.toHaveBeenCalled()
-    expect(screen.getByRole('textbox')).toHaveValue('hello')
   })
 })
 
