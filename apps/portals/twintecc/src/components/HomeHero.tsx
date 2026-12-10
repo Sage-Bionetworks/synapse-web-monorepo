@@ -70,7 +70,7 @@ export default function HomeHero() {
           Welcome to Twin-TECC! Evaluate digital twin models for critical care
           .. Discover existing digital twin models .. Launch in-silico clinical
           trials to test the potential of a control point in critical care ..
-          ARPA-h CIRCLE program members are building digital twin models for
+          ARPA-H CIRCLE program members are building digital twin models for
           patients' trajectory during critical illness to help clinicians
           intervene before organ damage takes hold and reduce ICU stay.
         </Typography>
