@@ -25,7 +25,8 @@ import {
 } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { RJSFSchema } from '@rjsf/utils'
-import { useId, useMemo, useState } from 'react'
+import isEqual from 'lodash-es/isEqual'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { displayToast } from '@/components/ToastMessage'
 import {
   propertyKeyToPointer,
@@ -51,6 +52,7 @@ import { fieldSettingsFor } from './utils'
 import { useFormTemplateDraft } from './useFormTemplateDraft'
 import { useFormTemplateDrag } from './useFormTemplateDrag'
 import { useSaveFormTemplate } from './useSaveFormTemplate'
+import { useGlobalIsEditingContext } from '@/utils/context/GlobalIsEditingContext'
 
 export type FormTemplateEditorFormProps = {
   /** Existing template to edit, or undefined for creating a new one. */
@@ -109,6 +111,29 @@ export function FormTemplateEditorForm({
   const trimmedName = name.trim()
   const showNameError = nameTouched && !trimmedName
 
+  const currentContent = useMemo(
+    () => ({ name, deprecated, jsonSchema, steps: formTemplateSteps }),
+    [name, deprecated, jsonSchema, formTemplateSteps],
+  )
+  // What was last saved (or opened). While the draft differs from it, the host app (SWC: GWT's `mayStop`) asks
+  // before any navigation that would discard it, including Cancel.
+  const [savedContent, setSavedContent] = useState(currentContent)
+  const isDirty = useMemo(
+    () => !isEqual(currentContent, savedContent),
+    [currentContent, savedContent],
+  )
+  const { setIsEditing } = useGlobalIsEditingContext()
+  useEffect(() => {
+    setIsEditing(isDirty)
+    return () => setIsEditing(false)
+  }, [isDirty, setIsEditing])
+  // The form stays editable while a save is in flight, so its outcome is compared with the draft
+  // as it is when the save finishes, not as it was when Save was clicked.
+  const latestContentRef = useRef(currentContent)
+  useEffect(() => {
+    latestContentRef.current = currentContent
+  }, [currentContent])
+
   const validationErrors = useMemo(
     () => validateFormTemplateFields(formTemplateSteps, jsonSchema),
     [formTemplateSteps, jsonSchema],
@@ -118,6 +143,7 @@ export function FormTemplateEditorForm({
     setNameTouched(true)
     if (!trimmedName) return
     setSaveError(null)
+    const contentToSave = currentContent
     try {
       const result = await save({
         initialTemplate,
@@ -138,6 +164,11 @@ export function FormTemplateEditorForm({
         'success',
         { title: 'Template saved' },
       )
+      setSavedContent(contentToSave)
+      if (isEqual(latestContentRef.current, contentToSave)) {
+        // The host reads the editing state when the navigation starts, before this re-renders, so clear it first.
+        setIsEditing(false)
+      }
       onSaved?.(result.template)
     } catch (error) {
       const clientError = error as SynapseClientError

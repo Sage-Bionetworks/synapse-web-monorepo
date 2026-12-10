@@ -1,6 +1,7 @@
 import { ThemeProvider } from '@/theme/ThemeProvider'
 import {
   GlobalIsEditingContextProvider,
+  createIsEditingStore,
   IsEditingStore,
 } from '@/utils/context/GlobalIsEditingContext'
 import { ThemeOptions } from '@mui/material'
@@ -9,7 +10,7 @@ import {
   QueryClientConfig,
   QueryClientProvider,
 } from '@tanstack/react-query'
-import { PropsWithChildren, Suspense } from 'react'
+import { PropsWithChildren, Suspense, useMemo } from 'react'
 import { SynapseContextProvider, SynapseContextType } from './SynapseContext'
 import { DocumentMetadataProvider } from './DocumentMetadataContext'
 import {
@@ -62,11 +63,8 @@ export function FullContextProvider(props: FullContextProviderProps) {
     isEditingStore: isEditingStoreFromProps,
     applicationSessionContext,
   } = props
-  const isEditingStore = isEditingStoreFromProps || {
-    subscribe: () => () => {},
-    getSnapshot: () => false,
-    setIsEditing: () => {},
-  }
+  const defaultIsEditingStore = useMemo(() => createIsEditingStore(), [])
+  const isEditingStore = isEditingStoreFromProps ?? defaultIsEditingStore
 
   return (
     <QueryClientProvider client={queryClient ?? defaultQueryClient}>

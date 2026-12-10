@@ -44,6 +44,7 @@ src/
     context/        React context providers (SynapseContext, FullContextProvider)
     hooks/          Reusable custom hooks
     functions/      Pure utility functions
+  swc/              What SWC renders: each feature that reads the URL, in a router whose history is GWT's
   theme/            MUI theme definitions and palette
   style/            Legacy global SCSS (prefer CSS Modules in new components)
   mocks/            Mock data and MSW request handlers for tests/Storybook
@@ -104,6 +105,13 @@ onSuccess: async (data, variables, ...rest) => {
   - Prefer simple descriptive names over BEM structure in new components
   - Never `@use`/`@import` `style/abstracts/_cssVariables` (or anything that emits a `:root`/selector block) from a `*.module.scss`. Doing so copies the default `--synapse-*` values into the code-split module CSS, which loads after a portal's theme override and silently reverts it. Modules should reference tokens with `var(--synapse-*)` and only `@use` side-effect-free partials (`abstracts/variables`, `abstracts/mixins`, `sass:*`).
 - Do not add to `src/style/base/_core.scss` — it is legacy and scheduled for removal
+
+### Routing
+
+- Routing belongs to the host app. A feature with several pages exports its routes as data and never creates a router. The host mounts them in its router (SWC: `src/swc/`; Storybook: `withRouter`; tests: `createMemoryRouter`).
+- In SWC, GWT owns the URL and history. `GwtRouter` is a declarative router whose navigations are GWT place changes, so GWT asks about unsaved changes and handles Back/Forward; a single page that only reads or writes its URL is mounted in it directly. `GwtHostedRoutes` mounts a feature with several pages: its routes, at the path GWT shows it as the router's `basename`, in `GwtRouter`.
+- Paths inside a feature are absolute from the feature's root (`/Submissions`); the host's `basename` adds where it is mounted.
+- Report unsaved changes with `useGlobalIsEditingContext().setIsEditing`; the host asks before leaving (SWC: GWT's `mayStop`), including for the feature's own Cancel. Features must not use APIs that need a data router (`useBlocker`, `ScrollRestoration`, `useMatches`, loaders): SWC mounts them in a declarative router.
 
 ### Exposing new components
 

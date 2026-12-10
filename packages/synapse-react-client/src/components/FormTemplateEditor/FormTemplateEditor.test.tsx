@@ -17,6 +17,7 @@ import {
   getRegisteredSchemaHandlers,
 } from '@/mocks/msw/handlers/schemaHandlers'
 import { server } from '@/mocks/msw/server'
+import { createIsEditingStore } from '@/utils/context/GlobalIsEditingContext'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import { FormTemplate } from '@sage-bionetworks/synapse-client'
@@ -49,10 +50,13 @@ const listSchemaVersionsSpy = vi.spyOn(
 )
 
 function renderEditor(onSaved = vi.fn(), templateId?: string) {
-  return render(
+  // The host app (SWC) asks before leaving the page while this store reports editing.
+  const isEditingStore = createIsEditingStore()
+  const result = render(
     <FormTemplateEditor templateId={templateId} onSaved={onSaved} />,
-    { wrapper: createWrapper() },
+    { wrapper: createWrapper(undefined, isEditingStore) },
   )
+  return { ...result, isEditingStore }
 }
 
 /** Create a field via the library's "New" button; opens its drawer. */
@@ -873,6 +877,62 @@ describe('FormTemplateEditor', () => {
       expect(queryDeprecatedCheckbox()).toBeChecked()
       expect(getNameField()).toHaveValue('Renamed Template')
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    })
+  })
+
+  describe('unsaved changes', () => {
+    async function renderGenomicsTemplateEditor(onSaved = vi.fn()) {
+      const user = userEvent.setup()
+      server.use(
+        ...getFormTemplateHandlers(REPO_ENDPOINT, getFormTemplateService()),
+      )
+      const result = renderEditor(onSaved, mockGenomicsTemplate.id)
+      await screen.findByRole('heading', { name: 'Edit Form Template' })
+      return { user, ...result }
+    }
+
+    it('reports no unsaved changes for a template that was only opened', async () => {
+      const { isEditingStore } = await renderGenomicsTemplateEditor()
+      expect(isEditingStore.getSnapshot()).toBe(false)
+    })
+
+    it('reports unsaved changes after toggling Deprecated, and none once it is toggled back', async () => {
+      const { user, isEditingStore } = await renderGenomicsTemplateEditor()
+      const deprecated = screen.getByRole('checkbox', { name: 'Deprecated' })
+
+      await user.click(deprecated)
+      expect(isEditingStore.getSnapshot()).toBe(true)
+
+      await user.click(deprecated)
+      expect(isEditingStore.getSnapshot()).toBe(false)
+    })
+
+    it("reports unsaved changes after toggling a field's Publicly viewable after approval", async () => {
+      const { user, isEditingStore } = await renderGenomicsTemplateEditor()
+
+      await user.click(
+        screen.getAllByRole('button', { name: 'Expand field' })[0],
+      )
+      await user.click(
+        screen.getByRole('checkbox', {
+          name: 'Publicly viewable after approval',
+        }),
+      )
+
+      expect(isEditingStore.getSnapshot()).toBe(true)
+    })
+
+    it('reports no unsaved changes once they are saved', async () => {
+      const onSaved = vi.fn()
+      const { user, isEditingStore } =
+        await renderGenomicsTemplateEditor(onSaved)
+      await user.type(getNameField(), ' v2')
+      expect(isEditingStore.getSnapshot()).toBe(true)
+
+      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(isEditingStore.getSnapshot()).toBe(false)
     })
   })
 })

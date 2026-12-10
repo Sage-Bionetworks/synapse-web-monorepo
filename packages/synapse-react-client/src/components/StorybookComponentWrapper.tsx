@@ -237,9 +237,10 @@ export function StorybookComponentWrapper(props: {
     return wrappedStory
   }
 
+  // '/*' so a story can mount a feature's routes inside it.
   const router = createMemoryRouter([
     {
-      path: '/',
+      path: '/*',
       element: wrappedStory,
     },
   ])
