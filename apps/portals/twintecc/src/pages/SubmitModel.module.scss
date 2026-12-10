@@ -1,0 +1,118 @@
+@use 'sass:map';
+@use 'synapse-react-client/style/abstracts/variables' as SrcVariables;
+@use '../components/displayHeading';
+
+$content-max-width: 900px;
+$content-side-padding: 16px;
+$step-gap: 32px;
+$step-padding: 24px;
+$badge-size: 40px;
+$badge-gap: 20px;
+
+// Child rules are nested so they outrank MUI Typography and global markdown styles
+.header {
+  background-color: var(--twintecc-hero-bg);
+  padding: 40px 0;
+
+  @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
+    padding: 56px 0;
+  }
+
+  .title {
+    max-width: $content-max-width;
+    margin: 0 auto;
+    // Lines the title up with the step cards below it
+    padding: 0 $content-side-padding;
+    @include displayHeading.display-heading;
+  }
+}
+
+// Each top-level `{row}` container in the wiki markdown is one step; rows
+// nested inside a step are ordinary wiki layout. The step number comes from a
+// CSS counter, so reordering steps in the wiki keeps them numbered.
+.steps {
+  max-width: $content-max-width;
+  margin: 0 auto;
+  padding: 48px $content-side-padding 64px;
+  counter-reset: step;
+
+  > :global(.markdown) > :global(.container-fluid) {
+    position: relative;
+    // Contains buttonlink widgets that the wiki floats with align=left/right
+    display: flow-root;
+    margin: 0 0 $step-gap;
+    padding: $step-padding $step-padding $step-padding
+      ($step-padding + $badge-size + $badge-gap);
+    background-color: #fff;
+    border: 1px solid
+      color-mix(in srgb, var(--twintecc-hero-bg) 12%, transparent);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px
+      color-mix(in srgb, var(--twintecc-hero-bg) 6%, transparent);
+
+    &::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      top: $step-padding;
+      left: $step-padding;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: $badge-size;
+      height: $badge-size;
+      border-radius: 50%;
+      background-color: var(--synapse-primary-action-color);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    // Connector from this step's badge down to the next step's badge
+    &:has(~ :global(.container-fluid))::after {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: $step-padding + $badge-size + 8px;
+      bottom: -($step-gap + $step-padding - 8px);
+      left: $step-padding + $badge-size * 0.5 - 1px;
+      width: 2px;
+      background-color: var(--synapse-primary-action-color);
+      opacity: 0.3;
+    }
+
+    h3 {
+      // Centers a single-line heading on the badge
+      margin: 0 0 16px;
+      min-height: $badge-size;
+      display: flex;
+      align-items: center;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--twintecc-hero-bg);
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    pre {
+      --synapse-markdown-code-block-padding: 16px;
+      background-color: color-mix(
+        in srgb,
+        var(--synapse-primary-action-color) 6%,
+        #fff
+      );
+      border-left: 3px solid var(--synapse-primary-action-color);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    // buttonlink widgets carry a 20px margin meant for free-flowing wiki text
+    :global(.MuiButton-root) {
+      margin: 8px 12px 0 0;
+    }
+  }
+}

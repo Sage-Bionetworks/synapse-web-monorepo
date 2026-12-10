@@ -19,6 +19,31 @@ export const HardCodedMarkdown: Story = {
   },
 }
 
+export const CodeBlocks: Story = {
+  args: {
+    markdown: `Inline code such as \`synapse get\` has no copy button.
+
+\`\`\`python
+import synapseclient
+
+syn = synapseclient.login()
+entity = syn.get("syn123", downloadLocation="./a/very/long/path/that/scrolls/horizontally/under/the/copy/button")
+\`\`\`
+
+    # indented code block
+    synapse get syn123
+
+1. Code nested in a list:
+
+   \`\`\`
+   pip install synapseclient
+   \`\`\`
+
+<pre>raw HTML pre block</pre>
+`,
+  },
+}
+
 export const WikiPage: Story = {
   args: {
     ownerId: 'syn12666371',

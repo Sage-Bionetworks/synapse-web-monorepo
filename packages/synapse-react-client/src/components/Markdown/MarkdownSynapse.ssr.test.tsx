@@ -75,6 +75,16 @@ describe('MarkdownSynapse SSR (node environment)', () => {
     expect(html).toContain('block content')
   })
 
+  it('renders a code block with its copy button on the server', () => {
+    let html = ''
+    expect(() => {
+      html = renderStatic(<MarkdownSynapse markdown={'```\nls -la\n```'} />)
+    }).not.toThrow()
+
+    expect(html).toContain('ls -la')
+    expect(html).toContain('aria-label="Copy to clipboard"')
+  })
+
   it('stripHTML works without a DOM', () => {
     expect(stripHTML('<p>Hello <strong>world</strong> &amp; friends</p>')).toBe(
       'Hello world & friends',

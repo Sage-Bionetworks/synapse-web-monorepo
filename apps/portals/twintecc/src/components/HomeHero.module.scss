@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use 'synapse-react-client/style/abstracts/variables' as SrcVariables;
+@use './displayHeading';
 
 // Child rules are nested under .hero so they outrank MUI Typography/Link and global portal element styles
 .hero {
@@ -49,15 +50,7 @@
 
   .title {
     margin: 24px 0 0;
-    font-family: 'DM Serif Display', serif;
-    font-weight: 400;
-    font-size: 32px;
-    line-height: 1.15;
-    color: #fff;
-
-    @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
-      font-size: 38px;
-    }
+    @include displayHeading.display-heading;
   }
 
   .summary {
@@ -71,6 +64,12 @@
     margin: 32px 0 12px;
     font-size: 18px;
     color: #fff;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
   }
 
   .action {
