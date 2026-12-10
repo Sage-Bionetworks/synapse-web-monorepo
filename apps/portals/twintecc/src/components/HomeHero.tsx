@@ -64,7 +64,7 @@ export default function HomeHero() {
           </span>
         </Typography>
         <Typography variant="h1" className={styles.title}>
-          Lets reimagine critical care in America.
+          Let&apos;s reimagine critical care in America.
         </Typography>
         <Typography className={styles.summary}>
           Welcome to Twin-TECC! Evaluate digital twin models for critical care
