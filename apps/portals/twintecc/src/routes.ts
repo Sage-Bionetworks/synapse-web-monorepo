@@ -20,6 +20,7 @@ export default [
       route('Explore/Models', 'pages/ExploreModels.tsx'),
       route('ModelEvaluation', 'pages/ModelEvaluation.tsx'),
       route('DigitwinTrials', 'pages/DigitwinTrials.tsx'),
+      route('SubmitModel', 'pages/SubmitModel.tsx'),
     ]),
   ]),
 ] satisfies RouteConfig

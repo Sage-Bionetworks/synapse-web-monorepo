@@ -4,7 +4,11 @@ import { Link as RouterLink } from 'react-router'
 import { storeRedirectURLForOneSageLoginAndGotoURL } from 'synapse-react-client/utils/AppUtils/index'
 import { useSynapseContext } from 'synapse-react-client/utils/context/index'
 import { useOneSageURL } from 'synapse-react-client/utils/hooks/useOneSageURL'
-import { MODELS_EXPLORE_PATH, TWINTECC_HELP_EMAIL } from '@/config/resources'
+import {
+  MODELS_EXPLORE_PATH,
+  SUBMIT_MODEL_PATH,
+  TWINTECC_HELP_EMAIL,
+} from '@/config/resources'
 import styles from './HomeHero.module.scss'
 
 function PerformerTeamAction() {
@@ -13,15 +17,26 @@ function PerformerTeamAction() {
 
   if (isAuthenticated) {
     return (
-      <Button
-        component={RouterLink}
-        to={MODELS_EXPLORE_PATH}
-        variant="contained"
-        color="secondary"
-        className={styles.action}
-      >
-        Work on a Model
-      </Button>
+      <Box className={styles.actions}>
+        <Button
+          component={RouterLink}
+          to={SUBMIT_MODEL_PATH}
+          variant="contained"
+          color="secondary"
+          className={styles.action}
+        >
+          Submit a Model
+        </Button>
+        <Button
+          component={RouterLink}
+          to={MODELS_EXPLORE_PATH}
+          variant="contained"
+          color="secondary"
+          className={styles.action}
+        >
+          Work on a Model
+        </Button>
+      </Box>
     )
   }
   return (
@@ -52,12 +67,12 @@ export default function HomeHero() {
           Lets reimagine critical care in America.
         </Typography>
         <Typography className={styles.summary}>
-          Welcome to Twin-TECC! 
-          Evaluate digital twin models for critical care ..
-          Discover existing digital twin models ..
-          Launch in-silico clinical trials to test the potential of a control point in critical care ..
-          ARPA-h CIRCLE program members are building digital twin models for patients' trajectory during critical illness to help clinicians intervene before
-          organ damage takes hold and reduce ICU stay.
+          Welcome to Twin-TECC! Evaluate digital twin models for critical care
+          .. Discover existing digital twin models .. Launch in-silico clinical
+          trials to test the potential of a control point in critical care ..
+          ARPA-h CIRCLE program members are building digital twin models for
+          patients' trajectory during critical illness to help clinicians
+          intervene before organ damage takes hold and reduce ICU stay.
         </Typography>
         <Typography className={styles.performerTeams}>
           For Performer Teams

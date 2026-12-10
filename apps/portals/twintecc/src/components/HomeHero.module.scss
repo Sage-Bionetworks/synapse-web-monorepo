@@ -73,6 +73,12 @@
     color: #fff;
   }
 
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
   .action {
     font-size: 14px;
     text-transform: none;
