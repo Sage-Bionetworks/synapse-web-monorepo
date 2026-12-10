@@ -1,6 +1,10 @@
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
+import { mockEditableJsonSchemaAR } from '@/mocks/accessRequirement/mockJsonSchemaAccessRequirements'
+import { ACCESS_REQUIREMENT_BY_ID } from '@/utils/APIConstants'
+import { MOCK_REPO_ORIGIN } from '@/utils/functions/getEndpoint'
 import { Button, Paper } from '@mui/material'
 import { Meta, StoryObj } from '@storybook/react-vite'
+import { http, HttpResponse } from 'msw'
 import { useRef, useState } from 'react'
 import {
   SetManagedAccessRequirementFields,
@@ -49,6 +53,22 @@ export const MockDemo: Story = {
   },
   parameters: {
     stack: 'mock',
+  },
+}
+
+export const JsonSchemaMockDemo: Story = {
+  args: {
+    accessRequirementId: String(mockEditableJsonSchemaAR.id),
+  },
+  parameters: {
+    stack: 'mock',
+    msw: {
+      handlers: [
+        http.get(`${MOCK_REPO_ORIGIN}${ACCESS_REQUIREMENT_BY_ID(':id')}`, () =>
+          HttpResponse.json(mockEditableJsonSchemaAR),
+        ),
+      ],
+    },
   },
 }
 

@@ -16,7 +16,6 @@ import {
   AGENT_SESSION_HISTORY,
   ALIAS_AVAILABLE,
   ALL_USER_SESSION_TOKENS,
-  APPROVED_SUBMISSION_INFO,
   ASYNCHRONOUS_JOB,
   ASYNCHRONOUS_JOB_TOKEN,
   BIND_INVITATION_TO_AUTHENTICATED_USER,
@@ -298,8 +297,6 @@ import {
   SessionHistoryResponse,
   SortBy,
   Submission as DataAccessSubmission,
-  SubmissionInfoPage,
-  SubmissionInfoPageRequest,
   SubmissionSearchRequest,
   SubmissionSearchResponse,
   SubmissionStateChangeRequest,
@@ -5066,21 +5063,6 @@ export const searchAccessSubmission = (
   return doPost<SubmissionSearchResponse>(
     ACCESS_REQUEST_SUBMISSION_SEARCH,
     submissionSearchRequest,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-/**
- * http://rest-docs.synapse.org/rest/POST/accessRequirement/requirementId/approvedSubmissionInfo.html
- */
-export const getApprovedSubmissionInfo = (
-  submissionInfoPageRequest: SubmissionInfoPageRequest,
-  accessToken: string | undefined,
-) => {
-  return doPost<SubmissionInfoPage>(
-    APPROVED_SUBMISSION_INFO(submissionInfoPageRequest.accessRequirementId),
-    submissionInfoPageRequest,
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
   )

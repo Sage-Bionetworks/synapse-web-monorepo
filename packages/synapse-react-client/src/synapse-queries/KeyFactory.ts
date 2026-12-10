@@ -53,7 +53,6 @@ import {
   RestrictionInformationRequest,
   SearchQuery,
   SessionHistoryRequest,
-  SubmissionInfoPageRequest,
   SubmissionSearchRequest,
   SubscriptionObjectType,
   SubscriptionQuery,
@@ -602,10 +601,8 @@ export class KeyFactory {
     )
   }
 
-  public getApprovedSubmissionInfoQueryKey(
-    request?: SubmissionInfoPageRequest,
-  ) {
-    return this.getKey('approvedSubmissionInfo', request)
+  public getPublicSubmissionInfoQueryKey(accessRequirementId: string) {
+    return this.getKey('publicSubmissionInfo', accessRequirementId)
   }
 
   /**

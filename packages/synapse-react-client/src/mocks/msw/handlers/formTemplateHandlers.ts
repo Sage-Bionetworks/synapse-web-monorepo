@@ -125,3 +125,33 @@ export const getFormTemplateHandlers = (
     },
   ),
 ]
+
+/**
+ * Mocks GET /accessRequirement/formTemplate/{id}/version/{versionNumber}, serving each given
+ * version by its own version number.
+ */
+export const getFormTemplateVersionHandlers = (
+  backendOrigin: string,
+  versions: FormTemplate[],
+) => [
+  http.get(
+    `${backendOrigin}${FORM_TEMPLATE_BASE}/:id/version/:versionNumber`,
+    ({ params }) => {
+      const template = versions.find(
+        t =>
+          t.id === params.id &&
+          String(t.versionNumber) === params.versionNumber,
+      )
+      if (!template) {
+        return HttpResponse.json(
+          {
+            concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+            reason: `FormTemplate version not found: ${String(params.id)} v${String(params.versionNumber)}`,
+          },
+          { status: 404 },
+        )
+      }
+      return HttpResponse.json(template)
+    },
+  ),
+]

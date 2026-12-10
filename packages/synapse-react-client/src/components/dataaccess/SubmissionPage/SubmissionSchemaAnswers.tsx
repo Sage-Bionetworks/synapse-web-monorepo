@@ -18,9 +18,10 @@ import styles from './SubmissionSchemaAnswers.module.scss'
 
 export const NO_RESPONSE_TEXT = 'No response'
 export const OTHER_RESPONSES_TITLE = 'Other responses'
+export const FILE_PROVIDED_TEXT = 'File provided'
 const NO_SCHEMA_DATA: Record<string, unknown> = {}
 
-type AnsweredField = {
+export type AnsweredField = {
   propertyKey: string
   label: string
   subSchema: RJSFSchema | undefined
@@ -52,8 +53,12 @@ function formatAnswer(subSchema: RJSFSchema | undefined, value: unknown) {
   return String(value as string | number | bigint)
 }
 
-function SchemaAnswerValue(props: {
-  submissionId: string
+/**
+ * One answer, formatted by its schema. A file answer links to the file when `submissionId` is
+ * given, through which the file can be downloaded; otherwise it is only noted as provided.
+ */
+export function SchemaAnswerValue(props: {
+  submissionId?: string
   value: unknown
   subSchema: RJSFSchema | undefined
 }): ReactNode {
@@ -71,11 +76,13 @@ function SchemaAnswerValue(props: {
     )
   }
   if (detectFieldType(subSchema) === 'file' && isFileHandleIdValue(value)) {
-    return (
+    return submissionId ? (
       <DataAccessSubmissionFileHandleLink
         submissionId={submissionId}
         fileHandleId={String(value)}
       />
+    ) : (
+      <Typography variant="body1">{FILE_PROVIDED_TEXT}</Typography>
     )
   }
   const itemSchema = subSchema?.items as RJSFSchema | undefined
@@ -118,32 +125,107 @@ function toStepGroup({
   }
 }
 
-function buildAnswerGroups(
-  form: GeneratedSubmissionForm | undefined,
+/** Answers that no step places, labelled by their property in `schema` when it declares one. */
+function listUnplacedFields(
+  schema: RJSFSchema | undefined,
   schemaData: Record<string, unknown>,
-): AnswerGroup[] {
-  const stepGroups = form ? form.steps.map(toStepGroup) : []
-  const placedKeys = new Set([
-    SUBMISSION_CONTEXT_PROPERTY,
-    ...stepGroups.flatMap(g => g.fields.map(f => f.propertyKey)),
-  ])
+  placedKeys: Set<string>,
+): AnsweredField[] {
   const schemaPropertiesByKey = new Map(
-    form
-      ? listResolvedSchemaProperties(form.schema).map(p => [p.propertyKey, p])
+    schema
+      ? listResolvedSchemaProperties(schema).map(p => [p.propertyKey, p])
       : [],
   )
-  const unplacedFields = Object.keys(schemaData)
-    .filter(key => !placedKeys.has(key))
+  return Object.keys(schemaData)
+    .filter(key => key !== SUBMISSION_CONTEXT_PROPERTY && !placedKeys.has(key))
     .map(propertyKey =>
       toAnsweredField(
         propertyKey,
         schemaPropertiesByKey.get(propertyKey)?.subSchema,
       ),
     )
+}
+
+function buildAnswerGroups(
+  form: GeneratedSubmissionForm | undefined,
+  schemaData: Record<string, unknown>,
+): AnswerGroup[] {
+  const stepGroups = form ? form.steps.map(toStepGroup) : []
+  const placedKeys = new Set(
+    stepGroups.flatMap(g => g.fields.map(f => f.propertyKey)),
+  )
+  const unplacedFields = listUnplacedFields(
+    form?.schema,
+    schemaData,
+    placedKeys,
+  )
 
   return unplacedFields.length > 0
     ? [...stepGroups, { title: OTHER_RESPONSES_TITLE, fields: unplacedFields }]
     : stepGroups
+}
+
+/**
+ * The fields answered in `answers`, labelled and ordered by the steps of `forms`. A field placed by
+ * several forms takes the first one's label. Answers no form places follow, labelled by the schema
+ * of the first form.
+ */
+export function listAnsweredFields(
+  forms: GeneratedSubmissionForm[],
+  answers: Record<string, unknown>,
+): AnsweredField[] {
+  const placedFields = new Map<string, AnsweredField>()
+  forms
+    .flatMap(form => form.steps.map(toStepGroup))
+    .flatMap(group => group.fields)
+    .filter(field => field.propertyKey in answers)
+    .forEach(field => {
+      if (!placedFields.has(field.propertyKey)) {
+        placedFields.set(field.propertyKey, field)
+      }
+    })
+  return [
+    ...placedFields.values(),
+    ...listUnplacedFields(
+      forms[0]?.schema,
+      answers,
+      new Set(placedFields.keys()),
+    ),
+  ]
+}
+
+export type AnswerFieldListProps = {
+  fields: AnsweredField[]
+  answers: Record<string, unknown>
+  /** The submission through which file answers are downloaded. Without it, they are not linked. */
+  submissionId?: string
+}
+
+/** Each field's label followed by its answer. */
+export function AnswerFieldList(props: AnswerFieldListProps) {
+  const { fields, answers, submissionId } = props
+  return (
+    <Stack component="dl" sx={{ gap: 2, m: 0 }}>
+      {fields.map(field => (
+        <Stack
+          key={field.propertyKey}
+          className={styles.answer}
+          sx={{ gap: 0.5 }}
+        >
+          <Typography variant="smallText2" component="dt">
+            {field.label}
+          </Typography>
+          <Typography component="dd" sx={{ m: 0 }}>
+            <SchemaAnswerValue
+              submissionId={submissionId}
+              value={answers[field.propertyKey]}
+              subSchema={field.subSchema}
+            />
+          </Typography>
+        </Stack>
+      ))}
+    </Stack>
+  )
 }
 
 export type SubmissionSchemaAnswerListProps = {
@@ -184,26 +266,11 @@ export function SubmissionSchemaAnswerList(
               </Typography>
             )}
           </Stack>
-          <Stack component="dl" sx={{ gap: 2, m: 0 }}>
-            {group.fields.map(field => (
-              <Stack
-                key={field.propertyKey}
-                className={styles.answer}
-                sx={{ gap: 0.5 }}
-              >
-                <Typography variant="smallText2" component="dt">
-                  {field.label}
-                </Typography>
-                <Typography component="dd" sx={{ m: 0 }}>
-                  <SchemaAnswerValue
-                    submissionId={submissionId}
-                    value={schemaData[field.propertyKey]}
-                    subSchema={field.subSchema}
-                  />
-                </Typography>
-              </Stack>
-            ))}
-          </Stack>
+          <AnswerFieldList
+            fields={group.fields}
+            answers={schemaData}
+            submissionId={submissionId}
+          />
         </Stack>
       ))}
     </Stack>

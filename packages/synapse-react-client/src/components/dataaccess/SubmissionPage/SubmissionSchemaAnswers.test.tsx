@@ -4,8 +4,11 @@ import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { RJSFSchema } from '@rjsf/utils'
 import { render, screen, within } from '@testing-library/react'
 import {
+  FILE_PROVIDED_TEXT,
+  listAnsweredFields,
   NO_RESPONSE_TEXT,
   OTHER_RESPONSES_TITLE,
+  SchemaAnswerValue,
   SubmissionSchemaAnswerList,
 } from './SubmissionSchemaAnswers'
 
@@ -137,5 +140,91 @@ describe('SubmissionSchemaAnswerList', () => {
     expect(
       screen.queryByText(SUBMISSION_CONTEXT_PROPERTY),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('SchemaAnswerValue', () => {
+  it('notes a file answer as provided, without a download, when there is no submission to download it through', () => {
+    render(
+      <SchemaAnswerValue
+        value={123}
+        subSchema={stepSchema.properties!.agreement as RJSFSchema}
+      />,
+      { wrapper: createWrapper() },
+    )
+    screen.getByText(FILE_PROVIDED_TEXT)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+})
+
+describe('listAnsweredFields', () => {
+  const labels = (fields: ReturnType<typeof listAnsweredFields>) =>
+    fields.map(f => [f.propertyKey, f.label])
+
+  it('lists only the answered fields, in form order, with their template labels', () => {
+    expect(
+      labels(listAnsweredFields([form], { relabelled: 'x', tier: 'T1' })),
+    ).toEqual([
+      ['tier', 'Access Tier'],
+      ['relabelled', 'Template title'],
+    ])
+  })
+
+  it('takes a field missing from the first form from the next one that places it', () => {
+    const renewalForm: GeneratedSubmissionForm = {
+      ...form,
+      steps: [
+        {
+          jsonSchema: {
+            ...stepSchema,
+            properties: { notes: stepSchema.properties!.notes },
+          },
+          uiSchema: {
+            'ui:order': ['notes'],
+            notes: { 'ui:title': 'Renewal notes' },
+          },
+        },
+      ],
+    }
+    const requestForm: GeneratedSubmissionForm = {
+      ...form,
+      steps: [
+        {
+          jsonSchema: {
+            ...stepSchema,
+            properties: { tier: stepSchema.properties!.tier },
+          },
+          uiSchema: { 'ui:order': ['tier'] },
+        },
+      ],
+    }
+    expect(
+      labels(
+        listAnsweredFields([requestForm, renewalForm], {
+          notes: 'n',
+          tier: 'T1',
+        }),
+      ),
+    ).toEqual([
+      ['tier', 'Access Tier'],
+      ['notes', 'Renewal notes'],
+    ])
+  })
+
+  it('labels answers no form places by their schema title, or their key without a form', () => {
+    const emptyForm: GeneratedSubmissionForm = { ...form, steps: [] }
+    const answers = {
+      [SUBMISSION_CONTEXT_PROPERTY]: 'REQUEST',
+      notes: 'n',
+      unknown: 'u',
+    }
+    expect(labels(listAnsweredFields([emptyForm], answers))).toEqual([
+      ['notes', 'Notes'],
+      ['unknown', 'unknown'],
+    ])
+    expect(labels(listAnsweredFields([], { notes: 'n' }))).toEqual([
+      ['notes', 'notes'],
+    ])
   })
 })

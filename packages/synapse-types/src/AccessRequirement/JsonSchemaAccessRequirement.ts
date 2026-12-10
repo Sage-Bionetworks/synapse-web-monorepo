@@ -40,4 +40,6 @@ export type JsonSchemaAccessRequirement = {
   identityProviders?: IdentityProviderName[]
   /* The FormTemplate version that describes the form shown to requesters. The template's pinned schema is the data contract. */
   formTemplateRef: FormTemplateReference
+  /* If true, approved submissions are listed publicly, each with the answers its FormTemplate version marks isPublic. Default is false. */
+  areApprovedSubmissionsPublic?: boolean
 }

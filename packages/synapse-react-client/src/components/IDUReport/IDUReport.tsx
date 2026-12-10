@@ -1,16 +1,20 @@
-import { useGetApprovedSubmissionInfoInfinite } from '@/synapse-queries'
-import { SubmissionInfo } from '@sage-bionetworks/synapse-types'
+import { useGetPublicSubmissionInfoInfinite } from '@/synapse-queries'
 import { Fragment, useEffect } from 'react'
 import { useInView } from 'react-intersection-observer'
 import {
   LoadingSubmissionInfoCard,
-  SubmissionInfoCard,
+  ResearchProjectSubmissionInfoCard,
 } from './IDUReportSubmissionInfo'
+import { PublicSchemaSubmissionInfoCard } from './PublicSchemaSubmissionInfoCard'
 
 export type IDUReportProps = {
   accessRequirementId: string
 }
 
+/**
+ * The public information of each approved submission to an access requirement: the Intended Data
+ * Use of a ManagedACTAccessRequirement, or the public answers of a JsonSchemaAccessRequirement.
+ */
 export function IDUReport(props: IDUReportProps): React.ReactNode {
   const { accessRequirementId } = props
   // Load the next page when this ref comes into view.
@@ -23,7 +27,7 @@ export function IDUReport(props: IDUReportProps): React.ReactNode {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useGetApprovedSubmissionInfoInfinite(accessRequirementId, {
+  } = useGetPublicSubmissionInfoInfinite(accessRequirementId, {
     throwOnError: true,
   })
   useEffect(() => {
@@ -44,10 +48,14 @@ export function IDUReport(props: IDUReportProps): React.ReactNode {
     <>
       {allRows.length > 0 && (
         <div className="IDUReport">
-          {allRows.map((item: SubmissionInfo) => {
+          {allRows.map(item => {
             return (
               <Fragment key={JSON.stringify(item)}>
-                <SubmissionInfoCard info={item} />
+                {item.templateRef ? (
+                  <PublicSchemaSubmissionInfoCard info={item} />
+                ) : (
+                  <ResearchProjectSubmissionInfoCard info={item} />
+                )}
                 <hr />
               </Fragment>
             )

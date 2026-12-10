@@ -5,7 +5,10 @@ import {
   generateDataAccessSchema,
 } from '@/utils/jsonschema/generateDataAccessSchema'
 import { RJSFSchema } from '@rjsf/utils'
-import { DataAccessRequestType } from '@sage-bionetworks/synapse-client'
+import {
+  DataAccessRequestType,
+  FormTemplateReference,
+} from '@sage-bionetworks/synapse-client'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { Submission } from '@sage-bionetworks/synapse-types'
 import { useMemo } from 'react'
@@ -21,10 +24,53 @@ export type GeneratedSubmissionForm = GeneratedFormSchemaForRjsf & {
   schema: RJSFSchema
 }
 
-export type GeneratedSubmissionFormResult = {
+export type GeneratedTemplateFormResult = {
   form: GeneratedSubmissionForm | undefined
   isLoading: boolean
+  error: SynapseClientError | undefined
+}
+
+export type GeneratedSubmissionFormResult = Omit<
+  GeneratedTemplateFormResult,
+  'error'
+> & {
   error: SynapseClientError | MissingFormTemplateRefError | undefined
+}
+
+/**
+ * Generate the read-only form that labels answers made against a FormTemplate version. Idle while
+ * `templateRef` is undefined.
+ */
+export function useGeneratedTemplateForm(
+  templateRef: FormTemplateReference | undefined,
+  requestType: DataAccessRequestType,
+): GeneratedTemplateFormResult {
+  const templateQuery = useGetFormTemplateVersion(
+    templateRef?.templateId,
+    templateRef?.templateVersionNumber,
+  )
+  const schemaId = templateQuery.data?.schema$id
+  const schemaQuery = useGetRegisteredSchema(schemaId ?? '', {
+    enabled: !!schemaId,
+  })
+
+  const template = templateQuery.data
+  const schema = schemaQuery.data as RJSFSchema | undefined
+
+  const form = useMemo<GeneratedSubmissionForm | undefined>(() => {
+    if (!template || !schema) return undefined
+    return {
+      ...generateDataAccessSchema(template, schema, requestType),
+      schema,
+    }
+  }, [template, schema, requestType])
+
+  return {
+    form,
+    isLoading:
+      templateRef != null && (templateQuery.isLoading || schemaQuery.isLoading),
+    error: templateQuery.error ?? schemaQuery.error ?? undefined,
+  }
 }
 
 /**
@@ -37,41 +83,19 @@ export function useGeneratedSubmissionForm(
   const hasSchemaData = submission?.schemaData != null
   // The template version in effect when the submission was created, not the one its Access
   // Requirement references now
-  const templateRef = submission?.formTemplateRef
+  const templateRef = hasSchemaData ? submission?.formTemplateRef : undefined
+  const requestType = submission?.isRenewalSubmission
+    ? DataAccessRequestType.RENEWAL
+    : DataAccessRequestType.REQUEST
 
-  const templateQuery = useGetFormTemplateVersion(
-    hasSchemaData ? templateRef?.templateId : undefined,
-    templateRef?.templateVersionNumber,
-  )
-  const schemaId = templateQuery.data?.schema$id
-  const schemaQuery = useGetRegisteredSchema(schemaId ?? '', {
-    enabled: !!schemaId,
-  })
+  const result = useGeneratedTemplateForm(templateRef, requestType)
 
-  const template = templateQuery.data
-  const schema = schemaQuery.data as RJSFSchema | undefined
-  const isRenewalSubmission = submission?.isRenewalSubmission ?? false
-
-  const form = useMemo<GeneratedSubmissionForm | undefined>(() => {
-    if (!template || !schema) return undefined
-    const requestType = isRenewalSubmission
-      ? DataAccessRequestType.RENEWAL
-      : DataAccessRequestType.REQUEST
+  if (hasSchemaData && !templateRef) {
     return {
-      ...generateDataAccessSchema(template, schema, requestType),
-      schema,
+      form: undefined,
+      isLoading: false,
+      error: new MissingFormTemplateRefError(),
     }
-  }, [template, schema, isRenewalSubmission])
-
-  const missingTemplateRef = hasSchemaData && !templateRef
-  return {
-    form,
-    isLoading:
-      hasSchemaData &&
-      !missingTemplateRef &&
-      (templateQuery.isLoading || schemaQuery.isLoading),
-    error: missingTemplateRef
-      ? new MissingFormTemplateRefError()
-      : (templateQuery.error ?? schemaQuery.error ?? undefined),
   }
+  return result
 }
