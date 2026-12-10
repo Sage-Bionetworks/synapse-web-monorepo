@@ -149,6 +149,21 @@ describe('useChatComposer', () => {
     expect(result.current.text).toBe('hello again')
   })
 
+  // While a message waits for its session, the chat's handle and the empty state's upload widget
+  // can still attach files, which go with the next message
+  it('keeps files attached after the message was prepared, and clears only the sent ones', () => {
+    const { result } = renderComposer()
+    const report = attachFile(result, 'report.pdf')
+    act(() => result.current.setText('hello'))
+    const outgoing = prepareSend(result, result.current.text)!
+
+    const notes = attachFile(result, 'notes.txt')
+    act(() => result.current.clearSentMessage(outgoing))
+
+    expect(outgoing.attachments).toEqual([report])
+    expect(result.current.attachments).toEqual([notes])
+  })
+
   it('attaches uploaded files, counts them for the Add files dialog, and removes them', () => {
     const { result } = renderComposer()
     const report = attachFile(result, 'report.pdf')

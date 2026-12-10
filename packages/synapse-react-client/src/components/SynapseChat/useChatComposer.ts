@@ -85,7 +85,14 @@ export function useChatComposer(isBusy: boolean): ChatComposer {
   const clearSentMessage = useCallback(
     ({ message, attachments: sentAttachments }: OutgoingMessage) => {
       setText(current => (current.trim() === message ? '' : current))
-      setAttachments(current => (current === sentAttachments ? [] : current))
+      setAttachments(current =>
+        current.filter(
+          attachment =>
+            !sentAttachments.some(
+              sent => sent.fileHandleId === attachment.fileHandleId,
+            ),
+        ),
+      )
     },
     [],
   )
