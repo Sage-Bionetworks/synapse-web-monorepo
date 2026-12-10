@@ -13,6 +13,12 @@
     overflow-x: auto;
     // Keeps the first line of code from running under the copy button
     padding-right: 36px;
+
+    // The inline-code padding from the global markdown styles would indent
+    // only the first line of the block
+    code {
+      padding: 0;
+    }
   }
 
   .copyButton {
