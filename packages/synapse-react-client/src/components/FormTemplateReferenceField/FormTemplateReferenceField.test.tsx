@@ -41,12 +41,33 @@ const version = (
 })
 
 /** Serves every given version of mockClinicalTemplate; the highest version number is the latest. */
-function serveTemplateVersions(versions: FormTemplate[]) {
+function serveTemplateVersions(versions: FormTemplate[], pageSize = 100) {
   const latest = versions.reduce((a, b) =>
     a.versionNumber! > b.versionNumber! ? a : b,
   )
   server.use(
     http.get(`${TEMPLATE_URL}/:id`, () => HttpResponse.json(latest)),
+    http.post(`${TEMPLATE_URL}/:id/version/list`, async ({ request }) => {
+      const { nextPageToken } = (await request.json()) as {
+        nextPageToken?: string
+      }
+      const offset = Number(nextPageToken ?? 0)
+      const newestFirst = [...versions].toSorted(
+        (a, b) => b.versionNumber! - a.versionNumber!,
+      )
+      const page = newestFirst.slice(offset, offset + pageSize)
+      return HttpResponse.json({
+        results: page.map(v => ({
+          templateId: v.id,
+          versionNumber: v.versionNumber,
+          deprecated: v.deprecated ?? false,
+        })),
+        nextPageToken:
+          offset + pageSize < newestFirst.length
+            ? String(offset + pageSize)
+            : undefined,
+      })
+    }),
     http.get(`${TEMPLATE_URL}/:id/version/:versionNumber`, ({ params }) => {
       const found = versions.find(
         v => String(v.versionNumber) === params.versionNumber,
@@ -121,6 +142,25 @@ describe('FormTemplateReferenceField', () => {
     expect(onChange).toHaveBeenCalledWith(reference(3))
   })
 
+  test('lists versions from every page', async () => {
+    const user = userEvent.setup()
+    serveTemplateVersions([version(1), version(2), version(3)], 1)
+    render(
+      <FormTemplateReferenceField value={reference(1)} onChange={onChange} />,
+      { wrapper: createWrapper() },
+    )
+
+    await user.click(
+      await screen.findByRole('combobox', { name: 'Template version' }),
+    )
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3))
+    expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([
+      'Version 3 (latest)',
+      'Version 2',
+      'Version 1',
+    ])
+  })
+
   test('offers a newer version without adopting it', async () => {
     const user = userEvent.setup()
     serveTemplateVersions([version(1), version(2)])
@@ -176,11 +216,10 @@ describe('FormTemplateReferenceField', () => {
     ).not.toBeInTheDocument()
   })
 
-  test('offers the actual latest version even when an earlier version fails to load', async () => {
-    const user = userEvent.setup()
-    serveTemplateVersions([version(1), version(2), version(3)])
+  test('does not offer an update when the version list fails to load', async () => {
+    serveTemplateVersions([version(1), version(2)])
     server.use(
-      http.get(`${TEMPLATE_URL}/:id/version/2`, () =>
+      http.post(`${TEMPLATE_URL}/:id/version/list`, () =>
         HttpResponse.json({ reason: 'Unavailable' }, { status: 500 }),
       ),
     )
@@ -189,10 +228,12 @@ describe('FormTemplateReferenceField', () => {
       { wrapper: createWrapper() },
     )
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Update to version 3' }),
-    )
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(reference(3))
+    expect(
+      await screen.findByRole('combobox', { name: 'Template version' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /Update to version/ }),
+    ).not.toBeInTheDocument()
   })
 
   test('choosing the template that is already selected keeps its pinned version', async () => {

@@ -12,6 +12,7 @@ import {
   useCreateFormTemplate,
   useGetFormTemplate,
   useGetFormTemplateVersion,
+  useGetFormTemplateVersions,
   useSearchFormTemplatesInfinite,
   useUpdateFormTemplate,
 } from './useFormTemplate'
@@ -23,6 +24,10 @@ const getByIdSpy = vi.spyOn(
 const getByVersionSpy = vi.spyOn(
   MOCK_CONTEXT_VALUE.synapseClient.accessRequirementServicesClient,
   'getRepoV1AccessRequirementFormTemplateTemplateIdVersionVersionNumber',
+)
+const listVersionsSpy = vi.spyOn(
+  MOCK_CONTEXT_VALUE.synapseClient.accessRequirementServicesClient,
+  'postRepoV1AccessRequirementFormTemplateTemplateIdVersionList',
 )
 const searchSpy = vi.spyOn(
   MOCK_CONTEXT_VALUE.synapseClient.accessRequirementServicesClient,
@@ -77,6 +82,71 @@ describe('useGetFormTemplate', () => {
 
     expect(result.current.fetchStatus).toBe('idle')
     expect(getByIdSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('useGetFormTemplateVersions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('does not fetch when templateId is undefined', () => {
+    const { result } = renderHook(() => useGetFormTemplateVersions(undefined), {
+      wrapper: createWrapper(),
+    })
+
+    expect(result.current.isLoading).toBe(false)
+    expect(listVersionsSpy).not.toHaveBeenCalled()
+  })
+
+  it('fetches every page, passing each page token to the next request', async () => {
+    listVersionsSpy
+      .mockResolvedValueOnce({
+        results: [{ templateId: 'template-1', versionNumber: 2 }],
+        nextPageToken: 'next',
+      })
+      .mockResolvedValueOnce({
+        results: [{ templateId: 'template-1', versionNumber: 1 }],
+      })
+
+    const { result } = renderHook(
+      () => useGetFormTemplateVersions('template-1'),
+      {
+        wrapper: createWrapper(),
+      },
+    )
+
+    await waitFor(() => expect(result.current.versions).toHaveLength(2))
+    expect(result.current.isLoading).toBe(false)
+    expect(result.current.latestVersion?.versionNumber).toBe(2)
+    expect(listVersionsSpy).toHaveBeenNthCalledWith(1, {
+      templateId: 'template-1',
+      listFormTemplateVersionsRequest: { nextPageToken: undefined },
+    })
+    expect(listVersionsSpy).toHaveBeenNthCalledWith(2, {
+      templateId: 'template-1',
+      listFormTemplateVersionsRequest: { nextPageToken: 'next' },
+    })
+  })
+
+  it('keeps the loaded versions and stops loading when a later page fails', async () => {
+    listVersionsSpy
+      .mockResolvedValueOnce({
+        results: [{ templateId: 'template-1', versionNumber: 2 }],
+        nextPageToken: 'next',
+      })
+      .mockRejectedValue(new Error('boom'))
+
+    const { result } = renderHook(
+      () => useGetFormTemplateVersions('template-1'),
+      {
+        wrapper: createWrapper(),
+      },
+    )
+
+    await waitFor(() => expect(result.current.error).toBeTruthy())
+    expect(result.current.isLoading).toBe(false)
+    expect(result.current.versions).toHaveLength(1)
   })
 })
 
