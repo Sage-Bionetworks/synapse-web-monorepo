@@ -7,6 +7,7 @@ import {
   FormTemplate,
   FormTemplateSearchRequest,
   FormTemplateSearchResponse,
+  ListFormTemplateVersionsResponse,
 } from '@sage-bionetworks/synapse-client'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import {
@@ -18,12 +19,11 @@ import {
   UseInfiniteQueryOptions,
   useMutation,
   UseMutationOptions,
-  useQueries,
   useQuery,
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { SynapseQueriesContext } from '../types'
 
 /**
@@ -94,49 +94,56 @@ export function useGetFormTemplateVersion(
 }
 
 /**
- * Retrieve every version of a FormTemplate. The API has no endpoint to list versions (PLFM-10045),
- * so this fetches the latest version and then each earlier version number in turn. `versions` is
- * ordered newest first and omits any version that has not loaded; `latestVersion` is always the
- * template's actual latest version. Disabled while templateId is undefined.
+ * List every version of a FormTemplate, newest first (all pages, fetched in sequence). Each entry
+ * carries only the version number and whether it is deprecated; use useGetFormTemplateVersion for
+ * the full template. `latestVersion` is the template's actual latest version, which is on the first
+ * page. Disabled while templateId is undefined.
+ * @see POST /repo/v1/accessRequirement/formTemplate/{templateId}/version/list
  */
 export function useGetFormTemplateVersions(templateId: string | undefined) {
   const { keyFactory, synapseClient } = useSynapseContext()
-  const { data: latestVersion, error: latestVersionError } =
-    useGetFormTemplate(templateId)
 
-  const earlierVersionNumbers = useMemo(() => {
-    const earlierVersionCount = Math.max(
-      (latestVersion?.versionNumber ?? 0) - 1,
-      0,
-    )
-    return Array.from(
-      { length: earlierVersionCount },
-      (_, index) => earlierVersionCount - index,
-    )
-  }, [latestVersion?.versionNumber])
-
-  return useQueries({
-    queries: earlierVersionNumbers.map(versionNumber =>
-      // Earlier version numbers exist only once the latest version, so its templateId, has loaded
-      getFormTemplateVersionQuery(templateId!, versionNumber, {
-        keyFactory,
-        synapseClient,
-      }),
-    ),
-    combine: results => ({
-      latestVersion,
-      versions: [
-        ...(latestVersion ? [latestVersion] : []),
-        ...results.flatMap(result => (result.data ? [result.data] : [])),
-      ],
-      isLoading:
-        templateId != null &&
-        (latestVersion == null
-          ? latestVersionError == null
-          : results.some(result => result.isLoading)),
-      error: latestVersionError ?? results.find(result => result.error)?.error,
-    }),
+  const query = useInfiniteQuery<
+    ListFormTemplateVersionsResponse,
+    SynapseClientError,
+    InfiniteData<ListFormTemplateVersionsResponse>,
+    QueryKey,
+    ListFormTemplateVersionsResponse['nextPageToken']
+  >({
+    queryKey: keyFactory.getFormTemplateVersionsQueryKey(templateId ?? ''),
+    queryFn: templateId
+      ? context =>
+          synapseClient.accessRequirementServicesClient.postRepoV1AccessRequirementFormTemplateTemplateIdVersionList(
+            {
+              templateId,
+              listFormTemplateVersionsRequest: {
+                nextPageToken: context.pageParam,
+              },
+            },
+          )
+      : skipToken,
+    initialPageParam: undefined,
+    getNextPageParam: page => page.nextPageToken,
   })
+
+  const { hasNextPage, isFetchingNextPage, error, fetchNextPage } = query
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !error) {
+      void fetchNextPage()
+    }
+  }, [hasNextPage, isFetchingNextPage, error, fetchNextPage])
+
+  const versions = useMemo(
+    () => query.data?.pages.flatMap(page => page.results ?? []) ?? [],
+    [query.data],
+  )
+
+  return {
+    latestVersion: versions[0],
+    versions,
+    isLoading: !error && (query.isLoading || hasNextPage),
+    error,
+  }
 }
 
 /**

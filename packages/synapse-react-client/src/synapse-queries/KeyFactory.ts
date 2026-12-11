@@ -712,6 +712,10 @@ export class KeyFactory {
     )
   }
 
+  public getFormTemplateVersionsQueryKey(templateId: string) {
+    return this.getKey(FORM_TEMPLATE_QUERY_KEY, templateId, 'versions')
+  }
+
   public searchFormTemplatesQueryKey(params?: FormTemplateSearchRequest) {
     return this.getKey(FORM_TEMPLATE_QUERY_KEY, 'search', params)
   }

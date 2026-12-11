@@ -22,6 +22,7 @@ import { useDebouncedState } from '@react-hookz/web'
 import {
   FormTemplate,
   FormTemplateReference,
+  FormTemplateVersionInfo,
 } from '@sage-bionetworks/synapse-client'
 import { keepPreviousData } from '@tanstack/react-query'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
@@ -65,7 +66,10 @@ export function useFormTemplateReferenceError(
   })
 }
 
-function describeVersion(version: FormTemplate, latestVersionNumber: number) {
+function describeVersion(
+  version: FormTemplateVersionInfo,
+  latestVersionNumber: number,
+) {
   const labels = [
     version.versionNumber === latestVersionNumber ? 'latest' : undefined,
     version.deprecated ? 'deprecated' : undefined,

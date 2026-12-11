@@ -2,6 +2,7 @@ import {
   FormTemplate,
   FormTemplateSearchRequest,
   FormTemplateSearchResponse,
+  ListFormTemplateVersionsResponse,
 } from '@sage-bionetworks/synapse-client'
 import { http, HttpResponse } from 'msw'
 import { mockFormTemplates } from '../../accessRequirement/mockFormTemplates'
@@ -106,6 +107,32 @@ export const getFormTemplateHandlers = (
     }
     return HttpResponse.json(template)
   }),
+
+  // List the versions of a form template, newest first
+  http.post(
+    `${backendOrigin}${FORM_TEMPLATE_BASE}/:id/version/list`,
+    ({ params }) => {
+      const template = service.getOneById(params.id as string)
+      if (!template) {
+        return HttpResponse.json(
+          {
+            concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+            reason: `FormTemplate not found: ${params.id}`,
+          },
+          { status: 404 },
+        )
+      }
+      const latestVersionNumber = template.versionNumber ?? 1
+      const response: ListFormTemplateVersionsResponse = {
+        results: Array.from({ length: latestVersionNumber }, (_, index) => ({
+          templateId: template.id,
+          versionNumber: latestVersionNumber - index,
+          deprecated: index === 0 ? (template.deprecated ?? false) : false,
+        })),
+      }
+      return HttpResponse.json(response)
+    },
+  ),
 
   // Get a specific version of a form template
   http.get(
