@@ -45,7 +45,7 @@ function GrantDetailsPage() {
   const { grantId } = useParams<{ grantId: string }>()
 
   if (!grantId) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

@@ -1,4 +1,5 @@
 import SynapseFullLogo from '@/assets/icons/SynapseFullLogo'
+import { Link, useNavigate } from 'react-router'
 import { useSynapseContext } from '@/utils'
 import { useOneSageURL } from '@/utils/hooks'
 import Close from '@mui/icons-material/Close'
@@ -57,13 +58,8 @@ const StyledMenuItem = styled(MenuItem)(() => ({
   paddingLeft: '30px',
 }))
 
-export type SynapseHomepageNavBarProps = {
-  gotoPlace: (href: string) => void
-}
-
-export function SynapseHomepageNavBar({
-  gotoPlace,
-}: SynapseHomepageNavBarProps) {
+export function SynapseHomepageNavBar() {
+  const navigate = useNavigate()
   const { isAuthenticated } = useSynapseContext()
   const registrationLink = useOneSageURL('/register1')
   const theme = useTheme()
@@ -95,7 +91,7 @@ export function SynapseHomepageNavBar({
 
   const onLoginClicked = () => {
     // Navigate to the LoginPlace, which will set a cookie that will be used to redirect back from OneSage
-    gotoPlace(LOGIN_LINK)
+    void navigate(LOGIN_LINK)
   }
 
   return (
@@ -112,11 +108,11 @@ export function SynapseHomepageNavBar({
       }}
     >
       {/* Logo */}
-      <a onClick={() => gotoPlace(HOMEPAGE_LINK)}>
+      <Link to={HOMEPAGE_LINK} aria-label="Synapse Home">
         <SynapseFullLogo
           color={(theme.palette.primary as unknown as Color)[900]}
         />
-      </a>
+      </Link>
       {/* Menu Items */}
       {/* Desktop nav bar, and a mobile hamburger dropdown menu nav bar that contain the same options */}
       {!isSmallView && (
@@ -128,7 +124,7 @@ export function SynapseHomepageNavBar({
             gap: '20px',
           }}
         >
-          <Button sx={navTextButtonSx} onClick={() => gotoPlace(PLANS_LINK)}>
+          <Button sx={navTextButtonSx} component={Link} to={PLANS_LINK}>
             Plans
           </Button>
           <Button
@@ -178,9 +174,8 @@ export function SynapseHomepageNavBar({
               variant="outlined"
               color="secondary"
               sx={navButtonSx}
-              onClick={() => {
-                gotoPlace(DASHBOARD_LINK)
-              }}
+              component={Link}
+              to={DASHBOARD_LINK}
             >
               View Dashboard
             </Button>
@@ -260,7 +255,7 @@ export function SynapseHomepageNavBar({
             <StyledMenuItem
               sx={{ mt: '70px' }}
               onClick={() => {
-                gotoPlace(PLANS_LINK)
+                void navigate(PLANS_LINK)
                 handleCloseMobileMenu()
               }}
             >
@@ -319,7 +314,7 @@ export function SynapseHomepageNavBar({
                 sx={{ mb: '40px', color: 'secondary.main' }}
                 onClick={() => {
                   handleCloseMobileMenu()
-                  gotoPlace(DASHBOARD_LINK)
+                  void navigate(DASHBOARD_LINK)
                 }}
               >
                 View Dashboard

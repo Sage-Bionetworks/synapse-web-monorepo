@@ -3,15 +3,7 @@ import SynapseErrorPage, {
 } from 'synapse-react-client/components/error/ErrorPage'
 
 function ErrorPage() {
-  return (
-    <SynapseErrorPage
-      type={SynapseErrorType.NOT_FOUND}
-      message={''}
-      gotoPlace={() => {
-        // not necessary for NOT_FOUND page
-      }}
-    />
-  )
+  return <SynapseErrorPage type={SynapseErrorType.NOT_FOUND} message={''} />
 }
 
 export default ErrorPage

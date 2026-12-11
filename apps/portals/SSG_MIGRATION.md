@@ -548,7 +548,7 @@ import ErrorPage, {
 } from 'synapse-react-client/components/error/ErrorPage'
 
 if (!studyId) {
-  return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+  return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
 }
 ```
 

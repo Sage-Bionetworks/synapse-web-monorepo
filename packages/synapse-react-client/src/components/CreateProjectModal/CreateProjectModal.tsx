@@ -1,4 +1,5 @@
 import SynapseClient from '@/synapse-client'
+import { useNavigate } from 'react-router'
 import { useGetRealmPrincipals } from '@/synapse-queries/realm/useRealmPrincipals'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
@@ -17,14 +18,13 @@ import {
 export type CreateProjectModalProps = {
   isShowingModal?: boolean
   onClose: () => void
-  gotoPlace?: (href: string) => void
 }
 
 export function CreateProjectModal({
   isShowingModal = false,
   onClose,
-  gotoPlace,
 }: CreateProjectModalProps) {
+  const navigate = useNavigate()
   const { accessToken } = useSynapseContext()
   const [projectName, setProjectName] = useState<string>('')
   const [description, setDescription] = useState<string>('')
@@ -134,8 +134,6 @@ export function CreateProjectModal({
     onSuccess: ({ newProject, aclError }) => {
       // Note - Do NOT call createProjectMutation.reset() here — in TanStack Query v5,
       // reset() inside onSuccess interrupts the rest of this callback.
-      // Note 2 - displayToast is not shown in Storybook (with the window.location.href change), but works when
-      // integrated in the Synapse.org app.
       if (aclError) {
         displayToast(aclError, 'danger')
       } else {
@@ -145,12 +143,7 @@ export function CreateProjectModal({
       setDescription('')
       setVisibility('DISCOVERABLE')
       onClose()
-      const href = `/Synapse:${newProject.id}`
-      if (gotoPlace) {
-        gotoPlace(href)
-      } else {
-        window.location.href = href
-      }
+      void navigate(`/Synapse:${newProject.id}`)
     },
   })
 

@@ -196,7 +196,7 @@ export default function StandardsDetailsPage() {
   const { id } = useGetPortalComponentSearchParams()
 
   if (!id) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
   return (
     <DetailsPage
