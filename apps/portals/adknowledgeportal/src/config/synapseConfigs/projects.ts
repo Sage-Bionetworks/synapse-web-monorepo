@@ -9,6 +9,7 @@ const rgbIndex = 4
 export const PROJECT_TABLE_COLUMN_NAMES = {
   PROGRAM: 'Program',
   GRANT_NUMBER: 'Grant Number',
+  GRANTS: 'Grant (s)',
 }
 
 export const projectCardConfiguration: CardConfiguration = {
