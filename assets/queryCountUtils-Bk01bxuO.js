@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{a as t,i as n,t as r}from"./aggregateCountUtils-NzLPlyzc.js";function i(e){let{queryCount:n}=e;if(n!==void 0)return t(e)?r(n):n.toLocaleString()}function a(){return(a=e((()=>{n()})))()}export{a as n,i as t};
