@@ -4,8 +4,14 @@ import { MOCK_DATA_ACCESS_REQUEST } from '@/mocks/dataaccess/MockDataAccessReque
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID, mockUserData } from '@/mocks/user/mock_user_profile'
 import SynapseClient from '@/synapse-client'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
+import { mockJsonSchemaAR2 } from '@/mocks/accessRequirement/mockJsonSchemaAccessRequirements'
+import {
+  ACCESS_REQUIREMENT_BY_ID,
   DATA_ACCESS_REQUEST,
   DATA_ACCESS_REQUEST_SIGNATURE_FILEHANDLE_ID,
   DATA_ACCESS_REQUEST_SIGNATURE_PRECHECK,
@@ -13,15 +19,36 @@ import {
   DATA_ACCESS_REQUEST_SUBMISSION,
 } from '@/utils/APIConstants'
 import { EDucSignatureStatus } from '@sage-bionetworks/synapse-client'
-import { RestrictableObjectType } from '@sage-bionetworks/synapse-types'
+import {
+  JsonSchemaAccessRequirement,
+  RestrictableObjectType,
+} from '@sage-bionetworks/synapse-types'
 import { formatDate } from '@/utils/functions/DateFormatter'
 import { render, screen, waitFor } from '@testing-library/react'
 import dayjs from 'dayjs'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import SignatureStatusStep, {
+  ANSWERS_CHANGED_AFTER_SIGNING_TITLE,
   SignatureStatusStepProps,
 } from './SignatureStatusStep'
+import { REVIEW_ANSWERS_BUTTON_TEXT } from '../../AnswersNeedReviewAlert'
+import { ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE } from '../../accessRequirementOutOfDate'
+import { CURRENT_FORM_UNAVAILABLE_TITLE } from '../../CurrentFormUnavailableAlert'
+import {
+  getUpdatedClinicalFormHandlers,
+  mockUpdatedJsonSchemaAR2,
+  REMOVED_DATA_USE_PURPOSE,
+} from '@/mocks/accessRequirement/mockUpdatedClinicalForm'
+import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
+import { SUBMISSION_CONTEXT_PROPERTY } from '@/utils/jsonschema/submissionContext'
+
+const REPO_ENDPOINT = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const OUT_OF_DATE_SERVER_REASON =
+  'This request was last saved against version 1 of the access requirement, which is now on version 2.'
+// The mock is typed with the generated client; the step is typed with the legacy access requirement types
+const updatedJsonSchemaAccessRequirement =
+  mockUpdatedJsonSchemaAR2 as unknown as JsonSchemaAccessRequirement
 
 vi.spyOn(SynapseClient, 'getUserProfileById').mockImplementation(id => {
   return Promise.resolve(
@@ -50,11 +77,14 @@ const defaultProps: SignatureStatusStepProps = {
   onSubmissionCreated: mockOnSubmissionCreated,
 }
 
-function renderComponent(props: Partial<SignatureStatusStepProps> = {}) {
+function renderComponent(
+  props: Partial<SignatureStatusStepProps> = {},
+  wrapper = createWrapper({ withErrorBoundary: true }),
+) {
   const user = userEvent.setup()
   const component = render(
     <SignatureStatusStep {...defaultProps} {...props} />,
-    { wrapper: createWrapper({ withErrorBoundary: true }) },
+    { wrapper },
   )
   return { user, component }
 }
@@ -502,5 +532,306 @@ describe('SignatureStatusStep', () => {
     await screen.findByText(/couldn't submit your request/i)
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
     expect(mockOnSubmissionCreated).not.toHaveBeenCalled()
+  })
+
+  it('shows plain-language copy when the submission is rejected because the access requirement changed', async () => {
+    server.use(
+      http.get(statusEndpoint, () =>
+        HttpResponse.json(fullySignedStatus, { status: 200 }),
+      ),
+      http.get(signedFileHandleEndpoint, () =>
+        HttpResponse.json(
+          { fileHandleId: 'signed-duc-file-handle' },
+          { status: 200 },
+        ),
+      ),
+      http.post(updateEndpoint, async ({ request }) => {
+        const body = (await request.json()) as { id: string; etag: string }
+        return HttpResponse.json({ ...body, etag: 'new-etag' }, { status: 201 })
+      }),
+      http.post(submissionEndpoint, () =>
+        HttpResponse.json(
+          {
+            reason: OUT_OF_DATE_SERVER_REASON,
+            errorCode: 'ACCESS_REQUIREMENT_VERSION_OUT_OF_DATE',
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    const { user } = renderComponent()
+    const submit = await screen.findByRole('button', { name: 'Submit' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await user.click(submit)
+
+    expect(
+      await screen.findByText(ACCESS_REQUIREMENT_CHANGED_ON_SUBMIT_MESSAGE),
+    ).toBeVisible()
+    expect(
+      screen.queryByText(OUT_OF_DATE_SERVER_REASON),
+    ).not.toBeInTheDocument()
+  })
+
+  describe('for a JsonSchemaAccessRequirement', () => {
+    const onReviewAnswers = vi.fn()
+    const props: Partial<SignatureStatusStepProps> = {
+      managedACTAccessRequirement: {
+        ...updatedJsonSchemaAccessRequirement,
+        eDucTemplateId: 'educ-template-123',
+      },
+      onReviewAnswers,
+    }
+
+    function serveFullySignedRequest(schemaData: Record<string, unknown>) {
+      mockGetDataRequestForUpdate.mockResolvedValue({
+        ...MOCK_DATA_ACCESS_REQUEST,
+        accessRequirementId: String(updatedJsonSchemaAccessRequirement.id),
+        eDucSignatureEnvelopeId: 'docusign-envelope-xyz',
+        schemaData,
+      })
+      server.use(
+        ...getUpdatedClinicalFormHandlers(REPO_ENDPOINT),
+        http.get(
+          `${REPO_ENDPOINT}${ACCESS_REQUIREMENT_BY_ID(updatedJsonSchemaAccessRequirement.id)}`,
+          () => HttpResponse.json(updatedJsonSchemaAccessRequirement),
+        ),
+        http.get(statusEndpoint, () =>
+          HttpResponse.json(fullySignedStatus, { status: 200 }),
+        ),
+        http.get(signedFileHandleEndpoint, () =>
+          HttpResponse.json(
+            { fileHandleId: 'signed-duc-file-handle' },
+            { status: 200 },
+          ),
+        ),
+      )
+    }
+
+    it('blocks Submit and offers to review the answers when the current form no longer accepts them', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: REMOVED_DATA_USE_PURPOSE,
+        signedDataUseAgreement: 123,
+      })
+      const { user } = renderComponent(props)
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(ANSWERS_CHANGED_AFTER_SIGNING_TITLE)
+      expect(alert).toHaveTextContent(
+        'does not affect the signatures already collected',
+      )
+      // Disabled although the same setup enables Submit when the form accepts the answers (below)
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
+
+      await user.click(
+        screen.getByRole('button', { name: REVIEW_ANSWERS_BUTTON_TEXT }),
+      )
+      expect(onReviewAnswers).toHaveBeenCalled()
+    })
+
+    it('tells the requester to review the answers from their request when this step cannot take them there', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: REMOVED_DATA_USE_PURPOSE,
+        signedDataUseAgreement: 123,
+      })
+      renderComponent({ ...props, onReviewAnswers: undefined })
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Review them from your data access request before you submit.',
+      )
+      expect(
+        screen.queryByRole('button', { name: REVIEW_ANSWERS_BUTTON_TEXT }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('checks the answers against the access requirement as it is on the server, not a copy cached before the step opened', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: REMOVED_DATA_USE_PURPOSE,
+        signedDataUseAgreement: 123,
+      })
+      // The earlier form, which still offers the answer
+      const cachedAccessRequirement =
+        mockJsonSchemaAR2 as unknown as JsonSchemaAccessRequirement
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient({
+        withErrorBoundary: true,
+      })
+      queryClient.setQueryData(
+        MOCK_CONTEXT_VALUE.keyFactory.getAccessRequirementQueryKey(
+          String(cachedAccessRequirement.id),
+        ),
+        cachedAccessRequirement,
+      )
+      renderComponent(
+        {
+          ...props,
+          managedACTAccessRequirement: {
+            ...cachedAccessRequirement,
+            eDucTemplateId: 'educ-template-123',
+          },
+        },
+        wrapperFn,
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        ANSWERS_CHANGED_AFTER_SIGNING_TITLE,
+      )
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
+    })
+
+    it('blocks Submit when the current form requires a question the answers leave unanswered', async () => {
+      serveFullySignedRequest({
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+      })
+      renderComponent(props)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        ANSWERS_CHANGED_AFTER_SIGNING_TITLE,
+      )
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
+    })
+
+    it('enables Submit when the current form accepts the answers', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+      })
+      renderComponent(props)
+
+      const submit = await screen.findByRole('button', { name: 'Submit' })
+      await waitFor(() => expect(submit).toBeEnabled())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('submits without answers to questions the current form no longer asks', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+        retiredQuestion: 'An earlier answer',
+      })
+      const savedRequests: Array<{
+        schemaData?: unknown
+        attachments?: string[]
+        ducFileHandleId?: string
+      }> = []
+      server.use(
+        http.post(updateEndpoint, async ({ request }) => {
+          const body = (await request.json()) as (typeof savedRequests)[number]
+          savedRequests.push(body)
+          return HttpResponse.json(
+            { ...body, etag: 'new-etag' },
+            { status: 201 },
+          )
+        }),
+        http.post(submissionEndpoint, () =>
+          HttpResponse.json({ submissionId: 'sub-1' }, { status: 201 }),
+        ),
+      )
+      const { user } = renderComponent(props)
+      const submit = await screen.findByRole('button', { name: 'Submit' })
+      await waitFor(() => expect(submit).toBeEnabled())
+      await user.click(submit)
+
+      await waitFor(() =>
+        expect(mockOnSubmissionCreated).toHaveBeenCalledWith('sub-1'),
+      )
+      expect(savedRequests.at(-1)?.schemaData).toEqual({
+        projectTitle: 'Trial',
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+        [SUBMISSION_CONTEXT_PROPERTY]: 'REQUEST',
+      })
+      // The attachments are the files the remaining answers give, and the signed DUC is kept
+      expect(savedRequests.at(-1)?.attachments).toEqual(['123'])
+      expect(savedRequests.at(-1)?.ducFileHandleId).toBe(
+        'signed-duc-file-handle',
+      )
+    })
+
+    function serveSubmissions() {
+      const submissions: unknown[] = []
+      server.use(
+        http.post(updateEndpoint, async ({ request }) =>
+          HttpResponse.json(
+            { ...((await request.json()) as object), etag: 'new-etag' },
+            { status: 201 },
+          ),
+        ),
+        http.post(submissionEndpoint, async ({ request }) => {
+          submissions.push(await request.json())
+          return HttpResponse.json({ submissionId: 'sub-1' }, { status: 201 })
+        }),
+      )
+      return submissions
+    }
+
+    it('does not submit when the access requirement cannot be fetched again on submit, and submits once Retry finds it', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: 'Research',
+        signedDataUseAgreement: 123,
+      })
+      const submissions = serveSubmissions()
+      const { user } = renderComponent(props)
+      const submit = await screen.findByRole('button', { name: 'Submit' })
+      await waitFor(() => expect(submit).toBeEnabled())
+      // The copy fetched as the step opened is not evidence that the form is still current
+      server.use(
+        http.get(
+          `${REPO_ENDPOINT}${ACCESS_REQUIREMENT_BY_ID(updatedJsonSchemaAccessRequirement.id)}`,
+          () =>
+            HttpResponse.json(
+              { reason: 'The access requirement is unavailable' },
+              { status: 400 },
+            ),
+          { once: true },
+        ),
+      )
+      await user.click(submit)
+
+      expect(
+        await screen.findByText(CURRENT_FORM_UNAVAILABLE_TITLE),
+      ).toBeVisible()
+      expect(submissions).toHaveLength(0)
+
+      await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+      await waitFor(() =>
+        expect(mockOnSubmissionCreated).toHaveBeenCalledWith('sub-1'),
+      )
+      expect(submissions).toHaveLength(1)
+    })
+
+    it('does not submit when the form changed after the step opened to reject the answers', async () => {
+      serveFullySignedRequest({
+        projectTitle: 'Trial',
+        dataUsePurpose: REMOVED_DATA_USE_PURPOSE,
+        signedDataUseAgreement: 123,
+      })
+      // The earlier form, which still offers the answer, until the requester submits
+      server.use(
+        http.get(
+          `${REPO_ENDPOINT}${ACCESS_REQUIREMENT_BY_ID(updatedJsonSchemaAccessRequirement.id)}`,
+          () => HttpResponse.json(mockJsonSchemaAR2),
+          { once: true },
+        ),
+      )
+      const submissions = serveSubmissions()
+      const { user } = renderComponent(props)
+      const submit = await screen.findByRole('button', { name: 'Submit' })
+      await waitFor(() => expect(submit).toBeEnabled())
+
+      await user.click(submit)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        ANSWERS_CHANGED_AFTER_SIGNING_TITLE,
+      )
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
+      expect(submissions).toHaveLength(0)
+    })
   })
 })

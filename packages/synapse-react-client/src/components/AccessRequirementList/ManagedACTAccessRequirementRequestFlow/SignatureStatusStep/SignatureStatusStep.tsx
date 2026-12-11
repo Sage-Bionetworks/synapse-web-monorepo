@@ -39,6 +39,13 @@ import { useState } from 'react'
 import { DialogBaseTitle } from '../../../DialogBase'
 import { longFieldLabelSx } from '../styles'
 import { RequestFlowAccessRequirement } from '../requestFlowTypes'
+import { getSubmissionErrorMessage } from '../../accessRequirementOutOfDate'
+import { AnswersNeedReviewAlert } from '../../AnswersNeedReviewAlert'
+import { CurrentFormUnavailableAlert } from '../../CurrentFormUnavailableAlert'
+import { useSubmissionCheck } from '../../requestAnswerIssues'
+
+export const ANSWERS_CHANGED_AFTER_SIGNING_TITLE =
+  'This form was updated after your DUC was sent for signature.'
 
 /** Browser defaults indent a blockquote far too much for a nested list item. */
 const declinedReasonSx: SxProps = {
@@ -63,6 +70,11 @@ export type SignatureStatusStepProps = {
   onBackClicked?: () => void
   onSubmissionCreated: (submissionId: string) => void
   /**
+   * Takes the user to their answers when the current form no longer accepts them, and back to this step once they
+   * continue. Answers are not part of the signed DUC, so the signatures already collected stand.
+   */
+  onReviewAnswers?: () => void
+  /**
    * Optional href override for the "View DUC" link. When set, the preview file handle fetch
    * is skipped and this URL is used directly. Used by stories and tests where the portal
    * servlet is not available.
@@ -83,6 +95,7 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
     onHide,
     onBackClicked,
     onSubmissionCreated,
+    onReviewAnswers,
     viewDucHrefOverride,
   } = props
 
@@ -139,6 +152,11 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
 
   const [updateDarError, setUpdateDarError] = useState<string | undefined>()
   const [submitDarError, setSubmitDarError] = useState<string | undefined>()
+  // From the requester submitting until the answers are checked against the current form
+  const [isCheckingForm, setIsCheckingForm] = useState(false)
+  // Whether the last submit could not load the form the access requirement uses now
+  const [isCurrentFormUnavailable, setIsCurrentFormUnavailable] =
+    useState(false)
 
   const { mutateAsync: updateDarAsync, isPending: isUpdating } =
     useUpdateDataAccessRequest({
@@ -148,8 +166,13 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
   const { mutate: submit, isPending: isSubmitting } =
     useSubmitDataAccessRequest({
       onSuccess: submission => onSubmissionCreated(submission.submissionId),
-      onError: e => setSubmitDarError(e.reason),
+      onError: e => setSubmitDarError(getSubmissionErrorMessage(e)),
     })
+
+  const { answersNeedAttention, decideNow } = useSubmissionCheck(
+    managedACTAccessRequirement,
+    dataAccessRequest,
+  )
 
   const isSubmitDisabled =
     isLoadingDar ||
@@ -158,15 +181,25 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
     !dataAccessRequest ||
     !allCollected ||
     !signedFileHandle?.fileHandleId ||
+    answersNeedAttention ||
+    isCheckingForm ||
     isUpdating ||
     isSubmitting
 
   const handleSubmit = async () => {
-    if (!dataAccessRequest || !signedFileHandle?.fileHandleId) return
+    if (!dataAccessRequest || !signedFileHandle?.fileHandleId) {
+      return
+    }
     setUpdateDarError(undefined)
     setSubmitDarError(undefined)
+    setIsCheckingForm(true)
+    const decision = await decideNow(dataAccessRequest)
+    setIsCheckingForm(false)
+    setIsCurrentFormUnavailable(decision.status === 'formUnavailable')
+    // The answers that need attention are shown as the access requirement's query updates
+    if (decision.status !== 'ready') return
     const updated = await updateDarAsync({
-      ...dataAccessRequest,
+      ...decision.request,
       ducFileHandleId: signedFileHandle.fileHandleId,
     }).catch(() => null)
     if (!updated) return
@@ -188,6 +221,15 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
         <Typography variant={'headline3'} sx={{ mb: 2 }}>
           Sign a Data Use Certificate (DUC)
         </Typography>
+        {answersNeedAttention && (
+          <AnswersNeedReviewAlert
+            title={ANSWERS_CHANGED_AFTER_SIGNING_TITLE}
+            onReviewAnswers={onReviewAnswers}
+            // Answers are not part of the signed DUC
+            note="Changing your answers to the form does not affect the signatures already collected."
+            sx={{ mb: 2 }}
+          />
+        )}
         <Typography variant={'body1'} sx={{ ...longFieldLabelSx, mb: 2 }}>
           Your DUC has been emailed to your Collaborators. Once all signatures
           (including the Signing Official) have been collected, you can submit
@@ -303,6 +345,13 @@ export default function SignatureStatusStep(props: SignatureStatusStepProps) {
             <br />
             {submitDarError}
           </Alert>
+        )}
+        {isCurrentFormUnavailable && (
+          <CurrentFormUnavailableAlert
+            onRetry={() => void handleSubmit()}
+            disabled={isSubmitDisabled}
+            sx={{ mt: 2 }}
+          />
         )}
       </DialogContent>
       <DialogActions>

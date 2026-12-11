@@ -30,6 +30,7 @@ import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import { getIdentityProviderDisplayName } from '@/utils/functions/IdentityProviderNameUtils'
 import { IdentityProviderName } from '@sage-bionetworks/synapse-client'
 import {
+  AccessType,
   FileHandleAssociateType,
   FileHandleAssociation,
   JsonSchemaAccessRequirement,
@@ -1426,6 +1427,67 @@ describe('JsonSchemaRequestWizard', () => {
         intendedDataUse: 'Studying the genome',
         agreeToTerms: true,
         [SUBMISSION_CONTEXT_PROPERTY]: 'REQUEST',
+      })
+    })
+
+    describe('reviewing answers only', () => {
+      const eDucAccessRequirement = {
+        ...updatedClinicalAccessRequirement,
+        eDucTemplateId: 'educ-1',
+      }
+      // What was signed: the current user is not among the accessors, which the full wizard would add
+      const signedDetails = {
+        institution: 'Sage Bionetworks',
+        principalInvestigator: {
+          name: 'Pat Lead',
+          institutionalEmail: 'pat@example.org',
+        },
+        signingOfficial: {
+          name: 'Sam Official',
+          institutionalEmail: 'sam@example.org',
+        },
+        accessorChanges: [{ userId: '42', type: AccessType.GAIN_ACCESS }],
+        ducFileHandleId: 'signed-duc',
+      }
+
+      it('opens at the first answer needing attention, and changes nothing but the answers as it saves, cancels, or continues', async () => {
+        const { savedRequests } = mockRequestServices(
+          eDucAccessRequirement,
+          createRequest(clinicalAccessRequirement, {
+            ...signedDetails,
+            schemaData: clinicalAnswers(REMOVED_DATA_USE_PURPOSE),
+            attachments: ['123'],
+          }),
+        )
+        server.use(...getUpdatedClinicalFormHandlers(REPO_ENDPOINT))
+        const user = userEvent.setup()
+        const props = renderWizard(eDucAccessRequirement, {
+          answersOnly: true,
+          onEDucContinue: vi.fn(),
+        })
+
+        await screen.findAllByText(REMOVED_OPTION_MESSAGE)
+        expect(screen.queryByLabelText(/Your Institution/)).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+
+        await user.click(screen.getByRole('button', { name: 'Cancel' }))
+        expect(props.onCancel).toHaveBeenCalledWith(
+          expect.objectContaining(signedDetails),
+        )
+
+        await chooseDataUsePurpose(user, 'Research')
+        await user.click(screen.getByRole('button', { name: 'Next' }))
+        await screen.findByText(COMPLIANCE_STEP_DESCRIPTION)
+        await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+        await waitFor(() => expect(props.onEDucContinue).toHaveBeenCalled())
+        expect(savedRequests.length).toBeGreaterThan(0)
+        for (const saved of savedRequests) {
+          expect(saved).toMatchObject(signedDetails)
+        }
+        expect(savedRequests.at(-1)?.schemaData).toMatchObject(
+          clinicalAnswers('Research'),
+        )
       })
     })
   })

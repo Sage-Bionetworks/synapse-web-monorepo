@@ -6,6 +6,7 @@ import {
 } from '@/mocks/accessRequirement/mockAccessRequirements'
 import mockFileEntityData from '@/mocks/entity/mockFileEntity'
 import {
+  mockEDucJsonSchemaAR,
   mockJsonSchemaAR1,
   mockJsonSchemaAR1WikiPage,
   mockJsonSchemaAR1WikiPageKey,
@@ -31,7 +32,12 @@ import AccessRequirementList, {
 } from './AccessRequirementList'
 import * as AccessRequirementListUtils from './AccessRequirementListUtils'
 import EDucPreviewStep from './ManagedACTAccessRequirementRequestFlow/EDucPreviewStep/EDucPreviewStep'
+import SignatureStatusStep from './ManagedACTAccessRequirementRequestFlow/SignatureStatusStep/SignatureStatusStep'
+import JsonSchemaRequestWizard from './JsonSchemaAccessRequirementRequestFlow/JsonSchemaRequestWizard'
 import { RequestDataStep } from './RequestDataStep'
+import type { RequestableAccessRequirement } from '@/utils/types/RequestableAccessRequirement'
+
+type ComponentModule<T> = { default: T }
 
 vi.mock('../ToastMessage/ToastMessage')
 const mockedDisplayToast = vi.mocked(displayToast)
@@ -44,6 +50,26 @@ vi.mock(
   }),
 )
 const MockEDucPreviewStep = vi.mocked(EDucPreviewStep)
+
+// Real unless a test replaces them
+vi.mock(
+  './ManagedACTAccessRequirementRequestFlow/SignatureStatusStep/SignatureStatusStep',
+  async importOriginal => {
+    const actual =
+      await importOriginal<ComponentModule<typeof SignatureStatusStep>>()
+    return { ...actual, default: vi.fn(actual.default) }
+  },
+)
+vi.mock(
+  './JsonSchemaAccessRequirementRequestFlow/JsonSchemaRequestWizard',
+  async importOriginal => {
+    const actual =
+      await importOriginal<ComponentModule<typeof JsonSchemaRequestWizard>>()
+    return { ...actual, default: vi.fn(actual.default) }
+  },
+)
+const MockSignatureStatusStep = vi.mocked(SignatureStatusStep)
+const MockJsonSchemaRequestWizard = vi.mocked(JsonSchemaRequestWizard)
 
 const MOCK_FILE_ENTITY_ID = mockFileEntityData.id
 
@@ -257,6 +283,58 @@ describe('AccessRequirementList tests', () => {
 
       expect(await screen.findByText('Requester information')).toBeVisible()
       expect(screen.queryByText(WIKI_TEXT)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('reviewing answers from a step after the request wizard', () => {
+    afterEach(async () => {
+      const actualSignatureStatusStep = await vi.importActual<
+        ComponentModule<typeof SignatureStatusStep>
+      >(
+        './ManagedACTAccessRequirementRequestFlow/SignatureStatusStep/SignatureStatusStep',
+      )
+      const actualWizard = await vi.importActual<
+        ComponentModule<typeof JsonSchemaRequestWizard>
+      >('./JsonSchemaAccessRequirementRequestFlow/JsonSchemaRequestWizard')
+      MockSignatureStatusStep.mockImplementation(
+        actualSignatureStatusStep.default,
+      )
+      MockJsonSchemaRequestWizard.mockImplementation(actualWizard.default)
+    })
+
+    it('opens the wizard for answers only, and returns the requester to the signature step once they continue, skipping the DUC steps', async () => {
+      MockSignatureStatusStep.mockImplementation(({ onReviewAnswers }) => (
+        <button onClick={onReviewAnswers}>Mock review answers</button>
+      ))
+      MockJsonSchemaRequestWizard.mockImplementation(
+        ({ accessRequirement, onEDucContinue, answersOnly }) => (
+          <button onClick={() => onEDucContinue(accessRequirement)}>
+            {answersOnly ? 'Mock continue reviewing answers' : 'Mock continue'}
+          </button>
+        ),
+      )
+      await init({
+        ...props,
+        initialWizardEntry: {
+          step: RequestDataStep.SIGNATURE_STATUS,
+          accessRequirement:
+            mockEDucJsonSchemaAR as unknown as RequestableAccessRequirement,
+        },
+      })
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Mock review answers' }),
+      )
+      // Only the answers can be changed
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Mock continue reviewing answers',
+        }),
+      )
+
+      expect(
+        await screen.findByRole('button', { name: 'Mock review answers' }),
+      ).toBeVisible()
     })
   })
 })
