@@ -3,7 +3,6 @@ import {
   experimentalModelsSql,
   peopleSql,
   projectsSql,
-  projectsTableId,
   publicationsSql,
   studiesSql,
   targetEnablingResourcesDetailsPageSql,
@@ -48,8 +47,12 @@ import { useMemo } from 'react'
 import type { CardConfiguration } from 'synapse-react-client/components/CardContainer/CardConfiguration'
 import { CardContainerLogic } from 'synapse-react-client/components/CardContainerLogic/index'
 import StandaloneQueryWrapper from 'synapse-react-client/components/StandaloneQueryWrapper/index'
-import { splitAndTrim } from 'synapse-react-client/utils/functions/StringUtils'
 import * as SynapseConstants from 'synapse-react-client/utils/SynapseConstants'
+import {
+  getProjectResourceGrantPatterns,
+  getProjectSql,
+  getResourceQuery,
+} from './ProjectDetailsPageUtils'
 
 const { GRANT_NUMBER, GRANTS } = PROJECT_TABLE_COLUMN_NAMES
 
@@ -62,54 +65,6 @@ const projectHeaderCardConfiguration: CardConfiguration = {
 
 // The project is selected by the page's SQL; clearing the URL's Grant Number keeps DetailsPage from also filtering on it.
 const IGNORE_GRANT_NUMBER_SEARCH_PARAM = { [GRANT_NUMBER]: '' }
-
-function toSqlStringLiteral(value: string) {
-  return `'${value.replaceAll("'", "''")}'`
-}
-
-/**
- * Selects the project that a details page URL's `Grant Number` refers to: the project keyed by that value, or
- * otherwise a project listing it among its `Grant (s)` awards, which is how links from resources tagged with a
- * single award reach a project that groups several awards.
- */
-function getProjectSql(requestedGrant: string) {
-  const grant = requestedGrant.trim()
-  // LIKE keeps resolving the partial and whitespace-padded values that existing links carry.
-  const grantPattern = toSqlStringLiteral(`%${grant}%`)
-  return `SELECT * FROM ${projectsTableId} WHERE "${GRANT_NUMBER}" LIKE ${grantPattern} OR "${GRANTS}" HAS_LIKE (${grantPattern}) ORDER BY CASE WHEN "${GRANT_NUMBER}" = ${toSqlStringLiteral(grant)} THEN 0 ELSE 1 END, isFeatured DESC`
-}
-
-/**
- * The grant values that a project's resources are tagged with: each award in `Grant (s)` for a project that groups
- * several awards, otherwise the project's `Grant Number`.
- */
-function getProjectResourceGrants(
-  grantNumber: string | null | undefined,
-  grants: string | null | undefined,
-) {
-  const awards = grants ? [...new Set(splitAndTrim(grants))] : []
-  const key = grantNumber?.trim()
-  // A sub-project of a single award is keyed by a synthetic Grant Number (e.g. U19AG063744_5742) that its resources
-  // carry instead of the award shared with its sibling sub-projects.
-  return awards.length > 1 || !key ? awards : [key]
-}
-
-function getResourceQuery(
-  sql: string,
-  grantColumnName: string,
-  grants: string[],
-): Query {
-  // LIKE, unlike HAS or IN, applies to both the STRING and STRING_LIST grant columns of the resource tables and
-  // tolerates the stray whitespace in curated grant values. Its values are ORed.
-  const grantFilter: ColumnSingleValueQueryFilter = {
-    concreteType:
-      'org.sagebionetworks.repo.model.table.ColumnSingleValueQueryFilter',
-    columnName: grantColumnName,
-    operator: ColumnSingleValueFilterOperator.LIKE,
-    values: grants.map(grant => `%${grant}%`),
-  }
-  return { sql, additionalFilters: [grantFilter] }
-}
 
 function ProjectDetailsPageHeader() {
   const { value: grantNumber } = useDetailsPageContext(GRANT_NUMBER)
@@ -143,38 +98,42 @@ function ProjectDetailsPageSections() {
   const { value: grantsValue } = useDetailsPageContext(GRANTS)
 
   const queries = useMemo(() => {
-    const grants = getProjectResourceGrants(grantNumber, grantsValue)
+    const grantPatterns = getProjectResourceGrantPatterns(
+      grantNumber,
+      grantsValue,
+    )
+    // Each resource table's grant column, with its Synapse column type.
     return {
       studies: getResourceQuery(
         studiesSql,
-        STUDY_TABLE_COLUMN_NAMES.GRANT_NUMBER,
-        grants,
+        { name: STUDY_TABLE_COLUMN_NAMES.GRANT_NUMBER, isList: true },
+        grantPatterns,
       ),
       publications: getResourceQuery(
         publicationsSql,
-        PUBLICATIONS_TABLE_COLUMN_NAMES.GRANT,
-        grants,
+        { name: PUBLICATIONS_TABLE_COLUMN_NAMES.GRANT, isList: true },
+        grantPatterns,
       ),
       experimentalModels: getResourceQuery(
         experimentalModelsSql,
-        EXPERIMENTAL_MODELS_COLUMN_NAMES.GRANT,
-        grants,
+        { name: EXPERIMENTAL_MODELS_COLUMN_NAMES.GRANT, isList: false },
+        grantPatterns,
       ),
       computationalTools: getResourceQuery(
         computationalSql,
-        COMPUTATIONAL_TOOLS_COLUMN_NAMES.GRANT,
-        grants,
+        { name: COMPUTATIONAL_TOOLS_COLUMN_NAMES.GRANT, isList: true },
+        grantPatterns,
       ),
       targetEnablingResources: getResourceQuery(
         targetEnablingResourcesDetailsPageSql,
-        TARGET_ENABLING_RESOURCES_COLUMN_NAMES.GRANT,
-        grants,
+        { name: TARGET_ENABLING_RESOURCES_COLUMN_NAMES.GRANT, isList: false },
+        grantPatterns,
       ),
       people: {
         ...getResourceQuery(
           peopleSql,
-          PEOPLE_COLUMN_NAMES.GRANT_NUMBER,
-          grants,
+          { name: PEOPLE_COLUMN_NAMES.GRANT_NUMBER, isList: true },
+          grantPatterns,
         ),
         limit: PEOPLE_LIMIT,
       },
