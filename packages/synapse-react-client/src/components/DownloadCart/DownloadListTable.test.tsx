@@ -43,6 +43,17 @@ const page1: DownloadListItemResult[] = [
     createdBy: '100000',
     isEligibleForPackaging: true,
   },
+  {
+    fileEntityId: 'syn3',
+    createdOn: '2021-07-08T19:53:58.000Z',
+    addedOn: '2022-07-08T19:53:58.000Z',
+    fileName: 'unversioned.txt',
+    fileSizeBytes: 3,
+    projectId: 'syn200',
+    projectName: 'Project that has dataset',
+    createdBy: '100000',
+    isEligibleForPackaging: true,
+  },
 ]
 
 const page2: DownloadListItemResult[] = [
@@ -83,6 +94,19 @@ function renderComponent() {
   return render(<DownloadListTableV2 />, { wrapper: createWrapper() })
 }
 
+describe('DownloadListTable SynID rendering', () => {
+  it('omits the version suffix for items added without a version', async () => {
+    renderComponent()
+
+    expect(await screen.findByText('syn1.1')).toBeInTheDocument()
+    expect(screen.getByText('syn3')).toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'unversioned.txt' }),
+    ).toHaveAttribute('href', expect.stringMatching(/Synapse:syn3$/))
+  })
+})
+
 // oxlint-disable-next-line vitest/no-disabled-tests -- flaky in CI
 describe.skip('DownloadListTable tests', () => {
   beforeEach(() => {
@@ -108,7 +132,7 @@ describe.skip('DownloadListTable tests', () => {
       await userEvent.click(copySynIDsButton)
       await waitFor(() =>
         expect(mockCopyStringToClipboard).toHaveBeenCalledWith(
-          'syn1.1\nsyn2.3',
+          'syn1.1\nsyn3\nsyn2.3',
         ),
       )
     })

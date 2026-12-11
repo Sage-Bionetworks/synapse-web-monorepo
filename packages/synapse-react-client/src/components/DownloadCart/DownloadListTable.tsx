@@ -4,7 +4,7 @@ import {
 } from '@/synapse-queries'
 import { calculateFriendlyFileSize } from '@/utils/functions/calculateFriendlyFileSize'
 import { formatDate } from '@/utils/functions/DateFormatter'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import { getSynapseEntityUrl } from '@/utils/functions/getSynapseEntityUrl'
 import { Box, Button, Tooltip, Typography } from '@mui/material'
 import {
   AvailableFilter,
@@ -90,6 +90,15 @@ function RemoveFromDownloadListButton(props: {
   )
 }
 
+/**
+ * Formats the item as `syn123.4`, or `syn123` when the current (unspecified) version was added.
+ */
+function formatDownloadListItemSynId(item: DownloadListItem): string {
+  return item.versionNumber == null
+    ? item.fileEntityId
+    : `${item.fileEntityId}.${item.versionNumber}`
+}
+
 const columnHelper = createColumnHelper<DownloadListItemResult>()
 const getColumns = (args: {
   removeItem: (item: DownloadListItem, fileName: string, title: string) => void
@@ -133,7 +142,10 @@ const getColumns = (args: {
         <a
           target="_blank"
           rel="noopener noreferrer"
-          href={`${PRODUCTION_ENDPOINT_CONFIG.PORTAL}Synapse:${ctx.row.original.fileEntityId}.${ctx.row.original.versionNumber}`}
+          href={getSynapseEntityUrl(
+            ctx.row.original.fileEntityId,
+            ctx.row.original.versionNumber,
+          )}
         >
           {ctx.getValue()}
         </a>
@@ -164,7 +176,7 @@ const getColumns = (args: {
           }
         />
       ),
-      cell: ctx => `${ctx.getValue()}.${ctx.row.original.versionNumber}`,
+      cell: ctx => formatDownloadListItemSynId(ctx.row.original),
       enableColumnFilter: false,
       size: 143,
     }),
@@ -349,11 +361,7 @@ export default function DownloadListTable({
 
   useEffect(() => {
     const copyAllSynapseIDs = () => {
-      const synIDs = allRows
-        .map((item: DownloadListItemResult) => {
-          return `${item.fileEntityId}.${item.versionNumber}`
-        })
-        .join('\n')
+      const synIDs = allRows.map(formatDownloadListItemSynId).join('\n')
       copyStringToClipboard(synIDs).then(() => {
         displayToast('Successfully copied to clipboard')
       })
