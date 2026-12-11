@@ -52,7 +52,6 @@
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "jsdom": "^31.0.1",
-    "svgo": "^3.3.5",
     "typescript": "6.0.3",
     "vite": "catalog:",
     "vite-plugin-dts": "^4.5.4",
