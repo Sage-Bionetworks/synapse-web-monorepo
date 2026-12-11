@@ -193,9 +193,23 @@ describe('SetAccessRequirementCommonFields for schema-driven access requirements
     serveJsonSchemaAccessRequirement()
     const newerVersion = { ...mockClinicalTemplate, versionNumber: 2 }
     server.use(
-      http.get(
-        `${REPO_ENDPOINT}/repo/v1/accessRequirement/formTemplate/:id`,
-        () => HttpResponse.json(newerVersion),
+      http.post(
+        `${REPO_ENDPOINT}/repo/v1/accessRequirement/formTemplate/:id/version/list`,
+        () =>
+          HttpResponse.json({
+            results: [
+              {
+                templateId: newerVersion.id,
+                versionNumber: 2,
+                deprecated: false,
+              },
+              {
+                templateId: newerVersion.id,
+                versionNumber: 1,
+                deprecated: false,
+              },
+            ],
+          }),
       ),
       http.get(
         `${REPO_ENDPOINT}/repo/v1/accessRequirement/formTemplate/:id/version/:versionNumber`,
