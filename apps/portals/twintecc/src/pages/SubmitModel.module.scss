@@ -1,13 +1,12 @@
 @use 'sass:map';
 @use 'synapse-react-client/style/abstracts/variables' as SrcVariables;
-@use '../components/displayHeading';
 
 $content-max-width: 900px;
 $content-side-padding: 16px;
 $step-gap: 32px;
 $step-padding: 24px;
 $badge-size: 40px;
-$badge-gap: 20px;
+$badge-gap: 32px;
 
 // Child rules are nested so they outrank MUI Typography and global markdown styles
 .header {
@@ -23,7 +22,14 @@ $badge-gap: 20px;
     margin: 0 auto;
     // Lines the title up with the step cards below it
     padding: 0 $content-side-padding;
-    @include displayHeading.display-heading;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #fff;
+
+    @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
+      font-size: 38px;
+    }
   }
 }
 
