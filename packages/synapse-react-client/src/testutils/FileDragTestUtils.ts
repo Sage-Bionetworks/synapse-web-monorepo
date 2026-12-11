@@ -6,23 +6,36 @@ type FakeDataTransfer = {
   dropEffect: DataTransfer['dropEffect']
 }
 
+type FakeDragEventInit = { dataTransfer: FakeDataTransfer }
+
+function createDragEventInit(
+  types: string[],
+  items: FakeDataTransfer['items'],
+  files: File[],
+): FakeDragEventInit {
+  return { dataTransfer: { types, items, files, dropEffect: 'none' } }
+}
+
 /**
  * The event init of a drag of `files` from outside the browser, such as from the desktop, for
  * `fireEvent.dragEnter`, `dragOver`, `dragLeave` and `drop`. jsdom has no DataTransfer, so
  * testing-library sets this object on the event as-is, and a test can read the `dropEffect` the
  * code under test set on it.
+ * @param otherDataTypes The types of data dragged with the files that aren't files, such as the
+ *   `text/uri-list` of an image dragged from another page
  */
-export function createFileDragEventInit(files: File[]): {
-  dataTransfer: FakeDataTransfer
-} {
-  return {
-    dataTransfer: {
-      types: ['Files'],
-      items: files.map(file => ({ kind: 'file', type: file.type })),
-      files,
-      dropEffect: 'none',
-    },
-  }
+export function createFileDragEventInit(
+  files: File[],
+  otherDataTypes: string[] = [],
+): FakeDragEventInit {
+  return createDragEventInit(
+    [...otherDataTypes, 'Files'],
+    [
+      ...otherDataTypes.map(type => ({ kind: 'string', type })),
+      ...files.map(file => ({ kind: 'file', type: file.type })),
+    ],
+    files,
+  )
 }
 
 /** A file that reports `sizeBytes` as its size, without holding that much content */
@@ -37,13 +50,10 @@ export function createFileOfSize(
 }
 
 /** The event init of a drag of text, such as a selection dragged within the page */
-export function createTextDragEventInit(): { dataTransfer: FakeDataTransfer } {
-  return {
-    dataTransfer: {
-      types: ['text/plain'],
-      items: [{ kind: 'string', type: 'text/plain' }],
-      files: [],
-      dropEffect: 'none',
-    },
-  }
+export function createTextDragEventInit(): FakeDragEventInit {
+  return createDragEventInit(
+    ['text/plain'],
+    [{ kind: 'string', type: 'text/plain' }],
+    [],
+  )
 }
