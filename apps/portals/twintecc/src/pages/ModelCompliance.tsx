@@ -2,10 +2,10 @@ import { createStaticMeta } from '@sage-bionetworks/synapse-portal-framework/uti
 import ComingSoon from '@/components/ComingSoon'
 import { portalMetadata } from '@/config/portalMetadata'
 
-const TITLE = 'Digitwin Trials'
+const TITLE = 'Model Compliance'
 
 export const meta = createStaticMeta({ title: TITLE }, portalMetadata)
 
-export default function DigitwinTrials() {
+export default function ModelCompliance() {
   return <ComingSoon title={TITLE} />
 }
