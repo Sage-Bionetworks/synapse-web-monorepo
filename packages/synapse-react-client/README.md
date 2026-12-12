@@ -70,6 +70,8 @@ The `local` stack in `getEndpoint` points `REPO` at that context, so no endpoint
 MSW handlers only answer the mock origin, so every request of the story reaches the local backend.
 To sign in, set the cookie `org.sagebionetworks.security.user.login.token` on `localhost:6060` to a user's access token: outside `*.synapse.org` SRC reads the token from this cookie and sends it as a bearer token.
 A story that sets `requireLogin` also shows a sign-in form when there is no token.
+The task executor screens sit behind the `CURATION_TASK_EXECUTORS` feature flag.
+Turn it on with the cookie `SynapseExperimentalFeatures=CURATION_TASK_EXECUTORS` on `localhost:6060`, which SRC reads when the portal's feature flags leave the flag unset.
 
 **The sign-in and consent apps.** Both have a `localhost` mode that points them at the local stack.
 The local stack serves them from a checkout of this repository when it is started with `SYNAPSE_LOCAL_MONOREPO=<path to this checkout> ./local/synapse up`: SageAccountWeb on `http://localhost:3000` and the consent page (synapse-oauth-signin) on `http://localhost:3010`.

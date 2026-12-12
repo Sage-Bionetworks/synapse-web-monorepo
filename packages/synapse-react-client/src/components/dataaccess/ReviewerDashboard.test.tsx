@@ -1,3 +1,4 @@
+import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
@@ -6,17 +7,24 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { UserBundle } from '@sage-bionetworks/synapse-types'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { reviewerDashboardRoutes } from './ReviewerDashboard'
+import {
+  getTaskExecutorPath,
+  NEW_TASK_EXECUTOR_PATH,
+  TASK_EXECUTORS_PATH,
+} from './TaskExecutorTable'
 
 const AR_DASHBOARD_TEST_ID = 'AccessRequirementDashboardTestId'
 const SUBMISSION_DASHBOARD_TEST_ID = 'SubmissionDashboardTestId'
 const HISTORY_DASHBOARD_TEST_ID = 'HistoryDashboardTestId'
 const FORM_TEMPLATE_TABLE_TEST_ID = 'FormTemplateTableTestId'
+const TASK_EXECUTOR_TABLE_TEST_ID = 'TaskExecutorTableTestId'
 
 // The dashboard's route table is built when its module loads, so its pages are replaced with vi.mock, not spies.
 vi.mock(import('./AccessRequirementDashboard'), async importOriginal => ({
@@ -37,12 +45,25 @@ vi.mock(import('./FormTemplateTable'), async importOriginal => ({
   ...(await importOriginal()),
   FormTemplateTable: () => <div data-testid={FORM_TEMPLATE_TABLE_TEST_ID} />,
 }))
+vi.mock(import('./TaskExecutorTable'), async importOriginal => ({
+  ...(await importOriginal()),
+  TaskExecutorTable: () => <div data-testid={TASK_EXECUTOR_TABLE_TEST_ID} />,
+}))
 
 // By default, ensure the user has permission to see all tabs before trying to render them
 function renderComponent(
   isACTMember: boolean = true,
   isARReviewer: boolean = true,
+  { showTaskExecutors = true, initialPath = '/' } = {},
 ) {
+  server.use(
+    getFeatureFlagsOverride({
+      portalOrigin: getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
+      overrides: {
+        [FeatureFlagEnum.CURATION_TASK_EXECUTORS]: showTaskExecutors,
+      },
+    }),
+  )
   server.use(
     http.get(
       `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${USER_BUNDLE}`,
@@ -58,7 +79,11 @@ function renderComponent(
   )
 
   return render(
-    <RouterProvider router={createMemoryRouter(reviewerDashboardRoutes)} />,
+    <RouterProvider
+      router={createMemoryRouter(reviewerDashboardRoutes, {
+        initialEntries: [initialPath],
+      })}
+    />,
     {
       wrapper: createWrapper(),
     },
@@ -87,6 +112,16 @@ describe('ReviewerDashboard tests', () => {
       )
 
       await screen.findByTestId(FORM_TEMPLATE_TABLE_TEST_ID)
+    })
+
+    it('Renders the Task Executors list', async () => {
+      renderComponent()
+
+      await userEvent.click(
+        await screen.findByRole('tab', { name: 'Task Executors' }),
+      )
+
+      await screen.findByTestId(TASK_EXECUTOR_TABLE_TEST_ID)
     })
 
     it('Renders the Submission Dashboard', async () => {
@@ -124,25 +159,72 @@ describe('ReviewerDashboard tests', () => {
   it('ACT can see all tabs', async () => {
     renderComponent(true, false)
 
-    await screen.findByRole('tablist')
+    await screen.findByRole('tab', { name: 'Task Executors' })
     const tabs = screen.getAllByRole('tab')
-    expect(tabs).toHaveLength(5)
+    expect(tabs).toHaveLength(6)
 
     screen.getByRole('tab', { name: 'Access Requirements' })
     screen.getByRole('tab', { name: 'eDUC Templates' })
     screen.getByRole('tab', { name: 'Form Templates' })
+    screen.getByRole('tab', { name: 'Task Executors' })
     screen.getByRole('tab', { name: 'Submissions' })
     screen.getByRole('tab', { name: 'User Access History' })
   })
 
-  it('Non-ACT reviewer cannot see the Form Templates tab', async () => {
+  it('Non-ACT reviewer cannot see the Form Templates or Task Executors tabs', async () => {
     renderComponent(false, true)
 
     await screen.findByRole('tab', { name: 'Submissions' })
     expect(
       screen.queryByRole('tab', { name: 'Form Templates' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('tab', { name: 'Task Executors' }),
+    ).not.toBeInTheDocument()
   })
+
+  it('ACT cannot see the Task Executors tab while CURATION_TASK_EXECUTORS is off', async () => {
+    renderComponent(true, false, { showTaskExecutors: false })
+
+    await screen.findByRole('tab', { name: 'Form Templates' })
+    expect(
+      screen.queryByRole('tab', { name: 'Task Executors' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('ACT opens the Task Executors list at its path', async () => {
+    renderComponent(true, false, { initialPath: TASK_EXECUTORS_PATH })
+
+    await screen.findByTestId(TASK_EXECUTOR_TABLE_TEST_ID)
+  })
+
+  const blockedUsers = [
+    ['a non-ACT reviewer', false, true],
+    ['ACT while CURATION_TASK_EXECUTORS is off', true, false],
+  ] as const
+  const taskExecutorPaths = [
+    TASK_EXECUTORS_PATH,
+    NEW_TASK_EXECUTOR_PATH,
+    getTaskExecutorPath('rapid-intake'),
+  ]
+  it.each(
+    blockedUsers.flatMap(user =>
+      taskExecutorPaths.map(path => [...user, path] as const),
+    ),
+  )(
+    'shows %s no Task Executors page at %s',
+    async (_, isACTMember, showTaskExecutors, initialPath) => {
+      renderComponent(isACTMember, true, { showTaskExecutors, initialPath })
+
+      await screen.findByRole('tab', { name: 'Submissions' })
+      expect(
+        screen.queryByTestId(TASK_EXECUTOR_TABLE_TEST_ID),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('heading', { name: /Task Executor/ }),
+      ).not.toBeInTheDocument()
+    },
+  )
 
   it('AR Reviewer can see Submissions and User Access History tabs', async () => {
     renderComponent(false, true)

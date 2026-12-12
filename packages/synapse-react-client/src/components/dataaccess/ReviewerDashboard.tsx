@@ -1,5 +1,8 @@
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { useGetCurrentUserBundle } from '@/synapse-queries/user/useUserBundle'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import DynamicFormOutlined from '@mui/icons-material/DynamicFormOutlined'
+import PrecisionManufacturingOutlined from '@mui/icons-material/PrecisionManufacturingOutlined'
 import { Box, Typography } from '@mui/material'
 import { ReactNode } from 'react'
 import { Navigate, NavLink, Outlet, RouteObject, useParams } from 'react-router'
@@ -20,6 +23,14 @@ import {
   NEW_FORM_TEMPLATE_ROUTE,
 } from './FormTemplateTable'
 import SubmissionPage from './SubmissionPage/SubmissionPage'
+import { TaskExecutorEditorRoute } from './TaskExecutorEditor'
+import {
+  NEW_TASK_EXECUTOR_ROUTE,
+  TASK_EXECUTOR_ROUTE,
+  TASK_EXECUTORS_PATH,
+  TASK_EXECUTORS_ROUTE,
+  TaskExecutorTable,
+} from './TaskExecutorTable'
 
 function LinkTab(props: {
   href: string
@@ -40,15 +51,19 @@ function LinkTab(props: {
   )
 }
 
-type DashboardAccess = 'act' | 'reviewer'
+type DashboardAccess = 'act' | 'reviewer' | 'taskExecutors'
 
 /** Which of the dashboard's pages the current user may see. */
 function useDashboardAccess() {
   const { data: userBundle, isLoading } = useGetCurrentUserBundle()
+  const showTaskExecutors = useGetFeatureFlag(
+    FeatureFlagEnum.CURATION_TASK_EXECUTORS,
+  )
   const act = Boolean(userBundle?.isACTMember)
   const access: Record<DashboardAccess, boolean> = {
     act,
     reviewer: act || Boolean(userBundle?.isARReviewer),
+    taskExecutors: act && showTaskExecutors,
   }
   return { isLoading, access }
 }
@@ -88,6 +103,14 @@ function ReviewerDashboardLayout() {
         {access.act && (
           <LinkTab href={FORM_TEMPLATES_PATH} icon={<DynamicFormOutlined />}>
             Form Templates
+          </LinkTab>
+        )}
+        {access.taskExecutors && (
+          <LinkTab
+            href={TASK_EXECUTORS_PATH}
+            icon={<PrecisionManufacturingOutlined />}
+          >
+            Task Executors
           </LinkTab>
         )}
         {access.reviewer && (
@@ -173,6 +196,30 @@ export const reviewerDashboardRoutes: RouteObject[] = [
         element: (
           <RequireAccess access="act">
             <FormTemplateEditorRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: TASK_EXECUTORS_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorTable />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: NEW_TASK_EXECUTOR_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorEditorRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: TASK_EXECUTOR_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorEditorRoute />
           </RequireAccess>
         ),
       },

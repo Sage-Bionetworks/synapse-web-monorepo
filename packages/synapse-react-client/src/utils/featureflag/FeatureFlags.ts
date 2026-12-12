@@ -47,6 +47,10 @@ export enum FeatureFlagEnum {
   // If enabled, do not send client error-boundary logs to the Portal log endpoint
   DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
 
+  // If enabled, the Data Access Management dashboard shows ACT members the Task Executors registry.
+  // Remove once the executor endpoints are in a Synapse release.
+  CURATION_TASK_EXECUTORS = 'CURATION_TASK_EXECUTORS',
+
   // Reserved for unit tests. Not configured in Stack Builder; do not use in production code.
   TEST_ONLY = 'TEST_ONLY',
   TEST_ONLY_2 = 'TEST_ONLY_2',
@@ -103,6 +107,10 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
     displayName: 'Curator AI Assistant Sidebar',
   },
   [FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING]: { scopes: [] },
+  [FeatureFlagEnum.CURATION_TASK_EXECUTORS]: {
+    scopes: ['SYNAPSE'],
+    displayName: 'Task Executors',
+  },
   [FeatureFlagEnum.TEST_ONLY]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY_2]: { scopes: ['TEST'] },
   [FeatureFlagEnum.TEST_ONLY_ACT_MEMBERS]: {
