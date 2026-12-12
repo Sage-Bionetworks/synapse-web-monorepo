@@ -6,6 +6,10 @@ import {
   SampleSheetGenerationExecutionDetailsConcreteTypeEnum,
   SampleSheetGenerationExecutionPropertiesConcreteTypeEnum,
   TaskExecutionDetails,
+  TaskRun,
+  TaskRunOutcome,
+  TaskRunState,
+  TaskRunTrigger,
   TaskStatusStateEnum,
 } from '@sage-bionetworks/synapse-client'
 import { ComputeTaskConcreteType } from './types'
@@ -220,6 +224,8 @@ export const RECORD_SET_DESTINATION_TASK_ID_LABEL = 'Destination Task ID'
 export const RECORD_SET_DESTINATION_TASK_ID_DESCRIPTION =
   'The ID of the record-based task whose RecordSet will receive the generated CSV.'
 
+export const INVALID_TASK_ID_MESSAGE = 'Invalid task ID'
+
 export const TASK_ID_FIELD_INVALID_ERROR_MESSAGE =
   'Must be a positive whole number'
 
@@ -291,6 +297,53 @@ export const RUN_AS_REPLACED_WARNING =
 
 export const EXTERNAL_EXECUTION_TASK_READ_ONLY_MESSAGE =
   "External Execution tasks are created by their input task's runs and can't be edited here."
+
+// Task runs
+
+export const TASK_RUN_STATE_CONFIG: Record<
+  TaskRunState,
+  { label: string; color: 'default' | 'info' | 'success' | 'warning' }
+> = {
+  PENDING: { label: 'Pending', color: 'default' },
+  RUNNING: { label: 'Running', color: 'info' },
+  COMPLETED: { label: 'Completed', color: 'success' },
+  NEEDS_ATTENTION: { label: 'Needs Attention', color: 'warning' },
+}
+
+export const TASK_RUN_OUTCOME_CONFIG: Record<
+  TaskRunOutcome,
+  { label: string; color: 'success' | 'warning' | 'error' }
+> = {
+  SUCCEEDED: { label: 'Succeeded', color: 'success' },
+  SUCCEEDED_WITH_FINDINGS: {
+    label: 'Succeeded with Findings',
+    color: 'warning',
+  },
+  FAILED: { label: 'Failed', color: 'error' },
+}
+
+export const TASK_RUN_TRIGGER_LABELS: Record<TaskRunTrigger, string> = {
+  SUBMISSION: 'Submission',
+  ON_COMPLETED: 'Input run completed',
+  MANUAL: 'Started manually',
+}
+
+/** Labels of the run fields that the run list and a run's detail both show. */
+export const TASK_RUN_FIELD_LABELS = {
+  trigger: 'Trigger',
+  submittedBy: 'Submitted By',
+  batchId: 'Batch ID',
+  createdOn: 'Created',
+  modifiedOn: 'Modified',
+} satisfies Partial<Record<keyof TaskRun, string>>
+
+export const TASK_RUNS_PAGE_TITLE = 'Runs'
+export const NO_TASK_RUNS_MESSAGE = 'This task has no runs yet.'
+export const TASK_RUNS_LOAD_ERROR_TITLE =
+  "Sorry, we couldn't load the task's runs."
+export const VIEW_RUNS_LABEL = 'View Runs'
+export const START_RUN_LABEL = 'Start Run'
+export const BACK_TO_RUNS_LABEL = 'Back to Runs'
 
 export const CREATE_TASK_CONFIRMATION_TITLE = 'Task Created'
 export const CREATE_TASK_CONFIRMATION_DESCRIPTION =

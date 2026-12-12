@@ -24,7 +24,11 @@ import {
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
-import { EXTERNAL_EXECUTION_TASK_READ_ONLY_MESSAGE } from '../utils/constants'
+import { TASK_RUNS_ROUTE } from '../runs/taskRunPaths'
+import {
+  EXTERNAL_EXECUTION_TASK_READ_ONLY_MESSAGE,
+  VIEW_RUNS_LABEL,
+} from '../utils/constants'
 import EditCurationTaskPage from './EditCurationTaskPage'
 
 vi.mock('@/synapse-queries/curation/task/useCurationTask', () => ({
@@ -229,6 +233,56 @@ describe('EditCurationTaskPage', () => {
     expect(
       screen.queryByRole('button', { name: /save/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it.each<[string, TaskBundle, boolean]>([
+    ['an Upload Task', createMockUploadTaskBundle(), true],
+    [
+      'an External Execution task',
+      createMockExternalExecutionTaskBundle(),
+      true,
+    ],
+    ['a Compute Data task', { task: editTask }, false],
+    ['a Curate Data task', { task: editCurateTask }, false],
+  ])('offers View Runs for %s: %s', async (_, bundle, offersRuns) => {
+    await serveCurationTask(bundle)
+    server.use(...getTaskExecutorHandlers())
+
+    // call under test
+    render(
+      <MemoryRouter initialEntries={[`/edit/${MOCK_CURATION_TASK_ID}`]}>
+        <Routes>
+          <Route path="edit/:taskId" element={<EditCurationTaskPage />} />
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createWrapper() },
+    )
+
+    await screen.findByRole('heading', { name: /edit task|qc:/i })
+    expect(
+      screen.queryByRole('button', { name: VIEW_RUNS_LABEL }) != null,
+    ).toBe(offersRuns)
+  })
+
+  it("opens an executor task's runs", async () => {
+    await serveCurationTask(createMockUploadTaskBundle())
+    server.use(...getTaskExecutorHandlers())
+    render(
+      <MemoryRouter initialEntries={[`/edit/${MOCK_CURATION_TASK_ID}`]}>
+        <Routes>
+          <Route path="edit/:taskId" element={<EditCurationTaskPage />} />
+          <Route path={TASK_RUNS_ROUTE} element={<div>Runs page</div>} />
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createWrapper() },
+    )
+
+    // call under test
+    await userEvent.click(
+      await screen.findByRole('button', { name: VIEW_RUNS_LABEL }),
+    )
+
+    await screen.findByText('Runs page')
   })
 
   it('shows an error banner if the task fails to load', () => {

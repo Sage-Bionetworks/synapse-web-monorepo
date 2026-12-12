@@ -52,6 +52,7 @@ A registered executor runs these tasks as the task's run-as user, so saving one 
 - The executor lookup behind the consent text is never served from the cache, so the text names the executor's current scopes.
 - A run of an Upload Task creates an External Execution task for its next task. `EditCurationTaskPage` shows such a task read-only, since saving it would record its run-as user's consent again without showing it.
 - The Upload Data card and the `upload` route show only while the `CURATION_TASK_EXECUTORS` feature flag is on.
+- A run, not the task's status, holds an executor task's state. `runs/` holds a task's run list, a run's detail and their routes (`getTaskRunRoutes`), mounted by a project's Metadata Tasks and the Curator Dashboard. `useGetCurationTaskRun` and the list poll at `getTaskRunPollInterval`: often while a run is active, rarely once it has stopped changing, never once it is done. The list decides from its first page alone.
 
 ## Testing
 
