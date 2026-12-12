@@ -38,6 +38,7 @@
     "get-spec:staging": "npx tsx src/codegen/downloadSpec.ts --stack staging && pnpm format-spec",
     "get-spec:production": "npx tsx src/codegen/downloadSpec.ts --stack production && pnpm format-spec",
     "get-spec": "pnpm get-spec:production",
+    "get-spec:file": "npx tsx src/codegen/downloadSpec.ts --file \"${SPEC_FILE:?Set SPEC_FILE to the path of an openapispecification.json}\" && pnpm format-spec && pnpm generate && pnpm build",
     "generate": "MODEL_NAME_MAPPINGS=$(npx tsx src/codegen/generateModelNameMappings.ts); rimraf src/generated && openapi-generator-cli generate -i src/spec/openapispecification.json -c config.json -o src/generated -t out/ --model-name-mappings $MODEL_NAME_MAPPINGS",
     "build": "pnpm tsc --build",
     "type-check": "tsc --build",

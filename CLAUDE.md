@@ -60,6 +60,8 @@ cd packages/synapse-react-client
 pnpm start
 ```
 
+To run stories against a Synapse backend on this machine, see "Running against a local Synapse backend" in `packages/synapse-react-client/README.md`.
+
 ### Regenerate synapse-client from OpenAPI spec
 
 ```bash

@@ -15,6 +15,7 @@ We commit a stable copy of the OpenAPI definition to version control to ensure o
 
 To update the OpenAPI definition, run `pnpm get-spec` to get the latest production OpenAPI definition, which will be saved in `./src/spec/openapispecification.json`.
 You can also run `pnpm get-spec:staging` to get the OpenAPI definition associated with the current staging release. After retrieving the specification, you will once again need to run `pnpm generate` and `pnpm build`.
+To build against an unreleased backend, run `SPEC_FILE=<path to openapispecification.json> pnpm get-spec:file`, which copies that spec, formats it, and runs `pnpm generate` and `pnpm build`. Commit such a spec to a feature branch only.
 Once you have new models built, tests and type-checking on the full project should be run to ensure the new spec does not introduce errors. Our CI process will catch this automatically.
 
 ## Upgrading the openapi-generator version and overriding templates

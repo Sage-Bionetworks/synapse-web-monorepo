@@ -55,6 +55,50 @@ window.SRC_OVERRIDE_ENDPOINT_CONFIG = {
 
 Note - this will apply to all calls being made.
 
+### Running against a local Synapse backend
+
+[Synapse-Repository-Services](https://github.com/Sage-Bionetworks/Synapse-Repository-Services) runs a checkout of any branch as a local stack, with LocalStack in place of AWS, so no AWS account is involved:
+
+```bash
+./local/synapse up      # in a Synapse-Repository-Services checkout; see its local/README.md
+```
+
+It serves the repo, auth and file services under the context path `/services-repository-develop-SNAPSHOT`, for example `http://localhost:8080/services-repository-develop-SNAPSHOT/repo/v1`, and seeds a certified test user whose access token is in its `local/.state/user.json`.
+The `local` stack in `getEndpoint` points `REPO` at that context, so no endpoint override is needed.
+
+**Storybook.** In `pnpm start`, choose **Local Instance of Synapse** in the Stack toolbar, or add `&globals=stack:local` to a story's URL, for example `http://localhost:6060/iframe.html?id=<story-id>&viewMode=story&globals=stack:local`.
+MSW handlers only answer the mock origin, so every request of the story reaches the local backend.
+To sign in, set the cookie `org.sagebionetworks.security.user.login.token` on `localhost:6060` to a user's access token: outside `*.synapse.org` SRC reads the token from this cookie and sends it as a bearer token.
+A story that sets `requireLogin` also shows a sign-in form when there is no token.
+
+**The sign-in and consent apps.** Both have a `localhost` mode that points them at the local stack.
+The local stack serves them from a checkout of this repository when it is started with `SYNAPSE_LOCAL_MONOREPO=<path to this checkout> ./local/synapse up`: SageAccountWeb on `http://localhost:3000` and the consent page (synapse-oauth-signin) on `http://localhost:3010`.
+To run them yourself instead:
+
+```bash
+pnpm --filter SageAccountWeb start --mode localhost                        # http://localhost:3000
+pnpm --filter synapse-oauth-signin start --mode localhost --port 3010      # http://localhost:3010
+```
+
+SRC sends a user on `localhost` or `127.0.0.1` to the sign-in app on port 3000 (`useOneSageURL`).
+In `localhost` mode, SageAccountWeb does not force a test user to enroll in two-factor authentication.
+
+**CORS and uploads.** The backend's CORS filter allows any origin and the `Authorization` header, so a bearer token works from any `localhost` port.
+It does not allow credentialed requests, so cookies are never sent to the backend.
+Uploads from the browser go straight to the stack's S3, LocalStack at `http://localhost.localstack.cloud:4566`, through URLs the backend presigns, and the local stack's buckets allow only `localhost:*` and `127.0.0.1:*` origins.
+
+**Portals.** A portal's dev server has no Content Security Policy (only production builds add one), so `pnpm --filter <portal> start` can run against the local stack.
+In the `index.html` of a portal that has one, uncomment the endpoint override snippet, set it to the `local` stack's endpoints, and don't commit the change:
+
+```js
+const endpoint = {
+  REPO: 'http://localhost:8080/services-repository-develop-SNAPSHOT',
+  PORTAL: 'http://localhost:8888/',
+}
+```
+
+Sign in as for Storybook, with the token cookie set on the portal's origin.
+
 ## Theming
 
 We are primarily using [MUI](https://mui.com/material-ui/customization/theming/) for styling and per-app theming. We provide a default theme in [DefaultTheme.ts](./src/theme/DefaultTheme.ts) which can be overridden with your own theme properties.
