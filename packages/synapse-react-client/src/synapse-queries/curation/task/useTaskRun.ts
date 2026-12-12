@@ -1,0 +1,182 @@
+import { useSynapseContext } from '@/utils/context/SynapseContext'
+import {
+  CurationTask,
+  ListTaskRunResponse,
+  SynapseClientError,
+  TaskRun,
+  TaskRunContext,
+  TaskRunState,
+  TaskSubmissionRequest,
+} from '@sage-bionetworks/synapse-client'
+import {
+  InfiniteData,
+  QueryKey,
+  useInfiniteQuery,
+  UseInfiniteQueryOptions,
+  useMutation,
+  UseMutationOptions,
+  useQuery,
+  useQueryClient,
+  UseQueryOptions,
+} from '@tanstack/react-query'
+
+// The invocation worker runs about every 2 seconds, so a slower poll can miss a short run's RUNNING state.
+export const TASK_RUN_POLL_INTERVAL_MS = 2000
+// An executor that stops reporting may have died, and the server keeps its run active, so such a run
+// is polled rarely.
+export const TASK_RUN_IDLE_AFTER_MS = 60_000
+export const TASK_RUN_IDLE_POLL_INTERVAL_MS = 30_000
+
+const ACTIVE_TASK_RUN_STATES: ReadonlySet<TaskRunState> = new Set([
+  TaskRunState.PENDING,
+  TaskRunState.RUNNING,
+])
+
+/** Whether a run is still PENDING or RUNNING, so its state can still change on its own. */
+export function isTaskRunActive(run: TaskRun | undefined) {
+  return run?.state != null && ACTIVE_TASK_RUN_STATES.has(run.state)
+}
+
+/**
+ * How often to poll for changes to `runs`: every {@link TASK_RUN_POLL_INTERVAL_MS} while one is
+ * active and changed within {@link TASK_RUN_IDLE_AFTER_MS}, every
+ * {@link TASK_RUN_IDLE_POLL_INTERVAL_MS} while the active ones have gone quiet, and not at all once
+ * none is active.
+ */
+export function getTaskRunPollInterval(
+  runs: readonly (TaskRun | undefined)[],
+): number | false {
+  const activeRuns = runs.filter(isTaskRunActive)
+  if (activeRuns.length === 0) {
+    return false
+  }
+  // ponytail: compares the server's modifiedOn with the browser's clock, so a browser clock more than
+  // TASK_RUN_IDLE_AFTER_MS fast polls slowly from the start; track when modifiedOn last changed if that matters.
+  const lastModified = Math.max(
+    ...activeRuns.map(run => Date.parse(run!.modifiedOn ?? '')),
+  )
+  return Date.now() - lastModified < TASK_RUN_IDLE_AFTER_MS
+    ? TASK_RUN_POLL_INTERVAL_MS
+    : TASK_RUN_IDLE_POLL_INTERVAL_MS
+}
+
+export type SubmitToCurationTaskVariables = {
+  taskId: number
+  taskSubmissionRequest: TaskSubmissionRequest
+}
+
+/**
+ * Submits a contributor's sidecar to an Upload Task. A valid submission creates a run with the
+ * trigger SUBMISSION, which is cached as the run's {@link useGetCurationTaskRun} data; the server
+ * rejects an invalid one and creates no run.
+ */
+export function useSubmitToCurationTask(
+  options?: Partial<
+    UseMutationOptions<
+      TaskRun,
+      SynapseClientError,
+      SubmitToCurationTaskVariables
+    >
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
+  return useMutation({
+    ...options,
+    mutationFn: variables =>
+      synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdSubmission(
+        variables,
+      ),
+    onSuccess: async (data, variables, ...rest) => {
+      queryClient.setQueryData<TaskRunContext>(
+        keyFactory.getCurationTaskRunKey(variables.taskId, data.runId!),
+        {
+          run: data,
+          task: queryClient.getQueryData<CurationTask>(
+            keyFactory.getCurationTaskIdTaskKey(variables.taskId),
+          ),
+        },
+      )
+      await queryClient.invalidateQueries({
+        queryKey: keyFactory.getCurationTaskRunListKey(variables.taskId),
+      })
+      await options?.onSuccess?.(data, variables, ...rest)
+    },
+  })
+}
+
+/** Starts a MANUAL run of an External Execution task, as its run-as user. */
+export function useStartCurationTaskRun(
+  options?: Partial<UseMutationOptions<TaskRun, SynapseClientError, number>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
+  return useMutation({
+    ...options,
+    mutationFn: taskId =>
+      synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdRun({
+        taskId,
+      }),
+    onSuccess: async (data, taskId, ...rest) => {
+      await queryClient.invalidateQueries({
+        queryKey: keyFactory.getCurationTaskRunListKey(taskId),
+      })
+      await options?.onSuccess?.(data, taskId, ...rest)
+    },
+  })
+}
+
+/**
+ * Gets a run and its task. Polls at {@link getTaskRunPollInterval} while the run is PENDING or
+ * RUNNING, unless the caller supplies its own `refetchInterval`.
+ */
+export function useGetCurationTaskRun<TData = TaskRunContext>(
+  taskId: number,
+  runId: number,
+  options?: Partial<UseQueryOptions<TaskRunContext, SynapseClientError, TData>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    refetchInterval: query => getTaskRunPollInterval([query.state.data?.run]),
+    ...options,
+    queryKey: keyFactory.getCurationTaskRunKey(taskId, runId),
+    queryFn: () =>
+      synapseClient.curationTaskServicesClient.getRepoV1CurationTaskTaskIdRunRunId(
+        { taskId, runId },
+      ),
+  })
+}
+
+/** Lists a task's runs, newest first, one page at a time. Requires READ on the task's project. */
+export function useGetCurationTaskRunsInfinite<
+  TData = InfiniteData<ListTaskRunResponse>,
+>(
+  taskId: number,
+  options?: Partial<
+    UseInfiniteQueryOptions<
+      ListTaskRunResponse,
+      SynapseClientError,
+      TData,
+      QueryKey,
+      ListTaskRunResponse['nextPageToken']
+    >
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useInfiniteQuery<
+    ListTaskRunResponse,
+    SynapseClientError,
+    TData,
+    QueryKey,
+    ListTaskRunResponse['nextPageToken']
+  >({
+    ...options,
+    queryKey: keyFactory.getCurationTaskRunListKey(taskId),
+    queryFn: context =>
+      synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdRunList(
+        { taskId, listTaskRunRequest: { nextPageToken: context.pageParam } },
+      ),
+    initialPageParam: undefined,
+    getNextPageParam: page => page.nextPageToken,
+  })
+}

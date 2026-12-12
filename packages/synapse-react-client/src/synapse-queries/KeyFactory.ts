@@ -1266,6 +1266,22 @@ export class KeyFactory {
     return this.getKey('curationTask', 'list')
   }
 
+  public getCurationTaskRunKey(taskId: number, runId: number) {
+    return this.getKey('curationTask', taskId, 'run', runId)
+  }
+
+  public getCurationTaskRunListKey(taskId: number) {
+    return this.getKey('curationTask', taskId, 'runList')
+  }
+
+  public getTaskExecutorKey(executorId: string) {
+    return this.getKey('taskExecutor', executorId)
+  }
+
+  public getTaskExecutorListKey() {
+    return this.getKey('taskExecutorList')
+  }
+
   public getCsvPreviewQueryKey(request: UploadToTablePreviewRequest) {
     return this.getKey('csvPreview', request)
   }
