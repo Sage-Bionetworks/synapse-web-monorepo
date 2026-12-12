@@ -20,12 +20,9 @@ export const consortiaAndRepositoriesSql = 'SELECT * FROM syn75213437'
 export const experimentalModelsSql =
   'select * from syn22219805 ORDER BY isFeatured DESC'
 
-export const cohortBuilderSql = 'SELECT * FROM syn72123781'
-export const cohortBuilderFilesSql = 'SELECT * FROM syn72123859'
-
-export const cohortBuilderV2ParticipantsTableId = 'syn78155293'
-export const cohortBuilderV2FilesTableId = 'syn78157126'
-export const cohortBuilderV2ParticipantsSourceTableId = 'syn77485039'
+export const cohortBuilderParticipantsTableId = 'syn78155293'
+export const cohortBuilderFilesTableId = 'syn78157126'
+export const cohortBuilderParticipantsSourceTableId = 'syn77485039'
 
 // PORTALS-2028: /MODEL-ADstrains redirects to "/Explore/Experimental Models" with this facet preselected
 export const modelADStrainsSelectedFacet = {
