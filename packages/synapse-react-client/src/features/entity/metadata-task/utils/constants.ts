@@ -345,6 +345,21 @@ export const VIEW_RUNS_LABEL = 'View Runs'
 export const START_RUN_LABEL = 'Start Run'
 export const BACK_TO_RUNS_LABEL = 'Back to Runs'
 
+export const SUBMIT_BATCH_LABEL = 'Submit a Batch'
+export const SUBMIT_BATCH_PAGE_DESCRIPTION =
+  "Upload the batch's sidecar, a JSON file that names the batch and its files, then submit it."
+/** The largest sidecar the server accepts, in bytes. */
+export const MAX_SIDECAR_BYTES = 1_048_576
+export const SIDECAR_CONTENT_TYPES = ['application/json']
+/**
+ * The attestation a contributor gives with each submission. The run stores `textVersion`, so any
+ * change to `text` needs a new version.
+ */
+export const UPLOAD_ATTESTATION = {
+  textVersion: 'rapid-attestation-v1',
+  text: 'I attest that this sidecar and the names of the files in this batch contain no Safe Harbor identifiers, such as names, addresses, dates more specific than a year, or record numbers.',
+}
+
 export const CREATE_TASK_CONFIRMATION_TITLE = 'Task Created'
 export const CREATE_TASK_CONFIRMATION_DESCRIPTION =
   'Your new task has been created and is ready to be configured.'

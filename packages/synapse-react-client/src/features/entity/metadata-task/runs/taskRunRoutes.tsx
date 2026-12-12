@@ -3,7 +3,12 @@ import { RouteObject, useNavigate, useParams } from 'react-router'
 import { INVALID_TASK_ID_MESSAGE } from '../utils/constants'
 import TaskRunDetail from './TaskRunDetail'
 import TaskRunList from './TaskRunList'
-import { TASK_RUN_ROUTE, TASK_RUNS_ROUTE } from './taskRunPaths'
+import {
+  SUBMIT_TO_TASK_ROUTE,
+  TASK_RUN_ROUTE,
+  TASK_RUNS_ROUTE,
+} from './taskRunPaths'
+import UploadTaskSubmitPage from './UploadTaskSubmitPage'
 
 function parseId(id: string | undefined) {
   const parsed = Number(id)
@@ -20,6 +25,18 @@ function TaskRunListRoute() {
   return <TaskRunList taskId={taskId} onExit={() => void navigate('/')} />
 }
 
+function UploadTaskSubmitRoute() {
+  const params = useParams<{ taskId: string }>()
+  const navigate = useNavigate()
+  const taskId = parseId(params.taskId)
+  if (taskId == null) {
+    return <ErrorBanner error={INVALID_TASK_ID_MESSAGE} />
+  }
+  return (
+    <UploadTaskSubmitPage taskId={taskId} onExit={() => void navigate('/')} />
+  )
+}
+
 function TaskRunDetailRoute() {
   const params = useParams<{ taskId: string; runId: string }>()
   const taskId = parseId(params.taskId)
@@ -31,11 +48,13 @@ function TaskRunDetailRoute() {
 }
 
 /**
- * A task's run list and each run's detail, for a host whose task list is at its root.
+ * A task's run list, each run's detail, and the page that submits a batch to an Upload Task, for a
+ * host whose task list is at its root.
  */
 export function getTaskRunRoutes(): RouteObject[] {
   return [
     { path: TASK_RUNS_ROUTE, element: <TaskRunListRoute /> },
     { path: TASK_RUN_ROUTE, element: <TaskRunDetailRoute /> },
+    { path: SUBMIT_TO_TASK_ROUTE, element: <UploadTaskSubmitRoute /> },
   ]
 }

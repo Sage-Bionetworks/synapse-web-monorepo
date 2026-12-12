@@ -180,3 +180,27 @@ export function useGetCurationTaskRunsInfinite<
     getNextPageParam: page => page.nextPageToken,
   })
 }
+
+/**
+ * Gets a task's latest run, or null when it has none. Polls at {@link getTaskRunPollInterval} while
+ * the run is PENDING or RUNNING. Requires READ on the task's project.
+ */
+export function useGetLatestCurationTaskRun<TData = TaskRun | null>(
+  taskId: number,
+  options?: Partial<UseQueryOptions<TaskRun | null, SynapseClientError, TData>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    refetchInterval: query =>
+      getTaskRunPollInterval([query.state.data ?? undefined]),
+    ...options,
+    queryKey: keyFactory.getCurationTaskLatestRunKey(taskId),
+    queryFn: async () => {
+      const { page } =
+        await synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdRunList(
+          { taskId, listTaskRunRequest: { limit: 1 } },
+        )
+      return page?.[0] ?? null
+    },
+  })
+}

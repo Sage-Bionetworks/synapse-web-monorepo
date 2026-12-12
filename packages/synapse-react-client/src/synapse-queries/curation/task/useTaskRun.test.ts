@@ -1,6 +1,7 @@
 import {
   createMockTaskRun,
   createMockTaskRunContext,
+  createMockTaskRuns,
   MOCK_CURATION_TASK_ID,
   MOCK_TASK_RUN_ID,
 } from '@/mocks/curation/mockCurationTask'
@@ -31,6 +32,7 @@ import {
   TASK_RUN_POLL_INTERVAL_MS,
   useGetCurationTaskRun,
   useGetCurationTaskRunsInfinite,
+  useGetLatestCurationTaskRun,
   useStartCurationTaskRun,
   useSubmitToCurationTask,
 } from './useTaskRun'
@@ -331,6 +333,50 @@ describe('useTaskRun', () => {
       await waitFor(() => expect(result.current.data?.pages).toHaveLength(2))
       expect(result.current.data?.pages[1].page).toEqual(runs.slice(2))
       expect(result.current.hasNextPage).toBe(false)
+    })
+  })
+
+  describe('useGetLatestCurationTaskRun', () => {
+    it.each<[string, TaskRun[], TaskRun | null]>([
+      ['its newest run', createMockTaskRuns(), createMockTaskRuns()[0]],
+      ['null for a task with no run', [], null],
+    ])('gets %s, asking for one run', async (_, runs, latestRun) => {
+      const requests: unknown[] = []
+      server.use(
+        http.post(`${TASK_URL}/run/list`, async ({ request }) => {
+          requests.push(await request.json())
+          return HttpResponse.json({ page: runs.slice(0, 1) })
+        }),
+      )
+      const { result } = renderHook(
+        () => useGetLatestCurationTaskRun(MOCK_CURATION_TASK_ID),
+        { wrapper: createWrapper() },
+      )
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(result.current.data).toEqual(latestRun)
+      expect(requests).toEqual([{ limit: 1 }])
+    })
+
+    it('is refreshed by a submission', async () => {
+      server.use(...getTaskRunHandlers())
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      const latestRunKey = keyFactory.getCurationTaskLatestRunKey(
+        MOCK_CURATION_TASK_ID,
+      )
+      queryClient.setQueryData(latestRunKey, null)
+      const { result } = renderHook(() => useSubmitToCurationTask(), {
+        wrapper: wrapperFn,
+      })
+
+      // call under test
+      result.current.mutate({
+        taskId: MOCK_CURATION_TASK_ID,
+        taskSubmissionRequest: submission,
+      })
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(queryClient.getQueryState(latestRunKey)?.isInvalidated).toBe(true)
     })
   })
 })

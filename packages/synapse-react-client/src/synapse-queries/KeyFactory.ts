@@ -1274,6 +1274,11 @@ export class KeyFactory {
     return this.getKey('curationTask', taskId, 'runList')
   }
 
+  /** Under {@link getCurationTaskRunListKey}, so whatever refreshes the run list refreshes it. */
+  public getCurationTaskLatestRunKey(taskId: number) {
+    return this.getKey('curationTask', taskId, 'runList', 'latest')
+  }
+
   public getTaskExecutorKey(executorId: string) {
     return this.getKey('taskExecutor', executorId)
   }
