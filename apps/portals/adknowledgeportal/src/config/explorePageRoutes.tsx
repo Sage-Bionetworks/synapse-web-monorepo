@@ -1,6 +1,6 @@
 import { convertModuleToRouteObject } from '@sage-bionetworks/synapse-portal-framework/utils/convertModuleToRouteObject'
 import RedirectWithQuery from '@sage-bionetworks/synapse-portal-framework/components/RedirectWithQuery'
-import { RouteObject } from 'react-router'
+import { Navigate, RouteObject } from 'react-router'
 import { ExplorePageRoute } from '@sage-bionetworks/synapse-portal-framework/components/Explore/ExploreWrapperProps'
 import {
   COHORT_DISCOVERY_DATA_SEGMENT,
@@ -117,11 +117,10 @@ export const explorePageRoutes: RouteObject[] = [
           ),
       },
       {
+        // Keeps saved Data URLs working: the Individuals page lists the cohort's files. Their search params are for
+        // a files-only table, so they are not carried over.
         path: COHORT_DISCOVERY_DATA_SEGMENT,
-        lazy: () =>
-          import('@/pages/Explore/cohortBuilderData').then(
-            convertModuleToRouteObject,
-          ),
+        element: <Navigate to={COHORT_DISCOVERY_INDIVIDUALS_PATH} replace />,
       },
     ],
   },
