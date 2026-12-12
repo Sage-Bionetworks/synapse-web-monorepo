@@ -44,6 +44,15 @@ The action cell gates the **Open** button on READ access to the source entity, b
 
 Once the session is open, `useOpenCuratorButton` records that work has begun via `useMarkCurationTaskInProgress`. Unlike a Compute task — where the server drives `EXECUTING`/`COMPLETED` — nothing else advances a Curate task out of `NOT_STARTED`. This write is deliberately best-effort and runs _after_ the window opens: it must not delay the popup, hold the button in a pending state, or report a failure to open Curator.
 
+## Executor-run tasks (Upload, External Execution)
+
+A registered executor runs these tasks as the task's run-as user, so saving one records that user's consent for each executor it names.
+
+- `create-task/UploadTaskForm` creates and edits an Upload Task. `useUploadTypeFields` owns its fields and the consent; `utils/buildUploadTaskPayload` holds its validity rules and payload. Saving makes the current user the run-as user, and any change to the consent text (an executor, its scopes, the next task) withdraws the consent.
+- The executor lookup behind the consent text is never served from the cache, so the text names the executor's current scopes.
+- A run of an Upload Task creates an External Execution task for its next task. `EditCurationTaskPage` shows such a task read-only, since saving it would record its run-as user's consent again without showing it.
+- The Upload Data card and the `upload` route show only while the `CURATION_TASK_EXECUTORS` feature flag is on.
+
 ## Testing
 
 Follow the standard synapse-react-client pattern:

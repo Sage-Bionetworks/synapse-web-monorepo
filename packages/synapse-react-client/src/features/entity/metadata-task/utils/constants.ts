@@ -42,6 +42,11 @@ export const CREATE_CURATE_TASK_PAGE_TITLE = 'Create New Curate Task'
 export const FILL_IN_CURATE_TASK_DETAILS_DESCRIPTION =
   'Fill in New Curate Data Task Details'
 
+export const UPLOAD_TASK_CATEGORY_TITLE = 'Upload Data'
+export const CREATE_UPLOAD_TASK_PAGE_TITLE = 'Create New Upload Task'
+export const FILL_IN_UPLOAD_TASK_DETAILS_DESCRIPTION =
+  'Fill in New Upload Data Task Details'
+
 export const COMPUTE_TASK_TYPE_INPUT_LABEL = 'Compute Task Type'
 
 /** The two supported Compute Data concrete types, in the order they should be presented in the type selector. */
@@ -217,6 +222,75 @@ export const RECORD_SET_DESTINATION_TASK_ID_DESCRIPTION =
 
 export const TASK_ID_FIELD_INVALID_ERROR_MESSAGE =
   'Must be a positive whole number'
+
+export const UPLOAD_SOURCE_ID_LABEL = 'Source ID'
+export const UPLOAD_SOURCE_ID_DESCRIPTION =
+  'The identifier of the data source whose batches this task receives.'
+export const UPLOAD_DATA_STORAGE_LOCATION_ID_LABEL = 'Data Storage Location ID'
+export const UPLOAD_DATA_STORAGE_LOCATION_ID_DESCRIPTION =
+  "The ID of the storage location in which the executor registers each batch's files."
+export const UPLOAD_DATA_FOLDER_LABEL = 'Data Folder'
+export const UPLOAD_DATA_FOLDER_DESCRIPTION =
+  "Select the folder that receives each batch's registered files."
+export const UPLOAD_SUBMISSIONS_FOLDER_LABEL = 'Submissions Folder'
+export const UPLOAD_SUBMISSIONS_FOLDER_DESCRIPTION =
+  'Select the folder in which each submitted sidecar is stored.'
+export const UPLOAD_REPORT_FOLDER_LABEL = 'Report Folder'
+export const UPLOAD_REPORT_FOLDER_DESCRIPTION =
+  "Select the folder that receives each batch's report."
+export const UPLOAD_SIDECAR_SCHEMA_LABEL = 'Sidecar Schema'
+export const UPLOAD_SIDECAR_SCHEMA_DESCRIPTION =
+  'The JSON schema every submitted sidecar must validate against.'
+export const UPLOAD_REPORT_SCHEMA_LABEL = 'Report Schema'
+export const UPLOAD_REPORT_SCHEMA_DESCRIPTION =
+  "Optional. The JSON schema bound to each batch's report."
+export const UPLOAD_EXECUTOR_ID_LABEL = 'Executor ID'
+export const UPLOAD_EXECUTOR_ID_DESCRIPTION =
+  'The ID of the registered executor that processes each submitted batch.'
+
+export const TASK_EXECUTOR_SCOPES_LABEL = 'Scopes:'
+export function getTaskExecutorNotFoundMessage(executorId: string) {
+  return `No executor is registered with the ID '${executorId}'.`
+}
+
+/** The placeholder a next task's dataType must contain; the server replaces it with each run's batchId. */
+export const BATCH_ID_VARIABLE = '${batchId}'
+export const SOURCE_ID_VARIABLE = '${sourceId}'
+export const NEXT_TASK_TOGGLE_LABEL =
+  'Create a next task each time a run succeeds'
+export const NEXT_TASK_DATA_TYPE_LABEL = 'Next Task Name'
+export const NEXT_TASK_DATA_TYPE_DESCRIPTION = `The name of the task created for each batch. ${BATCH_ID_VARIABLE} is replaced with the batch's ID and ${SOURCE_ID_VARIABLE} with this task's Source ID.`
+export const NEXT_TASK_DATA_TYPE_INVALID_MESSAGE = `Must contain ${BATCH_ID_VARIABLE}`
+export const NEXT_TASK_EXECUTOR_ID_LABEL = 'Next Task Executor ID'
+export const NEXT_TASK_EXECUTOR_ID_DESCRIPTION =
+  'The ID of the registered executor that runs each next task.'
+export const NEXT_TASK_ASSIGNEE_LABEL = 'Next Task Assignee'
+export const NEXT_TASK_ASSIGNEE_DESCRIPTION =
+  'Optional. The person or team assigned to each next task.'
+
+export const RUN_AS_LABEL = 'Runs As'
+export const RUN_AS_DESCRIPTION =
+  "The executor acts as you for this task's runs. Saving the task records your consent."
+export const RUN_AS_CONSENT_UNAVAILABLE_LABEL =
+  "I consent to this task's executors acting as me for its runs"
+/**
+ * The consent a data manager gives on saving an Upload Task, given each executor's
+ * "<executor> acting as me with <scopes>" phrase.
+ */
+export function getRunAsConsentLabel(
+  executorConsent: string,
+  nextTaskExecutorConsent?: string,
+) {
+  const consent = `I consent to ${executorConsent} for this task's runs`
+  return nextTaskExecutorConsent
+    ? `${consent}, and to ${nextTaskExecutorConsent} for the runs of the next tasks it creates`
+    : consent
+}
+export const RUN_AS_REPLACED_WARNING =
+  'This task runs as another user. Saving it makes you the run-as user in their place.'
+
+export const EXTERNAL_EXECUTION_TASK_READ_ONLY_MESSAGE =
+  "External Execution tasks are created by their input task's runs and can't be edited here."
 
 export const CREATE_TASK_CONFIRMATION_TITLE = 'Task Created'
 export const CREATE_TASK_CONFIRMATION_DESCRIPTION =

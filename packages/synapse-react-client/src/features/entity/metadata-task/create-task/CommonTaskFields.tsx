@@ -22,6 +22,8 @@ export type CommonTaskFieldsProps = {
   onInstructionsChange: (value: string) => void
   assigneePrincipalId: string | undefined
   onAssigneePrincipalIdChange: (value: string | undefined) => void
+  /** Marks the assignee as required, for a category whose tasks can't proceed without one. */
+  isAssigneeRequired?: boolean
 }
 
 /**
@@ -38,6 +40,7 @@ export default function CommonTaskFields(props: CommonTaskFieldsProps) {
     onInstructionsChange,
     assigneePrincipalId,
     onAssigneePrincipalIdChange,
+    isAssigneeRequired,
   } = props
 
   return (
@@ -75,7 +78,9 @@ export default function CommonTaskFields(props: CommonTaskFieldsProps) {
         description={TASK_INSTRUCTIONS_INPUT_DESCRIPTION}
       />
       <Box>
-        <InputLabel htmlFor={ASSIGNEE_INPUT_ID}>Assignee</InputLabel>
+        <InputLabel htmlFor={ASSIGNEE_INPUT_ID} required={isAssigneeRequired}>
+          Assignee
+        </InputLabel>
         <FieldDescription>{ASSIGNEE_INPUT_DESCRIPTION}</FieldDescription>
         <UserSearchBox
           inputId={ASSIGNEE_INPUT_ID}

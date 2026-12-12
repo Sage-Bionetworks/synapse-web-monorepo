@@ -10,6 +10,7 @@ describe('CreateTaskCategoryPicker', () => {
       <CreateTaskCategoryPicker
         onSelectCompute={onSelectCompute}
         onSelectCurate={vi.fn()}
+        onSelectUpload={vi.fn()}
       />,
     )
 
@@ -25,6 +26,7 @@ describe('CreateTaskCategoryPicker', () => {
       <CreateTaskCategoryPicker
         onSelectCompute={vi.fn()}
         onSelectCurate={onSelectCurate}
+        onSelectUpload={vi.fn()}
       />,
     )
 
@@ -33,7 +35,23 @@ describe('CreateTaskCategoryPicker', () => {
     expect(onSelectCurate).toHaveBeenCalled()
   })
 
-  it('renders the Curate Data card before the Compute Data card', () => {
+  it('calls onSelectUpload when the Upload Data card is clicked', async () => {
+    const onSelectUpload = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <CreateTaskCategoryPicker
+        onSelectCompute={vi.fn()}
+        onSelectCurate={vi.fn()}
+        onSelectUpload={onSelectUpload}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /upload data/i }))
+
+    expect(onSelectUpload).toHaveBeenCalled()
+  })
+
+  it('leaves out the Upload Data card without onSelectUpload', () => {
     render(
       <CreateTaskCategoryPicker
         onSelectCompute={vi.fn()}
@@ -41,8 +59,24 @@ describe('CreateTaskCategoryPicker', () => {
       />,
     )
 
+    expect(screen.getAllByRole('button')).toHaveLength(2)
+    expect(
+      screen.queryByRole('button', { name: /upload data/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('renders the Curate Data, Compute Data and Upload Data cards in that order', () => {
+    render(
+      <CreateTaskCategoryPicker
+        onSelectCompute={vi.fn()}
+        onSelectCurate={vi.fn()}
+        onSelectUpload={vi.fn()}
+      />,
+    )
+
     const cards = screen.getAllByRole('button')
     expect(cards[0]).toHaveAccessibleName(/curate data/i)
     expect(cards[1]).toHaveAccessibleName(/compute data/i)
+    expect(cards[2]).toHaveAccessibleName(/upload data/i)
   })
 })
