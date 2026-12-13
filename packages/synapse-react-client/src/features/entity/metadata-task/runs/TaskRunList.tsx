@@ -1,30 +1,18 @@
 import ColumnHeader from '@/components/TanStackTable/ColumnHeader'
 import InfiniteTanStackTableContent from '@/components/TanStackTable/InfiniteTanStackTableContent'
-import UserOrTeamChip from '@/features/curator/dashboard/components/UserOrTeamChip'
 import { useGetCurationTask } from '@/synapse-queries/curation/task/useCurationTask'
 import {
-  getTaskRunPollInterval,
   useGetCurationTaskRunsInfinite,
   useStartCurationTaskRun,
 } from '@/synapse-queries/curation/task/useTaskRun'
 import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
 import { formatOptionalDate } from '@/utils/functions/DateFormatter'
-import { Alert, Box, Button, Link, Stack } from '@mui/material'
+import { Alert, Box, Button, Stack } from '@mui/material'
 import {
   CurationTask,
   instanceOfExternalExecutionTaskProperties,
-  ListTaskRunResponse,
-  TaskRun,
 } from '@sage-bionetworks/synapse-client'
-import { InfiniteData } from '@tanstack/react-query'
-import {
-  createColumnHelper,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
-import uniqBy from 'lodash-es/uniqBy'
-import { useMemo } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import TaskFormHeader from '../create-task/TaskFormHeader'
 import {
   NO_TASK_RUNS_MESSAGE,
@@ -34,30 +22,19 @@ import {
   TASK_RUNS_LOAD_ERROR_TITLE,
   TASK_RUNS_PAGE_TITLE,
 } from '../utils/constants'
+import {
+  getRunListPollInterval,
+  taskRunColumnHelper,
+  taskRunColumns,
+  useTaskRunTable,
+} from './taskRunTable'
 import { getTaskRunPath } from './taskRunPaths'
-import { TaskRunProgress, TaskRunStateChips } from './TaskRunStatus'
-
-const columnHelper = createColumnHelper<TaskRun>()
+import { TaskRunProgress } from './TaskRunStatus'
 
 const columns = [
-  columnHelper.accessor('runId', {
-    header: props => <ColumnHeader {...props} title="Run" />,
-    cell: ({ row, getValue }) => (
-      <Link
-        component={RouterLink}
-        to={getTaskRunPath(row.original.taskId!, getValue()!)}
-      >
-        {getValue()}
-      </Link>
-    ),
-    enableColumnFilter: false,
-  }),
-  columnHelper.display({
-    id: 'state',
-    header: props => <ColumnHeader {...props} title="State" />,
-    cell: ({ row }) => <TaskRunStateChips run={row.original} />,
-  }),
-  columnHelper.accessor('trigger', {
+  taskRunColumns.run,
+  taskRunColumns.state,
+  taskRunColumnHelper.accessor('trigger', {
     header: props => (
       <ColumnHeader {...props} title={TASK_RUN_FIELD_LABELS.trigger} />
     ),
@@ -67,35 +44,15 @@ const columns = [
     },
     enableColumnFilter: false,
   }),
-  columnHelper.accessor('submittedBy', {
-    header: props => (
-      <ColumnHeader {...props} title={TASK_RUN_FIELD_LABELS.submittedBy} />
-    ),
-    cell: ({ getValue }) => {
-      const submittedBy = getValue()
-      return submittedBy ? <UserOrTeamChip principalId={submittedBy} /> : null
-    },
-    enableColumnFilter: false,
-  }),
-  columnHelper.accessor('batchId', {
-    header: props => (
-      <ColumnHeader {...props} title={TASK_RUN_FIELD_LABELS.batchId} />
-    ),
-    enableColumnFilter: false,
-  }),
-  columnHelper.display({
+  taskRunColumns.submittedBy,
+  taskRunColumns.batchId,
+  taskRunColumnHelper.display({
     id: 'progress',
     header: props => <ColumnHeader {...props} title="Progress" />,
     cell: ({ row }) => <TaskRunProgress run={row.original} />,
   }),
-  columnHelper.accessor('createdOn', {
-    header: props => (
-      <ColumnHeader {...props} title={TASK_RUN_FIELD_LABELS.createdOn} />
-    ),
-    cell: ({ getValue }) => formatOptionalDate(getValue()),
-    enableColumnFilter: false,
-  }),
-  columnHelper.accessor('modifiedOn', {
+  taskRunColumns.createdOn,
+  taskRunColumnHelper.accessor('modifiedOn', {
     header: props => (
       <ColumnHeader {...props} title={TASK_RUN_FIELD_LABELS.modifiedOn} />
     ),
@@ -103,14 +60,6 @@ const columns = [
     enableColumnFilter: false,
   }),
 ]
-
-// Only the newest runs can still change, so an old run that stays active doesn't keep every loaded
-// page polling.
-function getRunListPollInterval(
-  data: InfiniteData<ListTaskRunResponse> | undefined,
-) {
-  return getTaskRunPollInterval(data?.pages[0]?.page ?? [])
-}
 
 /** Whether the current user may start a MANUAL run: the task must be an External Execution task they run as. */
 function useCanStartRun(task: CurationTask | undefined) {
@@ -151,23 +100,7 @@ export function TaskRunList(props: TaskRunListProps) {
   })
   const { data } = query
 
-  // Pages are offsets into a newest-first list, so a run created after the first page loaded shifts
-  // every later page by one, and the next page repeats a run.
-  const runs = useMemo(
-    () =>
-      uniqBy(
-        data?.pages.flatMap(page => page.page ?? []),
-        run => run.runId,
-      ),
-    [data],
-  )
-  const table = useReactTable<TaskRun>({
-    data: runs,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-    getRowId: run => String(run.runId),
-    enableSorting: false,
-  })
+  const table = useTaskRunTable(data, columns)
 
   return (
     <Stack sx={{ gap: 3 }}>
