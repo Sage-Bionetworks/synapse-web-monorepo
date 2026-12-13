@@ -312,7 +312,7 @@ export const TASK_RUN_STATE_CONFIG: Record<
 
 export const TASK_RUN_OUTCOME_CONFIG: Record<
   TaskRunOutcome,
-  { label: string; color: 'success' | 'warning' | 'error' }
+  { label: string; color: 'default' | 'success' | 'warning' | 'error' }
 > = {
   SUCCEEDED: { label: 'Succeeded', color: 'success' },
   SUCCEEDED_WITH_FINDINGS: {
@@ -320,6 +320,7 @@ export const TASK_RUN_OUTCOME_CONFIG: Record<
     color: 'warning',
   },
   FAILED: { label: 'Failed', color: 'error' },
+  CANCELLED: { label: 'Cancelled', color: 'default' },
 }
 
 export const TASK_RUN_TRIGGER_LABELS: Record<TaskRunTrigger, string> = {

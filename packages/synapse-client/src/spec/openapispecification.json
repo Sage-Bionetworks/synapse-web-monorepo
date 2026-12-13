@@ -1651,6 +1651,85 @@
         }
       }
     },
+    "/auth/v1/oauth2/client/{id}/exchangePolicy": {
+      "get": {
+        "tags": ["OpenID Connect Services"],
+        "operationId": "get-/auth/v1/oauth2/client/{id}/exchangePolicy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the OAuth client",
+            "schema": { "type": "string" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the client's exchange policy, or a 404 when it has none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.oauth.OAuthClientTokenExchangePolicy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["OpenID Connect Services"],
+        "operationId": "put-/auth/v1/oauth2/client/{id}/exchangePolicy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the OAuth client",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.oauth.OAuthClientTokenExchangePolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the client's exchange policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.oauth.OAuthClientTokenExchangePolicy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["OpenID Connect Services"],
+        "operationId": "delete-/auth/v1/oauth2/client/{id}/exchangePolicy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the OAuth client",
+            "schema": { "type": "string" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "204": { "description": "Void" } }
+      }
+    },
     "/auth/v1/oauth2/description": {
       "post": {
         "tags": ["OpenID Connect Services"],
@@ -18319,6 +18398,79 @@
         }
       }
     },
+    "/repo/v1/curation/task/{taskId}/submission/async/start": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/task/{taskId}/submission/async/start",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the Upload Task",
+            "schema": { "type": "number" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": {
+            "description": "an AsyncJobId token to poll for the PENDING run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.asynch.AsyncJobId"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/submission/async/get/{asyncToken}": {
+      "get": {
+        "tags": ["Curation Task Services"],
+        "operationId": "get-/repo/v1/curation/task/{taskId}/submission/async/get/{asyncToken}",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the Upload Task",
+            "schema": { "type": "number" }
+          },
+          {
+            "name": "asyncToken",
+            "in": "path",
+            "required": true,
+            "description": "the token returned by the start of the submission",
+            "schema": { "type": "string" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the PENDING run the submission created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskSubmissionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/repo/v1/curation/task/{taskId}/run": {
       "post": {
         "tags": ["Curation Task Services"],
@@ -18503,6 +18655,116 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/run/{runId}/cancel": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/task/{taskId}/run/{runId}/cancel",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the task",
+            "schema": { "type": "number" }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the run",
+            "schema": { "type": "number" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the COMPLETED run, with the outcome CANCELLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/run/{runId}/event/list": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/task/{taskId}/run/{runId}/event/list",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the task",
+            "schema": { "type": "number" }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the run",
+            "schema": { "type": "number" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskRunEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "a page of the run's events, oldest first, and the token for the next page, absent on the last page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskRunEventResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/run/list": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/run/list",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "a page of every task's runs, newest first, and the token for the next page, absent on the last page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskRunResponse"
                 }
               }
             }
@@ -22997,6 +23259,10 @@
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
           },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
+          },
           "bucket": {
             "type": "string",
             "description": "The bucket name"
@@ -25179,6 +25445,10 @@
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
           },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
+          },
           "bucket": {
             "type": "string",
             "description": "The bucket name"
@@ -25482,6 +25752,10 @@
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
           },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
+          },
           "proxyUrl": {
             "type": "string",
             "description": "The HTTPS URL of the proxy used for upload and download."
@@ -25670,6 +25944,15 @@
             "type": "integer",
             "description": "Optional. The ID of the run whose output is this task's input.",
             "format": "int32"
+          },
+          "heartbeatSeconds": {
+            "type": "integer",
+            "description": "Optional. How long a RUNNING run may go without a change before Synapse sets it to NEEDS_ATTENTION and revokes its tokens, in seconds, from 600 to 86400; 600 when omitted.",
+            "format": "int32"
+          },
+          "onErrorNotifyPrincipalId": {
+            "type": "string",
+            "description": "Optional. The principal ID of a user or team that Synapse messages, with the run-as user, when a run of this task needs attention or its next task can't be created."
           }
         },
         "description": "The properties of a task that a registered executor runs, either when a run of the task named by inputTaskId completes or when the run-as user starts it.",
@@ -26101,7 +26384,12 @@
           "outcome": {
             "type": "string",
             "description": "How a completed TaskRun went.",
-            "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+            "enum": [
+              "SUCCEEDED",
+              "SUCCEEDED_WITH_FINDINGS",
+              "FAILED",
+              "CANCELLED"
+            ]
           },
           "resultFileHandleId": {
             "type": "string",
@@ -26140,6 +26428,15 @@
           "modifiedOn": {
             "type": "string",
             "description": "When this run last changed."
+          },
+          "traceparent": {
+            "type": "string",
+            "description": "The run's W3C trace context traceparent, '00-<trace ID>-<parent ID>-<flags>'. Synapse sends it on every invocation of the run's executor. A next task's run has its input run's value."
+          },
+          "heartbeatSeconds": {
+            "type": "integer",
+            "description": "The longest this run may go without a change while RUNNING before it needs attention, the heartbeatSeconds of its task when the run was created.",
+            "format": "int32"
           }
         },
         "description": "One execution of a curation task by its executor, acting as the run-as user."
@@ -26304,6 +26601,10 @@
             "type": "integer",
             "description": "When the request was made with a read-only impersonation token, the ID of the user who is acting as the user in 'userId'. Absent otherwise.",
             "format": "int32"
+          },
+          "actorClientId": {
+            "type": "string",
+            "description": "The ID of the OAuth client acting for the caller, named by the 'act' claim of a TaskRun's access token. Absent when the caller presented no such token."
           }
         },
         "description": "Data recored from a single web-services methods."
@@ -31759,6 +32060,11 @@
       "org.sagebionetworks.repo.model.curation.execution.ListTaskRunRequest": {
         "type": "object",
         "properties": {
+          "state": {
+            "type": "string",
+            "description": "The state of a TaskRun.",
+            "enum": ["PENDING", "RUNNING", "COMPLETED", "NEEDS_ATTENTION"]
+          },
           "nextPageToken": {
             "type": "string",
             "description": "Optional. Forward the 'nextPageToken' of the previous response to get the next page. Omit it to get the first page."
@@ -33788,7 +34094,7 @@
       },
       "org.sagebionetworks.repo.model.curation.execution.TaskRunOutcome": {
         "type": "string",
-        "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+        "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED", "CANCELLED"]
       },
       "org.sagebionetworks.repo.model.webhook.VerifyWebhookResponse": {
         "type": "object",
@@ -35722,11 +36028,111 @@
         },
         "description": "A single page of a curation task's runs, newest first."
       },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunEvent": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "integer",
+            "description": "The unique ID of this event.",
+            "format": "int32"
+          },
+          "runId": {
+            "type": "integer",
+            "description": "The ID of the run this event happened to.",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string",
+            "description": "What happened to a TaskRun.",
+            "enum": [
+              "SUBMITTED",
+              "STARTED",
+              "INVOCATION_ATTEMPTED",
+              "TOKEN_EXCHANGED",
+              "STATUS_REPORTED",
+              "NEEDS_ATTENTION",
+              "COMPLETED",
+              "CANCELLED",
+              "NEXT_TASK_FAILED",
+              "TOKENS_REVOKED"
+            ]
+          },
+          "occurredOn": {
+            "type": "string",
+            "description": "When this event happened."
+          },
+          "principalId": {
+            "type": "string",
+            "description": "Optional. The principal ID of the user whose action this event records."
+          },
+          "attempt": {
+            "type": "integer",
+            "description": "Optional. For INVOCATION_ATTEMPTED, which attempt to invoke the executor this was, from 1.",
+            "format": "int32"
+          },
+          "httpStatus": {
+            "type": "integer",
+            "description": "Optional. For INVOCATION_ATTEMPTED, the HTTP status the executor answered with. Absent when it did not answer.",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "description": "Optional. What Synapse or the executor recorded with this event."
+          }
+        },
+        "description": "One thing that happened to a TaskRun. A run's events are never changed or removed."
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunEventType": {
+        "type": "string",
+        "enum": [
+          "SUBMITTED",
+          "STARTED",
+          "INVOCATION_ATTEMPTED",
+          "TOKEN_EXCHANGED",
+          "STATUS_REPORTED",
+          "NEEDS_ATTENTION",
+          "COMPLETED",
+          "CANCELLED",
+          "NEXT_TASK_FAILED",
+          "TOKENS_REVOKED"
+        ]
+      },
+      "org.sagebionetworks.repo.model.curation.execution.ListTaskRunEventRequest": {
+        "type": "object",
+        "properties": {
+          "nextPageToken": {
+            "type": "string",
+            "description": "Optional. Forward the 'nextPageToken' of the previous response to get the next page. Omit it to get the first page."
+          }
+        },
+        "description": "Request for a single page of a TaskRun's events, oldest first."
+      },
+      "org.sagebionetworks.repo.model.curation.execution.ListTaskRunEventResponse": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRunEvent",
+              "description": "One thing that happened to a TaskRun. A run's events are never changed or removed."
+            },
+            "description": "Required. The events on this page, oldest first."
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "Optional. Forward this token to get the next page. Absent on the last page."
+          }
+        },
+        "description": "A single page of a TaskRun's events, oldest first."
+      },
       "org.sagebionetworks.repo.model.asynch.AsynchronousResponseBody": {
         "type": "object",
         "properties": { "concreteType": { "type": "string" } },
         "description": "The body of an Asynchronous job response.",
         "oneOf": [
+          {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskSubmissionResponse"
+          },
           {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.table.EntityUpdateResults"
           },
@@ -35930,6 +36336,10 @@
           "modifiedOn": {
             "type": "string",
             "description": "When this registration last changed."
+          },
+          "traceUrlTemplate": {
+            "type": "string",
+            "description": "Optional. An https URL containing '{traceId}' or '{xrayTraceId}', which a client replaces with a run's trace ID, as its W3C 32 hex digits or in AWS X-Ray's '1-<8 hex>-<24 hex>' form, to link the executor's view of the run's trace."
           }
         },
         "description": "A trusted OAuth client registered to run curation tasks. Synapse invokes it with a single-use subject token that it exchanges for an access token bound to one run. Only the Access and Compliance Team may create or change a registration."
@@ -36461,6 +36871,10 @@
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
           },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
+          },
           "bucket": {
             "type": "string",
             "description": "The bucket name"
@@ -36799,6 +37213,10 @@
             "type": "integer",
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
+          },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
           },
           "baseKey": {
             "type": "string",
@@ -37211,7 +37629,12 @@
           "outcome": {
             "type": "string",
             "description": "How a completed TaskRun went.",
-            "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+            "enum": [
+              "SUCCEEDED",
+              "SUCCEEDED_WITH_FINDINGS",
+              "FAILED",
+              "CANCELLED"
+            ]
           },
           "progress": {
             "type": "integer",
@@ -37239,13 +37662,13 @@
             "type": "string",
             "description": "The version of the attestation text the contributor accepted."
           },
+          "traceparent": {
+            "type": "string",
+            "description": "The W3C Trace Context traceparent of the run."
+          },
           "createdOn": {
             "type": "string",
             "description": "When the run was created."
-          },
-          "modifiedOn": {
-            "type": "string",
-            "description": "When the run last changed."
           }
         },
         "description": "Internal, persistence only (never part of the REST API): the fields of a TaskRun that have no column of their own in CURATION_TASK_RUN, stored as its RUN document."
@@ -37463,6 +37886,26 @@
         },
         "description": "Request to start or continue a multi-part file upload.",
         "required": ["concreteType"]
+      },
+      "org.sagebionetworks.repo.model.HasDelegatedClientRequirement": {
+        "type": "object",
+        "properties": {
+          "delegatedClientIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "If not empty, then the data may be downloaded only through one of the listed OAuth clients, acting for the accessor with a TaskRun's access token. If null or empty, then there is no requirement on how the data is downloaded."
+          }
+        },
+        "description": "Describes an Access Requirement that may restrict access to requests made by particular OAuth clients acting for the accessor.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.ManagedACTAccessRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.JsonSchemaAccessRequirement"
+          }
+        ],
+        "discriminator": { "propertyName": "concreteType" }
       },
       "org.sagebionetworks.repo.model.HasIdentityProviderRequirement": {
         "type": "object",
@@ -37838,6 +38281,15 @@
           "nextTaskTemplate": {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.NextTaskTemplate",
             "description": "A task to create, in the same project and with the same run-as user, when a run completes with the outcome SUCCEEDED. The new task has ExternalExecutionTaskProperties whose input is the completed run, and it is run immediately."
+          },
+          "heartbeatSeconds": {
+            "type": "integer",
+            "description": "Optional. How long a RUNNING run may go without a change before Synapse sets it to NEEDS_ATTENTION and revokes its tokens, in seconds, from 600 to 86400; 600 when omitted.",
+            "format": "int32"
+          },
+          "onErrorNotifyPrincipalId": {
+            "type": "string",
+            "description": "Optional. The principal ID of a user or team that Synapse messages, with the run-as user, when a run of this task needs attention or its next task can't be created."
           }
         },
         "description": "The properties of an Upload Task: where a contributor's batch is stored and reported, the sidecar schema a submission must satisfy, and the executor that registers the batch as the run-as user.",
@@ -39842,6 +40294,15 @@
           "executorId": {
             "type": "string",
             "description": "The ID of the TaskExecutorRegistration that runs the new task."
+          },
+          "heartbeatSeconds": {
+            "type": "integer",
+            "description": "Optional. The new task's heartbeatSeconds: the longest a RUNNING run of the new task may go without a change, from 600 to 86400 seconds; 600 when omitted.",
+            "format": "int32"
+          },
+          "onErrorNotifyPrincipalId": {
+            "type": "string",
+            "description": "Optional. The principal ID of a user or team that Synapse messages, with the run-as user, when a run of the new task needs attention or its next task can't be created."
           }
         },
         "description": "A task to create, in the same project and with the same run-as user, when a run completes with the outcome SUCCEEDED. The new task has ExternalExecutionTaskProperties whose input is the completed run, and it is run immediately."
@@ -42794,6 +43255,10 @@
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
           },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
+          },
           "url": {
             "type": "string",
             "description": "the base URL for uploading to the external destination"
@@ -43376,6 +43841,10 @@
             "type": "integer",
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
+          },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
           },
           "bucket": {
             "type": "string",
@@ -44875,6 +45344,10 @@
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
           },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
+          },
           "bucket": {
             "type": "string",
             "description": "The bucket name"
@@ -45401,6 +45874,11 @@
             },
             "description": "If not empty, then accessor must have authenticated through one of the listed identity providers. If null or empty, then there is no requirement on how the accessor authenticated."
           },
+          "delegatedClientIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "If not empty, then the data may be downloaded only through one of the listed OAuth clients, acting for the accessor with a TaskRun's access token. If null or empty, then there is no requirement on how the data is downloaded."
+          },
           "isIRBApprovalRequired": {
             "type": "boolean",
             "description": "If true, then accessor needs to submit an Institutional Review Board (IRB) Approval document to gain access to the data."
@@ -45626,6 +46104,10 @@
           "sessionId": {
             "type": "string",
             "description": "The session ID from the access record associated with this event.  When present, can be used to join access records with download records."
+          },
+          "actorClientId": {
+            "type": "string",
+            "description": "The ID of the OAuth client acting for the caller, named by the 'act' claim of a TaskRun's access token. Absent when the caller presented no such token."
           }
         },
         "description": "File record for file upload and download events",
@@ -45752,6 +46234,10 @@
             "type": "integer",
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
+          },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
           },
           "baseKey": {
             "type": "string",
@@ -46312,6 +46798,9 @@
         "properties": { "concreteType": { "type": "string" } },
         "description": "An action that the user must take in order to download a file.",
         "oneOf": [
+          {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.download.DownloadViaDelegatedClient"
+          },
           {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.download.AuthenticateWithIdentityProvider"
           },
@@ -47835,7 +48324,12 @@
           "outcome": {
             "type": "string",
             "description": "How a completed TaskRun went.",
-            "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+            "enum": [
+              "SUCCEEDED",
+              "SUCCEEDED_WITH_FINDINGS",
+              "FAILED",
+              "CANCELLED"
+            ]
           },
           "resultFileHandleId": {
             "type": "string",
@@ -50596,6 +51090,10 @@
           "sessionId": {
             "type": "string",
             "description": "The session ID from the access record associated with this event.  When present, can be used to join access records with download records."
+          },
+          "actorClientId": {
+            "type": "string",
+            "description": "The ID of the OAuth client acting for the caller, named by the 'act' claim of a TaskRun's access token. Absent when the caller presented no such token."
           }
         },
         "description": "File event for file upload and download events",
@@ -51333,6 +51831,11 @@
       "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest": {
         "type": "object",
         "properties": {
+          "taskId": {
+            "type": "integer",
+            "description": "The ID of the Upload Task, taken from the path of the start request.",
+            "format": "int32"
+          },
           "sidecarFileHandleId": {
             "type": "string",
             "description": "The file handle of the sidecar JSON, uploaded by the caller."
@@ -51343,6 +51846,23 @@
           }
         },
         "description": "A contributor's submission of a batch's sidecar to an Upload Task. A valid submission creates a TaskRun with trigger SUBMISSION."
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionResponse": {
+        "type": "object",
+        "properties": {
+          "concreteType": {
+            "type": "string",
+            "enum": [
+              "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionResponse"
+            ]
+          },
+          "run": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun",
+            "description": "One execution of a curation task by its executor, acting as the run-as user."
+          }
+        },
+        "description": "The result of a valid submission: the TaskRun it created, with trigger SUBMISSION.",
+        "required": ["concreteType"]
       },
       "org.sagebionetworks.repo.model.table.RowReferenceSet": {
         "type": "object",
@@ -51576,6 +52096,10 @@
             "type": "integer",
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
+          },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
           }
         },
         "description": "A storage location setting describes a location where files are uploaded to and downloaded from via Synapse. Storage location settings may be created for external locations, such as user-owned Amazon S3 buckets",
@@ -51665,6 +52189,70 @@
           }
         },
         "description": "OAuth 2.0 Client metadata described in <a href=\"https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata\">OpenID Connect Core 1.0 Client Metadata<\/a>"
+      },
+      "org.sagebionetworks.repo.model.oauth.OAuthClientTokenExchangePolicy": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "The ID of the OAuth client this policy governs."
+          },
+          "maxScopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "The OAuth 2.0 scopes supported by Synapse",
+              "enum": [
+                "openid",
+                "email",
+                "profile",
+                "ga4gh_passport_v1",
+                "view",
+                "download",
+                "modify",
+                "authorize",
+                "offline_access"
+              ]
+            },
+            "description": "The most an access token the client gets by token exchange may grant: one or more of view, download and modify. The scopes of the client's TaskExecutorRegistrations must be among them."
+          },
+          "subjectTokenLifetimeSeconds": {
+            "type": "integer",
+            "description": "How long a run's subject token lives, in seconds, from 1 to 3600; 300 when omitted.",
+            "format": "int32"
+          },
+          "accessTokenLifetimeSeconds": {
+            "type": "integer",
+            "description": "How long an access token from the exchange or a refresh lives, in seconds, from 60 to 259200.",
+            "format": "int32"
+          },
+          "allowRefresh": {
+            "type": "boolean",
+            "description": "Whether the exchange and each refresh also return a refresh token to the client."
+          },
+          "maxDelegationLifetimeSeconds": {
+            "type": "integer",
+            "description": "How long a chain of refreshes may last, in seconds from the exchange; at least accessTokenLifetimeSeconds. A refresh after it is refused with invalid_grant.",
+            "format": "int32"
+          },
+          "allowExecutionConsent": {
+            "type": "boolean",
+            "description": "Whether a data manager may consent to the client's runs acting as themselves."
+          },
+          "etag": {
+            "type": "string",
+            "description": "Changes each time the policy changes. A PUT that replaces a policy must carry its current etag, or is refused with 409 Conflict; a PUT that creates one carries none."
+          },
+          "modifiedOn": {
+            "type": "string",
+            "description": "When the policy last changed."
+          },
+          "modifiedBy": {
+            "type": "string",
+            "description": "The principal ID of the user who last changed the policy."
+          }
+        },
+        "description": "The Access and Compliance Team's limits on an OAuth client's token exchange. Synapse invokes no run of a client that has no policy, and refuses its exchange."
       },
       "org.sagebionetworks.repo.model.pets": {
         "type": "string",
@@ -52242,6 +52830,10 @@
             "description": "The ID of the user that created this storage location setting.",
             "format": "int32"
           },
+          "requireEntityAuthorization": {
+            "type": "boolean",
+            "description": "If true, the file handles in this storage location are served only through an entity, so every download is authorized by the entity's access requirements and permissions."
+          },
           "baseKey": {
             "type": "string",
             "description": "the optional base key, which acts as a prefix or a base folder"
@@ -52390,6 +52982,29 @@
           }
         },
         "description": "In order to download a file the user will need to authenticate through one of the identity providers that an access requirement accepts. The accepted identity providers are listed in the access requirement's identityProviders.",
+        "required": ["concreteType"]
+      },
+      "org.sagebionetworks.repo.model.download.DownloadViaDelegatedClient": {
+        "type": "object",
+        "properties": {
+          "concreteType": {
+            "type": "string",
+            "enum": [
+              "org.sagebionetworks.repo.model.download.DownloadViaDelegatedClient"
+            ]
+          },
+          "accessRequirementId": {
+            "type": "integer",
+            "description": "The ID of the first access requirement whose data may be downloaded only through one of its delegated clients.",
+            "format": "int32"
+          },
+          "delegatedClientIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The IDs of the OAuth clients through which the access requirement's data may be downloaded."
+          }
+        },
+        "description": "In order to download a file the user will need to download it through one of the OAuth clients that an access requirement delegates to. The delegated clients are listed in the access requirement's delegatedClientIds.",
         "required": ["concreteType"]
       },
       "org.sagebionetworks.repo.model.ProjectHeaderList": {
@@ -54194,6 +54809,11 @@
               ]
             },
             "description": "If not empty, then accessor must have authenticated through one of the listed identity providers. If null or empty, then there is no requirement on how the accessor authenticated."
+          },
+          "delegatedClientIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "If not empty, then the data may be downloaded only through one of the listed OAuth clients, acting for the accessor with a TaskRun's access token. If null or empty, then there is no requirement on how the data is downloaded."
           },
           "formTemplateRef": {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.dataaccess.schema.FormTemplateReference",

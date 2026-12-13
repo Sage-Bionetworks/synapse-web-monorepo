@@ -57,4 +57,6 @@ export type ManagedACTAccessRequirement = {
   eDucTemplateId?: string
   /* If not empty, then accessor must have authenticated through one of the listed identity providers. If null or empty, then there is no requirement on how the accessor authenticated. */
   identityProviders?: IdentityProviderName[]
+  /* If not empty, then the data may be downloaded only through one of the listed OAuth clients, acting for the accessor with a TaskRun's access token. If null or empty, then there is no requirement on how the data is downloaded. */
+  delegatedClientIds?: string[]
 }

@@ -7,6 +7,7 @@ export type Action =
   | MeetAccessRequirement
   | EnableTwoFa
   | AuthenticateWithIdentityProvider
+  | DownloadViaDelegatedClient
 
 export type ActionRequiredCount = {
   action: Action // An action that the user must take in order to download a file.
@@ -46,4 +47,13 @@ export type AuthenticateWithIdentityProvider = {
   accessRequirementId: number
   /* The identity providers that the access requirement accepts. The user must authenticate through one of them. */
   identityProviders?: IdentityProviderName[]
+}
+
+// In order to download a file the user will need to download it through one of the OAuth clients that an access requirement delegates to.
+export type DownloadViaDelegatedClient = {
+  concreteType: 'org.sagebionetworks.repo.model.download.DownloadViaDelegatedClient'
+  /* The ID of the first access requirement whose data may be downloaded only through one of its delegated clients. */
+  accessRequirementId: number
+  /* The IDs of the OAuth clients through which the access requirement's data may be downloaded. */
+  delegatedClientIds?: string[]
 }
