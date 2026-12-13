@@ -10,7 +10,7 @@ import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import DynamicFormOutlined from '@mui/icons-material/DynamicFormOutlined'
 import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined'
 import PrecisionManufacturingOutlined from '@mui/icons-material/PrecisionManufacturingOutlined'
-import { Box, Typography } from '@mui/material'
+import { Box, Link, Typography } from '@mui/material'
 import { ReactNode } from 'react'
 import { Navigate, NavLink, Outlet, RouteObject, useParams } from 'react-router'
 import { SynapseErrorBoundary } from '../error/ErrorBanner'
@@ -40,6 +40,14 @@ import {
   TASK_EXECUTORS_ROUTE,
   TaskExecutorTable,
 } from './TaskExecutorTable'
+
+/**
+ * The RAPID intake's governance gates, on Confluence, so a gate's status changes with no release. The
+ * page is a draft in a personal space; this changes when it moves to the RAPID space.
+ */
+export const RAPID_GOVERNANCE_GATES_URL =
+  'https://sagebionetworks.jira.com/wiki/spaces/~712020ec4d61f122c147c3b72c467af4beb2b8/pages/5008687499'
+export const GOVERNANCE_GATES_LINK_LABEL = 'Governance gates'
 
 function LinkTab(props: {
   href: string
@@ -139,6 +147,17 @@ function ReviewerDashboardLayout() {
         )}
       </div>
       <div className="TabContentContainer">
+        {access.taskExecutors && (
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+            <Link
+              href={RAPID_GOVERNANCE_GATES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {GOVERNANCE_GATES_LINK_LABEL}
+            </Link>
+          </Box>
+        )}
         <SynapseErrorBoundary>
           <Outlet />
         </SynapseErrorBoundary>

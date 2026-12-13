@@ -15,7 +15,11 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { reviewerDashboardRoutes } from './ReviewerDashboard'
+import {
+  GOVERNANCE_GATES_LINK_LABEL,
+  RAPID_GOVERNANCE_GATES_URL,
+  reviewerDashboardRoutes,
+} from './ReviewerDashboard'
 import {
   getTaskExecutorExchangePolicyPath,
   getTaskExecutorPath,
@@ -222,22 +226,38 @@ describe('ReviewerDashboard tests', () => {
     screen.getByRole('tab', { name: 'User Access History' })
   })
 
-  it('Non-ACT reviewer cannot see the Form Templates, Task Executors or Task Runs tabs', async () => {
+  it("links ACT to the RAPID intake's governance gates", async () => {
+    renderComponent(true, false)
+
+    const link = await screen.findByRole('link', {
+      name: GOVERNANCE_GATES_LINK_LABEL,
+    })
+    expect(link).toHaveAttribute('href', RAPID_GOVERNANCE_GATES_URL)
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('Non-ACT reviewer cannot see the Form Templates, Task Executors or Task Runs tabs, or the governance gates', async () => {
     renderComponent(false, true)
 
     await screen.findByRole('tab', { name: 'Submissions' })
     for (const name of ['Form Templates', 'Task Executors', 'Task Runs']) {
       expect(screen.queryByRole('tab', { name })).not.toBeInTheDocument()
     }
+    expect(
+      screen.queryByRole('link', { name: GOVERNANCE_GATES_LINK_LABEL }),
+    ).not.toBeInTheDocument()
   })
 
-  it('ACT cannot see the Task Executors or Task Runs tabs while CURATION_TASK_EXECUTORS is off', async () => {
+  it('ACT cannot see the Task Executors or Task Runs tabs, or the governance gates, while CURATION_TASK_EXECUTORS is off', async () => {
     renderComponent(true, false, { showTaskExecutors: false })
 
     await screen.findByRole('tab', { name: 'Form Templates' })
     for (const name of ['Task Executors', 'Task Runs']) {
       expect(screen.queryByRole('tab', { name })).not.toBeInTheDocument()
     }
+    expect(
+      screen.queryByRole('link', { name: GOVERNANCE_GATES_LINK_LABEL }),
+    ).not.toBeInTheDocument()
   })
 
   it('ACT opens the Task Executors list at its path', async () => {
