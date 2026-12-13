@@ -26,8 +26,16 @@ import {
   TaskRunTrigger,
   TaskStatus,
   TaskSubmissionRequest,
+  TaskSubmissionRequestConcreteTypeEnum,
+  TaskSubmissionResponse,
+  TaskSubmissionResponseConcreteTypeEnum,
 } from '@sage-bionetworks/synapse-client'
 import { http, HttpResponse } from 'msw'
+import {
+  AsyncJobFailure,
+  dispatchEntry,
+  generateAsyncJobHandlers,
+} from './asyncJobHandlers'
 
 /** The templated URL of a curation task, with its ID as the path parameter `taskId`. */
 export function getCurationTaskUrl(
@@ -166,15 +174,16 @@ export function getTaskExecutorHandlers({
 }
 
 /**
- * Handlers for a task's runs. A submission returns `runContext.run`, a started run returns it with
- * the trigger MANUAL, a cancelled run returns it COMPLETED with the outcome CANCELLED, GET returns
- * `runContext`, and the list pages through `runs`, `pageSize` at a time. Pass spies to assert on
- * what was sent.
+ * Handlers for a task's runs. A submission's job completes with `runContext.run`, or fails with
+ * `submissionErrorMessage` when it is set; a started run returns `runContext.run` with the trigger
+ * MANUAL, a cancelled run returns it COMPLETED with the outcome CANCELLED, GET returns `runContext`,
+ * and the list pages through `runs`, `pageSize` at a time. Pass spies to assert on what was sent.
  */
 export function getTaskRunHandlers({
   runContext = createMockTaskRunContext(),
   runs = [runContext.run!],
   pageSize = 10,
+  submissionErrorMessage,
   onSubmit,
   onStart,
   onGet,
@@ -184,6 +193,7 @@ export function getTaskRunHandlers({
   runContext?: TaskRunContext
   runs?: TaskRun[]
   pageSize?: number
+  submissionErrorMessage?: string
   onSubmit?: (taskId: number, request: TaskSubmissionRequest) => void
   onStart?: (taskId: number) => void
   onGet?: (taskId: number, runId: number) => void
@@ -192,11 +202,40 @@ export function getTaskRunHandlers({
 } = {}) {
   const taskUrl = getCurationTaskUrl(backendOrigin)
   return [
-    http.post(`${taskUrl}/submission`, async ({ request, params }) => {
-      const submission = (await request.json()) as TaskSubmissionRequest
-      onSubmit?.(Number(params.taskId), submission)
-      return HttpResponse.json(runContext.run, { status: 201 })
-    }),
+    // Records the submission, then falls through to its job's handlers.
+    http.post(
+      `${taskUrl}/submission/async/start`,
+      async ({ request, params }) => {
+        onSubmit?.(
+          Number(params.taskId),
+          (await request.clone().json()) as TaskSubmissionRequest,
+        )
+      },
+    ),
+    ...generateAsyncJobHandlers(
+      dispatchEntry(
+        TaskSubmissionRequestConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_TaskSubmissionRequest,
+        () =>
+          submissionErrorMessage
+            ? new AsyncJobFailure(400, {
+                concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+                reason: submissionErrorMessage,
+              })
+            : ({
+                concreteType:
+                  TaskSubmissionResponseConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_TaskSubmissionResponse,
+                run: runContext.run,
+              } satisfies TaskSubmissionResponse),
+      ),
+      {
+        asyncTypeServicePaths: {
+          requestPath: '/repo/v1/curation/task/:taskId/submission/async/start',
+          responsePath: token =>
+            `/repo/v1/curation/task/:taskId/submission/async/get/${token}`,
+        },
+        backendOrigin,
+      },
+    ),
     http.post(`${taskUrl}/run`, ({ params }) => {
       onStart?.(Number(params.taskId))
       return HttpResponse.json(

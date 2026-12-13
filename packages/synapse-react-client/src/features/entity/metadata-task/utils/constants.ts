@@ -349,8 +349,8 @@ export const BACK_TO_RUNS_LABEL = 'Back to Runs'
 export const SUBMIT_BATCH_LABEL = 'Submit a Batch'
 export const SUBMIT_BATCH_PAGE_DESCRIPTION =
   "Upload the batch's sidecar, a JSON file that names the batch and its files, then submit it."
-/** The largest sidecar the server accepts, in bytes. */
-export const MAX_SIDECAR_BYTES = 1_048_576
+/** The largest sidecar the server accepts, in bytes (1 GiB). */
+export const MAX_SIDECAR_BYTES = 1_073_741_824
 export const SIDECAR_CONTENT_TYPES = ['application/json']
 /**
  * The attestation a contributor gives with each submission. The run stores `textVersion`, so any

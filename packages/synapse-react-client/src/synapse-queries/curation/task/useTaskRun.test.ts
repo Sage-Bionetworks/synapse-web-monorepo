@@ -23,7 +23,7 @@ import {
   TaskRunOutcome,
   TaskRunState,
   TaskRunTrigger,
-  TaskSubmissionRequest,
+  TaskSubmissionRequestConcreteTypeEnum,
 } from '@sage-bionetworks/synapse-client'
 import { QueryClient } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -40,6 +40,7 @@ import {
   useGetTaskRunEventsInfinite,
   useGetTaskRunQueueInfinite,
   useStartCurationTaskRun,
+  SubmitToCurationTaskVariables,
   useSubmitToCurationTask,
 } from './useTaskRun'
 
@@ -55,10 +56,13 @@ function seedRunList(queryClient: QueryClient) {
   })
 }
 
-const submission: TaskSubmissionRequest = {
+const submission: SubmitToCurationTaskVariables['taskSubmissionRequest'] = {
   sidecarFileHandleId: '9001',
   attestation: { accepted: true, textVersion: '1' },
 }
+
+const rejectionReason =
+  "The sidecar's entry at /files/2 does not validate against the schema."
 
 describe('useTaskRun', () => {
   describe('getTaskRunPollInterval', () => {
@@ -118,7 +122,7 @@ describe('useTaskRun', () => {
   })
 
   describe('useSubmitToCurationTask', () => {
-    it('posts the submission and resolves with the created run', async () => {
+    it("starts the submission's job and resolves with the run it created", async () => {
       const onSubmit = vi.fn()
       server.use(...getTaskRunHandlers({ onSubmit }))
       const { wrapperFn, queryClient } = createWrapperAndQueryClient()
@@ -139,7 +143,11 @@ describe('useTaskRun', () => {
       })
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true))
-      expect(onSubmit).toHaveBeenCalledWith(MOCK_CURATION_TASK_ID, submission)
+      expect(onSubmit).toHaveBeenCalledWith(MOCK_CURATION_TASK_ID, {
+        ...submission,
+        concreteType:
+          TaskSubmissionRequestConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_TaskSubmissionRequest,
+      })
       expect(result.current.data).toEqual(createMockTaskRun())
       expect(
         queryClient.getQueryData(
@@ -152,15 +160,29 @@ describe('useTaskRun', () => {
       expect(queryClient.getQueryState(runListKey)?.isInvalidated).toBe(true)
     })
 
-    it('surfaces the server reason when the submission is rejected', async () => {
-      const reason = 'The sidecar does not validate against the schema.'
-      server.use(
-        http.post(`${TASK_URL}/submission`, () =>
-          HttpResponse.json({ reason }, { status: 400 }),
-        ),
-      )
+    it.each<[string, () => void]>([
+      [
+        'the job fails',
+        () =>
+          server.use(
+            ...getTaskRunHandlers({ submissionErrorMessage: rejectionReason }),
+          ),
+      ],
+      [
+        'the server refuses to start the job',
+        () =>
+          server.use(
+            http.post(`${TASK_URL}/submission/async/start`, () =>
+              HttpResponse.json({ reason: rejectionReason }, { status: 400 }),
+            ),
+          ),
+      ],
+    ])('surfaces the reason when %s', async (_, rejectSubmission) => {
+      rejectSubmission()
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      seedRunList(queryClient)
       const { result } = renderHook(() => useSubmitToCurationTask(), {
-        wrapper: createWrapper(),
+        wrapper: wrapperFn,
       })
 
       // call under test
@@ -170,7 +192,8 @@ describe('useTaskRun', () => {
       })
 
       await waitFor(() => expect(result.current.isError).toBe(true))
-      expect(result.current.error?.reason).toBe(reason)
+      expect(result.current.error?.reason).toBe(rejectionReason)
+      expect(queryClient.getQueryState(runListKey)?.isInvalidated).toBe(false)
     })
   })
 

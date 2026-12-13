@@ -9,23 +9,33 @@ import {
 } from '@/mocks/curation/mockCurationTask'
 import {
   getCurationTaskHandlers,
-  getCurationTaskUrl,
   getTaskRunHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { server } from '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { TaskSubmissionRequest } from '@sage-bionetworks/synapse-client'
-import { render, screen, waitFor } from '@testing-library/react'
+import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
+import {
+  TaskSubmissionRequest,
+  TaskSubmissionRequestConcreteTypeEnum,
+} from '@sage-bionetworks/synapse-client'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { http } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import {
-  MAX_SIDECAR_BYTES,
   SIDECAR_CONTENT_TYPES,
   TASK_RUN_STATE_CONFIG,
   UPLOAD_ATTESTATION,
+  VIEW_RUNS_LABEL,
 } from '../utils/constants'
-import { getSubmitToTaskPath, getTaskRunPath } from './taskRunPaths'
+import {
+  getSubmitToTaskPath,
+  getTaskRunPath,
+  getTaskRunsPath,
+} from './taskRunPaths'
 import { getTaskRunRoutes } from './taskRunRoutes'
 
 vi.mock('@/components/file/upload/BasicFileHandleUpload', () => ({
@@ -34,8 +44,7 @@ vi.mock('@/components/file/upload/BasicFileHandleUpload', () => ({
 
 const SIDECAR_FILE_HANDLE_ID = '9001'
 const SIDECAR_FILE_NAME = 'batch-001.json'
-const SELECTION_ERROR = 'Each file must be 1 MB or less.'
-const SUBMISSION_URL = `${getCurationTaskUrl()}/submission`
+const SELECTION_ERROR = 'Each file must be 1 GB or less.'
 
 vi.mocked(BasicFileHandleUpload).mockImplementation(
   (props: BasicFileHandleUploadProps) => (
@@ -74,8 +83,9 @@ function renderPage() {
   const router = createMemoryRouter(getTaskRunRoutes(), {
     initialEntries: [getSubmitToTaskPath(MOCK_CURATION_TASK_ID)],
   })
-  render(<RouterProvider router={router} />, { wrapper: createWrapper() })
-  return { user: userEvent.setup(), router }
+  const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+  render(<RouterProvider router={router} />, { wrapper: wrapperFn })
+  return { user: userEvent.setup(), router, queryClient }
 }
 
 function getSubmitButton() {
@@ -98,7 +108,7 @@ describe('UploadTaskSubmitPage', () => {
     expect(vi.mocked(BasicFileHandleUpload).mock.lastCall![0]).toMatchObject({
       allowMultipleUpload: false,
       acceptedContentTypes: SIDECAR_CONTENT_TYPES,
-      maxFileSizeBytes: MAX_SIDECAR_BYTES,
+      maxFileSizeBytes: 2 ** 30,
     })
   })
 
@@ -119,6 +129,8 @@ describe('UploadTaskSubmitPage', () => {
 
     await screen.findByRole('heading', { name: `Run ${MOCK_TASK_RUN_ID}` })
     expect(onSubmit).toHaveBeenCalledWith(MOCK_CURATION_TASK_ID, {
+      concreteType:
+        TaskSubmissionRequestConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_TaskSubmissionRequest,
       sidecarFileHandleId: SIDECAR_FILE_HANDLE_ID,
       attestation: { accepted: true, textVersion: 'rapid-attestation-v1' },
     })
@@ -179,14 +191,10 @@ describe('UploadTaskSubmitPage', () => {
     screen.getByText(SELECTION_ERROR)
   })
 
-  it('shows the reason the server refused the submission', async () => {
+  it("shows the reason the submission's job failed", async () => {
     const reason =
-      "The sidecar does not match the schema 'org.sagebionetworks-rapid.sidecar-1.0.0'."
-    server.use(
-      http.post(SUBMISSION_URL, () =>
-        HttpResponse.json({ reason }, { status: 400 }),
-      ),
-    )
+      "The sidecar's entry at /files/2 does not match the schema 'org.sagebionetworks-rapid.sidecar-1.0.0'."
+    server.use(...getTaskRunHandlers({ submissionErrorMessage: reason }))
     const { user, router } = renderPage()
     await user.click(
       await screen.findByRole('button', { name: 'Upload sidecar' }),
@@ -202,6 +210,43 @@ describe('UploadTaskSubmitPage', () => {
     await waitFor(() => expect(getSubmitButton()).toBeEnabled())
     expect(router.state.location.pathname).toBe(
       getSubmitToTaskPath(MOCK_CURATION_TASK_ID),
+    )
+  })
+
+  it('stays on the page the contributor went to while the submission was validated', async () => {
+    let finishValidation = () => {}
+    const validated = new Promise<void>(resolve => {
+      finishValidation = resolve
+    })
+    server.use(
+      // Holds the job's status until the validation finishes, then falls through to its handler.
+      http.get(
+        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/asynchronous/job/:jobId`,
+        () => validated,
+      ),
+    )
+    const { user, router, queryClient } = renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Upload sidecar' }),
+    )
+    await user.click(
+      screen.getByRole('checkbox', { name: UPLOAD_ATTESTATION.text }),
+    )
+    await user.click(getSubmitButton())
+    await user.click(screen.getByRole('button', { name: VIEW_RUNS_LABEL }))
+    expect(router.state.location.pathname).toBe(
+      getTaskRunsPath(MOCK_CURATION_TASK_ID),
+    )
+
+    // call under test
+    finishValidation()
+
+    const [submission] = queryClient.getMutationCache().getAll()
+    await waitFor(() => expect(submission.state.status).toBe('success'))
+    // Lets the mutation's observers be told, as they would navigate
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(router.state.location.pathname).toBe(
+      getTaskRunsPath(MOCK_CURATION_TASK_ID),
     )
   })
 })

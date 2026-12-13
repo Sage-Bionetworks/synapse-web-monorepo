@@ -48,13 +48,7 @@ export function UploadTaskSubmitPage(props: UploadTaskSubmitPageProps) {
   const [isUploading, setIsUploading] = useState(false)
   const [hasAttested, setHasAttested] = useState(false)
 
-  const {
-    mutate: submit,
-    isPending,
-    error,
-  } = useSubmitToCurationTask({
-    onSuccess: run => void navigate(getTaskRunPath(taskId, run.runId!)),
-  })
+  const { mutate: submit, isPending, error } = useSubmitToCurationTask()
 
   return (
     <Stack sx={{ gap: 3 }}>
@@ -118,16 +112,23 @@ export function UploadTaskSubmitPage(props: UploadTaskSubmitPageProps) {
               disabled={sidecar == null || isUploading || !hasAttested}
               loading={isPending}
               onClick={() =>
-                submit({
-                  taskId,
-                  taskSubmissionRequest: {
-                    sidecarFileHandleId: sidecar!.fileHandleId,
-                    attestation: {
-                      accepted: true,
-                      textVersion: UPLOAD_ATTESTATION.textVersion,
+                submit(
+                  {
+                    taskId,
+                    taskSubmissionRequest: {
+                      sidecarFileHandleId: sidecar!.fileHandleId,
+                      attestation: {
+                        accepted: true,
+                        textVersion: UPLOAD_ATTESTATION.textVersion,
+                      },
                     },
                   },
-                })
+                  // A validation can take minutes, so only a page still open opens the new run.
+                  {
+                    onSuccess: run =>
+                      void navigate(getTaskRunPath(taskId, run.runId!)),
+                  },
+                )
               }
             >
               Submit

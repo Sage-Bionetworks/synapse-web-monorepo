@@ -18360,44 +18360,6 @@
         }
       }
     },
-    "/repo/v1/curation/task/{taskId}/submission": {
-      "post": {
-        "tags": ["Curation Task Services"],
-        "operationId": "post-/repo/v1/curation/task/{taskId}/submission",
-        "parameters": [
-          {
-            "name": "taskId",
-            "in": "path",
-            "required": true,
-            "description": "the ID of the Upload Task",
-            "schema": { "type": "number" }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [{ "bearerAuth": [] }],
-        "responses": {
-          "201": {
-            "description": "the PENDING run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/repo/v1/curation/task/{taskId}/submission/async/start": {
       "post": {
         "tags": ["Curation Task Services"],
@@ -29013,6 +28975,9 @@
         "properties": { "concreteType": { "type": "string" } },
         "description": "The body of an Asynchronous job request.",
         "oneOf": [
+          {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest"
+          },
           {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.grid.SynchronizeGridRequest"
           },
@@ -51831,6 +51796,12 @@
       "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest": {
         "type": "object",
         "properties": {
+          "concreteType": {
+            "type": "string",
+            "enum": [
+              "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest"
+            ]
+          },
           "taskId": {
             "type": "integer",
             "description": "The ID of the Upload Task, taken from the path of the start request.",
@@ -51845,7 +51816,8 @@
             "description": "The contributor's attestation that accompanies a submission."
           }
         },
-        "description": "A contributor's submission of a batch's sidecar to an Upload Task. A valid submission creates a TaskRun with trigger SUBMISSION."
+        "description": "A contributor's submission of a batch's sidecar to an Upload Task. A valid submission creates a TaskRun with trigger SUBMISSION.",
+        "required": ["concreteType"]
       },
       "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionResponse": {
         "type": "object",

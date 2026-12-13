@@ -8,6 +8,9 @@ import {
   TaskRunContext,
   TaskRunState,
   TaskSubmissionRequest,
+  TaskSubmissionRequestConcreteTypeEnum,
+  TaskSubmissionResponse,
+  waitForAsyncResult,
 } from '@sage-bionetworks/synapse-client'
 import {
   InfiniteData,
@@ -63,13 +66,14 @@ export function getTaskRunPollInterval(
 
 export type SubmitToCurationTaskVariables = {
   taskId: number
-  taskSubmissionRequest: TaskSubmissionRequest
+  taskSubmissionRequest: Omit<TaskSubmissionRequest, 'concreteType'>
 }
 
 /**
- * Submits a contributor's sidecar to an Upload Task. A valid submission creates a run with the
- * trigger SUBMISSION, which is cached as the run's {@link useGetCurationTaskRun} data; the server
- * rejects an invalid one and creates no run.
+ * Submits a contributor's sidecar to an Upload Task, as an asynchronous job that validates every
+ * entry of the sidecar. A valid submission creates a run with the trigger SUBMISSION, which is cached
+ * as the run's {@link useGetCurationTaskRun} data; the job fails for an invalid one, naming its first
+ * invalid entry, and creates no run.
  */
 export function useSubmitToCurationTask(
   options?: Partial<
@@ -84,10 +88,25 @@ export function useSubmitToCurationTask(
   const queryClient = useQueryClient()
   return useMutation({
     ...options,
-    mutationFn: variables =>
-      synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdSubmission(
-        variables,
-      ),
+    mutationFn: async ({ taskId, taskSubmissionRequest }) => {
+      const asyncJobId =
+        await synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdSubmissionAsyncStart(
+          {
+            taskId,
+            taskSubmissionRequest: {
+              ...taskSubmissionRequest,
+              concreteType:
+                TaskSubmissionRequestConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_TaskSubmissionRequest,
+            },
+          },
+        )
+      const asyncJobResponse = await waitForAsyncResult(() =>
+        synapseClient.asynchronousJobServicesClient.getRepoV1AsynchronousJobJobId(
+          { jobId: asyncJobId.token! },
+        ),
+      )
+      return (asyncJobResponse.responseBody as TaskSubmissionResponse).run!
+    },
     onSuccess: async (data, variables, ...rest) => {
       queryClient.setQueryData<TaskRunContext>(
         keyFactory.getCurationTaskRunKey(variables.taskId, data.runId!),
