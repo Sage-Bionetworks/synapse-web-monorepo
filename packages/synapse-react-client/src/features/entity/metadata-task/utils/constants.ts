@@ -255,10 +255,12 @@ export const UPLOAD_EXECUTOR_ID_LABEL = 'Executor ID'
 export const UPLOAD_EXECUTOR_ID_DESCRIPTION =
   'The ID of the registered executor that processes each submitted batch.'
 
-export const TASK_EXECUTOR_SCOPES_LABEL = 'Scopes:'
 export function getTaskExecutorNotFoundMessage(executorId: string) {
   return `No executor is registered with the ID '${executorId}'.`
 }
+export const TASK_EXECUTOR_SCOPES_LABEL = 'Scopes:'
+export const TASK_EXECUTOR_NO_EXCHANGE_POLICY_MESSAGE =
+  "This executor can't run until the Access and Compliance Team sets its OAuth client's exchange policy."
 
 /** The placeholder a next task's dataType must contain; the server replaces it with each run's batchId. */
 export const BATCH_ID_VARIABLE = '${batchId}'

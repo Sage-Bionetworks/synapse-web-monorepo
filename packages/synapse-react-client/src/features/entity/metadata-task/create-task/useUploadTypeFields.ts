@@ -1,11 +1,10 @@
 import {
   CurationTaskProperties,
   instanceOfUploadTaskProperties,
-  TaskExecutorRegistration,
 } from '@sage-bionetworks/synapse-client'
 import { useState } from 'react'
 import { getRunAsConsentLabel } from '../utils/constants'
-import { useTaskExecutorInput } from './TaskExecutorField'
+import { TaskExecutorInput, useTaskExecutorInput } from './TaskExecutorField'
 import {
   getUploadTypeFields,
   isUploadTypeFieldsValid,
@@ -17,9 +16,13 @@ type EditableUploadTypeFields = Omit<
   'executorId' | 'nextTaskExecutorId'
 >
 
-function describeConsent(executor: TaskExecutorRegistration) {
+/** The input's "<executor> acting as me with <scopes>" phrase, or undefined until its executor's client has a policy. */
+function describeConsent({ executor, policy }: TaskExecutorInput) {
+  if (!executor || !policy) {
+    return undefined
+  }
   const scopes = new Intl.ListFormat('en', { type: 'conjunction' }).format(
-    executor.scopes ?? [],
+    policy.maxScopes ?? [],
   )
   const name = executor.description
     ? `${executor.executorId} (${executor.description})`
@@ -57,16 +60,14 @@ export function useUploadTypeFields(
     executorId: executorInput.executorId,
     nextTaskExecutorId: nextTaskExecutorInput.executorId,
   }
-  const nextTaskExecutor = fields.hasNextTask
-    ? nextTaskExecutorInput.executor
+  const executorConsent = describeConsent(executorInput)
+  const nextTaskExecutorConsent = fields.hasNextTask
+    ? describeConsent(nextTaskExecutorInput)
     : undefined
-  // Consent can only be given once every executor the task names is registered.
+  // Consent can only be given once every executor the task names is registered and its client has a policy.
   const consentLabel =
-    executorInput.executor && (!fields.hasNextTask || nextTaskExecutor)
-      ? getRunAsConsentLabel(
-          describeConsent(executorInput.executor),
-          nextTaskExecutor && describeConsent(nextTaskExecutor),
-        )
+    executorConsent && (!fields.hasNextTask || nextTaskExecutorConsent)
+      ? getRunAsConsentLabel(executorConsent, nextTaskExecutorConsent)
       : undefined
   const hasConsented = consentLabel != null && consentedTo === consentLabel
 
@@ -83,7 +84,7 @@ export function useUploadTypeFields(
     updateFields,
     executorInput,
     nextTaskExecutorInput,
-    /** The text the user consents to, or undefined while an executor the task names is not registered. */
+    /** The text the user consents to, or undefined while an executor the task names is not registered or its client has no policy. */
     consentLabel,
     hasConsented,
     setHasConsented,

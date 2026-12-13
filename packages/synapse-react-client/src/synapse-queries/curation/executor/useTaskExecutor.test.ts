@@ -7,7 +7,6 @@ import { getTaskExecutorHandlers } from '@/mocks/msw/handlers/curationTaskHandle
 import { server } from '@/mocks/msw/server'
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
-import { OAuthScope } from '@sage-bionetworks/synapse-client'
 import { QueryClient } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import {
@@ -101,7 +100,7 @@ describe('useTaskExecutor', () => {
   })
 
   it('updates an executor by its ID and caches the registration', async () => {
-    const updated = { ...executor, scopes: [OAuthScope.view] }
+    const updated = { ...executor, description: 'RAPID Intake, second site' }
     const { wrapperFn, queryClient } = createWrapperAndQueryClient()
     seedExecutorList(queryClient)
     const { result } = renderHook(() => useUpdateTaskExecutor(), {

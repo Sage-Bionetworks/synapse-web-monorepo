@@ -25,7 +25,6 @@ import {
 import {
   CirroLaunch,
   TaskExecutorRegistration,
-  TaskExecutorRegistrationScopesEnum,
 } from '@sage-bionetworks/synapse-client'
 import { useGlobalIsEditingContext } from '@/utils/context/GlobalIsEditingContext'
 import isEqual from 'lodash-es/isEqual'
@@ -33,19 +32,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ErrorBanner } from '../error/ErrorBanner'
 import {
+  EXCHANGE_POLICY_LINK_LABEL,
+  getTaskExecutorExchangePolicyPath,
   getTaskPropertiesTypeLabel,
   NEW_TASK_EXECUTOR_SEGMENT,
   REGISTER_TASK_EXECUTOR_LABEL,
   TASK_EXECUTORS_PATH,
   TASK_PROPERTIES_TYPES,
 } from './TaskExecutorTable'
-
-/** The scopes an executor may be granted. The server rejects any other. */
-export const TASK_EXECUTOR_SCOPE_OPTIONS = [
-  TaskExecutorRegistrationScopesEnum.view,
-  TaskExecutorRegistrationScopesEnum.download,
-  TaskExecutorRegistrationScopesEnum.modify,
-]
 
 export const RESERVED_EXECUTOR_ID_MESSAGE = `"${NEW_TASK_EXECUTOR_SEGMENT}" is reserved and cannot be an executor ID.`
 
@@ -71,7 +65,8 @@ const CIRRO_FIELDS: {
   { field: 'pipelineId', label: 'Pipeline ID' },
 ]
 
-function renderChips(labels: string[]) {
+/** Renders a multiple select's chosen values as chips. */
+export function renderChips(labels: string[]) {
   return (
     <Stack direction="row" sx={{ gap: 0.5 }}>
       {labels.map(label => (
@@ -79,10 +74,6 @@ function renderChips(labels: string[]) {
       ))}
     </Stack>
   )
-}
-
-function renderScopeChips(selected: unknown) {
-  return renderChips(selected as string[])
 }
 
 function renderTaskTypeChips(selected: unknown) {
@@ -96,7 +87,6 @@ type Draft = {
   launchType: LaunchType
   endpointUrl: string
   launch: Record<keyof CirroLaunch, string>
-  scopes: TaskExecutorRegistrationScopesEnum[]
   supportedTaskProperties: string[]
   traceUrlTemplate: string
 }
@@ -117,7 +107,6 @@ function toDraft(executor: TaskExecutorRegistration | undefined): Draft {
       projectId: launch?.projectId ?? '',
       pipelineId: launch?.pipelineId ?? '',
     },
-    scopes: executor?.scopes ?? [],
     supportedTaskProperties: executor?.supportedTaskProperties ?? [],
     traceUrlTemplate: executor?.traceUrlTemplate ?? '',
   }
@@ -142,7 +131,6 @@ function toRegistration(draft: Draft): TaskExecutorRegistration {
           ]),
         ) as CirroLaunch)
       : undefined,
-    scopes: draft.scopes,
     supportedTaskProperties: draft.supportedTaskProperties,
     traceUrlTemplate: trimToUndefined(draft.traceUrlTemplate),
   }
@@ -160,7 +148,6 @@ function isDraftValid(draft: Draft) {
     !isReservedExecutorId(draft.executorId) &&
     !!draft.oauthClientId.trim() &&
     !!url.trim() &&
-    draft.scopes.length > 0 &&
     draft.supportedTaskProperties.length > 0
   )
 }
@@ -239,8 +226,17 @@ export function TaskExecutorEditorForm(props: TaskExecutorEditorFormProps) {
           required
           size="small"
           fullWidth
-          helperText="The verified OAuth client the executor exchanges a run's token with. It cannot be changed."
+          helperText="The verified OAuth client the executor exchanges a run's token with. Its exchange policy, which holds the executor's scopes, must exist first. It cannot be changed."
         />
+        {draft.oauthClientId.trim() && (
+          <MuiLink
+            component={Link}
+            to={getTaskExecutorExchangePolicyPath(draft.oauthClientId.trim())}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            {EXCHANGE_POLICY_LINK_LABEL}
+          </MuiLink>
+        )}
         <TextField
           label="Description"
           value={draft.description}
@@ -296,33 +292,6 @@ export function TaskExecutorEditorForm(props: TaskExecutorEditorFormProps) {
             ))}
           </>
         )}
-        <TextField
-          select
-          label="Scopes"
-          value={draft.scopes}
-          onChange={e =>
-            updateDraft({
-              scopes: e.target
-                .value as unknown as TaskExecutorRegistrationScopesEnum[],
-            })
-          }
-          required
-          size="small"
-          fullWidth
-          helperText="What the executor may do as a task's run-as user."
-          slotProps={{
-            select: {
-              multiple: true,
-              renderValue: renderScopeChips,
-            },
-          }}
-        >
-          {TASK_EXECUTOR_SCOPE_OPTIONS.map(scope => (
-            <MenuItem key={scope} value={scope}>
-              {scope}
-            </MenuItem>
-          ))}
-        </TextField>
         <TextField
           select
           label="Supported Task Types"

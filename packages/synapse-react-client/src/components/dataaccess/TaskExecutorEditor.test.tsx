@@ -23,6 +23,7 @@ import {
 } from '@sage-bionetworks/synapse-client'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent, { UserEvent } from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { http, HttpResponse } from 'msw'
 import {
   CIRRO_LAUNCH_URL_ONLY_NOTE,
@@ -32,6 +33,8 @@ import {
   TRACE_URL_TEMPLATE_LABEL,
 } from './TaskExecutorEditor'
 import {
+  EXCHANGE_POLICY_LINK_LABEL,
+  getTaskExecutorExchangePolicyPath,
   NEW_TASK_EXECUTOR_SEGMENT,
   REGISTER_TASK_EXECUTOR_LABEL,
 } from './TaskExecutorTable'
@@ -50,7 +53,9 @@ const onCancel = vi.fn()
 
 function renderEditor(props: Partial<TaskExecutorEditorProps> = {}) {
   render(
-    <TaskExecutorEditor onSaved={onSaved} onCancel={onCancel} {...props} />,
+    <MemoryRouter>
+      <TaskExecutorEditor onSaved={onSaved} onCancel={onCancel} {...props} />
+    </MemoryRouter>,
     { wrapper: createWrapper() },
   )
   return userEvent.setup()
@@ -92,7 +97,6 @@ describe('TaskExecutorEditor', () => {
       getField('Endpoint URL'),
       'https://xyz789.execute-api.us-east-1.amazonaws.com/prod/invoke',
     )
-    await pickOptions(user, 'Scopes', ['view', 'download'])
     expect(registerButton).toBeDisabled()
     await pickOptions(user, 'Supported Task Types', ['Upload'])
     expect(registerButton).toBeEnabled()
@@ -107,7 +111,6 @@ describe('TaskExecutorEditor', () => {
       description: 'RAPID Intake, second site',
       endpointUrl:
         'https://xyz789.execute-api.us-east-1.amazonaws.com/prod/invoke',
-      scopes: ['view', 'download'],
       supportedTaskProperties: [UPLOAD],
     })
   })
@@ -125,7 +128,6 @@ describe('TaskExecutorEditor', () => {
     expect(screen.queryByRole('textbox', { name: /^Endpoint URL/ })).toBeNull()
     await user.type(getField('Launch URL'), 'https://cirro.example.org/launch')
     await user.type(getField('Pipeline ID'), 'rapid-qc')
-    await pickOptions(user, 'Scopes', ['view', 'download', 'modify'])
     await pickOptions(user, 'Supported Task Types', ['External Execution'])
 
     // call under test
@@ -141,9 +143,22 @@ describe('TaskExecutorEditor', () => {
         launchUrl: 'https://cirro.example.org/launch',
         pipelineId: 'rapid-qc',
       },
-      scopes: ['view', 'download', 'modify'],
       supportedTaskProperties: [EXTERNAL],
     })
+  })
+
+  it("links a new registration's OAuth client to its exchange policy once the client is entered", async () => {
+    const user = renderEditor()
+    expect(
+      screen.queryByRole('link', { name: EXCHANGE_POLICY_LINK_LABEL }),
+    ).not.toBeInTheDocument()
+
+    // call under test
+    await user.type(getField('OAuth Client ID'), ' 1003 ')
+
+    expect(
+      screen.getByRole('link', { name: EXCHANGE_POLICY_LINK_LABEL }),
+    ).toHaveAttribute('href', getTaskExecutorExchangePolicyPath('1003'))
   })
 
   it('edits a registration, keeping its executor ID and OAuth client', async () => {
@@ -155,7 +170,6 @@ describe('TaskExecutorEditor', () => {
     expect(getField('OAuth Client ID')).toBeDisabled()
     await user.clear(description)
     await user.type(description, 'RAPID Intake v2')
-    await pickOptions(user, 'Scopes', ['modify'])
 
     // call under test
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
@@ -167,7 +181,6 @@ describe('TaskExecutorEditor', () => {
         oauthClientId: httpsExecutor.oauthClientId,
         description: 'RAPID Intake v2',
         endpointUrl: httpsExecutor.endpointUrl,
-        scopes: ['view', 'download'],
         supportedTaskProperties: [UPLOAD],
       },
       MOCK_TASK_EXECUTOR_ID,
@@ -245,7 +258,6 @@ describe('TaskExecutorEditor', () => {
     await user.type(getField('Executor ID'), 'rapid-intake-2')
     await user.type(getField('OAuth Client ID'), '42')
     await user.type(getField('Endpoint URL'), 'https://example.org/invoke')
-    await pickOptions(user, 'Scopes', ['view'])
     await pickOptions(user, 'Supported Task Types', ['Upload'])
 
     // call under test
@@ -297,7 +309,6 @@ describe('TaskExecutorEditor', () => {
       getField('Endpoint URL'),
       valueOf('Endpoint URL', 'https://example.org/invoke'),
     )
-    await pickOptions(user, 'Scopes', ['view'])
 
     // call under test
     await pickOptions(user, 'Supported Task Types', ['Upload'])
@@ -321,13 +332,15 @@ describe('TaskExecutorEditor', () => {
     const isEditingWhenSaved = vi.fn<(isEditing: boolean) => void>()
     const { wrapperFn } = createWrapperAndQueryClient(undefined, isEditingStore)
     render(
-      <TaskExecutorEditor
-        executorId={MOCK_TASK_EXECUTOR_ID}
-        onSaved={() => {
-          isEditingWhenSaved(isEditingStore.getSnapshot())
-        }}
-        onCancel={onCancel}
-      />,
+      <MemoryRouter>
+        <TaskExecutorEditor
+          executorId={MOCK_TASK_EXECUTOR_ID}
+          onSaved={() => {
+            isEditingWhenSaved(isEditingStore.getSnapshot())
+          }}
+          onCancel={onCancel}
+        />
+      </MemoryRouter>,
       { wrapper: wrapperFn },
     )
     const user = userEvent.setup()

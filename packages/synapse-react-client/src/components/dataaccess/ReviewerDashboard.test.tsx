@@ -17,6 +17,7 @@ import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { reviewerDashboardRoutes } from './ReviewerDashboard'
 import {
+  getTaskExecutorExchangePolicyPath,
   getTaskExecutorPath,
   NEW_TASK_EXECUTOR_PATH,
   TASK_EXECUTORS_PATH,
@@ -29,6 +30,7 @@ const FORM_TEMPLATE_TABLE_TEST_ID = 'FormTemplateTableTestId'
 const TASK_EXECUTOR_TABLE_TEST_ID = 'TaskExecutorTableTestId'
 const TASK_RUN_QUEUE_TEST_ID = 'TaskRunQueueTestId'
 const TASK_RUN_DETAIL_TEST_ID = 'TaskRunDetailTestId'
+const EXCHANGE_POLICY_TEST_ID = 'ExchangePolicyTestId'
 
 // The dashboard's route table is built when its module loads, so its pages are replaced with vi.mock, not spies.
 vi.mock(import('./AccessRequirementDashboard'), async importOriginal => ({
@@ -52,6 +54,12 @@ vi.mock(import('./FormTemplateTable'), async importOriginal => ({
 vi.mock(import('./TaskExecutorTable'), async importOriginal => ({
   ...(await importOriginal()),
   TaskExecutorTable: () => <div data-testid={TASK_EXECUTOR_TABLE_TEST_ID} />,
+}))
+vi.mock(import('./TaskExecutorExchangePolicy'), async importOriginal => ({
+  ...(await importOriginal()),
+  TaskExecutorExchangePolicyRoute: () => (
+    <div data-testid={EXCHANGE_POLICY_TEST_ID} />
+  ),
 }))
 vi.mock(
   import('@/features/entity/metadata-task/runs/TaskRunQueue'),
@@ -152,6 +160,14 @@ describe('ReviewerDashboard tests', () => {
       await screen.findByTestId(TASK_RUN_QUEUE_TEST_ID)
     })
 
+    it("Renders an OAuth client's exchange policy at its path", async () => {
+      renderComponent(true, false, {
+        initialPath: getTaskExecutorExchangePolicyPath('1001'),
+      })
+
+      await screen.findByTestId(EXCHANGE_POLICY_TEST_ID)
+    })
+
     it('Renders a run opened from the Task Runs list', async () => {
       renderComponent(true, false, { initialPath: getTaskRunPath(1, 2) })
 
@@ -238,6 +254,7 @@ describe('ReviewerDashboard tests', () => {
     TASK_EXECUTORS_PATH,
     NEW_TASK_EXECUTOR_PATH,
     getTaskExecutorPath('rapid-intake'),
+    getTaskExecutorExchangePolicyPath('1001'),
     TASK_RUN_QUEUE_PATH,
     getTaskRunPath(1, 2),
   ]
@@ -255,6 +272,7 @@ describe('ReviewerDashboard tests', () => {
         TASK_EXECUTOR_TABLE_TEST_ID,
         TASK_RUN_QUEUE_TEST_ID,
         TASK_RUN_DETAIL_TEST_ID,
+        EXCHANGE_POLICY_TEST_ID,
       ]) {
         expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
       }

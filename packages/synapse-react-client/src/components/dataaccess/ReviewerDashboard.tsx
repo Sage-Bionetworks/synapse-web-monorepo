@@ -31,8 +31,10 @@ import {
 } from './FormTemplateTable'
 import SubmissionPage from './SubmissionPage/SubmissionPage'
 import { TaskExecutorEditorRoute } from './TaskExecutorEditor'
+import { TaskExecutorExchangePolicyRoute } from './TaskExecutorExchangePolicy'
 import {
   NEW_TASK_EXECUTOR_ROUTE,
+  TASK_EXECUTOR_EXCHANGE_POLICY_ROUTE,
   TASK_EXECUTOR_ROUTE,
   TASK_EXECUTORS_PATH,
   TASK_EXECUTORS_ROUTE,
@@ -232,6 +234,14 @@ export const reviewerDashboardRoutes: RouteObject[] = [
         element: (
           <RequireAccess access="taskExecutors">
             <TaskExecutorEditorRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: TASK_EXECUTOR_EXCHANGE_POLICY_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorExchangePolicyRoute />
           </RequireAccess>
         ),
       },

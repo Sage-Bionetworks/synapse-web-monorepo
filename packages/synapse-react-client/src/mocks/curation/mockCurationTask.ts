@@ -92,7 +92,6 @@ export function createMockTaskExecutorRegistration(
     oauthClientId: '1001',
     endpointUrl:
       'https://abc123.execute-api.us-east-1.amazonaws.com/prod/invoke',
-    scopes: [OAuthScope.view, OAuthScope.download, OAuthScope.modify],
     supportedTaskProperties: [
       UploadTaskPropertiesConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_UploadTaskProperties,
     ],
@@ -113,7 +112,6 @@ export function createMockNextTaskExecutorRegistration(
     oauthClientId: '1002',
     endpointUrl:
       'https://def456.execute-api.us-east-1.amazonaws.com/prod/invoke',
-    scopes: [OAuthScope.view, OAuthScope.download],
     supportedTaskProperties: [
       ExternalExecutionTaskPropertiesConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_ExternalExecutionTaskProperties,
     ],
@@ -326,4 +324,12 @@ export function createMockOAuthClientTokenExchangePolicy(
     modifiedBy: '3350396',
     ...overrides,
   }
+}
+
+/** Creates a mock token exchange policy of {@link createMockNextTaskExecutorRegistration}'s OAuth client. */
+export function createMockNextTaskExecutorExchangePolicy(): OAuthClientTokenExchangePolicy {
+  return createMockOAuthClientTokenExchangePolicy({
+    clientId: createMockNextTaskExecutorRegistration().oauthClientId,
+    maxScopes: [OAuthScope.view, OAuthScope.download],
+  })
 }

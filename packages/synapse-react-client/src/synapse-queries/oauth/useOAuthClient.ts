@@ -174,8 +174,8 @@ export function useUpdateOAuthClientACL(
 }
 
 /**
- * Gets an OAuth client's token exchange policy, or null when it has none. Only the Access and
- * Compliance Team or an administrator may read one.
+ * Gets an OAuth client's token exchange policy, or null when it has none. Any signed-in user may read
+ * one, so a data manager sees the scopes they consent to.
  */
 export function useGetOAuthClientExchangePolicy(
   clientId: string,

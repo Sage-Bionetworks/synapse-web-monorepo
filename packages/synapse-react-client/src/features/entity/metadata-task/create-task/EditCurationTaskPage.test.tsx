@@ -6,6 +6,7 @@ import {
 } from '@/mocks/curation/mockCurationTask'
 import {
   getCurationTaskHandlers,
+  getOAuthClientExchangePolicyHandlers,
   getTaskExecutorHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { server } from '@/mocks/msw/server'
@@ -192,7 +193,10 @@ describe('EditCurationTaskPage', () => {
 
   it('renders the upload form prefilled once an Upload Data task loads', async () => {
     await serveCurationTask(createMockUploadTaskBundle())
-    server.use(...getTaskExecutorHandlers())
+    server.use(
+      ...getTaskExecutorHandlers(),
+      ...getOAuthClientExchangePolicyHandlers(),
+    )
 
     // call under test
     render(
@@ -246,7 +250,10 @@ describe('EditCurationTaskPage', () => {
     ['a Curate Data task', { task: editCurateTask }, false],
   ])('offers View Runs for %s: %s', async (_, bundle, offersRuns) => {
     await serveCurationTask(bundle)
-    server.use(...getTaskExecutorHandlers())
+    server.use(
+      ...getTaskExecutorHandlers(),
+      ...getOAuthClientExchangePolicyHandlers(),
+    )
 
     // call under test
     render(
@@ -266,7 +273,10 @@ describe('EditCurationTaskPage', () => {
 
   it("opens an executor task's runs", async () => {
     await serveCurationTask(createMockUploadTaskBundle())
-    server.use(...getTaskExecutorHandlers())
+    server.use(
+      ...getTaskExecutorHandlers(),
+      ...getOAuthClientExchangePolicyHandlers(),
+    )
     render(
       <MemoryRouter initialEntries={[`/edit/${MOCK_CURATION_TASK_ID}`]}>
         <Routes>

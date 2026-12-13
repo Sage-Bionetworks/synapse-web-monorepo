@@ -1,10 +1,13 @@
 import {
+  createMockNextTaskExecutorExchangePolicy,
+  createMockOAuthClientTokenExchangePolicy,
   createMockUploadTaskBundle,
   MOCK_NEXT_TASK_EXECUTOR_ID,
   MOCK_TASK_EXECUTOR_ID,
 } from '@/mocks/curation/mockCurationTask'
 import {
   getCurationTaskHandlers,
+  getOAuthClientExchangePolicyHandlers,
   getTaskExecutorHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { getEntityPermissionsHandler } from '@/mocks/msw/handlers/entityHandlers'
@@ -52,6 +55,13 @@ const meta: Meta<UploadTaskFormProps & { isAuthenticated: boolean }> = {
           backendOrigin: MOCK_REPO_ORIGIN,
         }),
         taskExecutor: getTaskExecutorHandlers({
+          backendOrigin: MOCK_REPO_ORIGIN,
+        }),
+        exchangePolicy: getOAuthClientExchangePolicyHandlers({
+          policies: [
+            createMockOAuthClientTokenExchangePolicy(),
+            createMockNextTaskExecutorExchangePolicy(),
+          ],
           backendOrigin: MOCK_REPO_ORIGIN,
         }),
         entityPermissions: [

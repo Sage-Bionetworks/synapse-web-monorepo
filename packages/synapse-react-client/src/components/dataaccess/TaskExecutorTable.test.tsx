@@ -16,6 +16,8 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router'
 import {
+  EXCHANGE_POLICY_LINK_LABEL,
+  getTaskExecutorExchangePolicyPath,
   NEW_TASK_EXECUTOR_PATH,
   REGISTER_TASK_EXECUTOR_LABEL,
   TASK_EXECUTOR_ROUTE,
@@ -63,16 +65,13 @@ beforeEach(() => {
 })
 
 describe('TaskExecutorTable', () => {
-  it('lists each registration with its launch type, URL, scopes and task types', async () => {
+  it('lists each registration with its launch type, URL and task types', async () => {
     // call under test
     renderTable()
 
     const httpsRow = within(await getRow(MOCK_TASK_EXECUTOR_ID))
     httpsRow.getByText('https')
     httpsRow.getByText(httpsExecutor.endpointUrl!)
-    httpsRow.getByText('view')
-    httpsRow.getByText('download')
-    httpsRow.getByText('modify')
     httpsRow.getByText('Upload')
     httpsRow.getByText(httpsExecutor.description!)
 
@@ -80,7 +79,6 @@ describe('TaskExecutorTable', () => {
     cirroRow.getByText('cirro')
     cirroRow.getByText(cirroExecutor.launch!.launchUrl!)
     cirroRow.getByText('External Execution')
-    expect(cirroRow.queryByText('modify')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /^Sort by/ }),
     ).not.toBeInTheDocument()
@@ -117,6 +115,20 @@ describe('TaskExecutorTable', () => {
     )
 
     await screen.findByText(`Editing ${MOCK_NEXT_TASK_EXECUTOR_ID}`)
+  })
+
+  it("links each registration to its OAuth client's exchange policy", async () => {
+    renderTable()
+
+    for (const executor of [httpsExecutor, cirroExecutor]) {
+      const row = within(await getRow(executor.executorId!))
+      expect(
+        row.getByRole('link', { name: EXCHANGE_POLICY_LINK_LABEL }),
+      ).toHaveAttribute(
+        'href',
+        getTaskExecutorExchangePolicyPath(executor.oauthClientId!),
+      )
+    }
   })
 
   it('opens a new registration', async () => {

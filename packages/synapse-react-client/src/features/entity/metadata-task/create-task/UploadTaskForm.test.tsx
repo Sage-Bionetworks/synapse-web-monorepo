@@ -1,10 +1,13 @@
 import {
+  createMockNextTaskExecutorExchangePolicy,
+  createMockOAuthClientTokenExchangePolicy,
   createMockUploadTaskBundle,
   MOCK_NEXT_TASK_EXECUTOR_ID,
   MOCK_TASK_EXECUTOR_ID,
 } from '@/mocks/curation/mockCurationTask'
 import {
   getCurationTaskHandlers,
+  getOAuthClientExchangePolicyHandlers,
   getTaskExecutorHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { getEntityPermissionsHandler } from '@/mocks/msw/handlers/entityHandlers'
@@ -26,6 +29,7 @@ import {
   NEXT_TASK_EXECUTOR_ID_LABEL,
   NEXT_TASK_TOGGLE_LABEL,
   RUN_AS_REPLACED_WARNING,
+  TASK_EXECUTOR_NO_EXCHANGE_POLICY_MESSAGE,
   TASK_ID_FIELD_INVALID_ERROR_MESSAGE,
   UPLOAD_DATA_FOLDER_LABEL,
   UPLOAD_DATA_STORAGE_LOCATION_ID_LABEL,
@@ -90,6 +94,12 @@ beforeEach(() => {
       onUpdateStatus,
     }),
     ...getTaskExecutorHandlers(),
+    ...getOAuthClientExchangePolicyHandlers({
+      policies: [
+        createMockOAuthClientTokenExchangePolicy(),
+        createMockNextTaskExecutorExchangePolicy(),
+      ],
+    }),
     getEntityPermissionsHandler(REPO_ORIGIN, {
       canDelete: true,
       canEdit: true,
@@ -184,9 +194,10 @@ describe('UploadTaskForm', () => {
       screen.getByText(TASK_ID_FIELD_INVALID_ERROR_MESSAGE)
     })
 
-    it("previews the executor's description and scopes in the consent", async () => {
+    it("previews the executor's description and its client's scopes in the consent", async () => {
       const user = renderForm({ projectId: 'syn123' })
 
+      // call under test
       await user.type(
         screen.getByRole('textbox', { name: /^executor id/i }),
         MOCK_TASK_EXECUTOR_ID,
@@ -200,6 +211,24 @@ describe('UploadTaskForm', () => {
       expect(getConsentCheckbox()).toHaveAccessibleName(
         "I consent to rapid-intake (RAPID Intake) acting as me with view, download, and modify for this task's runs",
       )
+    })
+
+    it("says that an executor whose client has no exchange policy can't run until ACT sets one, and blocks consent", async () => {
+      server.use(...getOAuthClientExchangePolicyHandlers({ policies: [] }))
+      const user = renderForm({ projectId: 'syn123' })
+
+      // call under test
+      await user.type(
+        screen.getByRole('textbox', { name: /^executor id/i }),
+        MOCK_TASK_EXECUTOR_ID,
+      )
+
+      expect(
+        await screen.findByText(TASK_EXECUTOR_NO_EXCHANGE_POLICY_MESSAGE),
+      ).toBeInTheDocument()
+      expect(screen.getByText('RAPID Intake')).toBeInTheDocument()
+      expect(screen.queryByText('view')).not.toBeInTheDocument()
+      expect(getConsentCheckbox()).toBeDisabled()
     })
 
     it('shows that an executor ID is not registered, and blocks consent', async () => {

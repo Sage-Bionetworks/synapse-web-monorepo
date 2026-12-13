@@ -29,6 +29,12 @@ export const TASK_EXECUTORS_PATH = `/${TASK_EXECUTORS_ROUTE}`
 export const NEW_TASK_EXECUTOR_PATH = `/${NEW_TASK_EXECUTOR_ROUTE}`
 export const getTaskExecutorPath = (executorId: string) =>
   `${TASK_EXECUTORS_PATH}/${encodeURIComponent(executorId)}`
+const EXCHANGE_POLICY_SEGMENT = 'ExchangePolicy'
+/** An OAuth client's exchange policy, keyed by the client, since a client needs one before its executor can be registered. */
+export const TASK_EXECUTOR_EXCHANGE_POLICY_ROUTE = `${TASK_EXECUTORS_ROUTE}/${EXCHANGE_POLICY_SEGMENT}/:clientId`
+export const getTaskExecutorExchangePolicyPath = (clientId: string) =>
+  `${TASK_EXECUTORS_PATH}/${EXCHANGE_POLICY_SEGMENT}/${encodeURIComponent(clientId)}`
+export const EXCHANGE_POLICY_LINK_LABEL = 'Exchange Policy'
 export const REGISTER_TASK_EXECUTOR_LABEL = 'Register Executor'
 
 /** The task types an executor can support, each by the concreteType of the task's properties. */
@@ -80,17 +86,6 @@ function getColumns(onDelete: (executorId: string) => void) {
       cell: ({ row }) =>
         row.original.endpointUrl ?? row.original.launch?.launchUrl,
     }),
-    columnHelper.accessor('scopes', {
-      header: props => <ColumnHeader {...props} title={'Scopes'} />,
-      cell: ({ getValue }) => (
-        <Stack direction={'row'} sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-          {getValue()?.map(scope => (
-            <Chip key={scope} size={'small'} label={scope} />
-          ))}
-        </Stack>
-      ),
-      enableColumnFilter: false,
-    }),
     columnHelper.accessor('supportedTaskProperties', {
       header: props => <ColumnHeader {...props} title={'Task Types'} />,
       cell: ({ getValue }) =>
@@ -110,13 +105,22 @@ function getColumns(onDelete: (executorId: string) => void) {
       id: 'actions',
       header: () => null,
       cell: ({ row }) => (
-        <Button
-          size={'small'}
-          color={'error'}
-          onClick={() => onDelete(row.original.executorId!)}
-        >
-          Delete
-        </Button>
+        <Stack direction={'row'} sx={{ gap: 1 }}>
+          <Button
+            size={'small'}
+            component={Link}
+            to={getTaskExecutorExchangePolicyPath(row.original.oauthClientId!)}
+          >
+            {EXCHANGE_POLICY_LINK_LABEL}
+          </Button>
+          <Button
+            size={'small'}
+            color={'error'}
+            onClick={() => onDelete(row.original.executorId!)}
+          >
+            Delete
+          </Button>
+        </Stack>
       ),
     }),
   ]

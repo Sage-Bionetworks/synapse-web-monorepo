@@ -36262,25 +36262,6 @@
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.CirroLaunch",
             "description": "How Synapse launches a run on Cirro: a POST of the run's subject token and input to the launch URL."
           },
-          "scopes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "description": "The OAuth 2.0 scopes supported by Synapse",
-              "enum": [
-                "openid",
-                "email",
-                "profile",
-                "ga4gh_passport_v1",
-                "view",
-                "download",
-                "modify",
-                "authorize",
-                "offline_access"
-              ]
-            },
-            "description": "The most an access token issued to this executor may grant."
-          },
           "supportedTaskProperties": {
             "type": "array",
             "items": { "type": "string" },
@@ -52186,7 +52167,7 @@
                 "offline_access"
               ]
             },
-            "description": "The most an access token the client gets by token exchange may grant: one or more of view, download and modify. The scopes of the client's TaskExecutorRegistrations must be among them."
+            "description": "The scopes of an access token the client gets by token exchange: one or more of view, download and modify. A data manager's consent to the client's executors covers these scopes, so changing them withdraws it."
           },
           "subjectTokenLifetimeSeconds": {
             "type": "integer",
