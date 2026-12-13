@@ -1,6 +1,10 @@
 import SynapseClient from '@/synapse-client'
+import { allowNotFoundError } from '@/synapse-client/SynapseClientUtils'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
-import { AccessControlList } from '@sage-bionetworks/synapse-client'
+import {
+  AccessControlList,
+  OAuthClientTokenExchangePolicy,
+} from '@sage-bionetworks/synapse-client'
 import { OAuthClient } from '@sage-bionetworks/synapse-client/generated/models/OAuthClient'
 import { OAuthClientList } from '@sage-bionetworks/synapse-client/generated/models/OAuthClientList'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
@@ -165,6 +169,88 @@ export function useUpdateOAuthClientACL(
         return await options.onSuccess(newAcl, acl, ctx, ...rest)
       }
       return undefined
+    },
+  })
+}
+
+/**
+ * Gets an OAuth client's token exchange policy, or null when it has none. Only the Access and
+ * Compliance Team or an administrator may read one.
+ */
+export function useGetOAuthClientExchangePolicy(
+  clientId: string,
+  options?: Partial<
+    UseQueryOptions<OAuthClientTokenExchangePolicy | null, SynapseClientError>
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getOAuthClientExchangePolicyQueryKey(clientId),
+    queryFn: () =>
+      allowNotFoundError(() =>
+        synapseClient.openIDConnectServicesClient.getAuthV1Oauth2ClientIdExchangePolicy(
+          { id: clientId },
+        ),
+      ),
+  })
+}
+
+/**
+ * Creates or replaces the token exchange policy of the OAuth client named by its `clientId`. Only the
+ * Access and Compliance Team or an administrator may write one.
+ */
+export function useUpdateOAuthClientExchangePolicy(
+  options?: Partial<
+    UseMutationOptions<
+      OAuthClientTokenExchangePolicy,
+      SynapseClientError,
+      OAuthClientTokenExchangePolicy
+    >
+  >,
+) {
+  const queryClient = useQueryClient()
+  const { synapseClient, keyFactory } = useSynapseContext()
+
+  return useMutation({
+    ...options,
+    mutationFn: policy =>
+      synapseClient.openIDConnectServicesClient.putAuthV1Oauth2ClientIdExchangePolicy(
+        { id: policy.clientId!, oAuthClientTokenExchangePolicy: policy },
+      ),
+    onSuccess: async (savedPolicy, policy, ...rest) => {
+      queryClient.setQueryData(
+        keyFactory.getOAuthClientExchangePolicyQueryKey(policy.clientId!),
+        savedPolicy,
+      )
+      await options?.onSuccess?.(savedPolicy, policy, ...rest)
+    },
+  })
+}
+
+/**
+ * Deletes an OAuth client's token exchange policy, after which Synapse invokes none of its runs and
+ * refuses its exchange. Only the Access and Compliance Team or an administrator may delete one.
+ */
+export function useDeleteOAuthClientExchangePolicy(
+  options?: Partial<UseMutationOptions<void, SynapseClientError, string>>,
+) {
+  const queryClient = useQueryClient()
+  const { synapseClient, keyFactory } = useSynapseContext()
+
+  return useMutation({
+    ...options,
+    mutationFn: clientId =>
+      synapseClient.openIDConnectServicesClient.deleteAuthV1Oauth2ClientIdExchangePolicy(
+        { id: clientId },
+      ),
+    onSuccess: async (data, clientId, ...rest) => {
+      queryClient.setQueryData(
+        keyFactory.getOAuthClientExchangePolicyQueryKey(clientId),
+        null,
+      )
+      await options?.onSuccess?.(data, clientId, ...rest)
     },
   })
 }

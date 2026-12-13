@@ -25,3 +25,14 @@ export function getFeatureFlagsOverride(options?: FeatureFlagHandlerOptions) {
     )
   })
 }
+
+/** A feature flags handler with CURATION_TASK_EXECUTORS set to `show`, so ACT's executor features show or hide. */
+export function getCurationTaskExecutorsFlagOverride(
+  show: boolean,
+  portalOrigin = getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
+) {
+  return getFeatureFlagsOverride({
+    portalOrigin,
+    overrides: { [FeatureFlagEnum.CURATION_TASK_EXECUTORS]: show },
+  })
+}

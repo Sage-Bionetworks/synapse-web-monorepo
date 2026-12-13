@@ -2,11 +2,14 @@ import { MOCK_USER_ID, MOCK_USER_ID_2 } from '@/mocks/user/mock_user_profile'
 import {
   CurationTask,
   ExternalExecutionTaskPropertiesConcreteTypeEnum,
+  OAuthClientTokenExchangePolicy,
   OAuthScope,
   TaskBundle,
   TaskExecutorRegistration,
   TaskRun,
   TaskRunContext,
+  TaskRunEvent,
+  TaskRunEventType,
   TaskRunOutcome,
   TaskRunState,
   TaskRunTrigger,
@@ -21,6 +24,11 @@ export const MOCK_CURATION_TASK_DESTINATION_TASK_ID = 789
 export const MOCK_TASK_EXECUTOR_ID = 'rapid-intake'
 export const MOCK_NEXT_TASK_EXECUTOR_ID = 'rapid-samplesheet'
 export const MOCK_TASK_RUN_ID = 321
+export const MOCK_TRACE_ID = '0af7651916cd43dd8448eb211c80319c'
+export const MOCK_TRACEPARENT = `00-${MOCK_TRACE_ID}-b7ad6b7169203331-01`
+/** An executor's trace URL template that opens a run's trace in the CloudWatch console's X-Ray view. */
+export const MOCK_XRAY_TRACE_URL_TEMPLATE =
+  'https://console.aws.amazon.com/cloudwatch/home#xray:traces/{xrayTraceId}'
 
 /**
  * Creates a mock TaskBundle suitable for use in tests. Defaults to a
@@ -261,4 +269,61 @@ export function createMockTaskRuns(): TaskRun[] {
       message: 'published the report',
     }),
   ]
+}
+
+/**
+ * Creates mock events of {@link createMockTaskRun}'s run, oldest first, as its executor answers its
+ * second invocation and completes it.
+ */
+export function createMockTaskRunEvents(): TaskRunEvent[] {
+  const event = (
+    eventId: number,
+    type: TaskRunEvent['type'],
+    overrides: Partial<TaskRunEvent> = {},
+  ): TaskRunEvent => ({
+    eventId,
+    runId: MOCK_TASK_RUN_ID,
+    type,
+    occurredOn: `2026-12-02T00:00:0${eventId}.000Z`,
+    ...overrides,
+  })
+  return [
+    event(1, TaskRunEventType.SUBMITTED, {
+      principalId: MOCK_CURATION_TASK_ASSIGNEE_PRINCIPAL_ID,
+    }),
+    event(2, TaskRunEventType.INVOCATION_ATTEMPTED, {
+      attempt: 1,
+      httpStatus: 503,
+    }),
+    event(3, TaskRunEventType.INVOCATION_ATTEMPTED, {
+      attempt: 2,
+      httpStatus: 202,
+    }),
+    event(4, TaskRunEventType.STARTED),
+    event(5, TaskRunEventType.TOKEN_EXCHANGED),
+    event(6, TaskRunEventType.STATUS_REPORTED, {
+      message: 'registering the batch files',
+    }),
+    event(7, TaskRunEventType.COMPLETED, { message: 'published the report' }),
+    event(8, TaskRunEventType.TOKENS_REVOKED),
+  ]
+}
+
+/** Creates a mock token exchange policy of {@link createMockTaskExecutorRegistration}'s OAuth client. */
+export function createMockOAuthClientTokenExchangePolicy(
+  overrides: Partial<OAuthClientTokenExchangePolicy> = {},
+): OAuthClientTokenExchangePolicy {
+  return {
+    clientId: createMockTaskExecutorRegistration().oauthClientId,
+    maxScopes: [OAuthScope.view, OAuthScope.download, OAuthScope.modify],
+    subjectTokenLifetimeSeconds: 300,
+    accessTokenLifetimeSeconds: 3600,
+    allowRefresh: true,
+    maxDelegationLifetimeSeconds: 86400,
+    allowExecutionConsent: true,
+    etag: 'exchange-policy-etag',
+    modifiedOn: '2026-12-01T00:00:00.000Z',
+    modifiedBy: '3350396',
+    ...overrides,
+  }
 }

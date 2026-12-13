@@ -1,13 +1,16 @@
 import {
   createMockTaskRun,
   createMockTaskRunContext,
+  createMockTaskRunEvents,
   createMockTaskRuns,
   MOCK_CURATION_TASK_ID,
   MOCK_TASK_RUN_ID,
 } from '@/mocks/curation/mockCurationTask'
 import {
   getCurationTaskUrl,
+  getTaskRunEventHandlers,
   getTaskRunHandlers,
+  getTaskRunQueueHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { server } from '@/mocks/msw/server'
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
@@ -30,9 +33,12 @@ import {
   TASK_RUN_IDLE_AFTER_MS,
   TASK_RUN_IDLE_POLL_INTERVAL_MS,
   TASK_RUN_POLL_INTERVAL_MS,
+  useCancelTaskRun,
   useGetCurationTaskRun,
   useGetCurationTaskRunsInfinite,
   useGetLatestCurationTaskRun,
+  useGetTaskRunEventsInfinite,
+  useGetTaskRunQueueInfinite,
   useStartCurationTaskRun,
   useSubmitToCurationTask,
 } from './useTaskRun'
@@ -377,6 +383,178 @@ describe('useTaskRun', () => {
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true))
       expect(queryClient.getQueryState(latestRunKey)?.isInvalidated).toBe(true)
+    })
+  })
+
+  describe('useGetTaskRunQueueInfinite', () => {
+    // Two tasks' runs, two in each of two states, newest first
+    const runs = [
+      createMockTaskRun({ runId: 4, taskId: 1 }),
+      createMockTaskRun({
+        runId: 3,
+        taskId: 2,
+        state: TaskRunState.NEEDS_ATTENTION,
+      }),
+      createMockTaskRun({ runId: 2, taskId: 2 }),
+      createMockTaskRun({
+        runId: 1,
+        taskId: 1,
+        state: TaskRunState.NEEDS_ATTENTION,
+      }),
+    ]
+
+    it.each<[string, TaskRunState | undefined, TaskRun[]]>([
+      [
+        'the runs in the state',
+        TaskRunState.NEEDS_ATTENTION,
+        [runs[1], runs[3]],
+      ],
+      ['every run when no state is given', undefined, runs],
+    ])('lists %s', async (_, state, expectedRuns) => {
+      const onListQueue = vi.fn()
+      server.use(...getTaskRunQueueHandlers({ runs, onListQueue }))
+      const { result } = renderHook(() => useGetTaskRunQueueInfinite(state), {
+        wrapper: createWrapper(),
+      })
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(result.current.data?.pages[0].page).toEqual(expectedRuns)
+      expect(onListQueue).toHaveBeenCalledWith(state ? { state } : {})
+    })
+
+    it('pages through the runs in the state', async () => {
+      server.use(...getTaskRunQueueHandlers({ runs, pageSize: 1 }))
+      const { result } = renderHook(
+        () => useGetTaskRunQueueInfinite(TaskRunState.NEEDS_ATTENTION),
+        { wrapper: createWrapper() },
+      )
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(result.current.data?.pages[0].page).toEqual([runs[1]])
+
+      // call under test
+      await act(() => result.current.fetchNextPage())
+
+      await waitFor(() => expect(result.current.data?.pages).toHaveLength(2))
+      expect(result.current.data?.pages[1].page).toEqual([runs[3]])
+      expect(result.current.hasNextPage).toBe(false)
+    })
+  })
+
+  describe('useGetTaskRunEventsInfinite', () => {
+    it("pages through the run's events oldest first", async () => {
+      const events = createMockTaskRunEvents()
+      server.use(...getTaskRunEventHandlers({ events, pageSize: 5 }))
+      const { result } = renderHook(
+        () =>
+          useGetTaskRunEventsInfinite(MOCK_CURATION_TASK_ID, MOCK_TASK_RUN_ID),
+        { wrapper: createWrapper() },
+      )
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(result.current.data?.pages[0].page).toEqual(events.slice(0, 5))
+
+      // call under test
+      await act(() => result.current.fetchNextPage())
+
+      await waitFor(() => expect(result.current.data?.pages).toHaveLength(2))
+      expect(result.current.data?.pages[1].page).toEqual(events.slice(5))
+      expect(result.current.hasNextPage).toBe(false)
+    })
+  })
+
+  describe('useCancelTaskRun', () => {
+    const runKey = keyFactory.getCurationTaskRunKey(
+      MOCK_CURATION_TASK_ID,
+      MOCK_TASK_RUN_ID,
+    )
+    const eventListKey = keyFactory.getCurationTaskRunEventListKey(
+      MOCK_CURATION_TASK_ID,
+      MOCK_TASK_RUN_ID,
+    )
+    const queueKey = keyFactory.getTaskRunQueueKey(TaskRunState.NEEDS_ATTENTION)
+    function seedRunLists(queryClient: QueryClient) {
+      seedRunList(queryClient)
+      for (const key of [eventListKey, queueKey]) {
+        queryClient.setQueryData(key, {
+          pages: [{ page: [] }],
+          pageParams: [undefined],
+        })
+      }
+    }
+    const cancelledRun = createMockTaskRun({
+      state: TaskRunState.COMPLETED,
+      outcome: TaskRunOutcome.CANCELLED,
+    })
+
+    it('cancels the run, caches it and refreshes the lists that show it', async () => {
+      const onCancel = vi.fn()
+      const onSuccess = vi.fn()
+      server.use(...getTaskRunHandlers({ onCancel }))
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      const runContext = createMockTaskRunContext({
+        state: TaskRunState.NEEDS_ATTENTION,
+      })
+      queryClient.setQueryData(runKey, runContext)
+      seedRunLists(queryClient)
+      const { result } = renderHook(() => useCancelTaskRun({ onSuccess }), {
+        wrapper: wrapperFn,
+      })
+
+      // call under test
+      result.current.mutate({
+        taskId: MOCK_CURATION_TASK_ID,
+        runId: MOCK_TASK_RUN_ID,
+      })
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(onCancel).toHaveBeenCalledWith(
+        MOCK_CURATION_TASK_ID,
+        MOCK_TASK_RUN_ID,
+      )
+      expect(result.current.data).toEqual(cancelledRun)
+      expect(queryClient.getQueryData(runKey)).toEqual({
+        ...runContext,
+        run: cancelledRun,
+      })
+      for (const key of [runListKey, eventListKey, queueKey]) {
+        expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+      }
+      expect(onSuccess).toHaveBeenCalledWith(
+        cancelledRun,
+        { taskId: MOCK_CURATION_TASK_ID, runId: MOCK_TASK_RUN_ID },
+        undefined,
+        expect.anything(),
+      )
+    })
+
+    it('surfaces the server reason when the run is already completed, and refreshes the lists that show it', async () => {
+      const reason = 'The run is already COMPLETED.'
+      server.use(
+        http.post(`${TASK_URL}/run/:runId/cancel`, () =>
+          HttpResponse.json({ reason }, { status: 409 }),
+        ),
+      )
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      const runContext = createMockTaskRunContext({
+        state: TaskRunState.NEEDS_ATTENTION,
+      })
+      queryClient.setQueryData(runKey, runContext)
+      seedRunLists(queryClient)
+      const { result } = renderHook(() => useCancelTaskRun(), {
+        wrapper: wrapperFn,
+      })
+
+      // call under test
+      result.current.mutate({
+        taskId: MOCK_CURATION_TASK_ID,
+        runId: MOCK_TASK_RUN_ID,
+      })
+
+      await waitFor(() => expect(result.current.isError).toBe(true))
+      expect(result.current.error?.reason).toBe(reason)
+      expect(queryClient.getQueryData(runKey)).toEqual(runContext)
+      for (const key of [runKey, runListKey, eventListKey, queueKey]) {
+        expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+      }
     })
   })
 })

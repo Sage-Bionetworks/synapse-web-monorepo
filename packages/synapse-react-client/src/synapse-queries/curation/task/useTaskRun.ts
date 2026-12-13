@@ -1,6 +1,7 @@
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
   CurationTask,
+  ListTaskRunEventResponse,
   ListTaskRunResponse,
   SynapseClientError,
   TaskRun,
@@ -201,6 +202,133 @@ export function useGetLatestCurationTaskRun<TData = TaskRun | null>(
           { taskId, listTaskRunRequest: { limit: 1 } },
         )
       return page?.[0] ?? null
+    },
+  })
+}
+
+/**
+ * Lists every task's runs in `state`, or in every state when it is undefined, newest first, one page
+ * at a time. Only the Access and Compliance Team may list them.
+ */
+export function useGetTaskRunQueueInfinite<
+  TData = InfiniteData<ListTaskRunResponse>,
+>(
+  state: TaskRunState | undefined,
+  options?: Partial<
+    UseInfiniteQueryOptions<
+      ListTaskRunResponse,
+      SynapseClientError,
+      TData,
+      QueryKey,
+      ListTaskRunResponse['nextPageToken']
+    >
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useInfiniteQuery<
+    ListTaskRunResponse,
+    SynapseClientError,
+    TData,
+    QueryKey,
+    ListTaskRunResponse['nextPageToken']
+  >({
+    ...options,
+    queryKey: keyFactory.getTaskRunQueueKey(state),
+    queryFn: context =>
+      synapseClient.curationTaskServicesClient.postRepoV1CurationRunList({
+        listTaskRunRequest: { state, nextPageToken: context.pageParam },
+      }),
+    initialPageParam: undefined,
+    getNextPageParam: page => page.nextPageToken,
+  })
+}
+
+/**
+ * Lists a run's events, oldest first, one page at a time. Requires READ on the task's project, or
+ * membership in the Access and Compliance Team.
+ */
+export function useGetTaskRunEventsInfinite<
+  TData = InfiniteData<ListTaskRunEventResponse>,
+>(
+  taskId: number,
+  runId: number,
+  options?: Partial<
+    UseInfiniteQueryOptions<
+      ListTaskRunEventResponse,
+      SynapseClientError,
+      TData,
+      QueryKey,
+      ListTaskRunEventResponse['nextPageToken']
+    >
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useInfiniteQuery<
+    ListTaskRunEventResponse,
+    SynapseClientError,
+    TData,
+    QueryKey,
+    ListTaskRunEventResponse['nextPageToken']
+  >({
+    ...options,
+    queryKey: keyFactory.getCurationTaskRunEventListKey(taskId, runId),
+    queryFn: context =>
+      synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdRunRunIdEventList(
+        {
+          taskId,
+          runId,
+          listTaskRunEventRequest: { nextPageToken: context.pageParam },
+        },
+      ),
+    initialPageParam: undefined,
+    getNextPageParam: page => page.nextPageToken,
+  })
+}
+
+export type CancelTaskRunVariables = {
+  taskId: number
+  runId: number
+}
+
+/**
+ * Cancels a run that isn't COMPLETED: Synapse completes it with the outcome CANCELLED and revokes its
+ * tokens. The cancelled run is cached as the run's {@link useGetCurationTaskRun} data. A refused
+ * cancel refreshes the run's lists too, since Synapse refuses only a run that is already COMPLETED,
+ * so the cached run is out of date. Only the Access and Compliance Team may cancel a run.
+ */
+export function useCancelTaskRun(
+  options?: Partial<
+    UseMutationOptions<TaskRun, SynapseClientError, CancelTaskRunVariables>
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
+  const refreshRuns = (taskId: number) =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: keyFactory.getCurationTaskIdKey(taskId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: keyFactory.getTaskRunQueueKey(),
+      }),
+    ])
+  return useMutation({
+    ...options,
+    mutationFn: variables =>
+      synapseClient.curationTaskServicesClient.postRepoV1CurationTaskTaskIdRunRunIdCancel(
+        variables,
+      ),
+    onSuccess: async (data, variables, ...rest) => {
+      queryClient.setQueryData<TaskRunContext>(
+        keyFactory.getCurationTaskRunKey(variables.taskId, variables.runId),
+        runContext => runContext && { ...runContext, run: data },
+      )
+      await refreshRuns(variables.taskId)
+      await options?.onSuccess?.(data, variables, ...rest)
+    },
+    onError: async (error, variables, ...rest) => {
+      await refreshRuns(variables.taskId)
+      await options?.onError?.(error, variables, ...rest)
     },
   })
 }
