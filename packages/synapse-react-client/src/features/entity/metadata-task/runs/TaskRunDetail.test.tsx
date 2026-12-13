@@ -20,8 +20,17 @@ import {
   getTaskRunHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { getCurationTaskExecutorsFlagOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
+import { getCurrentUserACTMemberHandler } from '@/mocks/msw/handlers/userProfileHandlers'
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { server } from '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import {
   TASK_RUN_IDLE_AFTER_MS,
   TASK_RUN_IDLE_POLL_INTERVAL_MS,
@@ -35,10 +44,14 @@ import {
   TaskRunState,
   TaskRunTrigger,
 } from '@sage-bionetworks/synapse-client'
-import { act, render, screen, within } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import {
+  CANCEL_RUN_DIALOG_TITLE,
+  CANCEL_RUN_LABEL,
   TASK_RUN_EVENT_TYPE_LABELS,
   TASK_RUN_EVENTS_TITLE,
   TASK_RUN_FIELD_LABELS,
@@ -440,5 +453,199 @@ describe('TaskRunDetail', () => {
     render(<RouterProvider router={router} />, { wrapper: createWrapper() })
 
     await screen.findByText('Invalid task or run ID')
+  })
+
+  describe('cancel', () => {
+    const needsAttention = createMockTaskRunContext({
+      state: TaskRunState.NEEDS_ATTENTION,
+    })
+    const cancelled = createMockTaskRunContext({
+      state: TaskRunState.COMPLETED,
+      outcome: TaskRunOutcome.CANCELLED,
+    })
+    const onCancel = vi.fn()
+
+    function signInAs({ isACTMember }: { isACTMember: boolean }) {
+      server.use(
+        getCurrentUserACTMemberHandler(
+          getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+          isACTMember,
+        ),
+      )
+    }
+
+    function renderRunAndGetQueryClient() {
+      const router = createMemoryRouter(getTaskRunRoutes(), {
+        initialEntries: [
+          getTaskRunPath(MOCK_CURATION_TASK_ID, MOCK_TASK_RUN_ID),
+        ],
+      })
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      render(<RouterProvider router={router} />, { wrapper: wrapperFn })
+      return queryClient
+    }
+
+    /** Waits until the feature flags and the user bundle that decide whether to offer cancel are loaded. */
+    async function waitForCancelGates(queryClient: QueryClient) {
+      const { keyFactory } = MOCK_CONTEXT_VALUE
+      await waitFor(() => {
+        for (const queryKey of [
+          keyFactory.getFeatureFlagQueryKey(),
+          keyFactory.getAllUserBundleQueryKey('current'),
+        ]) {
+          expect(
+            queryClient.getQueryCache().find({ queryKey, exact: false })?.state
+              .status,
+          ).toBe('success')
+        }
+      })
+    }
+
+    async function openCancelDialog() {
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: CANCEL_RUN_LABEL }),
+      )
+      return { user, dialog: await screen.findByRole('dialog') }
+    }
+
+    beforeEach(() => {
+      vi.clearAllMocks()
+      showTaskExecutorsFeatures()
+      signInAs({ isACTMember: true })
+      server.use(
+        ...getTaskRunHandlers({ runContext: needsAttention, onCancel }),
+        // A run's events gain its cancellation once it is cancelled.
+        http.post(`${RUN_URL}/event/list`, () =>
+          HttpResponse.json({
+            page: [
+              ...createMockTaskRunEvents().slice(0, 6),
+              ...(onCancel.mock.calls.length > 0
+                ? [
+                    {
+                      eventId: 7,
+                      runId: MOCK_TASK_RUN_ID,
+                      type: TaskRunEventType.CANCELLED,
+                    },
+                  ]
+                : []),
+            ],
+          }),
+        ),
+      )
+    })
+
+    it('lets ACT cancel a run that needs attention, once confirmed, and shows the cancellation', async () => {
+      renderRun()
+      const { user, dialog } = await openCancelDialog()
+      within(dialog).getByText(CANCEL_RUN_DIALOG_TITLE)
+
+      // call under test
+      await user.click(
+        within(dialog).getByRole('button', { name: CANCEL_RUN_LABEL }),
+      )
+
+      expect(await screen.findByTestId('task-run-outcome')).toHaveTextContent(
+        TASK_RUN_OUTCOME_CONFIG.CANCELLED.label,
+      )
+      expect(onCancel).toHaveBeenCalledWith(
+        MOCK_CURATION_TASK_ID,
+        MOCK_TASK_RUN_ID,
+      )
+      expect(screen.getByTestId('task-run-state')).toHaveTextContent(
+        TASK_RUN_STATE_CONFIG.COMPLETED.label,
+      )
+      await within(await findTimeline()).findByText(
+        TASK_RUN_EVENT_TYPE_LABELS.CANCELLED,
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      expect(
+        screen.queryByRole('button', { name: CANCEL_RUN_LABEL }),
+      ).not.toBeInTheDocument()
+    })
+
+    it.each(
+      Object.values(TaskRunState).filter(
+        state => state !== TaskRunState.COMPLETED,
+      ),
+    )('offers ACT cancel for a %s run', async state => {
+      server.use(
+        ...getTaskRunHandlers({
+          runContext: createMockTaskRunContext({ state }),
+        }),
+      )
+
+      // call under test
+      renderRun()
+
+      await screen.findByRole('button', { name: CANCEL_RUN_LABEL })
+    })
+
+    it('shows the run as it now is when it was already completed', async () => {
+      let runContext = needsAttention
+      server.use(
+        http.get(RUN_URL, () => HttpResponse.json(runContext)),
+        // Another ACT member cancelled the run first.
+        http.post(`${RUN_URL}/cancel`, () => {
+          runContext = cancelled
+          return HttpResponse.json(
+            { reason: 'The run is already COMPLETED.' },
+            { status: 409 },
+          )
+        }),
+      )
+      renderRun()
+      const { user, dialog } = await openCancelDialog()
+
+      // call under test
+      await user.click(
+        within(dialog).getByRole('button', { name: CANCEL_RUN_LABEL }),
+      )
+
+      await waitFor(() =>
+        expect(screen.getByTestId('task-run-state')).toHaveTextContent(
+          TASK_RUN_STATE_CONFIG.COMPLETED.label,
+        ),
+      )
+      expect(screen.getByTestId('task-run-outcome')).toHaveTextContent(
+        TASK_RUN_OUTCOME_CONFIG.CANCELLED.label,
+      )
+      expect(
+        screen.queryByRole('button', { name: CANCEL_RUN_LABEL }),
+      ).not.toBeInTheDocument()
+    })
+
+    it.each<[string, () => void]>([
+      ['to anyone but ACT', () => signInAs({ isACTMember: false })],
+      [
+        'for a completed run',
+        () =>
+          server.use(
+            ...getTaskRunHandlers({
+              runContext: createMockTaskRunContext({
+                state: TaskRunState.COMPLETED,
+                outcome: TaskRunOutcome.FAILED,
+              }),
+            }),
+          ),
+      ],
+      [
+        'while CURATION_TASK_EXECUTORS is off',
+        () => server.use(getCurationTaskExecutorsFlagOverride(false)),
+      ],
+    ])('offers no cancel %s', async (_, hideCancel) => {
+      hideCancel()
+
+      // call under test
+      const queryClient = renderRunAndGetQueryClient()
+
+      await screen.findByRole('heading', { name: `Run ${MOCK_TASK_RUN_ID}` })
+      await waitForCancelGates(queryClient)
+      expect(
+        screen.queryByRole('button', { name: CANCEL_RUN_LABEL }),
+      ).not.toBeInTheDocument()
+    })
   })
 })

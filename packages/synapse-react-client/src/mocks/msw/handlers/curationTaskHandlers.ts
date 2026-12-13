@@ -176,8 +176,9 @@ export function getTaskExecutorHandlers({
 /**
  * Handlers for a task's runs. A submission's job completes with `runContext.run`, or fails with
  * `submissionErrorMessage` when it is set; a started run returns `runContext.run` with the trigger
- * MANUAL, a cancelled run returns it COMPLETED with the outcome CANCELLED, GET returns `runContext`,
- * and the list pages through `runs`, `pageSize` at a time. Pass spies to assert on what was sent.
+ * MANUAL, GET returns `runContext`, and the list pages through `runs`, `pageSize` at a time.
+ * Cancelling completes the run with the outcome CANCELLED, as every later GET returns it. Pass spies
+ * to assert on what was sent.
  */
 export function getTaskRunHandlers({
   runContext = createMockTaskRunContext(),
@@ -201,6 +202,7 @@ export function getTaskRunHandlers({
   backendOrigin?: string
 } = {}) {
   const taskUrl = getCurationTaskUrl(backendOrigin)
+  let currentRunContext = runContext
   return [
     // Records the submission, then falls through to its job's handlers.
     http.post(
@@ -245,7 +247,7 @@ export function getTaskRunHandlers({
     }),
     http.get(`${taskUrl}/run/:runId`, ({ params }) => {
       onGet?.(Number(params.taskId), Number(params.runId))
-      return HttpResponse.json(runContext)
+      return HttpResponse.json(currentRunContext)
     }),
     http.post(`${taskUrl}/run/list`, async ({ request }) => {
       const { nextPageToken } = (await request.json()) as {
@@ -255,11 +257,15 @@ export function getTaskRunHandlers({
     }),
     http.post(`${taskUrl}/run/:runId/cancel`, ({ params }) => {
       onCancel?.(Number(params.taskId), Number(params.runId))
-      return HttpResponse.json({
-        ...runContext.run,
-        state: TaskRunState.COMPLETED,
-        outcome: TaskRunOutcome.CANCELLED,
-      })
+      currentRunContext = {
+        ...runContext,
+        run: {
+          ...runContext.run,
+          state: TaskRunState.COMPLETED,
+          outcome: TaskRunOutcome.CANCELLED,
+        },
+      }
+      return HttpResponse.json(currentRunContext.run)
     }),
   ]
 }

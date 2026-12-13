@@ -1,23 +1,40 @@
+import { ConfirmationDialog } from '@/components/ConfirmationDialog/ConfirmationDialog'
 import { EntityLink } from '@/components/EntityLink'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import UserOrTeamChip from '@/features/curator/dashboard/components/UserOrTeamChip'
 import { useGetTaskExecutor } from '@/synapse-queries/curation/executor/useTaskExecutor'
-import { useGetCurationTaskRun } from '@/synapse-queries/curation/task/useTaskRun'
+import {
+  useCancelTaskRun,
+  useGetCurationTaskRun,
+} from '@/synapse-queries/curation/task/useTaskRun'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import { useIsCurrentUserACTMember } from '@/synapse-queries/user/useUserBundle'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { formatOptionalDate } from '@/utils/functions/DateFormatter'
 import ArrowBack from '@mui/icons-material/ArrowBack'
-import { Box, Button, Link, Paper, Stack, Typography } from '@mui/material'
+import {
+  Alert,
+  Box,
+  Button,
+  Link,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material'
 import {
   CurationTask,
   instanceOfExternalExecutionTaskProperties,
   TaskRun,
+  TaskRunState,
 } from '@sage-bionetworks/synapse-client'
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 import {
   BACK_TO_RUNS_LABEL,
+  CANCEL_RUN_DIALOG_TITLE,
+  CANCEL_RUN_LABEL,
+  KEEP_RUN_LABEL,
   RUN_AS_LABEL,
   TASK_RUN_FIELD_LABELS,
   TASK_RUN_TRIGGER_LABELS,
@@ -76,6 +93,56 @@ function TraceField(props: { run: TaskRun }) {
   )
 }
 
+/** Cancels the run once ACT confirms: Synapse completes it with the outcome CANCELLED and revokes its tokens. */
+function CancelRunButton(props: { run: TaskRun }) {
+  const { taskId, runId } = props.run
+  const [isConfirming, setIsConfirming] = useState(false)
+  const {
+    mutate: cancelRun,
+    isPending,
+    error,
+    reset,
+  } = useCancelTaskRun({ onSuccess: () => setIsConfirming(false) })
+
+  return (
+    <>
+      <Button
+        variant="outlined"
+        color="error"
+        sx={{ ml: 'auto' }}
+        onClick={() => {
+          reset()
+          setIsConfirming(true)
+        }}
+      >
+        {CANCEL_RUN_LABEL}
+      </Button>
+      <ConfirmationDialog
+        open={isConfirming}
+        title={CANCEL_RUN_DIALOG_TITLE}
+        content={
+          <Stack sx={{ gap: 2 }}>
+            <Typography variant="body1">
+              Cancel run <strong>{runId}</strong>? Synapse completes it as
+              cancelled and revokes its tokens, so its executor can no longer
+              act for it.
+            </Typography>
+            {error && <Alert severity="error">{error.reason}</Alert>}
+          </Stack>
+        }
+        confirmButtonProps={{
+          children: CANCEL_RUN_LABEL,
+          color: 'error',
+          loading: isPending,
+        }}
+        cancelButtonProps={{ children: KEEP_RUN_LABEL }}
+        onConfirm={() => cancelRun({ taskId: taskId!, runId: runId! })}
+        onCancel={() => setIsConfirming(false)}
+      />
+    </>
+  )
+}
+
 export type TaskRunDetailProps = {
   taskId: number
   runId: number
@@ -84,13 +151,17 @@ export type TaskRunDetailProps = {
 /**
  * One run of a task: its state, outcome, progress, provenance, trace and events. It refreshes until
  * the run is COMPLETED or NEEDS_ATTENTION. A run started by a submission links to the stored
- * sidecar; a run of a chained task links to the run whose output is its input.
+ * sidecar; a run of a chained task links to the run whose output is its input. ACT can cancel a run
+ * that isn't COMPLETED.
  */
 export function TaskRunDetail(props: TaskRunDetailProps) {
   const { taskId, runId } = props
   const navigate = useNavigate()
   const { data, error } = useGetCurationTaskRun(taskId, runId)
-  const showEvents = useGetFeatureFlag(FeatureFlagEnum.CURATION_TASK_EXECUTORS)
+  const isTaskExecutorsOn = useGetFeatureFlag(
+    FeatureFlagEnum.CURATION_TASK_EXECUTORS,
+  )
+  const { data: isACTMember } = useIsCurrentUserACTMember()
 
   if (error) {
     return <ErrorBanner error={error} />
@@ -101,6 +172,10 @@ export function TaskRunDetail(props: TaskRunDetailProps) {
 
   const { run, task } = data
   const inputRun = getInputRun(task)
+  const canCancel =
+    isTaskExecutorsOn &&
+    isACTMember === true &&
+    run.state !== TaskRunState.COMPLETED
 
   return (
     <Stack sx={{ gap: 3 }}>
@@ -122,6 +197,7 @@ export function TaskRunDetail(props: TaskRunDetailProps) {
               Run {run.runId}
             </Typography>
             <TaskRunStateChips run={run} />
+            {canCancel && <CancelRunButton run={run} />}
           </Stack>
           <Typography variant="body1">{task?.dataType}</Typography>
           <TaskRunProgress run={run} />
@@ -200,7 +276,7 @@ export function TaskRunDetail(props: TaskRunDetailProps) {
           </Box>
         </Stack>
       </Paper>
-      {showEvents && (
+      {isTaskExecutorsOn && (
         <Paper sx={{ p: 3 }}>
           {/* Remounting when the run changes refetches its events, so the event that changed it shows */}
           <TaskRunEventTimeline key={run.modifiedOn} run={run} />

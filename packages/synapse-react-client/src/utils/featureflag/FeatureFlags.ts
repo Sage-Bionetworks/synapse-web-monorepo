@@ -48,8 +48,8 @@ export enum FeatureFlagEnum {
   DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
 
   // If enabled, the Data Access Management dashboard shows ACT members the Task Executors registry and every
-  // task's runs, a run's page shows its events, and the create-task flow offers Upload Data tasks. Remove once
-  // the executor endpoints are in a Synapse release.
+  // task's runs, a run's page shows its events and lets ACT cancel it, and the create-task flow offers Upload
+  // Data tasks. Remove once the executor endpoints are in a Synapse release.
   CURATION_TASK_EXECUTORS = 'CURATION_TASK_EXECUTORS',
 
   // Reserved for unit tests. Not configured in Stack Builder; do not use in production code.

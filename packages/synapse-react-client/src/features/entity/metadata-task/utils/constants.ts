@@ -359,6 +359,9 @@ export const TASK_RUN_EVENTS_TITLE = 'Events'
 export const NO_TASK_RUN_EVENTS_MESSAGE = 'This run has no events yet.'
 export const TASK_RUN_EVENTS_LOAD_ERROR_TITLE =
   "Sorry, we couldn't load the run's events."
+export const CANCEL_RUN_LABEL = 'Cancel Run'
+export const KEEP_RUN_LABEL = 'Keep Run'
+export const CANCEL_RUN_DIALOG_TITLE = 'Cancel run'
 
 export const TASK_RUN_QUEUE_STATE_LABEL = 'State'
 export const ALL_TASK_RUN_STATES_LABEL = 'All states'

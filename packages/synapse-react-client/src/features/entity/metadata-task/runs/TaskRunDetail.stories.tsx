@@ -15,6 +15,10 @@ import {
   getTaskRunHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { getCurationTaskExecutorsFlagOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
+import {
+  getCurrentUserACTMemberHandler,
+  getUserProfileHandlers,
+} from '@/mocks/msw/handlers/userProfileHandlers'
 import { MOCK_USER_ID_2 } from '@/mocks/user/mock_user_profile'
 import {
   MOCK_PORTAL_ORIGIN,
@@ -144,6 +148,30 @@ export const EventsAndTrace: Story = {
           ],
           backendOrigin: MOCK_REPO_ORIGIN,
         }),
+        featureFlags: [
+          getCurationTaskExecutorsFlagOverride(true, MOCK_PORTAL_ORIGIN),
+        ],
+      },
+    },
+  },
+}
+
+/** ACT can cancel a run that isn't COMPLETED while CURATION_TASK_EXECUTORS is on. */
+export const CancelAsACT: Story = {
+  parameters: {
+    msw: {
+      handlers: {
+        ...withRun({
+          state: TaskRunState.NEEDS_ATTENTION,
+          message: 'The executor answered 500 after 5 attempts.',
+        }).msw.handlers,
+        taskRunEvents: getTaskRunEventHandlers({
+          backendOrigin: MOCK_REPO_ORIGIN,
+        }),
+        userProfile: [
+          getCurrentUserACTMemberHandler(MOCK_REPO_ORIGIN, true),
+          ...getUserProfileHandlers(MOCK_REPO_ORIGIN),
+        ],
         featureFlags: [
           getCurationTaskExecutorsFlagOverride(true, MOCK_PORTAL_ORIGIN),
         ],
