@@ -2,13 +2,17 @@ import { EntityLink } from '@/components/EntityLink'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import UserOrTeamChip from '@/features/curator/dashboard/components/UserOrTeamChip'
+import { useGetTaskExecutor } from '@/synapse-queries/curation/executor/useTaskExecutor'
 import { useGetCurationTaskRun } from '@/synapse-queries/curation/task/useTaskRun'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { formatOptionalDate } from '@/utils/functions/DateFormatter'
 import ArrowBack from '@mui/icons-material/ArrowBack'
 import { Box, Button, Link, Paper, Stack, Typography } from '@mui/material'
 import {
   CurationTask,
   instanceOfExternalExecutionTaskProperties,
+  TaskRun,
 } from '@sage-bionetworks/synapse-client'
 import { ReactNode } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
@@ -18,8 +22,10 @@ import {
   TASK_RUN_FIELD_LABELS,
   TASK_RUN_TRIGGER_LABELS,
 } from '../utils/constants'
+import TaskRunEventTimeline from './TaskRunEventTimeline'
 import { getTaskRunPath, getTaskRunsPath } from './taskRunPaths'
 import { TaskRunProgress, TaskRunStateChips } from './TaskRunStatus'
+import { getTraceId, getTraceUrl } from './traceContext'
 
 function getInputRun(task: CurationTask | undefined) {
   const properties = task?.taskProperties
@@ -46,20 +52,45 @@ function Field(props: { label: string; children: ReactNode }) {
   )
 }
 
+/** The run's trace ID, linked to its executor's view of the trace when the executor has a trace URL template. */
+function TraceField(props: { run: TaskRun }) {
+  const { traceparent, executorId } = props.run
+  const traceId = getTraceId(traceparent)
+  const { data: executor } = useGetTaskExecutor(executorId ?? '', {
+    enabled: traceId != null && executorId != null,
+  })
+  if (traceId == null) {
+    return null
+  }
+  const traceUrl = getTraceUrl(executor?.traceUrlTemplate, traceparent)
+  return (
+    <Field label={TASK_RUN_FIELD_LABELS.traceparent}>
+      {traceUrl ? (
+        <Link href={traceUrl} target="_blank" rel="noopener noreferrer">
+          {traceId}
+        </Link>
+      ) : (
+        traceId
+      )}
+    </Field>
+  )
+}
+
 export type TaskRunDetailProps = {
   taskId: number
   runId: number
 }
 
 /**
- * One run of a task: its state, outcome, progress and provenance. It refreshes until the run is
- * COMPLETED or NEEDS_ATTENTION. A run started by a submission links to the stored sidecar; a run of
- * a chained task links to the run whose output is its input.
+ * One run of a task: its state, outcome, progress, provenance, trace and events. It refreshes until
+ * the run is COMPLETED or NEEDS_ATTENTION. A run started by a submission links to the stored
+ * sidecar; a run of a chained task links to the run whose output is its input.
  */
 export function TaskRunDetail(props: TaskRunDetailProps) {
   const { taskId, runId } = props
   const navigate = useNavigate()
   const { data, error } = useGetCurationTaskRun(taskId, runId)
+  const showEvents = useGetFeatureFlag(FeatureFlagEnum.CURATION_TASK_EXECUTORS)
 
   if (error) {
     return <ErrorBanner error={error} />
@@ -165,9 +196,16 @@ export function TaskRunDetail(props: TaskRunDetailProps) {
             <Field label={TASK_RUN_FIELD_LABELS.modifiedOn}>
               {formatOptionalDate(run.modifiedOn)}
             </Field>
+            <TraceField run={run} />
           </Box>
         </Stack>
       </Paper>
+      {showEvents && (
+        <Paper sx={{ p: 3 }}>
+          {/* Remounting when the run changes refetches its events, so the event that changed it shows */}
+          <TaskRunEventTimeline key={run.modifiedOn} run={run} />
+        </Paper>
+      )}
     </Stack>
   )
 }

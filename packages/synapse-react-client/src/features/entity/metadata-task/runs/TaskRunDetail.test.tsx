@@ -1,36 +1,54 @@
 import {
   createMockExternalExecutionTaskBundle,
+  createMockTaskExecutorRegistration,
   createMockTaskRun,
   createMockTaskRunContext,
+  createMockTaskRunEvents,
   MOCK_CURATION_TASK_ID,
   MOCK_INPUT_RUN_ID,
   MOCK_INPUT_TASK_ID,
   MOCK_TASK_RUN_ID,
+  MOCK_TRACE_ID,
+  MOCK_TRACEPARENT,
+  MOCK_XRAY_TRACE_URL_TEMPLATE,
 } from '@/mocks/curation/mockCurationTask'
 import { EntityLinkProps } from '@/components/EntityLink'
 import {
   getCurationTaskUrl,
+  getTaskExecutorHandlers,
+  getTaskRunEventHandlers,
   getTaskRunHandlers,
 } from '@/mocks/msw/handlers/curationTaskHandlers'
+import { getCurationTaskExecutorsFlagOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { TASK_RUN_POLL_INTERVAL_MS } from '@/synapse-queries/curation/task/useTaskRun'
+import {
+  TASK_RUN_IDLE_AFTER_MS,
+  TASK_RUN_IDLE_POLL_INTERVAL_MS,
+  TASK_RUN_POLL_INTERVAL_MS,
+} from '@/synapse-queries/curation/task/useTaskRun'
 import {
   TaskRun,
+  TaskRunEvent,
+  TaskRunEventType,
   TaskRunOutcome,
   TaskRunState,
   TaskRunTrigger,
 } from '@sage-bionetworks/synapse-client'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import {
+  TASK_RUN_EVENT_TYPE_LABELS,
+  TASK_RUN_EVENTS_TITLE,
+  TASK_RUN_FIELD_LABELS,
   TASK_RUN_OUTCOME_CONFIG,
   TASK_RUN_STATE_CONFIG,
   TASK_RUN_TRIGGER_LABELS,
 } from '../utils/constants'
 import { getTaskRunPath, getTaskRunsPath } from './taskRunPaths'
 import { getTaskRunRoutes } from './taskRunRoutes'
+import { getTraceUrl } from './traceContext'
 
 const RUN_URL = `${getCurationTaskUrl()}/run/:runId`
 
@@ -40,6 +58,15 @@ vi.mock(import('@/components/EntityLink'), async importOriginal => ({
     <span>{`${entity as string}.${versionNumber}`}</span>
   ),
 }))
+
+function showTaskExecutorsFeatures() {
+  server.use(getCurationTaskExecutorsFlagOverride(true))
+}
+
+async function findTimeline() {
+  return (await screen.findByRole('heading', { name: TASK_RUN_EVENTS_TITLE }))
+    .parentElement!
+}
 
 function renderRun(runId = MOCK_TASK_RUN_ID) {
   const router = createMemoryRouter(getTaskRunRoutes(), {
@@ -64,6 +91,217 @@ describe('TaskRunDetail', () => {
     screen.getByText(`${run.submissionEntityId}.${run.submissionVersionNumber}`)
     screen.getByText(run.attestationTextVersion!)
     expect(screen.queryByText('Input')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(TASK_RUN_FIELD_LABELS.traceparent),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: TASK_RUN_EVENTS_TITLE }),
+    ).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['its W3C trace ID', 'https://traces.example.org/trace/{traceId}'],
+    ['its X-Ray trace ID', MOCK_XRAY_TRACE_URL_TEMPLATE],
+  ])(
+    "links the run's trace to its executor's trace view by %s",
+    async (_, traceUrlTemplate) => {
+      server.use(
+        ...getTaskRunHandlers({
+          runContext: createMockTaskRunContext({
+            traceparent: MOCK_TRACEPARENT,
+          }),
+        }),
+        ...getTaskExecutorHandlers({
+          executors: [createMockTaskExecutorRegistration({ traceUrlTemplate })],
+        }),
+      )
+
+      // call under test
+      renderRun()
+
+      expect(
+        await screen.findByRole('link', { name: MOCK_TRACE_ID }),
+      ).toHaveAttribute('href', getTraceUrl(traceUrlTemplate, MOCK_TRACEPARENT))
+    },
+  )
+
+  it("shows the run's trace ID unlinked when its executor has no trace URL template", async () => {
+    server.use(
+      ...getTaskRunHandlers({
+        runContext: createMockTaskRunContext({ traceparent: MOCK_TRACEPARENT }),
+      }),
+      ...getTaskExecutorHandlers(),
+    )
+
+    // call under test
+    renderRun()
+
+    await screen.findByText(MOCK_TRACE_ID)
+    screen.getByText(TASK_RUN_FIELD_LABELS.traceparent)
+    expect(
+      screen.queryByRole('link', { name: MOCK_TRACE_ID }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("shows the run's events, oldest first, while CURATION_TASK_EXECUTORS is on", async () => {
+    showTaskExecutorsFeatures()
+    server.use(...getTaskRunHandlers(), ...getTaskRunEventHandlers())
+
+    // call under test
+    renderRun()
+
+    const timeline = await findTimeline()
+    await within(timeline).findByText('Attempt 1 · HTTP 503')
+    const rows = within(timeline).getAllByRole('row').slice(1)
+    expect(
+      rows.map(row => within(row).getAllByRole('cell')[1].textContent),
+    ).toEqual(
+      createMockTaskRunEvents().map(
+        event => TASK_RUN_EVENT_TYPE_LABELS[event.type!],
+      ),
+    )
+    within(rows[2]).getByText('Attempt 2 · HTTP 202')
+    within(rows[5]).getByText('registering the batch files')
+  })
+
+  it('shows an event type that this client does not know by its name', async () => {
+    showTaskExecutorsFeatures()
+    server.use(
+      ...getTaskRunHandlers(),
+      ...getTaskRunEventHandlers({
+        events: [
+          {
+            ...createMockTaskRunEvents()[0],
+            type: 'PAUSED' as TaskRunEvent['type'],
+          },
+        ],
+      }),
+    )
+
+    // call under test
+    renderRun()
+
+    await screen.findByText('PAUSED')
+  })
+
+  it("shows why a run's next task could not be created", async () => {
+    showTaskExecutorsFeatures()
+    const reason = "The next task's dataType would exceed 256 characters."
+    server.use(
+      ...getTaskRunHandlers(),
+      ...getTaskRunEventHandlers({
+        events: [
+          ...createMockTaskRunEvents(),
+          {
+            eventId: 9,
+            runId: MOCK_TASK_RUN_ID,
+            type: TaskRunEventType.NEXT_TASK_FAILED,
+            occurredOn: '2026-12-02T00:00:09.000Z',
+            message: reason,
+          },
+        ],
+      }),
+    )
+
+    // call under test
+    renderRun()
+
+    const timeline = await findTimeline()
+    await within(timeline).findByText(reason)
+    const lastRow = within(within(timeline).getAllByRole('row').at(-1)!)
+    lastRow.getByText('Next task failed')
+    lastRow.getByText(reason)
+  })
+
+  describe('events of a running run', () => {
+    const now = Date.parse(createMockTaskRun().modifiedOn!)
+    const events = createMockTaskRunEvents().slice(0, 6)
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, now })
+      showTaskExecutorsFeatures()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it.each<[string, Partial<TaskRun>, TaskRunEventType]>([
+      [
+        'that needs attention',
+        {
+          state: TaskRunState.NEEDS_ATTENTION,
+          message: 'The executor sent no status for 600 seconds.',
+        },
+        TaskRunEventType.NEEDS_ATTENTION,
+      ],
+      [
+        'that is cancelled',
+        { state: TaskRunState.COMPLETED, outcome: TaskRunOutcome.CANCELLED },
+        TaskRunEventType.CANCELLED,
+      ],
+    ])('shows the event of a run %s', async (_, change, type) => {
+      const running = createMockTaskRunContext({ state: TaskRunState.RUNNING })
+      const changed = createMockTaskRunContext({
+        ...change,
+        modifiedOn: new Date(now + TASK_RUN_POLL_INTERVAL_MS).toISOString(),
+      })
+      const changedEvent: TaskRunEvent = {
+        eventId: events.length + 1,
+        runId: MOCK_TASK_RUN_ID,
+        type,
+        occurredOn: changed.run!.modifiedOn,
+      }
+      let hasChanged = false
+      server.use(
+        http.get(RUN_URL, () =>
+          HttpResponse.json(hasChanged ? changed : running),
+        ),
+        http.post(`${RUN_URL}/event/list`, () =>
+          HttpResponse.json({
+            page: hasChanged ? [...events, changedEvent] : events,
+          }),
+        ),
+      )
+      renderRun()
+      const timeline = await findTimeline()
+      await within(timeline).findByText(
+        TASK_RUN_EVENT_TYPE_LABELS.STATUS_REPORTED,
+      )
+      hasChanged = true
+
+      // call under test
+      await act(() => vi.advanceTimersByTimeAsync(TASK_RUN_POLL_INTERVAL_MS))
+
+      expect(
+        await within(await findTimeline()).findByText(
+          TASK_RUN_EVENT_TYPE_LABELS[type],
+        ),
+      ).toBeVisible()
+    })
+
+    it("refreshes a quiet run's events as rarely as the run", async () => {
+      let eventRequests = 0
+      server.use(
+        ...getTaskRunHandlers({
+          runContext: createMockTaskRunContext({ state: TaskRunState.RUNNING }),
+        }),
+        http.post(`${RUN_URL}/event/list`, () => {
+          eventRequests++
+          return HttpResponse.json({ page: events })
+        }),
+      )
+      renderRun()
+      await findTimeline()
+      await act(() => vi.advanceTimersByTimeAsync(TASK_RUN_IDLE_AFTER_MS))
+      const requestsWhileActive = eventRequests
+
+      // call under test
+      await act(() =>
+        vi.advanceTimersByTimeAsync(TASK_RUN_IDLE_POLL_INTERVAL_MS * 2),
+      )
+
+      expect(eventRequests - requestsWhileActive).toBeLessThanOrEqual(2)
+    })
   })
 
   it('refreshes the run until it completes', async () => {

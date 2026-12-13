@@ -3,6 +3,7 @@ import {
   createMockTaskExecutorRegistration,
   MOCK_NEXT_TASK_EXECUTOR_ID,
   MOCK_TASK_EXECUTOR_ID,
+  MOCK_XRAY_TRACE_URL_TEMPLATE,
 } from '@/mocks/curation/mockCurationTask'
 import { getTaskExecutorHandlers } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { server } from '@/mocks/msw/server'
@@ -28,6 +29,7 @@ import {
   RESERVED_EXECUTOR_ID_MESSAGE,
   TaskExecutorEditor,
   TaskExecutorEditorProps,
+  TRACE_URL_TEMPLATE_LABEL,
 } from './TaskExecutorEditor'
 import {
   NEW_TASK_EXECUTOR_SEGMENT,
@@ -172,6 +174,45 @@ describe('TaskExecutorEditor', () => {
     )
     expect(onCreate).not.toHaveBeenCalled()
   })
+
+  it.each<[string, string, string | undefined]>([
+    [
+      'replaces',
+      'https://traces.example.org/{{traceId}',
+      'https://traces.example.org/{traceId}',
+    ],
+    ['clears', '', undefined],
+  ])(
+    "%s a registration's trace URL template",
+    async (_, typed, traceUrlTemplate) => {
+      server.use(
+        ...getTaskExecutorHandlers({
+          executors: [
+            {
+              ...httpsExecutor,
+              traceUrlTemplate: MOCK_XRAY_TRACE_URL_TEMPLATE,
+            },
+          ],
+          onUpdate,
+        }),
+      )
+      const user = renderEditor({ executorId: MOCK_TASK_EXECUTOR_ID })
+      const field = await screen.findByDisplayValue(
+        MOCK_XRAY_TRACE_URL_TEMPLATE,
+      )
+      expect(field).toBe(getField(TRACE_URL_TEMPLATE_LABEL))
+      await user.clear(field)
+      if (typed) {
+        await user.type(field, typed)
+      }
+
+      // call under test
+      await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(onUpdate.mock.lastCall![0].traceUrlTemplate).toBe(traceUrlTemplate)
+    },
+  )
 
   it('loads every Cirro setting of a registration', async () => {
     // call under test

@@ -6,7 +6,7 @@ import {
 } from '@/synapse-queries/curation/task/useTaskRun'
 import { getUserGroupHeadersQuery } from '@/synapse-queries/user/useUserGroupHeader'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
-import { Link, MenuItem, Stack, TextField } from '@mui/material'
+import { Link, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import {
   ListTaskRunResponse,
   TaskRunState,
@@ -39,6 +39,7 @@ import {
   TaskRunUserGroupHeaders,
   useTaskRunTable,
 } from './taskRunTable'
+import { getTraceId } from './traceContext'
 
 export const TASK_RUN_QUEUE_ROUTE = 'TaskRuns'
 export const TASK_RUN_QUEUE_PATH = `/${TASK_RUN_QUEUE_ROUTE}`
@@ -84,6 +85,17 @@ function getColumns(userGroupHeaders: TaskRunUserGroupHeaders) {
     }),
     taskRunColumns.batchId,
     taskRunColumns.createdOn,
+    taskRunColumnHelper.accessor('traceparent', {
+      header: props => (
+        <ColumnHeader {...props} title={TASK_RUN_FIELD_LABELS.traceparent} />
+      ),
+      cell: ({ getValue }) => (
+        <Typography variant="smallText1" sx={{ fontFamily: 'monospace' }}>
+          {getTraceId(getValue())}
+        </Typography>
+      ),
+      enableColumnFilter: false,
+    }),
   ]
 }
 

@@ -2,6 +2,7 @@ import {
   createMockTaskRun,
   createMockTaskRunContext,
   MOCK_NEXT_TASK_EXECUTOR_ID,
+  MOCK_TRACEPARENT,
 } from '@/mocks/curation/mockCurationTask'
 import {
   getTaskRunHandlers,
@@ -24,6 +25,7 @@ const runs = [
     state: TaskRunState.NEEDS_ATTENTION,
     batchId: 'batch-014',
     message: 'The executor answered 500 after 5 attempts.',
+    traceparent: MOCK_TRACEPARENT,
   }),
   createMockTaskRun({
     runId: 13,
@@ -32,6 +34,7 @@ const runs = [
     state: TaskRunState.RUNNING,
     executorId: MOCK_NEXT_TASK_EXECUTOR_ID,
     batchId: 'batch-013',
+    traceparent: MOCK_TRACEPARENT,
   }),
   createMockTaskRun({
     runId: 12,

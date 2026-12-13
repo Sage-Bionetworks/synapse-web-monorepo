@@ -2,6 +2,8 @@ import {
   createMockTaskRun,
   createMockTaskRunContext,
   MOCK_NEXT_TASK_EXECUTOR_ID,
+  MOCK_TRACE_ID,
+  MOCK_TRACEPARENT,
 } from '@/mocks/curation/mockCurationTask'
 import {
   getTaskRunHandlers,
@@ -52,6 +54,7 @@ const runs = [
     state: TaskRunState.NEEDS_ATTENTION,
     batchId: 'batch-014',
     attestationTextVersion: 'rapid-attestation-v1',
+    traceparent: MOCK_TRACEPARENT,
   }),
   run({
     runId: 13,
@@ -125,7 +128,7 @@ beforeEach(() => {
 })
 
 describe('TaskRunQueue', () => {
-  it('lists the runs that need attention, with their task, executor, users, attestation and batch', async () => {
+  it('lists the runs that need attention, with their task, executor, users, attestation, batch and trace', async () => {
     // call under test
     renderQueue()
 
@@ -149,6 +152,7 @@ describe('TaskRunQueue', () => {
     first.getByText('John Doe')
     first.getByText('rapid-attestation-v1')
     first.getByText('batch-014')
+    first.getByText(MOCK_TRACE_ID)
     second.getByRole('link', { name: '12' })
     second.getByText(MOCK_NEXT_TASK_EXECUTOR_ID)
     second.getByText('batch-012')

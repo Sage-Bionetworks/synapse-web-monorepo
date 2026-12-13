@@ -7,6 +7,7 @@ import {
   SampleSheetGenerationExecutionPropertiesConcreteTypeEnum,
   TaskExecutionDetails,
   TaskRun,
+  TaskRunEventType,
   TaskRunOutcome,
   TaskRunState,
   TaskRunTrigger,
@@ -339,7 +340,25 @@ export const TASK_RUN_FIELD_LABELS = {
   attestationTextVersion: 'Attestation',
   createdOn: 'Created',
   modifiedOn: 'Modified',
+  traceparent: 'Trace',
 } satisfies Partial<Record<keyof TaskRun, string>>
+
+export const TASK_RUN_EVENT_TYPE_LABELS: Record<TaskRunEventType, string> = {
+  SUBMITTED: 'Submitted',
+  STARTED: 'Started',
+  INVOCATION_ATTEMPTED: 'Executor invoked',
+  TOKEN_EXCHANGED: 'Token exchanged',
+  STATUS_REPORTED: 'Status reported',
+  NEEDS_ATTENTION: 'Needs attention',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  NEXT_TASK_FAILED: 'Next task failed',
+  TOKENS_REVOKED: 'Tokens revoked',
+}
+export const TASK_RUN_EVENTS_TITLE = 'Events'
+export const NO_TASK_RUN_EVENTS_MESSAGE = 'This run has no events yet.'
+export const TASK_RUN_EVENTS_LOAD_ERROR_TITLE =
+  "Sorry, we couldn't load the run's events."
 
 export const TASK_RUN_QUEUE_STATE_LABEL = 'State'
 export const ALL_TASK_RUN_STATES_LABEL = 'All states'

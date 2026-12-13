@@ -53,6 +53,7 @@ A registered executor runs these tasks as the task's run-as user, so saving one 
 - A run of an Upload Task creates an External Execution task for its next task. `EditCurationTaskPage` shows such a task read-only, since saving it would record its run-as user's consent again without showing it.
 - The Upload Data card and the `upload` route show only while the `CURATION_TASK_EXECUTORS` feature flag is on.
 - A run, not the task's status, holds an executor task's state. `runs/` holds a task's run list, a run's detail and their routes (`getTaskRunRoutes`), mounted by a project's Metadata Tasks, the Curator Dashboard and the Data Access Management dashboard, and ACT's `TaskRunQueue` of every task's runs. The two lists build their tables with `taskRunTable`. `useGetCurationTaskRun` and the lists poll at `getTaskRunPollInterval`: often while a run is active, rarely once it has stopped changing, never once it is done. A list decides from its first page alone, except that ACT's queue always polls at least rarely, since runs move into a state on their own.
+- A run's events are keyed under the run. The detail remounts its event timeline when the run's `modifiedOn` changes, since a run that leaves PENDING or RUNNING stops the timeline's own poll.
 
 ## Testing
 

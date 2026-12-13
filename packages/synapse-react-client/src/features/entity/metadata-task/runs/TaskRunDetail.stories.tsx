@@ -1,14 +1,25 @@
 import {
   createMockExternalExecutionTaskBundle,
+  createMockTaskExecutorRegistration,
   createMockTaskRun,
   createMockTaskRunContext,
   MOCK_CURATION_TASK_ID,
   MOCK_NEXT_TASK_EXECUTOR_ID,
   MOCK_TASK_RUN_ID,
+  MOCK_TRACEPARENT,
+  MOCK_XRAY_TRACE_URL_TEMPLATE,
 } from '@/mocks/curation/mockCurationTask'
-import { getTaskRunHandlers } from '@/mocks/msw/handlers/curationTaskHandlers'
+import {
+  getTaskExecutorHandlers,
+  getTaskRunEventHandlers,
+  getTaskRunHandlers,
+} from '@/mocks/msw/handlers/curationTaskHandlers'
+import { getCurationTaskExecutorsFlagOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { MOCK_USER_ID_2 } from '@/mocks/user/mock_user_profile'
-import { MOCK_REPO_ORIGIN } from '@/utils/functions/getEndpoint'
+import {
+  MOCK_PORTAL_ORIGIN,
+  MOCK_REPO_ORIGIN,
+} from '@/utils/functions/getEndpoint'
 import {
   TaskRun,
   TaskRunOutcome,
@@ -102,6 +113,40 @@ export const ChainedRun: Story = {
           },
           backendOrigin: MOCK_REPO_ORIGIN,
         }),
+      },
+    },
+  },
+}
+
+/**
+ * A completed run's events, and its trace linked to its executor's trace view, while
+ * CURATION_TASK_EXECUTORS is on.
+ */
+export const EventsAndTrace: Story = {
+  parameters: {
+    msw: {
+      handlers: {
+        ...withRun({
+          state: TaskRunState.COMPLETED,
+          outcome: TaskRunOutcome.SUCCEEDED,
+          progress: 100,
+          message: 'published the report',
+          traceparent: MOCK_TRACEPARENT,
+        }).msw.handlers,
+        taskRunEvents: getTaskRunEventHandlers({
+          backendOrigin: MOCK_REPO_ORIGIN,
+        }),
+        taskExecutor: getTaskExecutorHandlers({
+          executors: [
+            createMockTaskExecutorRegistration({
+              traceUrlTemplate: MOCK_XRAY_TRACE_URL_TEMPLATE,
+            }),
+          ],
+          backendOrigin: MOCK_REPO_ORIGIN,
+        }),
+        featureFlags: [
+          getCurationTaskExecutorsFlagOverride(true, MOCK_PORTAL_ORIGIN),
+        ],
       },
     },
   },

@@ -49,6 +49,10 @@ export const TASK_EXECUTOR_SCOPE_OPTIONS = [
 
 export const RESERVED_EXECUTOR_ID_MESSAGE = `"${NEW_TASK_EXECUTOR_SEGMENT}" is reserved and cannot be an executor ID.`
 
+export const TRACE_URL_TEMPLATE_LABEL = 'Trace URL Template'
+export const TRACE_URL_TEMPLATE_DESCRIPTION =
+  "Optional. An https URL of the executor's trace view, where {traceId} is replaced with a run's W3C trace ID and {xrayTraceId} with the same ID in AWS X-Ray's form."
+
 export const CIRRO_LAUNCH_URL_ONLY_NOTE =
   'Synapse uses only the launch URL today. It stores the other Cirro settings for a later sign-in to Cirro.'
 
@@ -94,6 +98,7 @@ type Draft = {
   launch: Record<keyof CirroLaunch, string>
   scopes: TaskExecutorRegistrationScopesEnum[]
   supportedTaskProperties: string[]
+  traceUrlTemplate: string
 }
 
 function toDraft(executor: TaskExecutorRegistration | undefined): Draft {
@@ -114,6 +119,7 @@ function toDraft(executor: TaskExecutorRegistration | undefined): Draft {
     },
     scopes: executor?.scopes ?? [],
     supportedTaskProperties: executor?.supportedTaskProperties ?? [],
+    traceUrlTemplate: executor?.traceUrlTemplate ?? '',
   }
 }
 
@@ -138,6 +144,7 @@ function toRegistration(draft: Draft): TaskExecutorRegistration {
       : undefined,
     scopes: draft.scopes,
     supportedTaskProperties: draft.supportedTaskProperties,
+    traceUrlTemplate: trimToUndefined(draft.traceUrlTemplate),
   }
 }
 
@@ -341,6 +348,14 @@ export function TaskExecutorEditorForm(props: TaskExecutorEditorFormProps) {
             </MenuItem>
           ))}
         </TextField>
+        <TextField
+          label={TRACE_URL_TEMPLATE_LABEL}
+          value={draft.traceUrlTemplate}
+          onChange={e => updateDraft({ traceUrlTemplate: e.target.value })}
+          size="small"
+          fullWidth
+          helperText={TRACE_URL_TEMPLATE_DESCRIPTION}
+        />
         {error && <Alert severity="error">{error.reason}</Alert>}
       </Stack>
       <Divider sx={{ my: 2 }} />
