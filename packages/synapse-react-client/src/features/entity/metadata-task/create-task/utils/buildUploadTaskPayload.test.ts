@@ -7,6 +7,7 @@ import {
   buildUploadTaskPayload,
   getUploadTypeFields,
   isDataStorageLocationIdValid,
+  isHeartbeatSecondsValid,
   isUploadTypeFieldsValid,
   UploadTypeFields,
 } from './buildUploadTaskPayload'
@@ -23,6 +24,8 @@ const VALID: UploadTypeFields = {
   sidecarSchemaId: 'org.sagebionetworks-rapid.sidecar-1.0.0',
   reportSchemaId: '',
   executorId: 'rapid-intake',
+  heartbeatSeconds: '',
+  onErrorNotifyPrincipalId: undefined,
   hasNextTask: false,
   nextTaskDataType: '',
   nextTaskExecutorId: '',
@@ -41,6 +44,7 @@ describe('isUploadTypeFieldsValid', () => {
     ['every required field', VALID],
     ['a report schema', { ...VALID, reportSchemaId: 'report-1.0.0' }],
     ['a next task', VALID_WITH_NEXT_TASK],
+    ['a heartbeat', { ...VALID, heartbeatSeconds: '3600' }],
     [
       'next task fields while there is no next task',
       { ...VALID_WITH_NEXT_TASK, hasNextTask: false, nextTaskDataType: 'x' },
@@ -63,6 +67,7 @@ describe('isUploadTypeFieldsValid', () => {
     ['a blank report folder', { reportFolderId: ' ' }],
     ['a blank sidecar schema', { sidecarSchemaId: ' ' }],
     ['a blank executor ID', { executorId: ' ' }],
+    ['a heartbeat out of bounds', { heartbeatSeconds: '599' }],
   ])('rejects %s', (_, change) => {
     // call under test
     expect(isUploadTypeFieldsValid({ ...VALID, ...change })).toBe(false)
@@ -98,6 +103,22 @@ describe('isDataStorageLocationIdValid', () => {
   )
 })
 
+describe('isHeartbeatSecondsValid', () => {
+  it.each<[string, boolean]>([
+    ['', true],
+    ['  ', true],
+    ['600', true],
+    ['86400', true],
+    ['599', false],
+    ['86401', false],
+    ['900.5', false],
+    ['ten minutes', false],
+  ])('%j -> %s', (heartbeatSeconds, expected) => {
+    // call under test
+    expect(isHeartbeatSecondsValid(heartbeatSeconds)).toBe(expected)
+  })
+})
+
 describe('getUploadTypeFields', () => {
   it('starts a new task with empty fields', () => {
     // call under test
@@ -110,6 +131,8 @@ describe('getUploadTypeFields', () => {
       sidecarSchemaId: '',
       reportSchemaId: '',
       executorId: '',
+      heartbeatSeconds: '',
+      onErrorNotifyPrincipalId: undefined,
       hasNextTask: false,
       nextTaskDataType: '',
       nextTaskExecutorId: '',
@@ -126,6 +149,8 @@ describe('getUploadTypeFields', () => {
         executorId: 'rapid-samplesheet',
         assigneePrincipalId: '1111',
       },
+      heartbeatSeconds: 1800,
+      onErrorNotifyPrincipalId: '4444',
     }
 
     // call under test
@@ -138,6 +163,8 @@ describe('getUploadTypeFields', () => {
       sidecarSchemaId: 'org.sagebionetworks-rapid.sidecar-1.0.0',
       reportSchemaId: 'org.sagebionetworks-rapid.report-1.0.0',
       executorId: 'rapid-intake',
+      heartbeatSeconds: '1800',
+      onErrorNotifyPrincipalId: '4444',
       hasNextTask: true,
       nextTaskDataType: 'samplesheet_${batchId}',
       nextTaskExecutorId: 'rapid-samplesheet',
@@ -147,7 +174,7 @@ describe('getUploadTypeFields', () => {
 })
 
 describe('buildUploadTaskPayload', () => {
-  it('builds a new task, trimmed, that runs as the saving user with its next task', () => {
+  it('builds a new task, trimmed, that runs as the saving user with its next task, both with its error contact', () => {
     // call under test
     const payload = buildUploadTaskPayload({
       projectId: 'syn123',
@@ -160,6 +187,8 @@ describe('buildUploadTaskPayload', () => {
         dataStorageLocationId: ' 4321 ',
         reportSchemaId: ' report-1.0.0 ',
         executorId: ' rapid-intake ',
+        heartbeatSeconds: ' 1800 ',
+        onErrorNotifyPrincipalId: '4444',
         nextTaskDataType: ' samplesheet_${batchId} ',
         nextTaskExecutorId: ' rapid-samplesheet ',
         nextTaskAssigneePrincipalId: '2222',
@@ -183,16 +212,19 @@ describe('buildUploadTaskPayload', () => {
         reportSchemaId: 'report-1.0.0',
         executorId: 'rapid-intake',
         runAsPrincipalId: 3333,
+        heartbeatSeconds: 1800,
+        onErrorNotifyPrincipalId: '4444',
         nextTaskTemplate: {
           dataType: 'samplesheet_${batchId}',
           executorId: 'rapid-samplesheet',
           assigneePrincipalId: '2222',
+          onErrorNotifyPrincipalId: '4444',
         },
       },
     })
   })
 
-  it('omits a blank report schema and the next task while there is none', () => {
+  it('omits a blank report schema, heartbeat and the next task while there is none', () => {
     // call under test
     const payload = buildUploadTaskPayload({
       projectId: 'syn123',
@@ -203,12 +235,14 @@ describe('buildUploadTaskPayload', () => {
         ...VALID_WITH_NEXT_TASK,
         hasNextTask: false,
         reportSchemaId: '  ',
+        heartbeatSeconds: ' ',
       },
       runAsPrincipalId: '3333',
     })
 
     expect(payload.taskProperties).toMatchObject({
       reportSchemaId: undefined,
+      heartbeatSeconds: undefined,
       nextTaskTemplate: undefined,
     })
     expect(payload.instructions).toBeUndefined()

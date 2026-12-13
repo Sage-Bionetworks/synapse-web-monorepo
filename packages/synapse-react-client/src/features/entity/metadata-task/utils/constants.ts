@@ -1,3 +1,4 @@
+import { getWholeNumberBoundsMessage } from '@/utils/functions/wholeNumber'
 import {
   FileBasedMetadataTaskPropertiesConcreteTypeEnum,
   RecordBasedMetadataTaskPropertiesConcreteTypeEnum,
@@ -254,6 +255,16 @@ export const UPLOAD_REPORT_SCHEMA_DESCRIPTION =
 export const UPLOAD_EXECUTOR_ID_LABEL = 'Executor ID'
 export const UPLOAD_EXECUTOR_ID_DESCRIPTION =
   'The ID of the registered executor that processes each submitted batch.'
+
+/** The bounds the server enforces on a task's heartbeat, in seconds; its default is the minimum. */
+export const HEARTBEAT_SECONDS_BOUNDS = { min: 600, max: 86400 }
+export const UPLOAD_HEARTBEAT_SECONDS_LABEL = 'Heartbeat Timeout'
+export const UPLOAD_HEARTBEAT_SECONDS_DESCRIPTION = `Optional. How long a running batch may go without word from its executor before it needs attention, from ${HEARTBEAT_SECONDS_BOUNDS.min} to ${HEARTBEAT_SECONDS_BOUNDS.max} seconds; ${HEARTBEAT_SECONDS_BOUNDS.min} when blank.`
+export const UPLOAD_HEARTBEAT_SECONDS_INVALID_MESSAGE =
+  getWholeNumberBoundsMessage(HEARTBEAT_SECONDS_BOUNDS)
+export const UPLOAD_ERROR_CONTACT_LABEL = 'Error Contact'
+export const UPLOAD_ERROR_CONTACT_DESCRIPTION =
+  'Optional. The person or team that Synapse messages, as well as you, when a run of this task or of a next task it creates needs attention.'
 
 export function getTaskExecutorNotFoundMessage(executorId: string) {
   return `No executor is registered with the ID '${executorId}'.`

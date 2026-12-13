@@ -39,8 +39,13 @@ import {
   UPLOAD_DATA_FOLDER_LABEL,
   UPLOAD_DATA_STORAGE_LOCATION_ID_DESCRIPTION,
   UPLOAD_DATA_STORAGE_LOCATION_ID_LABEL,
+  UPLOAD_ERROR_CONTACT_DESCRIPTION,
+  UPLOAD_ERROR_CONTACT_LABEL,
   UPLOAD_EXECUTOR_ID_DESCRIPTION,
   UPLOAD_EXECUTOR_ID_LABEL,
+  UPLOAD_HEARTBEAT_SECONDS_DESCRIPTION,
+  UPLOAD_HEARTBEAT_SECONDS_INVALID_MESSAGE,
+  UPLOAD_HEARTBEAT_SECONDS_LABEL,
   UPLOAD_REPORT_FOLDER_DESCRIPTION,
   UPLOAD_REPORT_FOLDER_LABEL,
   UPLOAD_REPORT_SCHEMA_DESCRIPTION,
@@ -64,6 +69,7 @@ import { useUploadTypeFields } from './useUploadTypeFields'
 import {
   buildUploadTaskPayload,
   isDataStorageLocationIdValid,
+  isHeartbeatSecondsValid,
   isNextTaskDataTypeValid,
   UploadFolderField,
 } from './utils/buildUploadTaskPayload'
@@ -71,6 +77,7 @@ import {
 export type UploadTaskFormProps = ComputeTaskFormProps
 
 const NEXT_TASK_ASSIGNEE_INPUT_ID = 'upload-task-next-task-assignee'
+const ERROR_CONTACT_INPUT_ID = 'upload-task-error-contact'
 
 const FOLDER_FIELDS: {
   field: UploadFolderField
@@ -251,6 +258,35 @@ export default function UploadTaskForm(props: UploadTaskFormProps) {
             description={UPLOAD_EXECUTOR_ID_DESCRIPTION}
             input={upload.executorInput}
           />
+          <TextField
+            label={UPLOAD_HEARTBEAT_SECONDS_LABEL}
+            description={UPLOAD_HEARTBEAT_SECONDS_DESCRIPTION}
+            fullWidth
+            value={fields.heartbeatSeconds}
+            onChange={e => updateFields({ heartbeatSeconds: e.target.value })}
+            error={!isHeartbeatSecondsValid(fields.heartbeatSeconds)}
+            helperText={
+              isHeartbeatSecondsValid(fields.heartbeatSeconds)
+                ? undefined
+                : UPLOAD_HEARTBEAT_SECONDS_INVALID_MESSAGE
+            }
+          />
+          <Box>
+            <InputLabel htmlFor={ERROR_CONTACT_INPUT_ID}>
+              {UPLOAD_ERROR_CONTACT_LABEL}
+            </InputLabel>
+            <FieldDescription>
+              {UPLOAD_ERROR_CONTACT_DESCRIPTION}
+            </FieldDescription>
+            <UserSearchBox
+              inputId={ERROR_CONTACT_INPUT_ID}
+              value={fields.onErrorNotifyPrincipalId ?? null}
+              onChange={id =>
+                updateFields({ onErrorNotifyPrincipalId: id ?? undefined })
+              }
+              typeFilter={TYPE_FILTER.ALL}
+            />
+          </Box>
         </Stack>
 
         <Stack sx={{ gap: 2 }}>

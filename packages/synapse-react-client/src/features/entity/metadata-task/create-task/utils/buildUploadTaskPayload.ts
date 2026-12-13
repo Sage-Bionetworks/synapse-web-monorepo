@@ -3,7 +3,11 @@ import {
   UploadTaskProperties,
   UploadTaskPropertiesConcreteTypeEnum,
 } from '@sage-bionetworks/synapse-client'
-import { BATCH_ID_VARIABLE } from '../../utils/constants'
+import { isWholeNumberWithin } from '@/utils/functions/wholeNumber'
+import {
+  BATCH_ID_VARIABLE,
+  HEARTBEAT_SECONDS_BOUNDS,
+} from '../../utils/constants'
 import { isValidTaskIdInput, parseTaskIdInput } from './taskIdValidation'
 
 /** The Upload Task-specific fields of the create/edit task form, as entered. */
@@ -16,6 +20,8 @@ export type UploadTypeFields = {
   sidecarSchemaId: string
   reportSchemaId: string
   executorId: string
+  heartbeatSeconds: string
+  onErrorNotifyPrincipalId: string | undefined
   hasNextTask: boolean
   nextTaskDataType: string
   nextTaskExecutorId: string
@@ -46,6 +52,8 @@ export function getUploadTypeFields(
     sidecarSchemaId: properties?.sidecarSchemaId ?? '',
     reportSchemaId: properties?.reportSchemaId ?? '',
     executorId: properties?.executorId ?? '',
+    heartbeatSeconds: properties?.heartbeatSeconds?.toString() ?? '',
+    onErrorNotifyPrincipalId: properties?.onErrorNotifyPrincipalId,
     hasNextTask: properties?.nextTaskTemplate != null,
     nextTaskDataType: properties?.nextTaskTemplate?.dataType ?? '',
     nextTaskExecutorId: properties?.nextTaskTemplate?.executorId ?? '',
@@ -64,6 +72,14 @@ export function isDataStorageLocationIdValid(dataStorageLocationId: string) {
   return isValidTaskIdInput(dataStorageLocationId, { allowEmpty: true })
 }
 
+/** Whether a heartbeat, if any, is a whole number of seconds within {@link HEARTBEAT_SECONDS_BOUNDS}. */
+export function isHeartbeatSecondsValid(heartbeatSeconds: string) {
+  return (
+    !heartbeatSeconds.trim() ||
+    isWholeNumberWithin(heartbeatSeconds, HEARTBEAT_SECONDS_BOUNDS)
+  )
+}
+
 /** Whether every required Upload Task field is filled in, and every field is well formed. */
 export function isUploadTypeFieldsValid(fields: UploadTypeFields) {
   return (
@@ -72,6 +88,7 @@ export function isUploadTypeFieldsValid(fields: UploadTypeFields) {
     UPLOAD_FOLDER_FIELDS.every(field => !!fields[field].trim()) &&
     !!fields.sidecarSchemaId.trim() &&
     !!fields.executorId.trim() &&
+    isHeartbeatSecondsValid(fields.heartbeatSeconds) &&
     (!fields.hasNextTask ||
       (!!fields.nextTaskDataType.trim() &&
         isNextTaskDataTypeValid(fields.nextTaskDataType) &&
@@ -120,11 +137,17 @@ export function buildUploadTaskPayload(
     reportSchemaId: fields.reportSchemaId.trim() || undefined,
     executorId: fields.executorId.trim(),
     runAsPrincipalId: Number(runAsPrincipalId),
+    heartbeatSeconds: fields.heartbeatSeconds.trim()
+      ? Number(fields.heartbeatSeconds)
+      : undefined,
+    onErrorNotifyPrincipalId: fields.onErrorNotifyPrincipalId,
     nextTaskTemplate: fields.hasNextTask
       ? {
           dataType: fields.nextTaskDataType.trim(),
           executorId: fields.nextTaskExecutorId.trim(),
           assigneePrincipalId: fields.nextTaskAssigneePrincipalId,
+          // The task's error contact hears about the tasks it chains to as well
+          onErrorNotifyPrincipalId: fields.onErrorNotifyPrincipalId,
         }
       : undefined,
   }

@@ -33,6 +33,7 @@ import {
   TASK_ID_FIELD_INVALID_ERROR_MESSAGE,
   UPLOAD_DATA_FOLDER_LABEL,
   UPLOAD_DATA_STORAGE_LOCATION_ID_LABEL,
+  UPLOAD_HEARTBEAT_SECONDS_LABEL,
   UPLOAD_REPORT_FOLDER_LABEL,
   UPLOAD_SOURCE_ID_LABEL,
   UPLOAD_SUBMISSIONS_FOLDER_LABEL,
@@ -74,6 +75,7 @@ vi.mock('@/components/EntityFinder/EntityIdTextField', () => ({
 const SELECTED_USER_ID = '1111'
 const ASSIGNEE_INPUT_ID = 'create-task-assignee'
 const NEXT_TASK_ASSIGNEE_INPUT_ID = 'upload-task-next-task-assignee'
+const ERROR_CONTACT_INPUT_ID = 'upload-task-error-contact'
 const UPLOAD_TASK_TYPE =
   UploadTaskPropertiesConcreteTypeEnum.org_sagebionetworks_repo_model_curation_execution_UploadTaskProperties
 
@@ -192,6 +194,22 @@ describe('UploadTaskForm', () => {
       )
 
       screen.getByText(TASK_ID_FIELD_INVALID_ERROR_MESSAGE)
+    })
+
+    it('says that a heartbeat must be a whole number from 600 to 86400 seconds, and blocks Create', async () => {
+      const user = renderForm({ projectId: 'syn123' })
+      await fillRequiredFields(user)
+      await user.click(getConsentCheckbox())
+      expect(screen.getByRole('button', { name: /create/i })).toBeEnabled()
+
+      // call under test
+      await user.type(
+        screen.getByLabelText(startsWith(UPLOAD_HEARTBEAT_SECONDS_LABEL)),
+        '599',
+      )
+
+      screen.getByText('Must be a whole number from 600 to 86400')
+      expect(screen.getByRole('button', { name: /create/i })).toBeDisabled()
     })
 
     it("previews the executor's description and its client's scopes in the consent", async () => {
@@ -329,13 +347,17 @@ describe('UploadTaskForm', () => {
       expect(screen.getByRole('button', { name: /create/i })).toBeEnabled()
     })
 
-    it('creates the task run as the current user, with its next task', async () => {
+    it('creates the task run as the current user, with its heartbeat, error contact and next task', async () => {
       const onCreated = vi.fn()
       const user = renderForm({ projectId: 'syn123', onCreated })
       await fillRequiredFields(user)
       await user.type(
         screen.getByRole('textbox', { name: /report schema/i }),
         'org.sagebionetworks-rapid.report-1.0.0',
+      )
+      await user.type(
+        screen.getByLabelText(startsWith(UPLOAD_HEARTBEAT_SECONDS_LABEL)),
+        '1800',
       )
       await user.click(screen.getByRole('checkbox', { name: /next task/i }))
       await user.click(screen.getByLabelText(/next task name/i))
@@ -345,6 +367,7 @@ describe('UploadTaskForm', () => {
         MOCK_NEXT_TASK_EXECUTOR_ID,
       )
       await user.click(screen.getByTestId(NEXT_TASK_ASSIGNEE_INPUT_ID))
+      await user.click(screen.getByTestId(ERROR_CONTACT_INPUT_ID))
       await screen.findByText('RAPID Sample Sheet')
       expect(getConsentCheckbox()).toHaveAccessibleName(
         "I consent to rapid-intake (RAPID Intake) acting as me with view, download, and modify for this task's runs, and to rapid-samplesheet (RAPID Sample Sheet) acting as me with view and download for the runs of the next tasks it creates",
@@ -372,10 +395,13 @@ describe('UploadTaskForm', () => {
           reportSchemaId: 'org.sagebionetworks-rapid.report-1.0.0',
           executorId: MOCK_TASK_EXECUTOR_ID,
           runAsPrincipalId: MOCK_USER_ID,
+          heartbeatSeconds: 1800,
+          onErrorNotifyPrincipalId: SELECTED_USER_ID,
           nextTaskTemplate: {
             dataType: '${sourceId}_samplesheet_${batchId}',
             executorId: MOCK_NEXT_TASK_EXECUTOR_ID,
             assigneePrincipalId: SELECTED_USER_ID,
+            onErrorNotifyPrincipalId: SELECTED_USER_ID,
           },
         },
       })
