@@ -1755,10 +1755,8 @@
             "name": "grant_type",
             "in": "query",
             "required": true,
-            "description": "authorization_code or refresh_token",
-            "schema": {
-              "$ref": "#/components/schemas/org.sagebionetworks.repo.model.oauth.OAuthGrantType"
-            }
+            "description": "authorization_code, refresh_token, or urn:ietf:params:oauth:grant-type:token-exchange",
+            "schema": { "type": "string" }
           },
           {
             "name": "code",
@@ -1784,7 +1782,21 @@
             "name": "scope",
             "in": "query",
             "required": false,
-            "description": "only provided if grant_type is refresh_token",
+            "description": "optional if grant_type is refresh_token or urn:ietf:params:oauth:grant-type:token-exchange, a space-separated subset of the\n        scopes already granted",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "subject_token",
+            "in": "query",
+            "required": false,
+            "description": "required if grant_type is urn:ietf:params:oauth:grant-type:token-exchange",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "subject_token_type",
+            "in": "query",
+            "required": false,
+            "description": "required if grant_type is urn:ietf:params:oauth:grant-type:token-exchange: urn:ietf:params:oauth:token-type:jwt",
             "schema": { "type": "string" }
           }
         ],
@@ -18130,6 +18142,374 @@
         }
       }
     },
+    "/repo/v1/curation/executor": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/executor",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskExecutorRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": {
+            "description": "the created registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskExecutorRegistration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/executor/{executorId}": {
+      "get": {
+        "tags": ["Curation Task Services"],
+        "operationId": "get-/repo/v1/curation/executor/{executorId}",
+        "parameters": [
+          {
+            "name": "executorId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the executor",
+            "schema": { "type": "string" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskExecutorRegistration"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Curation Task Services"],
+        "operationId": "put-/repo/v1/curation/executor/{executorId}",
+        "parameters": [
+          {
+            "name": "executorId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the executor",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskExecutorRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the updated registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskExecutorRegistration"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Curation Task Services"],
+        "operationId": "delete-/repo/v1/curation/executor/{executorId}",
+        "parameters": [
+          {
+            "name": "executorId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the executor",
+            "schema": { "type": "string" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "204": { "description": "Void" } }
+      }
+    },
+    "/repo/v1/curation/executor/list": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/executor/list",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskExecutorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "a page of registrations and the token for the next page, absent on the last page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskExecutorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/submission": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/task/{taskId}/submission",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the Upload Task",
+            "schema": { "type": "number" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": {
+            "description": "the PENDING run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/run": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/task/{taskId}/run",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the External Execution task",
+            "schema": { "type": "number" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": {
+            "description": "the PENDING run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/run/{runId}": {
+      "get": {
+        "tags": ["Curation Task Services"],
+        "operationId": "get-/repo/v1/curation/task/{taskId}/run/{runId}",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the task",
+            "schema": { "type": "number" }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the run",
+            "schema": { "type": "number" }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the run and its task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRunContext"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/run/list": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/task/{taskId}/run/list",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the task",
+            "schema": { "type": "number" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "a page of the task's runs and the token for the next page, absent on the last page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ListTaskRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/run/{runId}/status": {
+      "put": {
+        "tags": ["Curation Task Services"],
+        "operationId": "put-/repo/v1/curation/task/{taskId}/run/{runId}/status",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the task",
+            "schema": { "type": "number" }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the run",
+            "schema": { "type": "number" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRunStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the updated run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo/v1/curation/task/{taskId}/run/{runId}/complete": {
+      "post": {
+        "tags": ["Curation Task Services"],
+        "operationId": "post-/repo/v1/curation/task/{taskId}/run/{runId}/complete",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the task",
+            "schema": { "type": "number" }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "the ID of the run",
+            "schema": { "type": "number" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRunCompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "the COMPLETED run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/repo/v1/form/group": {
       "post": {
         "tags": ["Form Services"],
@@ -20431,6 +20811,8 @@
                 "GRID_PATCH",
                 "GRID_SNAPSHOT",
                 "CURATION_TASK",
+                "TASK_EXECUTOR",
+                "CURATION_TASK_RUN",
                 "USER_STATUS",
                 "RECORDSET_VALIDATION_STATS",
                 "TEXT_ANALYZER",
@@ -21031,6 +21413,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -21182,6 +21566,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -23044,6 +23430,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -24253,6 +24641,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -24970,6 +25360,8 @@
           "GRID_PATCH",
           "GRID_SNAPSHOT",
           "CURATION_TASK",
+          "TASK_EXECUTOR",
+          "CURATION_TASK_RUN",
           "USER_STATUS",
           "RECORDSET_VALIDATION_STATS",
           "TEXT_ANALYZER",
@@ -25249,6 +25641,39 @@
           }
         ],
         "discriminator": { "propertyName": "concreteType" }
+      },
+      "org.sagebionetworks.repo.model.curation.execution.ExternalExecutionTaskProperties": {
+        "type": "object",
+        "properties": {
+          "concreteType": {
+            "type": "string",
+            "description": "Indicates which implementation of CurationTaskProperties this object represents. Possible values include: 'org.sagebionetworks.repo.model.curation.metadata.FileBasedMetadataTaskProperties' and 'org.sagebionetworks.repo.model.curation.metadata.RecordBasedMetadataTaskProperties'.",
+            "enum": [
+              "org.sagebionetworks.repo.model.curation.execution.ExternalExecutionTaskProperties"
+            ]
+          },
+          "executorId": {
+            "type": "string",
+            "description": "The ID of the TaskExecutorRegistration that runs this task."
+          },
+          "runAsPrincipalId": {
+            "type": "integer",
+            "description": "The principal ID of the user the executor acts as. Only that user may save this value, with their own credentials rather than an executor's access token, and saving it records their consent for the executor.",
+            "format": "int32"
+          },
+          "inputTaskId": {
+            "type": "integer",
+            "description": "Optional. The ID of the task whose run produced this task's input.",
+            "format": "int32"
+          },
+          "inputRunId": {
+            "type": "integer",
+            "description": "Optional. The ID of the run whose output is this task's input.",
+            "format": "int32"
+          }
+        },
+        "description": "The properties of a task that a registered executor runs, either when a run of the task named by inputTaskId completes or when the run-as user starts it.",
+        "required": ["concreteType"]
       },
       "org.sagebionetworks.repo.model.dataaccess.schema.FormTemplateReference": {
         "type": "object",
@@ -25637,6 +26062,87 @@
         },
         "description": "A Request contains information required by an AccessRequirement.",
         "required": ["concreteType"]
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRun": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "integer",
+            "description": "The unique ID of this run.",
+            "format": "int32"
+          },
+          "taskId": {
+            "type": "integer",
+            "description": "The ID of the task this run executes.",
+            "format": "int32"
+          },
+          "trigger": {
+            "type": "string",
+            "description": "What started a TaskRun.",
+            "enum": ["SUBMISSION", "ON_COMPLETED", "MANUAL"]
+          },
+          "submittedBy": {
+            "type": "string",
+            "description": "The principal ID of the user whose action started this run."
+          },
+          "runAs": {
+            "type": "string",
+            "description": "The principal ID of the user the executor acts as."
+          },
+          "executorId": {
+            "type": "string",
+            "description": "The ID of the executor that runs this task."
+          },
+          "state": {
+            "type": "string",
+            "description": "The state of a TaskRun.",
+            "enum": ["PENDING", "RUNNING", "COMPLETED", "NEEDS_ATTENTION"]
+          },
+          "outcome": {
+            "type": "string",
+            "description": "How a completed TaskRun went.",
+            "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+          },
+          "resultFileHandleId": {
+            "type": "string",
+            "description": "Optional. The file handle of the run's result, set when the run is COMPLETED."
+          },
+          "progress": {
+            "type": "integer",
+            "description": "The progress the executor last reported, from 0 to 100.",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "description": "The message the executor or Synapse last recorded for this run."
+          },
+          "submissionEntityId": {
+            "type": "string",
+            "description": "For a SUBMISSION run, the synId of the FileEntity that stores the sidecar."
+          },
+          "submissionVersionNumber": {
+            "type": "integer",
+            "description": "For a SUBMISSION run, the version of that FileEntity this run reads.",
+            "format": "int32"
+          },
+          "batchId": {
+            "type": "string",
+            "description": "For a SUBMISSION run, the sidecar's batchId."
+          },
+          "attestationTextVersion": {
+            "type": "string",
+            "description": "For a SUBMISSION run, the version of the attestation text the contributor accepted."
+          },
+          "createdOn": {
+            "type": "string",
+            "description": "When this run was created."
+          },
+          "modifiedOn": {
+            "type": "string",
+            "description": "When this run last changed."
+          }
+        },
+        "description": "One execution of a curation task by its executor, acting as the run-as user."
       },
       "org.sagebionetworks.repo.model.file.BaseKeyUploadDestination": {
         "type": "object",
@@ -29238,6 +29744,60 @@
         },
         "description": "Request body used to verify a webhook, the verification code is sent to the webhook endpoint when the webhook is created or when its endpoint is modified."
       },
+      "org.sagebionetworks.repo.model.curation.internal.TaskExecutorContent": {
+        "type": "object",
+        "properties": {
+          "endpointUrl": {
+            "type": "string",
+            "description": "The https URL Synapse POSTs the invocation to."
+          },
+          "launch": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.CirroLaunch",
+            "description": "How Synapse launches a run on Cirro: a POST of the run's subject token and input to the launch URL."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "The OAuth 2.0 scopes supported by Synapse",
+              "enum": [
+                "openid",
+                "email",
+                "profile",
+                "ga4gh_passport_v1",
+                "view",
+                "download",
+                "modify",
+                "authorize",
+                "offline_access"
+              ]
+            },
+            "description": "The most an access token issued to the executor may grant."
+          },
+          "supportedTaskProperties": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The concreteTypes of the CurationTaskProperties the executor can run."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the executor does."
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "The principal ID of the user who registered the executor."
+          },
+          "createdOn": {
+            "type": "string",
+            "description": "When the executor was registered."
+          },
+          "modifiedOn": {
+            "type": "string",
+            "description": "When the registration last changed."
+          }
+        },
+        "description": "Internal, persistence only (never part of the REST API): the fields of a TaskExecutorRegistration that have no column of their own in TASK_EXECUTOR, stored as its REGISTRATION document."
+      },
       "org.sagebionetworks.repo.model.asynch.AsyncJobId": {
         "type": "object",
         "properties": { "token": { "type": "string" } },
@@ -31196,6 +31756,21 @@
         ],
         "discriminator": { "propertyName": "concreteType" }
       },
+      "org.sagebionetworks.repo.model.curation.execution.ListTaskRunRequest": {
+        "type": "object",
+        "properties": {
+          "nextPageToken": {
+            "type": "string",
+            "description": "Optional. Forward the 'nextPageToken' of the previous response to get the next page. Omit it to get the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Optional. The most runs the first page holds, from 1 to 50; 50 when omitted. Later pages keep the first page's limit.",
+            "format": "int32"
+          }
+        },
+        "description": "Request for a single page of a curation task's runs, newest first."
+      },
       "org.sagebionetworks.repo.model.oauth.OAuthClientIdAndSecret": {
         "type": "object",
         "properties": {
@@ -31246,6 +31821,20 @@
               "SAGE_BIONETWORKS",
               "NIH_RESEARCHER_AUTH_SERVICE"
             ]
+          },
+          "actorClientId": {
+            "type": "string",
+            "description": "The ID of the OAuth client acting for the caller, named by the 'act' claim of a TaskRun's access token. Absent when the caller presented no such token."
+          },
+          "taskId": {
+            "type": "integer",
+            "description": "The ID of the task of the TaskRun the caller's access token is bound to, from its 'synapse_task_id' claim. Absent when the caller presented no such token.",
+            "format": "int32"
+          },
+          "taskRunId": {
+            "type": "integer",
+            "description": "The ID of the TaskRun the caller's access token is bound to, from its 'synapse_run_id' claim. Absent when the caller presented no such token.",
+            "format": "int32"
           }
         },
         "description": "Contextual information about a web service call."
@@ -31539,6 +32128,16 @@
         },
         "description": "Response of a PFB download",
         "required": ["concreteType"]
+      },
+      "org.sagebionetworks.repo.model.curation.execution.ListTaskExecutorRequest": {
+        "type": "object",
+        "properties": {
+          "nextPageToken": {
+            "type": "string",
+            "description": "Optional. Forward the 'nextPageToken' of the previous response to get the next page. Omit it to get the first page."
+          }
+        },
+        "description": "Request for a single page of the registered executors, ordered by executorId."
       },
       "org.sagebionetworks.repo.model.schema.GetValidationSchemaResponse": {
         "type": "object",
@@ -32907,6 +33506,20 @@
         },
         "description": "Manifest of all metadata associated with a single backup file"
       },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunContext": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun",
+            "description": "One execution of a curation task by its executor, acting as the run-as user."
+          },
+          "task": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.CurationTask",
+            "description": "The CurationTask provides instructions for a Data Contributor on how data or metadata of a specific type should be both added to a project and curated. There should be a CurationTask for each type of data/metadata to be contributed to a project. There are currently two categories of curation tasks: file-based metadata collection and record-based metadata collection. For each category there will be a concrete implementation of this interface. This interfaces defines the common fields of all CurationTasks."
+          }
+        },
+        "description": "Everything an executor needs to do a run: the run and its task."
+      },
       "org.sagebionetworks.repo.model.dataaccess.Submission": {
         "type": "object",
         "properties": {
@@ -33173,6 +33786,10 @@
           "Other"
         ]
       },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunOutcome": {
+        "type": "string",
+        "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+      },
       "org.sagebionetworks.repo.model.webhook.VerifyWebhookResponse": {
         "type": "object",
         "properties": {
@@ -33425,6 +34042,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -33906,6 +34525,10 @@
           "USER_ORCID"
         ]
       },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunTrigger": {
+        "type": "string",
+        "enum": ["SUBMISSION", "ON_COMPLETED", "MANUAL"]
+      },
       "org.sagebionetworks.repo.model.dataaccess.SortDirection": {
         "type": "string",
         "enum": ["ASC", "DESC"]
@@ -33943,6 +34566,9 @@
         "description": "The properties of a CurationTask",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.UploadTaskProperties"
+          },
+          {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.metadata.RecordBasedMetadataTaskProperties"
           },
           {
@@ -33953,6 +34579,9 @@
           },
           {
             "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.metadata.FileBasedMetadataTaskProperties"
+          },
+          {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.ExternalExecutionTaskProperties"
           }
         ],
         "required": ["concreteType"],
@@ -35075,6 +35704,24 @@
         },
         "description": "Information about a research project's principal investigator."
       },
+      "org.sagebionetworks.repo.model.curation.execution.ListTaskRunResponse": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskRun",
+              "description": "One execution of a curation task by its executor, acting as the run-as user."
+            },
+            "description": "Required. The runs on this page, newest first."
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "Optional. Forward this token to get the next page. Absent on the last page."
+          }
+        },
+        "description": "A single page of a curation task's runs, newest first."
+      },
       "org.sagebionetworks.repo.model.asynch.AsynchronousResponseBody": {
         "type": "object",
         "properties": { "concreteType": { "type": "string" } },
@@ -35224,6 +35871,68 @@
           "fileSize",
           "isEligibleForPackaging"
         ]
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskExecutorRegistration": {
+        "type": "object",
+        "properties": {
+          "executorId": {
+            "type": "string",
+            "description": "The unique ID of this executor."
+          },
+          "oauthClientId": {
+            "type": "string",
+            "description": "The ID of the verified OAuth client that is the executor."
+          },
+          "endpointUrl": {
+            "type": "string",
+            "description": "The https URL Synapse POSTs {taskId, runId, subjectToken} to. Exactly one of endpointUrl and launch is set."
+          },
+          "launch": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.CirroLaunch",
+            "description": "How Synapse launches a run on Cirro: a POST of the run's subject token and input to the launch URL."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "The OAuth 2.0 scopes supported by Synapse",
+              "enum": [
+                "openid",
+                "email",
+                "profile",
+                "ga4gh_passport_v1",
+                "view",
+                "download",
+                "modify",
+                "authorize",
+                "offline_access"
+              ]
+            },
+            "description": "The most an access token issued to this executor may grant."
+          },
+          "supportedTaskProperties": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The concreteTypes of the CurationTaskProperties this executor can run."
+          },
+          "description": {
+            "type": "string",
+            "description": "What this executor does."
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "The principal ID of the user who registered this executor."
+          },
+          "createdOn": {
+            "type": "string",
+            "description": "When this executor was registered."
+          },
+          "modifiedOn": {
+            "type": "string",
+            "description": "When this registration last changed."
+          }
+        },
+        "description": "A trusted OAuth client registered to run curation tasks. Synapse invokes it with a single-use subject token that it exchanges for an access token bound to one run. Only the Access and Compliance Team may create or change a registration."
       },
       "org.sagebionetworks.repo.model.quiz.QuizGenerator": {
         "type": "object",
@@ -36479,6 +37188,68 @@
         "description": "Interface for JSON schema for UsedEntity POJO",
         "required": ["concreteType"]
       },
+      "org.sagebionetworks.repo.model.curation.internal.TaskRunContent": {
+        "type": "object",
+        "properties": {
+          "trigger": {
+            "type": "string",
+            "description": "What started a TaskRun.",
+            "enum": ["SUBMISSION", "ON_COMPLETED", "MANUAL"]
+          },
+          "submittedBy": {
+            "type": "string",
+            "description": "The principal ID of the user whose action started the run."
+          },
+          "runAs": {
+            "type": "string",
+            "description": "The principal ID of the user the executor acts as."
+          },
+          "executorId": {
+            "type": "string",
+            "description": "The ID of the executor that runs the task."
+          },
+          "outcome": {
+            "type": "string",
+            "description": "How a completed TaskRun went.",
+            "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+          },
+          "progress": {
+            "type": "integer",
+            "description": "The progress the executor last reported.",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "description": "The message last recorded for the run."
+          },
+          "submissionEntityId": {
+            "type": "string",
+            "description": "The synId of the FileEntity that stores the sidecar."
+          },
+          "submissionVersionNumber": {
+            "type": "integer",
+            "description": "The version of that FileEntity the run reads.",
+            "format": "int32"
+          },
+          "batchId": {
+            "type": "string",
+            "description": "The sidecar's batchId."
+          },
+          "attestationTextVersion": {
+            "type": "string",
+            "description": "The version of the attestation text the contributor accepted."
+          },
+          "createdOn": {
+            "type": "string",
+            "description": "When the run was created."
+          },
+          "modifiedOn": {
+            "type": "string",
+            "description": "When the run last changed."
+          }
+        },
+        "description": "Internal, persistence only (never part of the REST API): the fields of a TaskRun that have no column of their own in CURATION_TASK_RUN, stored as its RUN document."
+      },
       "org.sagebionetworks.repo.model.search.query.SuggestionResults": {
         "type": "object",
         "properties": {
@@ -36518,7 +37289,8 @@
               "OIDC_ACCESS_TOKEN",
               "OIDC_ID_TOKEN",
               "PERSONAL_ACCESS_TOKEN",
-              "WEBHOOK_MESSAGE_TOKEN"
+              "WEBHOOK_MESSAGE_TOKEN",
+              "TASK_RUN_SUBJECT_TOKEN"
             ]
           },
           "exp": {
@@ -37015,6 +37787,62 @@
         "required": ["concreteType"],
         "discriminator": { "propertyName": "concreteType" }
       },
+      "org.sagebionetworks.repo.model.curation.execution.UploadTaskProperties": {
+        "type": "object",
+        "properties": {
+          "concreteType": {
+            "type": "string",
+            "description": "Indicates which implementation of CurationTaskProperties this object represents. Possible values include: 'org.sagebionetworks.repo.model.curation.metadata.FileBasedMetadataTaskProperties' and 'org.sagebionetworks.repo.model.curation.metadata.RecordBasedMetadataTaskProperties'.",
+            "enum": [
+              "org.sagebionetworks.repo.model.curation.execution.UploadTaskProperties"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "description": "The identifier of the data source whose batches this task receives."
+          },
+          "dataStorageLocationId": {
+            "type": "integer",
+            "description": "The ID of the storage location in which the executor registers the batch's files.",
+            "format": "int32"
+          },
+          "dataFolderId": {
+            "type": "string",
+            "description": "The synId of the folder that receives the registered files."
+          },
+          "submissionsFolderId": {
+            "type": "string",
+            "description": "The synId of the folder in which each submitted sidecar is stored as a FileEntity version."
+          },
+          "reportFolderId": {
+            "type": "string",
+            "description": "The synId of the folder that receives each batch's report."
+          },
+          "sidecarSchemaId": {
+            "type": "string",
+            "description": "The $id of the JSON schema every submitted sidecar must validate against."
+          },
+          "reportSchemaId": {
+            "type": "string",
+            "description": "The $id of the JSON schema bound to each batch's report."
+          },
+          "executorId": {
+            "type": "string",
+            "description": "The ID of the TaskExecutorRegistration that runs this task."
+          },
+          "runAsPrincipalId": {
+            "type": "integer",
+            "description": "The principal ID of the user the executor acts as. Only that user may save this value, with their own credentials rather than an executor's access token, and saving it records their consent for the executor.",
+            "format": "int32"
+          },
+          "nextTaskTemplate": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.NextTaskTemplate",
+            "description": "A task to create, in the same project and with the same run-as user, when a run completes with the outcome SUCCEEDED. The new task has ExternalExecutionTaskProperties whose input is the completed run, and it is run immediately."
+          }
+        },
+        "description": "The properties of an Upload Task: where a contributor's batch is stored and reported, the sidecar schema a submission must satisfy, and the executor that registers the batch as the run-as user.",
+        "required": ["concreteType"]
+      },
       "org.sagebionetworks.repo.model.UserPreferenceBoolean": {
         "type": "object",
         "properties": {
@@ -37210,6 +38038,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -37494,6 +38324,10 @@
       "org.sagebionetworks.repo.model.doi.v2.DoiObjectType": {
         "type": "string",
         "enum": ["ENTITY", "PORTAL_RESOURCE"]
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunState": {
+        "type": "string",
+        "enum": ["PENDING", "RUNNING", "COMPLETED", "NEEDS_ATTENTION"]
       },
       "org.sagebionetworks.repo.model.message.Message": {
         "type": "object",
@@ -38590,10 +39424,6 @@
         },
         "description": "Describes the response object for an Access Requirement search"
       },
-      "org.sagebionetworks.repo.model.oauth.OAuthGrantType": {
-        "type": "string",
-        "enum": ["authorization_code", "refresh_token"]
-      },
       "org.sagebionetworks.repo.model.file.FileDownloadStatus": {
         "type": "string",
         "enum": ["SUCCESS", "FAILURE"]
@@ -38624,6 +39454,20 @@
           }
         },
         "description": "<p>The per-field options of a <a href=\"https://docs.opensearch.org/latest/query-dsl/specialized/neural/\"><code>neural<\/code><\/a> clause &mdash; semantic (vector) matching. The platform embeds <code>query_text<\/code> with its own registered model, so the caller supplies text rather than a vector; a caller-supplied raw vector is not accepted because there would be no way to detect an embedding-space mismatch.<\/p><p>At most one of <code>k<\/code>, <code>min_score<\/code>, and <code>max_distance<\/code> may be set.<\/p><p><code>filter<\/code> restricts the candidates of <i>this<\/i> clause, and is applied <a href=\"https://docs.opensearch.org/latest/vector-search/filter-search-knn/efficient-knn-filtering/\">during<\/a> the vector search rather than after it, so a selective filter still yields <code>k<\/code> results. Use it only when the semantic clause must draw from a narrower subset than the rest of the query: a narrowing meant for every clause belongs in <code>hybrid.filter<\/code>, which is combined with this filter rather than replacing it. Server-side access-control filters are AND-ed in here as well. Narrowing one clause also rescales it &mdash; each clause is normalized over its own returned candidates, so the best document within the subset takes the top normalized score however weak its absolute similarity.<\/p>"
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionAttestation": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Must be true."
+          },
+          "textVersion": {
+            "type": "string",
+            "description": "The version of the attestation text the contributor accepted."
+          }
+        },
+        "description": "The contributor's attestation that accompanies a submission."
       },
       "org.sagebionetworks.repo.model.AccessApprovalInfo": {
         "type": "object",
@@ -38984,6 +39828,24 @@
         },
         "description": "JSON schema for list of ChangeMessages."
       },
+      "org.sagebionetworks.repo.model.curation.execution.NextTaskTemplate": {
+        "type": "object",
+        "properties": {
+          "dataType": {
+            "type": "string",
+            "description": "The new task's dataType, which must contain '&#36;{batchId}'. '&#36;{sourceId}' is replaced with the source task's sourceId and '&#36;{batchId}' with the run's batchId. A submission whose dataType would exceed 256 characters is rejected."
+          },
+          "assigneePrincipalId": {
+            "type": "string",
+            "description": "Optional. The principal ID of the user or team assigned to the new task."
+          },
+          "executorId": {
+            "type": "string",
+            "description": "The ID of the TaskExecutorRegistration that runs the new task."
+          }
+        },
+        "description": "A task to create, in the same project and with the same run-as user, when a run completes with the outcome SUCCEEDED. The new task has ExternalExecutionTaskProperties whose input is the completed run, and it is run immediately."
+      },
       "org.sagebionetworks.repo.model.principal.UserGroupHeaderResponse": {
         "type": "object",
         "properties": {
@@ -39338,6 +40200,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -42254,6 +43118,8 @@
                 "GRID_PATCH",
                 "GRID_SNAPSHOT",
                 "CURATION_TASK",
+                "TASK_EXECUTOR",
+                "CURATION_TASK_RUN",
                 "USER_STATUS",
                 "RECORDSET_VALIDATION_STATS",
                 "TEXT_ANALYZER",
@@ -45707,6 +46573,24 @@
         },
         "description": "A request to redact (anonymize) the profile of the authenticated user. The user must have two factor authentication enabled and provide a one time password generated by the authenticator application, recovery codes are not accepted. If the user does not have two factor authentication enabled a 401 error with the TWO_FA_ENABLED_REQUIRED code is returned and the profile cannot be redacted."
       },
+      "org.sagebionetworks.repo.model.curation.execution.ListTaskExecutorResponse": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskExecutorRegistration",
+              "description": "A trusted OAuth client registered to run curation tasks. Synapse invokes it with a single-use subject token that it exchanges for an access token bound to one run. Only the Access and Compliance Team may create or change a registration."
+            },
+            "description": "Required. The executor registrations on this page, ordered by executorId."
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "Optional. Forward this token to get the next page. Absent on the last page."
+          }
+        },
+        "description": "A single page of the registered executors, ordered by executorId."
+      },
       "org.sagebionetworks.repo.model.search.table.NamedSearchPipeline": {
         "type": "object",
         "properties": {
@@ -46102,6 +46986,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -46909,6 +47795,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -46940,6 +47828,21 @@
         },
         "description": "A record containing count of instances, minimum id and maximum id for a migration type",
         "required": ["concreteType"]
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunCompleteRequest": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "description": "How a completed TaskRun went.",
+            "enum": ["SUCCEEDED", "SUCCEEDED_WITH_FINDINGS", "FAILED"]
+          },
+          "resultFileHandleId": {
+            "type": "string",
+            "description": "Optional. The file handle of the run's result."
+          }
+        },
+        "description": "An executor's completion of a RUNNING run. Synapse records the outcome and revokes the run's tokens."
       },
       "org.sagebionetworks.repo.model.migration.HasMigrationType": {
         "type": "object",
@@ -47079,6 +47982,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -48063,6 +48968,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -48790,6 +49697,10 @@
             "type": "integer",
             "description": "The lifetime in seconds of the access token. See RFC6749.",
             "format": "int32"
+          },
+          "issued_token_type": {
+            "type": "string",
+            "description": "For a token exchange, the type of the issued token. See RFC8693."
           }
         },
         "description": "Oauth 2.0 Token Response"
@@ -49524,6 +50435,36 @@
         },
         "description": "Basic information about a grid session."
       },
+      "org.sagebionetworks.repo.model.curation.execution.CirroLaunch": {
+        "type": "object",
+        "properties": {
+          "cirroClientId": {
+            "type": "string",
+            "description": "The Cirro OAuth client that signs the user in."
+          },
+          "loginUrl": {
+            "type": "string",
+            "description": "The Cirro sign-in URL."
+          },
+          "redirectUri": {
+            "type": "string",
+            "description": "The redirect URI registered for the Cirro sign-in."
+          },
+          "launchUrl": {
+            "type": "string",
+            "description": "The https URL Synapse POSTs {subjectToken, input} to."
+          },
+          "projectId": {
+            "type": "string",
+            "description": "The Cirro project the pipeline runs in."
+          },
+          "pipelineId": {
+            "type": "string",
+            "description": "The Cirro pipeline to run."
+          }
+        },
+        "description": "How Synapse launches a run on Cirro: a POST of the run's subject token and input to the launch URL."
+      },
       "org.sagebionetworks.repo.model.file.FileEvent": {
         "type": "object",
         "properties": {
@@ -50243,6 +51184,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -50387,6 +51330,20 @@
         "required": ["concreteType"],
         "discriminator": { "propertyName": "concreteType" }
       },
+      "org.sagebionetworks.repo.model.curation.execution.TaskSubmissionRequest": {
+        "type": "object",
+        "properties": {
+          "sidecarFileHandleId": {
+            "type": "string",
+            "description": "The file handle of the sidecar JSON, uploaded by the caller."
+          },
+          "attestation": {
+            "$ref": "#/components/schemas/org.sagebionetworks.repo.model.curation.execution.TaskSubmissionAttestation",
+            "description": "The contributor's attestation that accompanies a submission."
+          }
+        },
+        "description": "A contributor's submission of a batch's sidecar to an Upload Task. A valid submission creates a TaskRun with trigger SUBMISSION."
+      },
       "org.sagebionetworks.repo.model.table.RowReferenceSet": {
         "type": "object",
         "properties": {
@@ -50483,11 +51440,9 @@
           "grant_types_supported": {
             "type": "array",
             "items": {
-              "type": "string",
-              "description": "The OAuth 2.0 grant types supported by Synapse",
-              "enum": ["authorization_code", "refresh_token"]
+              "type": "string"
             },
-            "description": "List of the OAuth 2.0 grant types that Synapse supports."
+            "description": "List of the OAuth 2.0 grant type values, as sent in the grant_type parameter, that Synapse supports."
           },
           "subject_types_supported": {
             "type": "array",
@@ -50809,7 +51764,8 @@
           "OIDC_ACCESS_TOKEN",
           "OIDC_ID_TOKEN",
           "PERSONAL_ACCESS_TOKEN",
-          "WEBHOOK_MESSAGE_TOKEN"
+          "WEBHOOK_MESSAGE_TOKEN",
+          "TASK_RUN_SUBJECT_TOKEN"
         ]
       },
       "org.sagebionetworks.repo.model.table.DatasetCollection": {
@@ -51038,6 +51994,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -52403,6 +53361,8 @@
               "GRID_PATCH",
               "GRID_SNAPSHOT",
               "CURATION_TASK",
+              "TASK_EXECUTOR",
+              "CURATION_TASK_RUN",
               "USER_STATUS",
               "RECORDSET_VALIDATION_STATS",
               "TEXT_ANALYZER",
@@ -53290,6 +54250,21 @@
           }
         },
         "description": "Represents a range of IDs"
+      },
+      "org.sagebionetworks.repo.model.curation.execution.TaskRunStatusRequest": {
+        "type": "object",
+        "properties": {
+          "progress": {
+            "type": "integer",
+            "description": "The run's progress, from 0 to 100.",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "description": "A short description of what the run is doing."
+          }
+        },
+        "description": "An executor's heartbeat for a RUNNING run."
       }
     },
     "securitySchemes": {
