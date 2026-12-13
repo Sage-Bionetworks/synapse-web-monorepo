@@ -3,6 +3,7 @@ import { MeetAccessRequirementCard } from './MeetAccessRequirementCard'
 import { RequestDownloadCard } from './RequestDownloadCard'
 import { EnableTwoFaRequirementCard } from './EnableTwoFaRequirementCard'
 import { AuthenticateWithIdentityProviderCard } from './AuthenticateWithIdentityProviderCard'
+import { DownloadViaDelegatedClientCard } from './DownloadViaDelegatedClientCard'
 
 export type ActionRequiredListItemProps = {
   action: Action
@@ -45,6 +46,16 @@ export function ActionRequiredListItem(props: ActionRequiredListItemProps) {
           key={action.accessRequirementId}
           accessRequirementId={action.accessRequirementId}
           identityProviders={action.identityProviders ?? []}
+          count={count}
+        />
+      )
+    }
+    case 'org.sagebionetworks.repo.model.download.DownloadViaDelegatedClient': {
+      return (
+        <DownloadViaDelegatedClientCard
+          key={action.accessRequirementId}
+          accessRequirementId={action.accessRequirementId}
+          delegatedClientIds={action.delegatedClientIds ?? []}
           count={count}
         />
       )
