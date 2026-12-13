@@ -47,8 +47,9 @@ export enum FeatureFlagEnum {
   // If enabled, do not send client error-boundary logs to the Portal log endpoint
   DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
 
-  // If enabled, the Data Access Management dashboard shows ACT members the Task Executors registry, and the
-  // create-task flow offers Upload Data tasks. Remove once the executor endpoints are in a Synapse release.
+  // If enabled, the Data Access Management dashboard shows ACT members the Task Executors registry and every
+  // task's runs, and the create-task flow offers Upload Data tasks. Remove once the executor endpoints are in a
+  // Synapse release.
   CURATION_TASK_EXECUTORS = 'CURATION_TASK_EXECUTORS',
 
   // Reserved for unit tests. Not configured in Stack Builder; do not use in production code.

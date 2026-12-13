@@ -1,6 +1,7 @@
 /**
  * Paths of a task's runs and of submitting a batch to it, absolute from the root of the routes that
- * mount {@link getTaskRunRoutes} (a project's Metadata Tasks and the Curator Dashboard).
+ * mount {@link getTaskRunRoutes} (a project's Metadata Tasks, the Curator Dashboard and the Data
+ * Access Management dashboard).
  */
 export const TASK_RUNS_ROUTE = 'runs/:taskId'
 export const TASK_RUN_ROUTE = 'runs/:taskId/:runId'

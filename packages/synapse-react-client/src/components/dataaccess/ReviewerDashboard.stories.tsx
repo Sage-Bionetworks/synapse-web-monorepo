@@ -1,6 +1,12 @@
+import { TASK_RUN_QUEUE_PATH } from '@/features/entity/metadata-task/runs/TaskRunQueue'
+import { createMockTaskRuns } from '@/mocks/curation/mockCurationTask'
+import { getTaskRunQueueHandlers } from '@/mocks/msw/handlers/curationTaskHandlers'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
-import { MOCK_PORTAL_ORIGIN } from '@/utils/functions/getEndpoint'
+import {
+  MOCK_PORTAL_ORIGIN,
+  MOCK_REPO_ORIGIN,
+} from '@/utils/functions/getEndpoint'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { useMemo } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -58,4 +64,20 @@ export const TaskExecutors: Story = {
 export const RegisterTaskExecutor: Story = {
   args: { initialPath: NEW_TASK_EXECUTOR_PATH },
   parameters: taskExecutorsParameters,
+}
+
+/** ACT's list of every task's runs, on the stack chosen in the toolbar. */
+export const TaskRuns: Story = {
+  args: { initialPath: TASK_RUN_QUEUE_PATH },
+  parameters: {
+    msw: {
+      handlers: {
+        ...taskExecutorsParameters.msw.handlers,
+        taskRunQueue: getTaskRunQueueHandlers({
+          runs: createMockTaskRuns(),
+          backendOrigin: MOCK_REPO_ORIGIN,
+        }),
+      },
+    },
+  },
 }

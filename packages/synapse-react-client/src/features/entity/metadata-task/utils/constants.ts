@@ -329,14 +329,23 @@ export const TASK_RUN_TRIGGER_LABELS: Record<TaskRunTrigger, string> = {
   MANUAL: 'Started manually',
 }
 
-/** Labels of the run fields that the run list and a run's detail both show. */
+/** Labels of the run fields that the lists of runs and a run's detail show. */
 export const TASK_RUN_FIELD_LABELS = {
+  taskId: 'Task',
   trigger: 'Trigger',
   submittedBy: 'Submitted By',
+  executorId: 'Executor',
   batchId: 'Batch ID',
+  attestationTextVersion: 'Attestation',
   createdOn: 'Created',
   modifiedOn: 'Modified',
 } satisfies Partial<Record<keyof TaskRun, string>>
+
+export const TASK_RUN_QUEUE_STATE_LABEL = 'State'
+export const ALL_TASK_RUN_STATES_LABEL = 'All states'
+export const NO_QUEUED_TASK_RUNS_MESSAGE = 'No run is in this state.'
+export const TASK_RUN_QUEUE_LOAD_ERROR_TITLE =
+  "Sorry, we couldn't load the runs."
 
 export const TASK_RUNS_PAGE_TITLE = 'Runs'
 export const NO_TASK_RUNS_MESSAGE = 'This task has no runs yet.'

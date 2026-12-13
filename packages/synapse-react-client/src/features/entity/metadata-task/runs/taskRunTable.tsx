@@ -2,8 +2,9 @@ import ColumnHeader from '@/components/TanStackTable/ColumnHeader'
 import UserOrTeamChip from '@/features/curator/dashboard/components/UserOrTeamChip'
 import { getTaskRunPollInterval } from '@/synapse-queries/curation/task/useTaskRun'
 import { formatOptionalDate } from '@/utils/functions/DateFormatter'
-import { Link } from '@mui/material'
+import { Link, Skeleton } from '@mui/material'
 import { ListTaskRunResponse, TaskRun } from '@sage-bionetworks/synapse-client'
+import { UserGroupHeader } from '@sage-bionetworks/synapse-types'
 import { InfiniteData } from '@tanstack/react-query'
 import {
   ColumnDef,
@@ -20,16 +21,38 @@ import { TaskRunStateChips } from './TaskRunStatus'
 
 export const taskRunColumnHelper = createColumnHelper<TaskRun>()
 
-/** A column of the user a run field names, as a chip. */
+/** Headers that a list of runs fetched for its user chips, by principal ID. */
+export type TaskRunUserGroupHeaders = {
+  byPrincipalId: ReadonlyMap<string, UserGroupHeader>
+  isPending: boolean
+}
+
+/**
+ * A column of the user a run field names, as a chip. With `userGroupHeaders`, a chip shows its
+ * header from them, and fetches its own only when they don't have it.
+ */
 export function getTaskRunUserColumn(
   field: 'submittedBy' | 'runAs',
   title: string,
+  userGroupHeaders?: TaskRunUserGroupHeaders,
 ) {
   return taskRunColumnHelper.accessor(field, {
     header: props => <ColumnHeader {...props} title={title} />,
     cell: ({ getValue }) => {
       const principalId = getValue()
-      return principalId ? <UserOrTeamChip principalId={principalId} /> : null
+      if (!principalId) {
+        return null
+      }
+      const userGroupHeader = userGroupHeaders?.byPrincipalId.get(principalId)
+      if (userGroupHeader == null && userGroupHeaders?.isPending) {
+        return <Skeleton width={125} height={30} />
+      }
+      return (
+        <UserOrTeamChip
+          principalId={principalId}
+          userGroupHeader={userGroupHeader}
+        />
+      )
     },
     enableColumnFilter: false,
   })

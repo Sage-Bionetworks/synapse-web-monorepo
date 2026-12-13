@@ -1,7 +1,14 @@
+import { getTaskRunRoutes } from '@/features/entity/metadata-task/runs/taskRunRoutes'
+import {
+  TASK_RUN_QUEUE_PATH,
+  TASK_RUN_QUEUE_ROUTE,
+  TaskRunQueue,
+} from '@/features/entity/metadata-task/runs/TaskRunQueue'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { useGetCurrentUserBundle } from '@/synapse-queries/user/useUserBundle'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import DynamicFormOutlined from '@mui/icons-material/DynamicFormOutlined'
+import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined'
 import PrecisionManufacturingOutlined from '@mui/icons-material/PrecisionManufacturingOutlined'
 import { Box, Typography } from '@mui/material'
 import { ReactNode } from 'react'
@@ -113,6 +120,11 @@ function ReviewerDashboardLayout() {
             Task Executors
           </LinkTab>
         )}
+        {access.taskExecutors && (
+          <LinkTab href={TASK_RUN_QUEUE_PATH} icon={<PendingActionsOutlined />}>
+            Task Runs
+          </LinkTab>
+        )}
         {access.reviewer && (
           <LinkTab href="/Submissions" icon={<IconSvg icon="discussion" />}>
             Submissions
@@ -222,6 +234,22 @@ export const reviewerDashboardRoutes: RouteObject[] = [
             <TaskExecutorEditorRoute />
           </RequireAccess>
         ),
+      },
+      {
+        path: TASK_RUN_QUEUE_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskRunQueue />
+          </RequireAccess>
+        ),
+      },
+      {
+        element: (
+          <RequireAccess access="taskExecutors">
+            <Outlet />
+          </RequireAccess>
+        ),
+        children: getTaskRunRoutes(TASK_RUN_QUEUE_PATH),
       },
       {
         path: 'Submissions',

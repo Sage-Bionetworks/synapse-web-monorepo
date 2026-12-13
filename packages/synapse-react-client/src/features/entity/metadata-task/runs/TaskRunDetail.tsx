@@ -120,7 +120,9 @@ export function TaskRunDetail(props: TaskRunDetailProps) {
                 <UserOrTeamChip principalId={run.runAs} />
               </Field>
             )}
-            <Field label="Executor">{run.executorId}</Field>
+            <Field label={TASK_RUN_FIELD_LABELS.executorId}>
+              {run.executorId}
+            </Field>
             {run.batchId && (
               <Field label={TASK_RUN_FIELD_LABELS.batchId}>{run.batchId}</Field>
             )}
@@ -133,7 +135,9 @@ export function TaskRunDetail(props: TaskRunDetailProps) {
               </Field>
             )}
             {run.attestationTextVersion && (
-              <Field label="Attestation">{run.attestationTextVersion}</Field>
+              <Field label={TASK_RUN_FIELD_LABELS.attestationTextVersion}>
+                {run.attestationTextVersion}
+              </Field>
             )}
             {inputRun && (
               <Field label="Input">
