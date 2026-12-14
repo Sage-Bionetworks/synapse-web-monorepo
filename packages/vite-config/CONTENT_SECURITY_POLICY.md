@@ -6,7 +6,7 @@ Every page of the data portals, SageAccountWeb (accounts.synapse.org), and synap
 
 The allowlists in `src/` are the only place the policies are defined. Each entry records the directives it is allowed in, the feature that needs it, and who operates it:
 
-- `contentSecurityPolicy.ts`: sources shared by every app (MUI styling, Bootstrap, Google Fonts, Google Analytics), and how sources become a policy.
+- `contentSecurityPolicy.ts`: sources shared by every app (the app's own build, MUI styling, Google Fonts, Google Analytics), the Bootstrap stylesheet for the apps that load it (`BOOTSTRAP_SOURCES`), and how sources become a policy.
 - `portalContentSecurityPolicy.ts`: the portals.
   - `SHARED_ALLOWED_SOURCES`: needed by every portal.
   - `PORTAL_ALLOWED_SOURCES`: needed by one portal, keyed by its `VITE_PORTAL_KEY`. Examples are a portal's news feed, the challenges map, and the cancercomplexity help widget.

@@ -10,11 +10,14 @@
 import {
   type AllowedSource,
   type ContentSecurityPolicyConfig,
+  APP_BUILD_SOURCE,
+  BOOTSTRAP_SOURCES,
   GOOGLE_ANALYTICS_SOURCES,
   SAGE,
   STYLE_AND_FONT_SOURCES,
   type SynapseEndpoints,
   getCspReportUrl,
+  getSynapseEndpointsFromEnv,
   getSynapseSources,
 } from './contentSecurityPolicy.js'
 
@@ -22,20 +25,7 @@ export const ACCOUNT_APPS = ['SageAccountWeb', 'synapse-oauth-signin'] as const
 export type AccountApp = (typeof ACCOUNT_APPS)[number]
 
 const SHARED_ACCOUNT_APP_SOURCES: AllowedSource[] = [
-  {
-    source: "'self'",
-    directives: [
-      'script-src',
-      'style-src',
-      'font-src',
-      'img-src',
-      'connect-src',
-      'base-uri',
-      'form-action',
-    ],
-    purpose: 'The app build: JavaScript and CSS bundles, fonts, images',
-    owner: SAGE,
-  },
+  APP_BUILD_SOURCE,
   {
     source: 'data:',
     directives: ['img-src'],
@@ -58,6 +48,7 @@ const SHARED_ACCOUNT_APP_SOURCES: AllowedSource[] = [
     owner: 'Amazon Web Services (Sage-owned bucket)',
   },
   ...STYLE_AND_FONT_SOURCES,
+  ...BOOTSTRAP_SOURCES,
   ...GOOGLE_ANALYTICS_SOURCES,
 ]
 
@@ -96,24 +87,6 @@ export function getAccountAppAllowedSources(
     ...getSynapseSources(endpoints),
     ...APP_ALLOWED_SOURCES[app],
   ]
-}
-
-/**
- * Reads the Synapse endpoints from an account app build's environment.
- *
- * @throws if either endpoint variable is missing
- */
-function getSynapseEndpointsFromEnv(
-  env: Record<string, string | undefined>,
-): SynapseEndpoints {
-  const repo = env.VITE_SYNAPSE_REPO_ENDPOINT
-  const portal = env.VITE_SYNAPSE_PORTAL_ENDPOINT
-  if (!repo || !portal) {
-    throw new Error(
-      'VITE_SYNAPSE_REPO_ENDPOINT and VITE_SYNAPSE_PORTAL_ENDPOINT are required for the Content-Security-Policy',
-    )
-  }
-  return { repo, portal }
 }
 
 /**

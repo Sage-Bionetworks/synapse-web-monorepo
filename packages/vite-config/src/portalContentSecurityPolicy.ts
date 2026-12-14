@@ -5,6 +5,7 @@
 import {
   type AllowedSource,
   type ContentSecurityPolicyConfig,
+  BOOTSTRAP_SOURCES,
   GOOGLE_ANALYTICS_SOURCES,
   PRODUCTION_SYNAPSE_ENDPOINTS,
   SAGE,
@@ -109,6 +110,7 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
     owner: 'Vimeo',
   },
   ...STYLE_AND_FONT_SOURCES,
+  ...BOOTSTRAP_SOURCES,
   ...GOOGLE_ANALYTICS_SOURCES,
 ]
 
