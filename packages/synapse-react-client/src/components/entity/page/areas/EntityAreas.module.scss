@@ -1,0 +1,17 @@
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.areaMenu {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
