@@ -2,6 +2,10 @@ import { useMemo } from 'react'
 import { useSynapseContext } from '../context/SynapseContext'
 import { BackendDestinationEnum, getEndpoint } from '../functions/index'
 import {
+  getPreviewAccountsOrigin,
+  getPreviewId,
+} from '../functions/getEndpoint'
+import {
   ONE_SAGE_APPID_QUERY_PARAM_KEY,
   ONE_SAGE_DEV_URL,
   ONE_SAGE_PRODUCTION_URL,
@@ -15,6 +19,10 @@ export function getOneSageBaseUrl(
   currentHostname: string,
   currentBackendEndpoint: string,
 ) {
+  const previewId = getPreviewId(currentHostname)
+  if (previewId) {
+    return getPreviewAccountsOrigin(previewId)
+  }
   // If we're on synapse.org, then go to the accounts site that matches the current backend stack.
   //backend endpoint may contain a trailing slash, so let's remove it if present:
   const currentBackendEndpointWithoutSlash = currentBackendEndpoint.replace(

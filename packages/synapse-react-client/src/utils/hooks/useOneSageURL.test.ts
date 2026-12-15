@@ -15,14 +15,14 @@ describe('OneSage URL tests', () => {
           SYNAPSE_BACKEND_PRODUCTION_URL,
           appId,
         ).toString(),
-      ).toEqual('https://accounts.synapse.org/?appId=synapse.org')
+      ).toBe('https://accounts.synapse.org/?appId=synapse.org')
       expect(
         getOneSageUrl(
           'www.synapse.org',
           SYNAPSE_BACKEND_PRODUCTION_URL,
           appId,
         ).toString(),
-      ).toEqual('https://accounts.synapse.org/?appId=synapse.org')
+      ).toBe('https://accounts.synapse.org/?appId=synapse.org')
       //SWC-7128: with trailing slash
       expect(
         getOneSageUrl(
@@ -30,7 +30,7 @@ describe('OneSage URL tests', () => {
           `${SYNAPSE_BACKEND_PRODUCTION_URL}/`,
           appId,
         ).toString(),
-      ).toEqual('https://accounts.synapse.org/?appId=synapse.org')
+      ).toBe('https://accounts.synapse.org/?appId=synapse.org')
     })
     test('staging', () => {
       const appId = 'staging.synapse.org'
@@ -39,7 +39,7 @@ describe('OneSage URL tests', () => {
         SYNAPSE_BACKEND_STAGING_URL,
         appId,
       )
-      expect(url.toString()).toEqual(
+      expect(url.toString()).toBe(
         'https://staging.accounts.synapse.org/?appId=staging.synapse.org',
       )
       //SWC-7128: with trailing slash
@@ -49,9 +49,7 @@ describe('OneSage URL tests', () => {
           `${SYNAPSE_BACKEND_STAGING_URL}/`,
           appId,
         ).toString(),
-      ).toEqual(
-        'https://staging.accounts.synapse.org/?appId=staging.synapse.org',
-      )
+      ).toBe('https://staging.accounts.synapse.org/?appId=staging.synapse.org')
     })
     test('dev', () => {
       const appId = 'dev.synapse.org'
@@ -60,7 +58,7 @@ describe('OneSage URL tests', () => {
         SYNAPSE_BACKEND_DEV_URL,
         appId,
       )
-      expect(url.toString()).toEqual(
+      expect(url.toString()).toBe(
         'https://dev.accounts.synapse.org/?appId=dev.synapse.org',
       )
       //SWC-7128: with trailing slash
@@ -70,7 +68,7 @@ describe('OneSage URL tests', () => {
           `${SYNAPSE_BACKEND_DEV_URL}/`,
           appId,
         ).toString(),
-      ).toEqual('https://dev.accounts.synapse.org/?appId=dev.synapse.org')
+      ).toBe('https://dev.accounts.synapse.org/?appId=dev.synapse.org')
     })
     test('local', () => {
       const appId = 'localhost'
@@ -80,34 +78,34 @@ describe('OneSage URL tests', () => {
           SYNAPSE_BACKEND_PRODUCTION_URL,
           appId,
         ).toString(),
-      ).toEqual('http://127.0.0.1:3000/?appId=localhost')
+      ).toBe('http://127.0.0.1:3000/?appId=localhost')
       expect(
         getOneSageUrl(
           '127.0.0.1',
           SYNAPSE_BACKEND_STAGING_URL,
           appId,
         ).toString(),
-      ).toEqual('http://127.0.0.1:3000/?appId=localhost')
+      ).toBe('http://127.0.0.1:3000/?appId=localhost')
       expect(
         getOneSageUrl('127.0.0.1', SYNAPSE_BACKEND_DEV_URL, appId).toString(),
-      ).toEqual('http://127.0.0.1:3000/?appId=localhost')
+      ).toBe('http://127.0.0.1:3000/?appId=localhost')
       expect(
         getOneSageUrl(
           'localhost',
           SYNAPSE_BACKEND_PRODUCTION_URL,
           appId,
         ).toString(),
-      ).toEqual('http://localhost:3000/?appId=localhost')
+      ).toBe('http://localhost:3000/?appId=localhost')
       expect(
         getOneSageUrl(
           'localhost',
           SYNAPSE_BACKEND_STAGING_URL,
           appId,
         ).toString(),
-      ).toEqual('http://localhost:3000/?appId=localhost')
+      ).toBe('http://localhost:3000/?appId=localhost')
       expect(
         getOneSageUrl('localhost', SYNAPSE_BACKEND_DEV_URL, appId).toString(),
-      ).toEqual('http://localhost:3000/?appId=localhost')
+      ).toBe('http://localhost:3000/?appId=localhost')
     })
   })
 
@@ -117,25 +115,25 @@ describe('OneSage URL tests', () => {
         'accounts.synapse.org',
         SYNAPSE_BACKEND_PRODUCTION_URL,
       )
-      expect(url.toString()).toEqual('https://accounts.synapse.org/')
+      expect(url.toString()).toBe('https://accounts.synapse.org/')
     })
     test('staging', () => {
       const url = getOneSageUrl(
         'staging.accounts.synapse.org',
         SYNAPSE_BACKEND_STAGING_URL,
       )
-      expect(url.toString()).toEqual('https://staging.accounts.synapse.org/')
+      expect(url.toString()).toBe('https://staging.accounts.synapse.org/')
     })
     test('dev', () => {
       const url = getOneSageUrl(
         'dev.accounts.synapse.org',
         SYNAPSE_BACKEND_DEV_URL,
       )
-      expect(url.toString()).toEqual('https://dev.accounts.synapse.org/')
+      expect(url.toString()).toBe('https://dev.accounts.synapse.org/')
     })
     test('local', () => {
       const url = getOneSageUrl('localhost', SYNAPSE_BACKEND_PRODUCTION_URL)
-      expect(url.toString()).toEqual('http://localhost:3000/')
+      expect(url.toString()).toBe('http://localhost:3000/')
     })
   })
 
@@ -145,28 +143,59 @@ describe('OneSage URL tests', () => {
         'signin.synapse.org',
         SYNAPSE_BACKEND_PRODUCTION_URL,
       )
-      expect(url.toString()).toEqual('https://accounts.synapse.org/')
+      expect(url.toString()).toBe('https://accounts.synapse.org/')
     })
     test('staging', () => {
       const url = getOneSageUrl(
         'staging-signin.synapse.org',
         SYNAPSE_BACKEND_STAGING_URL,
       )
-      expect(url.toString()).toEqual('https://staging.accounts.synapse.org/')
+      expect(url.toString()).toBe('https://staging.accounts.synapse.org/')
     })
     test('dev', () => {
       const url = getOneSageUrl(
         'dev-signin.synapse.org',
         SYNAPSE_BACKEND_DEV_URL,
       )
-      expect(url.toString()).toEqual('https://dev.accounts.synapse.org/')
+      expect(url.toString()).toBe('https://dev.accounts.synapse.org/')
     })
     test('local', () => {
       const localhostUrl = getOneSageUrl('localhost', SYNAPSE_BACKEND_DEV_URL)
-      expect(localhostUrl.toString()).toEqual('http://localhost:3000/')
+      expect(localhostUrl.toString()).toBe('http://localhost:3000/')
 
       const localhostIp = getOneSageUrl('127.0.0.1', SYNAPSE_BACKEND_DEV_URL)
-      expect(localhostIp.toString()).toEqual('http://127.0.0.1:3000/')
+      expect(localhostIp.toString()).toBe('http://127.0.0.1:3000/')
+    })
+  })
+
+  describe('preview domains', () => {
+    test('web client', () => {
+      const url = getOneSageUrl(
+        'requestlist.previews.dev.synapse.org',
+        'https://requestlist.previews.dev.synapse.org',
+        'synapse.org',
+      )
+      expect(url.toString()).toBe(
+        'https://accounts-requestlist.previews.dev.synapse.org/?appId=synapse.org',
+      )
+    })
+    test('sign-in app', () => {
+      const url = getOneSageUrl(
+        'accounts-requestlist.previews.dev.synapse.org',
+        'https://accounts-requestlist.previews.dev.synapse.org',
+      )
+      expect(url.toString()).toBe(
+        'https://accounts-requestlist.previews.dev.synapse.org/',
+      )
+    })
+    test('the host decides, whatever the backend', () => {
+      const url = getOneSageUrl(
+        'requestlist.previews.dev.synapse.org',
+        SYNAPSE_BACKEND_PRODUCTION_URL,
+      )
+      expect(url.toString()).toBe(
+        'https://accounts-requestlist.previews.dev.synapse.org/',
+      )
     })
   })
 
@@ -179,7 +208,7 @@ describe('OneSage URL tests', () => {
         SYNAPSE_BACKEND_PRODUCTION_URL,
         appId,
       )
-      expect(url.toString()).toEqual(
+      expect(url.toString()).toBe(
         'https://accounts.synapse.org/?appId=myportal',
       )
     })
@@ -190,7 +219,7 @@ describe('OneSage URL tests', () => {
         SYNAPSE_BACKEND_PRODUCTION_URL,
         appId,
       )
-      expect(url.toString()).toEqual(
+      expect(url.toString()).toBe(
         'https://accounts.synapse.org/?appId=myportal',
       )
     })
