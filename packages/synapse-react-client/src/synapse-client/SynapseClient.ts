@@ -163,7 +163,6 @@ import {
   BatchPresignedUploadUrlResponse,
   BulkFileDownloadRequest,
   BulkFileDownloadResponse,
-  Challenge,
   ChallengePagedResults,
   ChallengeTeam,
   ChallengeTeamPagedResults,
@@ -1628,18 +1627,6 @@ export const registerChallengeTeam = (
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
   )
-}
-
-/**
- * Get the Challenge associated to a particular Project entity
- * https://rest-docs.synapse.org/rest/GET/entity/id/challenge.html
- */
-export const getEntityChallenge = (
-  entityId: string | number,
-  accessToken: string | undefined,
-): Promise<Challenge> => {
-  const url = `/repo/v1/entity/${entityId}/challenge`
-  return doGet(url, accessToken, BackendDestinationEnum.REPO_ENDPOINT)
 }
 
 /**
