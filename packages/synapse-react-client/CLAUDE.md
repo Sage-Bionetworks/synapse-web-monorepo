@@ -110,10 +110,10 @@ onSuccess: async (data, variables, ...rest) => {
 
 ### Routing
 
-- Routing belongs to the host app. A feature with several pages exports its routes as data and never creates a router. The host mounts them in its router (SWC: `src/swc/`; Storybook: `withRouter`; tests: `createMemoryRouter`).
+- Routing belongs to the host app. A feature with several pages exports its routes as data and never creates a router. The host mounts them in its router (SWC: `src/swc/`; synapse-web-client: its `HostedRoutes`; Storybook: `withRouter`; tests: `createMemoryRouter`).
 - In SWC, GWT owns the URL and history. `GwtRouter` is a declarative router whose navigations are GWT place changes, so GWT asks about unsaved changes and handles Back/Forward; a single page that only reads or writes its URL is mounted in it directly. `GwtHostedRoutes` mounts a feature with several pages: its routes, at the path GWT shows it as the router's `basename`, in `GwtRouter`.
 - Paths inside a feature are absolute from the feature's root (`/Submissions`); the host's `basename` adds where it is mounted.
-- Report unsaved changes with `useGlobalIsEditingContext().setIsEditing`; the host asks before leaving (SWC: GWT's `mayStop`), including for the feature's own Cancel. Features must not use APIs that need a data router (`useBlocker`, `ScrollRestoration`, `useMatches`, loaders): SWC mounts them in a declarative router.
+- Report unsaved changes with `useGlobalIsEditingContext().setIsEditing`; the host asks before leaving (SWC: GWT's `mayStop`; synapse-web-client: `useBlocker` in its root), including for the feature's own Cancel. Features must not use APIs that need a data router (`useBlocker`, `ScrollRestoration`, `useMatches`, loaders): SWC and synapse-web-client both mount them in a declarative router.
 
 ### Exposing new components
 
