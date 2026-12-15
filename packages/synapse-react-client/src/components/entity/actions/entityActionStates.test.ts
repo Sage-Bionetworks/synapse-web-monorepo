@@ -26,6 +26,7 @@ import {
   getEntityActionStates,
   getEntityActionStatesInput,
   getEntityTypeDisplayName,
+  getUploadActionName,
   getStaleVersionErrorMessage,
   isEntityWikiShown,
   LOG_IN_TO_DOWNLOAD_FILE,
@@ -1131,5 +1132,55 @@ describe('isEntityWikiShown', () => {
     ),
   )('shows the wiki actions of a %s', entityType => {
     expect(isEntityWikiShown(entityType, undefined)).toBe(true)
+  })
+})
+
+describe('getUploadActionName', () => {
+  const UPLOAD_ACTIONS: ReadonlySet<EntityActionStateName> = new Set([
+    'UPLOAD_NEW_FILE',
+    'UPLOAD_FILE',
+  ])
+  const TABS = ALL_ENTITY_TYPES.flatMap(entityType =>
+    [undefined, ...ENTITY_AREAS].map(
+      area => [entityType, area] as [EntityType, EntityArea | undefined],
+    ),
+  )
+
+  it.each(TABS)(
+    'names the upload action the menu shows for a %s (area %s)',
+    (entityType, area) => {
+      for (const canCertifiedUserEdit of [true, false]) {
+        const shownUploadActions = getVisibleActions({
+          entityType,
+          area,
+          permissions: { ...FULL_PERMISSIONS, canCertifiedUserEdit },
+        }).filter(action => UPLOAD_ACTIONS.has(action))
+        const uploadActionName = getUploadActionName(
+          entityType,
+          area,
+          canCertifiedUserEdit,
+        )
+
+        expect(shownUploadActions).toEqual(
+          uploadActionName ? [uploadActionName] : [],
+        )
+      }
+    },
+  )
+
+  it("uploads a new version of a file, or files into a folder or a project's Files tab", () => {
+    expect(getUploadActionName(EntityType.file, 'files', true)).toBe(
+      'UPLOAD_NEW_FILE',
+    )
+    expect(getUploadActionName(EntityType.folder, 'files', true)).toBe(
+      'UPLOAD_FILE',
+    )
+    expect(getUploadActionName(EntityType.project, 'files', true)).toBe(
+      'UPLOAD_FILE',
+    )
+    expect(
+      getUploadActionName(EntityType.project, 'tables', true),
+    ).toBeUndefined()
+    expect(getUploadActionName(EntityType.file, 'files', false)).toBeUndefined()
   })
 })

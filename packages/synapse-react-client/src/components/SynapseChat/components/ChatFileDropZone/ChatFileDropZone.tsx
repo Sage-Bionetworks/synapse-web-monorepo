@@ -1,3 +1,4 @@
+import FileDropOverlay from '@/components/FileDropOverlay/FileDropOverlay'
 import { UPLOAD_ILLUSTRATION_URL } from '@/components/file/upload/UploadFilePanel'
 import {
   FileSelectionConstraints,
@@ -16,7 +17,6 @@ import {
 import { ChatAttachmentPolicy } from '../../utils/types'
 import styles from './ChatFileDropZone.module.scss'
 
-export const FILE_DROP_ZONE_LABEL = 'File drop zone'
 export const DROP_FILES_TEXT = 'Drop file to upload'
 export const DISMISS_DROP_ERROR_LABEL = 'Dismiss'
 
@@ -96,10 +96,9 @@ export function ChatFileDropZone({
   const dismissDropError = () => setDropError(null)
 
   return (
-    <section
-      aria-label={FILE_DROP_ZONE_LABEL}
+    <FileDropOverlay
+      dragState={dragState}
       className={classNames(styles.dropZone, {
-        [styles.active]: dragState === 'overTarget',
         [styles.error]: errorMessage,
       })}
     >
@@ -152,7 +151,7 @@ export function ChatFileDropZone({
           {DISMISS_DROP_ERROR_LABEL}
         </Button>
       )}
-    </section>
+    </FileDropOverlay>
   )
 }
 
