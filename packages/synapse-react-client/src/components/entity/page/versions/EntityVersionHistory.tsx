@@ -1,17 +1,27 @@
 import { CopyToClipboardIcon } from '@/components/CopyToClipboardIcon'
+import { ConfirmationDialog } from '@/components/ConfirmationDialog/ConfirmationDialog'
+import {
+  CONFIRM_DELETE_ENTITY_TITLE,
+  DELETE_ENTITY_BUTTON_TEXT,
+} from '@/components/entity/actions/dialogs/DeleteEntityDialog'
+import { useEntityActionPreflight } from '@/components/entity/actions/useEntityActionPreflight'
 import {
   getEntityArea,
   getEntityAreaPath,
 } from '@/components/entity/page/entityPageAreas'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { UserBadge } from '@/components/UserCard/UserBadge'
 import { useGetDOIAssociation } from '@/synapse-queries/doi/useDOI'
+import { useDeleteEntityVersion } from '@/synapse-queries/entity/useDeleteEntityVersion'
 import { useGetVersionsInfinite } from '@/synapse-queries/entity/useEntity'
 import { calculateFriendlyFileSize } from '@/utils/functions/calculateFriendlyFileSize'
 import { formatDate } from '@/utils/functions/DateFormatter'
 import { isTableType } from '@/utils/functions/EntityTypeUtils'
 import Close from '@mui/icons-material/Close'
+import Delete from '@mui/icons-material/Delete'
+import Edit from '@mui/icons-material/Edit'
 import {
   Button,
   IconButton,
@@ -26,20 +36,37 @@ import {
   Typography,
 } from '@mui/material'
 import { DoiObjectType, EntityType } from '@sage-bionetworks/synapse-client'
-import { VersionableEntity, VersionInfo } from '@sage-bionetworks/synapse-types'
+import {
+  UserEntityPermissions,
+  VersionableEntity,
+  VersionInfo,
+} from '@sage-bionetworks/synapse-types'
 import dayjs from 'dayjs'
-import { useMemo } from 'react'
-import { Link as RouterLink } from 'react-router'
+import { useMemo, useState } from 'react'
+import { Link as RouterLink, useNavigate } from 'react-router'
+import EditVersionInfoDialog, {
+  EDIT_VERSION_INFO_TITLE,
+} from './EditVersionInfoDialog'
 
 export const VERSION_HISTORY_TITLE = 'Version History'
 export const CLOSE_VERSION_HISTORY_LABEL = 'Close version history'
 export const GO_TO_CURRENT_VERSION = 'Go to the current version'
 export const GO_TO_DRAFT_VERSION = 'Go to the draft version'
+export const EDIT_VERSION_INFO_TOOLTIP =
+  'Edit the current version label and comment'
 export const NO_VERSIONS_FOUND = 'No versions found'
 /** Versions fetched per page; each row fetches its own DOI, so pages stay small */
 export const VERSION_HISTORY_PAGE_SIZE = 100
 export const MORE_VERSIONS_BUTTON_TEXT = 'More...'
+export const CONFIRM_DELETE_VERSION_MESSAGE =
+  'Are you sure you want to delete this version?'
 export const DOI_ORG = 'https://doi.org/'
+export const getDeleteVersionLabel = (versionNumber: number) =>
+  `Delete version ${versionNumber}`
+export const getVersionDeletedMessage = (
+  versionNumber: number,
+  entityId: string,
+) => `Version ${versionNumber} of ${entityId} deleted`
 
 export type EntityVersionHistoryProps = {
   /** The version the page shows */
@@ -49,17 +76,28 @@ export type EntityVersionHistoryProps = {
   versionNumber?: number
   /** Whether the page shows the entity's current version */
   isCurrentVersion: boolean
+  permissions: UserEntityPermissions
   /** Hides the panel; without it the panel has no close button */
   onClose?: () => void
 }
 
 /**
  * The versions of an entity, newest first, each linking to its page, with the version the page shows highlighted.
+ * Editors may delete versions and edit the label and comment of the current version.
  */
 export default function EntityVersionHistory(props: EntityVersionHistoryProps) {
-  const { entity, entityType, versionNumber, isCurrentVersion, onClose } = props
+  const {
+    entity,
+    entityType,
+    versionNumber,
+    isCurrentVersion,
+    permissions,
+    onClose,
+  } = props
   const entityId = entity.id!
+  const navigate = useNavigate()
   const isTable = isTableType(entityType)
+  const canEdit = permissions.canCertifiedUserEdit
   const area = getEntityArea(entityType)
   // A dataset's current version is its draft
   const isDataset = entityType === EntityType.dataset
@@ -69,6 +107,10 @@ export default function EntityVersionHistory(props: EntityVersionHistoryProps) {
     area,
     isDraft: isDataset,
   })
+
+  const [isEditingVersionInfo, setIsEditingVersionInfo] = useState(false)
+  const [versionToDelete, setVersionToDelete] = useState<number>()
+  const preflight = useEntityActionPreflight(permissions)
 
   const {
     data,
@@ -84,6 +126,24 @@ export default function EntityVersionHistory(props: EntityVersionHistoryProps) {
   const selectedVersionNumber =
     versionNumber ?? (isTable ? undefined : versions[0]?.versionNumber)
   const isShowingOlderVersion = !isCurrentVersion
+  const canEditVersionInfo = isCurrentVersion && canEdit && !isTable
+
+  const {
+    mutate: deleteVersion,
+    isPending: isDeleting,
+    error: deleteError,
+  } = useDeleteEntityVersion({
+    onSuccess: (_data, deleted) => {
+      displayToast(
+        getVersionDeletedMessage(deleted.versionNumber, entityId),
+        'info',
+      )
+      // SWC-4002: the page cannot keep showing a version that no longer exists
+      if (deleted.versionNumber === selectedVersionNumber) {
+        void navigate(currentVersionPath)
+      }
+    },
+  })
 
   return (
     <Stack spacing={1}>
@@ -103,10 +163,29 @@ export default function EntityVersionHistory(props: EntityVersionHistoryProps) {
           </IconButton>
         )}
       </Stack>
+      {deleteError && <ErrorBanner error={deleteError} />}
       {isShowingOlderVersion && (
         <Link component={RouterLink} to={currentVersionPath}>
           {isDataset ? GO_TO_DRAFT_VERSION : GO_TO_CURRENT_VERSION}
         </Link>
+      )}
+      {canEditVersionInfo && (
+        <div>
+          <Tooltip title={EDIT_VERSION_INFO_TOOLTIP} describeChild>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<Edit />}
+              onClick={() =>
+                preflight.runChecked('upload', () =>
+                  setIsEditingVersionInfo(true),
+                )
+              }
+            >
+              {EDIT_VERSION_INFO_TITLE}
+            </Button>
+          </Tooltip>
+        </div>
       )}
       {isLoading && <SynapseSpinner />}
       {versionsError && <ErrorBanner error={versionsError} />}
@@ -125,6 +204,7 @@ export default function EntityVersionHistory(props: EntityVersionHistoryProps) {
               {!isTable && <TableCell>md5</TableCell>}
               <TableCell>Comment</TableCell>
               <TableCell>DOI</TableCell>
+              {canEdit && <TableCell />}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -140,6 +220,12 @@ export default function EntityVersionHistory(props: EntityVersionHistoryProps) {
                 })}
                 isSelected={version.versionNumber === selectedVersionNumber}
                 showsFileColumns={!isTable}
+                onDelete={
+                  canEdit
+                    ? () => setVersionToDelete(version.versionNumber)
+                    : undefined
+                }
+                isDeleting={isDeleting}
               />
             ))}
           </TableBody>
@@ -157,6 +243,32 @@ export default function EntityVersionHistory(props: EntityVersionHistoryProps) {
           </Button>
         </div>
       )}
+      {isEditingVersionInfo && (
+        <EditVersionInfoDialog
+          entity={entity}
+          onClose={() => setIsEditingVersionInfo(false)}
+        />
+      )}
+      <ConfirmationDialog
+        open={versionToDelete != null}
+        title={CONFIRM_DELETE_ENTITY_TITLE}
+        hasCloseButton={false}
+        onCancel={() => setVersionToDelete(undefined)}
+        onConfirm={() => {
+          deleteVersion({ entityId, versionNumber: versionToDelete! })
+          setVersionToDelete(undefined)
+        }}
+        confirmButtonProps={{
+          children: DELETE_ENTITY_BUTTON_TEXT,
+          color: 'error',
+        }}
+        content={
+          <Typography variant="body1">
+            {CONFIRM_DELETE_VERSION_MESSAGE}
+          </Typography>
+        }
+      />
+      {preflight.dialog}
     </Stack>
   )
 }
@@ -168,10 +280,14 @@ type VersionRowProps = {
   /** Whether the page shows this version, which is then not a link */
   isSelected: boolean
   showsFileColumns: boolean
+  /** Asks to delete the version; without it the row has no delete button */
+  onDelete?: () => void
+  isDeleting: boolean
 }
 
 function VersionRow(props: VersionRowProps) {
-  const { version, path, isSelected, showsFileColumns } = props
+  const { version, path, isSelected, showsFileColumns, onDelete, isDeleting } =
+    props
   const linkOrText = (text: string) =>
     isSelected ? (
       text
@@ -229,6 +345,20 @@ function VersionRow(props: VersionRowProps) {
           versionNumber={version.versionNumber}
         />
       </TableCell>
+      {onDelete && (
+        <TableCell>
+          <Tooltip title={getDeleteVersionLabel(version.versionNumber)}>
+            <IconButton
+              size="small"
+              aria-label={getDeleteVersionLabel(version.versionNumber)}
+              disabled={isDeleting}
+              onClick={onDelete}
+            >
+              <Delete fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </TableCell>
+      )}
     </TableRow>
   )
 }
