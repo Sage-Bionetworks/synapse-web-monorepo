@@ -8,11 +8,13 @@ import {
   ENTITY_VIEW_TYPE_MASK_FOLDER,
   ENTITY_VIEW_TYPE_MASK_PROJECT,
   EntityBundle,
+  QueryResultBundle,
 } from '@sage-bionetworks/synapse-types'
 import {
   getTableEntityEmptyMessage,
   getTableEntityEmptyState,
   getTableTypeName,
+  isQueryResultEditable,
 } from './tableEntityState'
 
 const COLUMN: ColumnModel = { id: '1', name: 'name', columnType: 'STRING' }
@@ -120,5 +122,84 @@ describe('tableEntityState', () => {
     expect(
       getTableEntityEmptyMessage('noScope', 'File View', false, false),
     ).toBe('This File View does not have a defined scope.')
+  })
+
+  describe('isQueryResultEditable', () => {
+    const TABLE_ID = 'syn2'
+    const resultOf = (
+      ids: (string | undefined)[],
+      tableId = TABLE_ID,
+    ): QueryResultBundle =>
+      ({
+        concreteType: 'org.sagebionetworks.repo.model.table.QueryResultBundle',
+        queryResult: {
+          concreteType: 'org.sagebionetworks.repo.model.table.QueryResult',
+          queryResults: {
+            concreteType: 'org.sagebionetworks.repo.model.table.RowSet',
+            tableId,
+            etag: '',
+            headers: [],
+            rows: [],
+          },
+        },
+        selectColumns: ids.map(id => ({ id, name: 'c', columnType: 'STRING' })),
+      }) as QueryResultBundle
+
+    it.each(Object.values(EntityType))(
+      'edits the columns of a %s only if it is a table or entity view',
+      entityType => {
+        expect(
+          isQueryResultEditable(resultOf(['1', '2']), entityType, TABLE_ID),
+        ).toBe(
+          entityType === EntityType.table ||
+            entityType === EntityType.entityview,
+        )
+      },
+    )
+
+    it('does not edit aggregates, aliases or results without columns', () => {
+      expect(
+        isQueryResultEditable(
+          resultOf(['1', undefined]),
+          EntityType.table,
+          TABLE_ID,
+        ),
+      ).toBe(false)
+      expect(
+        isQueryResultEditable(
+          { ...resultOf([]), selectColumns: undefined },
+          EntityType.table,
+          TABLE_ID,
+        ),
+      ).toBe(false)
+    })
+
+    it('edits only results of the entity shown, whatever the SQL names', () => {
+      expect(
+        isQueryResultEditable(resultOf(['1']), EntityType.table, 'SYN2'),
+      ).toBe(true)
+      // Synapse names the results' table as the query's FROM does
+      expect(
+        isQueryResultEditable(
+          resultOf(['1'], 'syn2.3'),
+          EntityType.table,
+          TABLE_ID,
+        ),
+      ).toBe(true)
+      expect(
+        isQueryResultEditable(
+          resultOf(['1'], 'syn1'),
+          EntityType.table,
+          'syn2',
+        ),
+      ).toBe(false)
+      expect(
+        isQueryResultEditable(
+          { ...resultOf(['1']), queryResult: undefined },
+          EntityType.table,
+          TABLE_ID,
+        ),
+      ).toBe(false)
+    })
   })
 })

@@ -1,11 +1,13 @@
 import { getEntityTypeDisplayName } from '@/components/entity/actions/entityActionStates'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
+import { parseSynId } from '@/utils/functions/RegularExpressions'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import {
   Entity,
   EntityBundle,
   EntityView,
   EntityRefCollectionView,
+  QueryResultBundle,
   SubmissionView,
 } from '@sage-bionetworks/synapse-types'
 
@@ -72,5 +74,39 @@ export function getTableEntityEmptyMessage(
   return (
     `This ${tableTypeName} does not have a defined scope.` +
     (canEdit ? ` Edit the scope to populate the ${tableTypeName}.` : '')
+  )
+}
+
+/**
+ * Whether a query's results are rows of the entity, which may not be the one the query's SQL appears to name. The
+ * results' `tableId` is the entity's ID, with the version the query names, if any.
+ */
+export function isQueryResultOfEntity(
+  bundle: QueryResultBundle,
+  entityId: string,
+): boolean {
+  const tableId = bundle.queryResult?.queryResults.tableId
+  return (
+    tableId != null &&
+    parseSynId(tableId)?.targetId.toLowerCase() === entityId.toLowerCase()
+  )
+}
+
+/**
+ * Whether the rows of a query's results can be edited in the entity shown: only results of that entity, only a
+ * table's or an entity view's (a dataset's rows may reference immutable versions, SWC-5870), and only when every
+ * column selected is one of its columns, not an aggregate or alias
+ */
+export function isQueryResultEditable(
+  bundle: QueryResultBundle,
+  entityType: EntityType,
+  entityId: string,
+): boolean {
+  if (entityType !== EntityType.table && entityType !== EntityType.entityview) {
+    return false
+  }
+  return (
+    isQueryResultOfEntity(bundle, entityId) &&
+    (bundle.selectColumns?.every(column => column.id != null) ?? false)
   )
 }
