@@ -44,6 +44,26 @@ entity = syn.get("syn123", downloadLocation="./a/very/long/path/that/scrolls/hor
   },
 }
 
+export const GridLayout: Story = {
+  // Both sides of the theme's `sm` breakpoint (600px)
+  parameters: { chromatic: { viewports: [500, 1200] } },
+  args: {
+    markdown: `{row}
+{column width=6}
+**Left column.** Columns sit side by side from the \`sm\` breakpoint, and stack below it.
+{column}
+{column width=6}
+**Right column.**
+
+> A quote in a column
+{column}
+{row}
+
+<div class="row"><div class="col-xs-4">col-xs-4</div><div class="col-xs-8">col-xs-8</div></div>
+`,
+  },
+}
+
 export const WikiPage: Story = {
   args: {
     ownerId: 'syn12666371',
