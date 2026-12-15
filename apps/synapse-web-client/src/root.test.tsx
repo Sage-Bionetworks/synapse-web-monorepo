@@ -30,7 +30,7 @@ import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 's
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
 import { mockUserBundle } from 'synapse-react-client/mocks/user/mock_user_profile'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
-import { PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/EntityProvenance'
+import { FILE_PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/FilesArea'
 import {
   mockEntityRootWikiPage,
   mockEntityWikiPage,
@@ -309,7 +309,7 @@ const PLACE_PAGES = {
   Synapse: {
     // The mock file, in the Files tab of its project
     token: MOCK_FILE_ENTITY_ID,
-    content: PROVENANCE_TITLE,
+    content: FILE_PROVENANCE_TITLE,
     handlers: [],
   },
   Wiki: {

@@ -104,13 +104,15 @@ function AreaContent({
   area: EntityArea
 }) {
   const projectId = target.project.id
+  if (area === 'files') {
+    return <FilesArea target={target} />
+  }
   if (isProjectListArea(area)) {
     if (target.bundle.entityType === EntityType.project) {
       return <ProjectAreaList projectId={projectId} area={area} />
     }
     return (
       <EntityAreaLayout target={target} area={area}>
-        {area === 'files' && <FilesArea target={target} />}
         {(area === 'tables' || area === 'datasets') && (
           <TablesArea target={target} />
         )}
