@@ -1,0 +1,190 @@
+import { SYNAPSE_ENTITY_ID_REGEX } from 'synapse-react-client/utils/functions/RegularExpressions'
+import {
+  getOneSageUrl,
+  getSynapseWebClientOneSageAppId,
+} from 'synapse-react-client/utils/hooks/useOneSageURL'
+import {
+  getPlacePath,
+  parseParameterizedPlaceToken,
+  parsePlaceUrl,
+  PlacePrefix,
+} from 'synapse-react-client/utils/places/PlaceUrl'
+import { parseProfilePlaceToken } from 'synapse-react-client/utils/places/ProfilePlaceToken'
+import {
+  ONE_SAGE_ACCOUNT_SETTINGS_PATH,
+  ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH,
+  ONE_SAGE_REGISTER_PATH,
+  ONE_SAGE_RESET_PASSWORD_PATH,
+} from 'synapse-react-client/utils/SynapseConstants'
+
+/** What a redirect needs to know about the request. */
+export type PlaceRequest = {
+  url: URL
+  /** The Synapse backend the app calls, which decides the OneSage site */
+  repoEndpoint: string
+}
+
+/** How the app answers a SynapseWebClient place. */
+export type PlaceRoute = {
+  /** Where the place goes instead, or `null` to show the place. A place with no page yet answers 404. */
+  redirect?: (token: string, request: PlaceRequest) => string | null
+}
+
+/** Paths SynapseWebClient's server forwarded to a place or another site. */
+const PATH_ALIASES: Record<string, string> = {
+  '/register': getPlacePath('RegisterAccount', '0'),
+  '/mHealth': getPlacePath('StandaloneWiki', 'DigitalHealth'),
+  '/ampad': 'https://adknowledgeportal.synapse.org',
+  '/dream': 'http://dreamchallenges.org/',
+  '/digitalhealth': 'https://dhealth.synapse.org/',
+}
+
+/** The place SynapseWebClient opened for a place it had no page for. */
+const DEFAULT_PLACE_PATH = getPlacePath('Home', '0')
+
+/** The parameters of a `RegisterAccount:` place, and the OneSage registration parameters they become. */
+const REGISTER_ACCOUNT_PARAMETERS = {
+  membershipInvtnSignedToken: 'signedToken',
+  email: 'email',
+} as const
+
+function getOneSageRedirect(
+  { url, repoEndpoint }: PlaceRequest,
+  path: string,
+  search?: URLSearchParams,
+): string {
+  return getOneSageUrl(
+    url.hostname,
+    repoEndpoint,
+    getSynapseWebClientOneSageAppId(url.hostname),
+    path,
+    search,
+  ).toString()
+}
+
+function toOneSage(path: string): PlaceRoute['redirect'] {
+  return (_token, request) => getOneSageRedirect(request, path)
+}
+
+function decodeQueryComponent(value: string): string {
+  // SynapseWebClient decoded these as query strings, so `+` is a space
+  const withSpaces = value.replaceAll('+', ' ')
+  try {
+    return decodeURIComponent(withSpaces)
+  } catch {
+    // A malformed escape is kept as typed
+    return withSpaces
+  }
+}
+
+function getLegacySearchRedirect(token: string): string {
+  const term = decodeQueryComponent(token)
+  const normalizedTerm = term.trim().toLowerCase()
+  if (SYNAPSE_ENTITY_ID_REGEX.test(normalizedTerm)) {
+    return getPlacePath('Synapse', normalizedTerm)
+  }
+  const query = new URLSearchParams({
+    query: JSON.stringify({ queryTerm: [term] }),
+  })
+  return `${getPlacePath('SearchV2', 'default')}?${query.toString()}`
+}
+
+function getRegisterAccountRedirect(
+  token: string,
+  request: PlaceRequest,
+): string {
+  const placeParameters = parseParameterizedPlaceToken(token)
+  const search = new URLSearchParams()
+  for (const [placeParameter, oneSageParameter] of Object.entries(
+    REGISTER_ACCOUNT_PARAMETERS,
+  )) {
+    const value = placeParameters[placeParameter]
+    if (value !== undefined) {
+      search.append(oneSageParameter, decodeQueryComponent(value))
+    }
+  }
+  return getOneSageRedirect(request, ONE_SAGE_REGISTER_PATH, search)
+}
+
+function getProfileRedirect(
+  token: string,
+  request: PlaceRequest,
+): string | null {
+  return parseProfilePlaceToken(token).area === 'settings'
+    ? getOneSageRedirect(request, ONE_SAGE_ACCOUNT_SETTINGS_PATH)
+    : null
+}
+
+/**
+ * How the app answers each SynapseWebClient place. Places GWT only forwarded redirect as it did, and places whose pages
+ * moved to OneSage go there.
+ */
+export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
+  Home: {},
+  LoginPlace: {},
+  PasswordReset: { redirect: toOneSage(ONE_SAGE_RESET_PASSWORD_PATH) },
+  RegisterAccount: { redirect: getRegisterAccountRedirect },
+  Profile: { redirect: getProfileRedirect },
+  ComingSoon: {},
+  Synapse: {},
+  Wiki: {},
+  Challenges: {},
+  Help: {},
+  Governance: { redirect: () => DEFAULT_PLACE_PATH },
+  Team: {},
+  Map: {},
+  TeamSearch: {},
+  PeopleSearch: {},
+  Quiz: {},
+  Account: {},
+  ChangeUsername: {},
+  Trash: {},
+  StandaloneWiki: {},
+  SignedToken: {},
+  Error: {},
+  ACT: {},
+  SynapseForum: {},
+  Subscription: {},
+  AccessRequirements: {},
+  AccessRequirement: {},
+  ACTDataAccessSubmissions: {},
+  ACTDataAccessSubmissionDashboard: {},
+  ACTAccessApprovals: {},
+  EmailInvitation: {},
+  PasswordResetSignedToken: {},
+  DataAccessApprovalToken: {},
+  PersonalAccessTokens: {
+    redirect: toOneSage(ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH),
+  },
+  DownloadCart: {},
+  DataAccessManagement: {},
+  RequestHistory: {},
+  OAuthClientEditor: {},
+  TwoFactorAuth: { redirect: toOneSage(ONE_SAGE_ACCOUNT_SETTINGS_PATH) },
+  Following: {},
+  TrustCenter: {},
+  Chat: {},
+  Plans: {},
+  DataCatalog: {},
+  Grid: {},
+  SearchV2: {},
+  Search: { redirect: getLegacySearchRedirect },
+  CuratorDashboard: {},
+}
+
+/** Where a request goes instead of showing a page, or `null` if it shows one. */
+export function getPlaceRedirect(request: PlaceRequest): string | null {
+  const { pathname, search } = request.url
+  if (pathname === '/Portal.html') {
+    return `/${search}`
+  }
+  const alias = PATH_ALIASES[pathname]
+  if (alias) {
+    return alias
+  }
+  const place = parsePlaceUrl(pathname)
+  if (!place) {
+    return null
+  }
+  return PLACE_ROUTES[place.prefix].redirect?.(place.token, request) ?? null
+}
