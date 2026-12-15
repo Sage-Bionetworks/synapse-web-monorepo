@@ -1,4 +1,5 @@
 import { HelpPopover } from '@/components/HelpPopover/HelpPopover'
+import { TABLES_HELP_URL } from '@/components/TableColumnSchemaEditor/TableColumnSchemaEditorUtils'
 import {
   Checkbox,
   FormControlLabel,
@@ -19,7 +20,6 @@ export const SYNAPSE_TABLE_WIDGET_TITLE = 'Synapse Table/View'
 export const SYNAPSE_TABLE_QUERY_REQUIRED_MESSAGE = 'Query is required'
 const QUERY_HELP_MARKDOWN =
   'Provide a Query for any Synapse Table. Only users who have access to the Table being queried will be able to see the Table in the Wiki page.'
-const QUERY_HELP_URL = 'https://help.synapse.org/docs/Tables.2011038095.html'
 const QUERY_FIELD_ID = 'synapse-table-widget-query'
 
 function SynapseTableForm(props: WikiWidgetDialogProps): ReactNode {
@@ -58,7 +58,7 @@ function SynapseTableForm(props: WikiWidgetDialogProps): ReactNode {
           </Typography>
           <HelpPopover
             markdownText={QUERY_HELP_MARKDOWN}
-            helpUrl={QUERY_HELP_URL}
+            helpUrl={TABLES_HELP_URL}
             placement="bottom"
           />
         </Stack>

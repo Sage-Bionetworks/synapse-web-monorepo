@@ -3,6 +3,8 @@ import * as ProvenanceGraphModule from '@/components/ProvenanceGraph/ProvenanceG
 import * as QueryWrapperPlotNavModule from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import { QueryWrapperPlotNavProps } from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import * as SearchQueryWrapperPlotNavModule from '@/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
+import * as TableColumnSchemaEditorModule from '@/components/TableColumnSchemaEditor/TableColumnSchemaEditor'
+import * as ToastMessageModule from '@/components/ToastMessage/ToastMessage'
 import * as WikiPageModule from '@/components/Wiki/WikiPage/WikiPage'
 import {
   getMockEntityActionBundle,
@@ -19,10 +21,23 @@ import {
   EntityBundle,
   Query,
 } from '@sage-bionetworks/synapse-types'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { ReadyEntityPageTarget } from './EntityAreaProps'
+import {
+  DISCARD_SCHEMA_CHANGES_TITLE,
+  SCHEMA_UPDATED_TITLE,
+  SHOW_SCHEMA_TEXT,
+  getSchemaUpdatedMessage,
+} from './tables/useTableSchemaFeature'
+import {
+  EDIT_SCHEMA_BUTTON_TEXT,
+  HIDE_SCHEMA_TEXT,
+  TABLE_SCHEMA_COLUMN_HEADERS,
+  TABLE_SCHEMA_TITLE,
+} from './tables/TableSchemaPanel'
 import {
   encodeTableQueryHash,
   getDefaultTableQuery,
@@ -139,6 +154,18 @@ vi.spyOn(ProvenanceGraphModule, 'default').mockImplementation(() => (
 vi.spyOn(WikiPageModule, 'default').mockImplementation(() => (
   <p>Wiki of the table</p>
 ))
+vi.spyOn(TableColumnSchemaEditorModule, 'default').mockImplementation(props =>
+  props.open ? (
+    <dialog open aria-label="Edit Columns">
+      <button onClick={props.onColumnsUpdated}>Save columns</button>
+      <button onClick={props.onCancel}>Cancel editing</button>
+    </dialog>
+  ) : null,
+)
+const displayToast = vi
+  .spyOn(ToastMessageModule, 'displayToast')
+  .mockImplementation(() => () => {})
+
 describe('TablesArea', () => {
   afterEach(() => {
     isEditingStore.setIsEditing(false)
@@ -231,4 +258,112 @@ describe('TablesArea', () => {
       expect(QueryWrapperPlotNavModule.default).not.toHaveBeenCalled()
     },
   )
+
+  describe('schema', () => {
+    async function showSchema() {
+      await userEvent.click(
+        await screen.findByRole('button', { name: SHOW_SCHEMA_TEXT }),
+      )
+      return screen.getByRole('region', { name: TABLE_SCHEMA_TITLE })
+    }
+
+    it('shows and hides the columns of the table', async () => {
+      renderArea()
+
+      const schema = await showSchema()
+      const headers = within(schema)
+        .getAllByRole('columnheader')
+        .map(header => header.textContent)
+      expect(headers).toEqual([...TABLE_SCHEMA_COLUMN_HEADERS])
+      expect(
+        within(schema)
+          .getAllByRole('cell')
+          .map(cell => cell.textContent),
+      ).toEqual([
+        COLUMN.id,
+        'species',
+        'String',
+        '50',
+        '',
+        '',
+        'mouse, human',
+        'Values',
+        'Value Ascending',
+      ])
+
+      // The panel's close button and the menu's action, now Hide Schema, both hide it
+      const hideButtons = screen.getAllByRole('button', {
+        name: HIDE_SCHEMA_TEXT,
+      })
+      expect(hideButtons).toHaveLength(2)
+      await userEvent.click(hideButtons[0])
+      expect(
+        screen.queryByRole('region', { name: TABLE_SCHEMA_TITLE }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('edits the schema, saying so when it is saved', async () => {
+      renderArea()
+      const schema = await showSchema()
+
+      await userEvent.click(
+        within(schema).getByRole('button', { name: EDIT_SCHEMA_BUTTON_TEXT }),
+      )
+      expect(isEditingStore.getSnapshot()).toBe(true)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Save columns' }),
+      )
+
+      expect(displayToast).toHaveBeenCalledWith(
+        getSchemaUpdatedMessage('Table'),
+        'info',
+        { title: SCHEMA_UPDATED_TITLE },
+      )
+      expect(
+        screen.queryByRole('dialog', { name: 'Edit Columns' }),
+      ).not.toBeInTheDocument()
+      expect(isEditingStore.getSnapshot()).toBe(false)
+    })
+
+    it('asks before discarding changes to the schema', async () => {
+      renderArea()
+      const schema = await showSchema()
+      await userEvent.click(
+        within(schema).getByRole('button', { name: EDIT_SCHEMA_BUTTON_TEXT }),
+      )
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Cancel editing' }),
+      )
+      const confirm = await screen.findByRole('dialog', {
+        name: DISCARD_SCHEMA_CHANGES_TITLE,
+      })
+      await userEvent.click(within(confirm).getByRole('button', { name: 'OK' }))
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Edit Columns' }),
+        ).not.toBeInTheDocument(),
+      )
+      expect(isEditingStore.getSnapshot()).toBe(false)
+    })
+
+    it.each([
+      {
+        case: 'a table defined by SQL',
+        bundle: getBundle(EntityType.materializedview),
+      },
+      {
+        case: 'a reader',
+        bundle: getBundle(EntityType.table, { canEdit: false }),
+      },
+    ])("doesn't let $case edit the schema", async ({ bundle }) => {
+      renderArea(bundle)
+      await showSchema()
+
+      expect(
+        screen.queryByRole('button', { name: EDIT_SCHEMA_BUTTON_TEXT }),
+      ).not.toBeInTheDocument()
+    })
+  })
 })
