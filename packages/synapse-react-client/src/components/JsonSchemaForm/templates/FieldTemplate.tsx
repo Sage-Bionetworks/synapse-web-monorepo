@@ -2,6 +2,7 @@ import { RJSFInputLabelWrapper } from '@/components/JsonSchemaForm/templates/RJS
 import { CustomFormContext } from '@/components/JsonSchemaForm/CustomFormContext'
 import { isMustCheckBoolean } from '@/components/JsonSchemaForm/mustCheckBoolean'
 import { Grid, InputLabel } from '@mui/material'
+import classNames from 'classnames'
 import {
   FieldTemplateProps,
   FormContextType,
@@ -48,10 +49,11 @@ export function FieldTemplate<
   if (hidden) {
     return <div hidden>{children}</div>
   }
-  const classNames = [styles.field, props.classNames].filter(Boolean).join(' ')
-
   return (
-    <WrapIfAdditionalTemplate {...props} classNames={classNames}>
+    <WrapIfAdditionalTemplate
+      {...props}
+      classNames={classNames(styles.field, props.classNames)}
+    >
       <RJSFInputLabelWrapper<T, S, F>
         // `JsonSchemaForm`'s presentation has this template label every field but MUI's real
         // checkbox, which labels itself.
