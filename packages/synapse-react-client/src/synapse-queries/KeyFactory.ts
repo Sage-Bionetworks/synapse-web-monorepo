@@ -1397,4 +1397,12 @@ export class KeyFactory {
       teamId,
     )
   }
+
+  /** Evaluations whose content source is the entity and whose permissions the user can change */
+  public getEntityShareableEvaluationsQueryKey(entityId: string) {
+    return this.getKey(
+      entityQueryKeyObjects.entity(entityId),
+      'shareableEvaluations',
+    )
+  }
 }
