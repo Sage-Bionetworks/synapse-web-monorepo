@@ -6,20 +6,11 @@ import { useMemo } from 'react'
 import { EntityAreaProps } from './EntityAreaProps'
 import EntityProvenance from './EntityProvenance'
 import EntityWiki from './EntityWiki'
+import { getTableEntitySql, TABLE_PAGE_SIZE } from './tables/tableQueryHash'
 
 const TABLE_PROVENANCE_HEIGHT = '500px'
-/** The number of rows a table shows per page */
-export const TABLE_PAGE_SIZE = 25
 const TABLE_CONFIGURATION = {}
 const SEARCH_INDEX_TABLE_CONFIGURATION = { showDownloadColumn: false }
-
-/** The SQL that queries the version of a table shown; undefined is its current version */
-export function getTableEntitySql(
-  entityId: string,
-  versionNumber?: number,
-): string {
-  return `SELECT * FROM ${entityId}${versionNumber == null ? '' : `.${versionNumber}`}`
-}
 
 function TableQuery({
   entityId,
