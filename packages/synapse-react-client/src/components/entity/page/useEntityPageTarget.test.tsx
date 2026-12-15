@@ -512,6 +512,15 @@ describe('useEntityPageTarget', () => {
     })
   })
 
+  it('gives when the bundle was loaded', async () => {
+    useEntities()
+    const loadedAfter = Date.now()
+    const target = await resolve({ entityId: 'syn3' })
+    expect(
+      target.status === 'ready' && target.bundleUpdatedAt,
+    ).toBeGreaterThanOrEqual(loadedAfter)
+  })
+
   it('loads the project of a file', async () => {
     useEntities()
     const target = await resolve({ entityId: 'syn3' })

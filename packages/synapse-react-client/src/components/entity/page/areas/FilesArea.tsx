@@ -3,6 +3,7 @@ import { SynapseErrorBoundary } from '@/components/error/ErrorBanner'
 import FileEntityPreview from '@/components/FilePreview/FileEntityPreview'
 import ForumTable from '@/components/Forum/ForumTable'
 import { EntityActionConfigurationMap } from '@/components/entity/actions/entityActionNames'
+import EntityRefreshAlert from '@/components/entity/page/EntityRefreshAlert'
 import { useEntityPageActionHost } from '@/components/entity/page/header/useEntityPageActionHost'
 import { isContainerType } from '@/utils/functions/EntityTypeUtils'
 import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
@@ -133,17 +134,27 @@ function FilesAreaContent({ target, hostActions }: FilesAreaContentProps) {
 
 /**
  * The Files tab: a project's files and folders, or a folder (its wiki and contents) or file (its wiki, preview,
- * provenance and discussion) below its header. Those who may upload to the entity can drop files on the tab to upload
- * them.
+ * provenance and discussion) below its header. Says when the entity has changed since the tab loaded it. Those who
+ * may upload to the entity can drop files on the tab to upload them.
  */
 export default function FilesArea({ target }: EntityAreaProps) {
   const { bundle, project } = target
+  const entityId = bundle.entity.id!
   const host = useEntityPageActionHost(project.id)
 
   return (
     <FilesAreaUploadTarget bundle={bundle} host={host}>
       {hostActions => (
-        <FilesAreaContent target={target} hostActions={hostActions} />
+        <>
+          <EntityRefreshAlert
+            key={bundle.entity.etag}
+            entityId={entityId}
+            etag={bundle.entity.etag!}
+            etagLoadedAt={target.bundleUpdatedAt}
+            onRefresh={() => host.onEntityUpdated?.(entityId)}
+          />
+          <FilesAreaContent target={target} hostActions={hostActions} />
+        </>
       )}
     </FilesAreaUploadTarget>
   )
