@@ -80,7 +80,7 @@ describe('getPlaceRedirect', () => {
     expect(redirectFrom('/mHealth')).toBe('/StandaloneWiki:DigitalHealth')
     expect(redirectFrom('/ampad')).toBe('https://adknowledgeportal.synapse.org')
     expect(redirectFrom('/digitalhealth')).toBe('https://dhealth.synapse.org/')
-    expect(redirectFrom('/dream')).toBe('http://dreamchallenges.org/')
+    expect(redirectFrom('/dream')).toBe('https://dreamchallenges.org/')
   })
 
   it('opens the entity a legacy search names', () => {

@@ -35,7 +35,7 @@ const PATH_ALIASES: Record<string, string> = {
   '/register': getPlacePath('RegisterAccount', '0'),
   '/mHealth': getPlacePath('StandaloneWiki', 'DigitalHealth'),
   '/ampad': 'https://adknowledgeportal.synapse.org',
-  '/dream': 'http://dreamchallenges.org/',
+  '/dream': 'https://dreamchallenges.org/',
   '/digitalhealth': 'https://dhealth.synapse.org/',
 }
 
