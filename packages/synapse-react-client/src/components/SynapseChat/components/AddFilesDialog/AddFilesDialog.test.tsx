@@ -60,14 +60,14 @@ function mockUploadPanel(props: BasicFileHandleUploadProps) {
       <button onClick={() => props.onStateChange?.('UPLOADING')}>
         Simulate uploading
       </button>
-      <button onClick={() => props.onStateChange?.('COMPLETE')}>
-        Simulate uploads ended
+      <button onClick={() => props.onUploadingFilesChange?.([])}>
+        Simulate CSV no longer uploading
       </button>
       <button onClick={() => props.onValidationError?.(MOCK_ERROR)}>
         Simulate validation error
       </button>
-      <button onClick={() => props.onUploadStart?.([MOCK_CSV_FILE])}>
-        Simulate CSV upload start
+      <button onClick={() => props.onUploadingFilesChange?.([MOCK_CSV_FILE])}>
+        Simulate CSV uploading
       </button>
     </div>
   )
@@ -249,7 +249,7 @@ describe('AddFilesDialog', () => {
       )
 
       await user.click(
-        screen.getByRole('button', { name: 'Simulate CSV upload start' }),
+        screen.getByRole('button', { name: 'Simulate CSV uploading' }),
       )
 
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -262,7 +262,7 @@ describe('AddFilesDialog', () => {
         attachmentAdvice: NAMING_ADVICE,
       })
       await user.click(
-        screen.getByRole('button', { name: 'Simulate CSV upload start' }),
+        screen.getByRole('button', { name: 'Simulate CSV uploading' }),
       )
 
       await user.click(
@@ -274,15 +274,17 @@ describe('AddFilesDialog', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    it('stops counting files that failed or were cancelled once uploads end', async () => {
+    it('stops counting a file once the uploader no longer lists it as uploading, as when it fails or is cancelled', async () => {
       const { user } = renderComponent({ attachmentAdvice: NAMING_ADVICE })
       await user.click(
-        screen.getByRole('button', { name: 'Simulate CSV upload start' }),
+        screen.getByRole('button', { name: 'Simulate CSV uploading' }),
       )
       expect(screen.getByRole('alert')).toBeInTheDocument()
 
       await user.click(
-        screen.getByRole('button', { name: 'Simulate uploads ended' }),
+        screen.getByRole('button', {
+          name: 'Simulate CSV no longer uploading',
+        }),
       )
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()

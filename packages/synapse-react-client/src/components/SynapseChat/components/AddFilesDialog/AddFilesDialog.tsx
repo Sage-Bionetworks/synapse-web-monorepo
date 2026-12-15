@@ -6,7 +6,7 @@ import { UploadLimitations } from '@/components/file/upload/UploadLimitations'
 import { FileSelectionError } from '@/components/file/upload/validateFileSelection'
 import { UploaderState } from '@/utils/hooks/useUploadFileEntity/useUploadFiles'
 import { Alert, AlertTitle, Button } from '@mui/material'
-import { Ref, useCallback, useState } from 'react'
+import { Ref, useState } from 'react'
 import { DialogBase } from '@/components/DialogBase'
 import { getAttachmentConstraints } from '../../utils/attachmentConstraints'
 import {
@@ -80,18 +80,7 @@ export function AddFilesDialog({
     validationError &&
     getAttachmentErrorMessage(validationError.reason, attachmentPolicy)
 
-  // A finished upload becomes an attachment. One that fails or is cancelled stays here until the
-  // uploader stops uploading, since the uploader reports only its overall state.
   const [uploadingFiles, setUploadingFiles] = useState<readonly File[]>([])
-  const handleUploadStateChange = useCallback(
-    (state: UploaderState) => {
-      if (state !== 'UPLOADING') {
-        setUploadingFiles(files => (files.length === 0 ? files : []))
-      }
-      onUploadStateChange?.(state)
-    },
-    [onUploadStateChange],
-  )
   const uploadWarning = attachmentAdvice?.getWarning([
     ...attachments,
     ...uploadingFiles.map(toMessageFile),
@@ -115,11 +104,11 @@ export function AddFilesDialog({
             disableDragAndDrop={true}
             {...getAttachmentConstraints(attachmentPolicy, attachments.length)}
             onValidationError={setValidationError}
-            onStateChange={handleUploadStateChange}
-            onUploadStart={files =>
-              setUploadingFiles(previous => [...previous, ...files])
-            }
+            onStateChange={onUploadStateChange}
+            onUploadingFilesChange={setUploadingFiles}
             onFileUploadComplete={(fileHandleId, file) => {
+              // The uploader reports the file as done only after this callback, but it is an
+              // attachment from here on, so it would otherwise be counted twice
               setUploadingFiles(previous =>
                 previous.filter(uploadingFile => uploadingFile !== file),
               )
