@@ -1,21 +1,51 @@
-import { data, LoaderFunctionArgs, redirect } from 'react-router'
+import { Suspense } from 'react'
+import { data, LoaderFunctionArgs, redirect, useLoaderData } from 'react-router'
+import { SynapseSpinner } from 'synapse-react-client/components/LoadingScreen/LoadingScreen'
+import { AuthenticationGuard } from 'synapse-react-client/utils/AppUtils/session/AuthenticationGuard'
+import { RouteErrorBoundary } from 'synapse-react-client/components/error/RouteErrorBoundary'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
-import { getPlaceRedirect } from '../placeRoutes'
+import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
 import NotFoundPage from './NotFoundPage'
 
 /** Every SynapseWebClient URL, answered as its place's route says. */
 export function loader({ request }: LoaderFunctionArgs) {
+  const url = new URL(request.url)
   const destination = getPlaceRedirect({
-    url: new URL(request.url),
+    url,
     repoEndpoint: getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
   })
   if (destination) {
     return redirect(destination)
   }
-  return data(null, { status: 404 })
+  const found = findPlaceView(url.pathname)
+  if (!found) {
+    return data(null, { status: 404 })
+  }
+  return found.place
 }
 
-export default NotFoundPage
+export default function PlacePage() {
+  const place = useLoaderData<typeof loader>()
+  const view = place && PLACE_ROUTES[place.prefix].view
+  if (!place || !view) {
+    return <NotFoundPage />
+  }
+  const content = (
+    <Suspense fallback={<SynapseSpinner />}>
+      <view.Component token={place.token} />
+    </Suspense>
+  )
+  return view.isOpenToAnyone ? (
+    content
+  ) : (
+    <AuthenticationGuard>{content}</AuthenticationGuard>
+  )
+}
+
+/** A view that fails to render or load shows the error in its page, inside the shell, until the next navigation. */
+export function ErrorBoundary() {
+  return <RouteErrorBoundary />
+}
