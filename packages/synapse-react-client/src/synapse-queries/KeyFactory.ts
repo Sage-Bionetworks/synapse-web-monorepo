@@ -388,6 +388,13 @@ export class KeyFactory {
     })
   }
 
+  /** Every table query result of the entity, keyed by the unversioned entity whatever version its SQL names */
+  public getEntityTableQueryResultsKey(entityId: string) {
+    return this.getKey(entityQueryKeyObjects.entity(entityId), {
+      type: 'tableQueryResult',
+    })
+  }
+
   public getEntityTableQueryResultQueryKey(
     queryBundleRequest: QueryBundleRequest,
     infinite: boolean,
