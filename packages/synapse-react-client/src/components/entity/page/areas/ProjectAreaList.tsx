@@ -1,10 +1,11 @@
 import EntityTreeTable from '@/components/EntityTreeTable/EntityTreeTable'
 import {
+  ENTITY_AREA_TITLES,
   getProjectListChildPath,
   getProjectListTypes,
   ProjectListArea,
 } from '@/components/entity/page/entityPageAreas'
-import { Box } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useNavigate } from 'react-router'
 import styles from './EntityAreas.module.scss'
 import ProjectAreaMenu from './ProjectAreaMenu'
@@ -14,15 +15,28 @@ export type ProjectAreaListProps = {
   area: ProjectListArea
 }
 
-/** A project's tab at the project level: the tab's menu and the project's children of the tab's types */
+/**
+ * A project's tab at the project level: the tab's menu and the project's children of the tab's types. The Files tab
+ * heads its list with its title.
+ */
 export default function ProjectAreaList({
   projectId,
   area,
 }: ProjectAreaListProps) {
   const navigate = useNavigate()
+  const menu = <ProjectAreaMenu projectId={projectId} area={area} />
   return (
     <Box className={styles.area}>
-      <ProjectAreaMenu projectId={projectId} area={area} />
+      {area === 'files' ? (
+        <Box className={styles.projectAreaHeader}>
+          <Typography variant="headline2" component="h3">
+            {ENTITY_AREA_TITLES[area]}
+          </Typography>
+          {menu}
+        </Box>
+      ) : (
+        menu
+      )}
       <EntityTreeTable
         rootId={projectId}
         showRootNode={false}

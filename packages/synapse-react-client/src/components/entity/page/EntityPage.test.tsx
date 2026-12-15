@@ -5,6 +5,7 @@ import * as EntitySidebarModule from '@/components/EntitySidebar/EntitySidebar'
 import * as EntityTreeTableModule from '@/components/EntityTreeTable/EntityTreeTable'
 import * as DiscussionThreadModule from '@/components/Forum/DiscussionThread'
 import * as ForumPageModule from '@/components/Forum/ForumPage'
+import * as ForumTableModule from '@/components/Forum/ForumTable'
 import {
   NOT_FOUND_TITLE,
   ACCESS_DENIED_TITLE,
@@ -216,10 +217,13 @@ function holdResponse() {
   return { released, release }
 }
 
-// The Files tab's preview has its own tests
+// The Files tab's preview and discussion have their own tests
 vi.mock('@/components/FilePreview/FileEntityPreview', () => ({
   default: () => <p>File preview</p>,
 }))
+vi.spyOn(ForumTableModule, 'default').mockImplementation(() => (
+  <p>Threads about the file</p>
+))
 
 vi.spyOn(EntityPageActionMenuModule, 'default').mockImplementation(props => (
   <button>{`Menu of ${props.entityId} ${props.area ?? ''}`}</button>
