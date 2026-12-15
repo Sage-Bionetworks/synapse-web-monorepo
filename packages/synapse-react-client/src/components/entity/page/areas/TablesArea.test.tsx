@@ -5,6 +5,7 @@ import * as ProvenanceGraphModule from '@/components/ProvenanceGraph/ProvenanceG
 import * as QueryWrapperPlotNavModule from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import { QueryWrapperPlotNavProps } from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import * as SearchQueryWrapperPlotNavModule from '@/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
+import * as DatasetItemsEditorModule from '@/components/SynapseTable/datasets/DatasetItemsEditor'
 import * as TableColumnSchemaEditorModule from '@/components/TableColumnSchemaEditor/TableColumnSchemaEditor'
 import * as ToastMessageModule from '@/components/ToastMessage/ToastMessage'
 import * as WikiPageModule from '@/components/Wiki/WikiPage/WikiPage'
@@ -37,6 +38,7 @@ import { useEffect } from 'react'
 import { http } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { ReadyEntityPageTarget } from './EntityAreaProps'
+import * as DatasetVersionAlertModule from './tables/DatasetVersionAlert'
 import {
   DISCARD_SCHEMA_CHANGES_TITLE,
   SCHEMA_UPDATED_TITLE,
@@ -162,6 +164,14 @@ vi.spyOn(EntityPageEntityHeaderModule, 'default').mockImplementation(
     </div>
   ),
 )
+vi.spyOn(DatasetVersionAlertModule, 'default').mockImplementation(() => (
+  <p>Dataset version alert</p>
+))
+vi.spyOn(DatasetItemsEditorModule, 'default').mockImplementation(props => (
+  <section aria-label="Dataset items">
+    <button onClick={() => props.onClose?.()}>Close items editor</button>
+  </section>
+))
 vi.spyOn(ViewScopePanelModule, 'default').mockImplementation(() => (
   <section aria-label="Scope" />
 ))
@@ -277,6 +287,45 @@ describe('TablesArea', () => {
   )
 
   describe('composition', () => {
+    const EMPTY_DATASET = getBundle(EntityType.dataset, {
+      entity: { items: [] },
+      rootWikiId: '5',
+    })
+
+    it("shows a dataset's version alert above its wiki", async () => {
+      renderArea(EMPTY_DATASET)
+
+      const alert = await screen.findByText('Dataset version alert')
+      expect(
+        alert.compareDocumentPosition(screen.getByText('Wiki of the table')),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it("opens an empty dataset's items editor for an editor, in place of saying it has no items", async () => {
+      renderArea(EMPTY_DATASET)
+
+      expect(
+        await screen.findByRole('region', { name: 'Dataset items' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByText(/does not have any items/),
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the panels in the order SynapseWebClient does: scope, schema, then the items editor', async () => {
+      renderArea(EMPTY_DATASET)
+      await userEvent.click(
+        await screen.findByRole('button', { name: SHOW_SCHEMA_TEXT }),
+      )
+      expect(
+        screen
+          .getByRole('region', { name: TABLE_SCHEMA_TITLE })
+          .compareDocumentPosition(
+            screen.getByRole('region', { name: 'Dataset items' }),
+          ),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
     it('shows the scope above the schema', async () => {
       renderArea(
         getBundle(EntityType.entityview, {
@@ -299,6 +348,27 @@ describe('TablesArea', () => {
             screen.getByRole('region', { name: TABLE_SCHEMA_TITLE }),
           ),
       ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('hides the query, keeping it, while the items editor replaces it', async () => {
+      renderArea(
+        getBundle(EntityType.dataset, {
+          entity: { items: [{ entityId: 'syn1', versionNumber: 1 }] },
+        }),
+      )
+      const query = await screen.findByText(`Query SELECT * FROM ${TABLE_ID}`)
+      expect(onQueryMounted).toHaveBeenCalledTimes(1)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'EDIT_ENTITYREF_COLLECTION_ITEMS' }),
+      )
+      expect(query).not.toBeVisible()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Close items editor' }),
+      )
+      expect(query).toBeVisible()
+      expect(onQueryMounted).toHaveBeenCalledTimes(1)
     })
   })
 
