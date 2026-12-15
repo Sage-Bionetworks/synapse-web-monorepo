@@ -28,6 +28,7 @@ import {
 } from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
 import * as TextPreviewModule from './TextPreview'
+import * as TiffPreviewModule from './TiffPreview'
 import * as VideoPreviewModule from './VideoPreview'
 
 function mockRenderer(module: { default: unknown }, name: string) {
@@ -45,6 +46,7 @@ const renderers = {
     'DelimitedTextPreview',
   ),
   ImagePreview: mockRenderer(ImagePreviewModule, 'ImagePreview'),
+  TiffPreview: mockRenderer(TiffPreviewModule, 'TiffPreview'),
   VideoPreview: mockRenderer(VideoPreviewModule, 'VideoPreview'),
   HtmlPreview: mockRenderer(HtmlPreviewModule, 'HtmlPreview'),
   PdfPreview: mockRenderer(PdfPreviewModule, 'PdfPreview'),
@@ -70,7 +72,7 @@ const expectedRenderers: Record<
     extraProps: { delimiter: '\t' },
   },
   [PreviewRendererType.IMAGE]: { renderer: 'ImagePreview' },
-  [PreviewRendererType.TIFF]: null,
+  [PreviewRendererType.TIFF]: { renderer: 'TiffPreview' },
   [PreviewRendererType.VIDEO]: { renderer: 'VideoPreview' },
   // HTML is downloaded by the dispatcher, then rendered by HtmlPreview
   [PreviewRendererType.HTML]: { renderer: 'HtmlPreview' },
