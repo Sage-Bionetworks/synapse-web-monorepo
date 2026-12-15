@@ -46,6 +46,14 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
   },
   ...STYLE_AND_FONT_SOURCES,
   GOVERNANCE_DOCUMENTS_SOURCE,
+  {
+    // The API Gateway ID changes with each Synapse stack release, so no narrower host is stable
+    source: 'wss://*.execute-api.us-east-1.amazonaws.com',
+    directives: ['connect-src'],
+    purpose:
+      'Synapse Grid websocket, at the presigned URL the repository gives',
+    owner: 'Amazon Web Services (Sage-owned API Gateway)',
+  },
   ...GOOGLE_ANALYTICS_SOURCES,
   // The Tag Manager container loads these tags only on synapse.org
   {

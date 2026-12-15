@@ -97,6 +97,16 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     )
   })
 
+  it.each(stacks)(
+    "opens the Grid's websocket on $stack, but no other socket",
+    endpoints => {
+      const sockets = getPolicy(endpoints)
+        .policy.get('connect-src')!
+        .filter(source => source.startsWith('wss:'))
+      expect(sockets).toEqual(['wss://*.execute-api.us-east-1.amazonaws.com'])
+    },
+  )
+
   it('refuses a build without the Synapse endpoints', () => {
     expect(() =>
       getSynapseWebClientContentSecurityPolicy({
