@@ -28,11 +28,13 @@ import { MOCK_ACCESS_TOKEN } from 'synapse-react-client/mocks/MockSynapseContext
 import { mockQueryResultBundle as mockDataCatalogQueryResultBundle } from 'synapse-react-client/mocks/mockDataCatalogQuery'
 import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 'synapse-react-client/mocks/mockSourceAppConfigQuery'
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
+import { mockUserBundle } from 'synapse-react-client/mocks/user/mock_user_profile'
 import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
   AGENT_SESSION,
   TABLE_QUERY_ASYNC_GET,
   TABLE_QUERY_ASYNC_START,
+  USER_BUNDLE,
 } from 'synapse-react-client/utils/APIConstants'
 import {
   BackendDestinationEnum,
@@ -269,6 +271,30 @@ const SIGNED_IN_PAGES: Partial<
     title: 'Curator Dashboard',
     content: 'There are currently no curation tasks assigned to you.',
     handlers: [],
+  },
+  DataAccessManagement: {
+    token: 'default',
+    title: 'Data Access Management',
+    content: 'Submissions',
+    handlers: [
+      // A reviewer of access requests sees the dashboard's tabs for them
+      http.get(`${REPO}${USER_BUNDLE}`, () =>
+        HttpResponse.json({ ...mockUserBundle, isARReviewer: true }),
+      ),
+    ],
+  },
+  RequestHistory: {
+    token: 'default',
+    content: 'You have no access requests',
+    handlers: [
+      http.post(`${REPO}/repo/v1/dataAccessSubmission/userRequests`, () =>
+        HttpResponse.json({ results: [] }),
+      ),
+      // The user's in-flight eDUC signatures
+      http.post(`${REPO}/repo/v1/dataAccessRequest/list`, () =>
+        HttpResponse.json({ results: [] }),
+      ),
+    ],
   },
 }
 
