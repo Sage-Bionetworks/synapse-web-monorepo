@@ -10,13 +10,20 @@ import { useEffect, useRef, useState } from 'react'
 
 type UseOnQueryDataChangeOptions = {
   queryBundleRequest: QueryBundleRequest
-  onChange: (data: QueryResultBundle) => void
+  /** Called with the results and the request that produced them */
+  onChange: (data: QueryResultBundle, request: QueryBundleRequest) => void
   /** When false, the query data is not requested, and `onChange` is not called. Defaults to true. */
   isEnabled?: boolean
 }
 
+type RequestResults = {
+  request: QueryBundleRequest
+  bundle: QueryResultBundle
+}
+
 /**
- * Calls the onChange callback with the current QueryResultBundle when the data for the passed query changes
+ * Calls the onChange callback with the current QueryResultBundle when the data for the passed query changes, and when
+ * a new request returns the same data
  * @param options
  */
 export default function useOnQueryDataChange(
@@ -34,11 +41,15 @@ export default function useOnQueryDataChange(
     queryMetadataQueryOptions,
   )
 
+  // The request is read when its data arrives, not tracked as a dependency: callers pass a new copy on every render
+  const queryBundleRequestRef = useRef(queryBundleRequest)
+  queryBundleRequestRef.current = queryBundleRequest
+
   // SWC requires the entire QueryResultBundle to enable editing table data, so merge the data back into one object before
   // passing it to the onChange callback. A request without rows produces a metadata-only bundle.
   const isRowDataRequested =
     (queryBundleRequest.partMask & BUNDLE_MASK_QUERY_RESULTS) !== 0
-  const [mergedData, setMergedData] = useState<QueryResultBundle>()
+  const [results, setResults] = useState<RequestResults>()
   useEffect(() => {
     if (
       isEnabled &&
@@ -47,9 +58,12 @@ export default function useOnQueryDataChange(
       !rowDataIsLoading &&
       !queryMetadataIsLoading
     ) {
-      setMergedData({
-        ...queryMetadata,
-        ...rowData,
+      setResults({
+        request: queryBundleRequestRef.current,
+        bundle: {
+          ...queryMetadata,
+          ...rowData,
+        },
       })
     }
   }, [
@@ -68,10 +82,11 @@ export default function useOnQueryDataChange(
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
-  // mergedData is sometimes undefined, which useDeepCompareEffect doesn't like, so use useDeepCompareEffectNoCheck instead
+  // results is sometimes undefined, which useDeepCompareEffect doesn't like, so use useDeepCompareEffectNoCheck instead.
+  // Comparing the request too reports a new query whose results are the same as the last one's.
   useDeepCompareEffectNoCheck(() => {
-    if (mergedData) {
-      onChangeRef.current(mergedData)
+    if (results) {
+      onChangeRef.current(results.bundle, results.request)
     }
-  }, [mergedData])
+  }, [results])
 }
