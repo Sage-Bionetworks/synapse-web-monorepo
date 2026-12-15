@@ -3,8 +3,18 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpHandler, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
-import { createRoutesStub, LoaderFunctionArgs, Outlet } from 'react-router'
+import {
+  createMemoryRouter,
+  createRoutesStub,
+  LoaderFunctionArgs,
+  Outlet,
+  RouterProvider,
+} from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
+import {
+  DASHBOARD_LINK,
+  HOMEPAGE_LINK,
+} from 'synapse-react-client/components/SynapseHomepageV2/SynapseHomepageNavBar'
 import { mockAgentSession } from 'synapse-react-client/mocks/chat/mockChat'
 import {
   dispatchEntry,
@@ -29,6 +39,7 @@ import {
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import {
   getPlacePath,
+  parsePlaceUrl,
   PLACE_PREFIXES,
   PlacePrefix,
 } from 'synapse-react-client/utils/places/PlaceUrl'
@@ -39,13 +50,17 @@ import {
 import AppShell, { handle as shellHandle } from './layouts/AppShell'
 import PlacePage, { loader as placeLoader } from './pages/PlacePage'
 import { NonceProvider } from './nonce'
-import Root, { ErrorBoundary, Layout, loader as rootLoader } from './root'
+import Root, {
+  ErrorBoundary,
+  Layout,
+  loader as rootLoader,
+  SYNAPSE_DESCRIPTION,
+} from './root'
 import { PLACE_ROUTES } from './placeRoutes'
-import { DATA_CATALOG_TITLE } from './places/DataCatalogPage'
 import {
-  HOME_WITHOUT_REDIRECT_TOKEN,
-  SIGNED_IN_HOME_PATH,
-} from './places/HomePage'
+  DATA_CATALOG_DESCRIPTION,
+  DATA_CATALOG_TITLE,
+} from './places/DataCatalogPage'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -61,7 +76,7 @@ const App = createRoutesStub([
         children: [
           { path: '*', Component: PlacePage, loader: placeLoader },
           // Stands in for the signed-in user's projects, which have no view yet
-          { path: SIGNED_IN_HOME_PATH, Component: () => 'Your projects' },
+          { path: DASHBOARD_LINK, Component: () => 'Your projects' },
         ],
       },
       {
@@ -225,7 +240,7 @@ const SIGNED_IN_PAGES: Partial<
     ),
   },
   Home: {
-    token: HOME_WITHOUT_REDIRECT_TOKEN,
+    token: parsePlaceUrl(HOMEPAGE_LINK)!.token,
     content: 'About Sage Bionetworks',
     handlers: mockTableQuery(':id', mockSourceAppConfigQueryResultBundle),
   },
@@ -432,7 +447,20 @@ describe('the app shell', () => {
     server.use(...SIGNED_IN_PAGES.Home!.handlers)
     render(<App initialEntries={['/Home:0']} />)
 
+    // The home page waits for the session before it shows
     expect(await screen.findByText('About Sage Bionetworks')).toBeVisible()
+    expect(screen.queryByText('Your projects')).toBeNull()
+  })
+
+  it('shows a signed-in user the home page its own link names', async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    server.use(...SIGNED_IN_PAGES.Home!.handlers)
+    render(<App initialEntries={[HOMEPAGE_LINK]} />)
+
+    // The home page offers the dashboard once it knows the user is signed in
+    expect(
+      await screen.findByRole('button', { name: 'View Dashboard' }),
+    ).toBeVisible()
     expect(screen.queryByText('Your projects')).toBeNull()
   })
 
@@ -442,6 +470,33 @@ describe('the app shell', () => {
     render(<App initialEntries={['/DataCatalog:0']} />)
 
     await waitFor(() => expect(document.title).toBe(DATA_CATALOG_TITLE))
+  })
+
+  it("puts back the app's description when the user leaves the Data Catalog", async () => {
+    const description = document.createElement('meta')
+    description.name = 'description'
+    document.head.append(description)
+    mockSignedOut()
+    server.use(...SIGNED_IN_PAGES.DataCatalog!.handlers)
+    const router = createMemoryRouter(
+      [
+        {
+          Component: Root,
+          loader: rootLoader,
+          children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
+        },
+      ],
+      { initialEntries: ['/DataCatalog:0'] },
+    )
+    render(<RouterProvider router={router} />)
+    await waitFor(() =>
+      expect(description.content).toBe(DATA_CATALOG_DESCRIPTION),
+    )
+
+    await router.navigate('/TrustCenter:Unknown')
+
+    await waitFor(() => expect(description.content).toBe(SYNAPSE_DESCRIPTION))
+    description.remove()
   })
 
   function loadPlace(path: string) {

@@ -21,9 +21,11 @@ import { MouseEvent, useState } from 'react'
 import SageResourcesPopover from '../SageResourcesPopover'
 
 const LOGIN_LINK = '/LoginPlace:0'
-const HOMEPAGE_LINK = '/Home:x'
+/** The home page, which a signed-in user sees instead of being sent to their projects */
+export const HOMEPAGE_LINK = '/Home:x'
 export const PLANS_LINK = '/Plans:0'
-const DASHBOARD_LINK = '/Profile:v/projects/all'
+/** A signed-in user's projects */
+export const DASHBOARD_LINK = '/Profile:v/projects/all'
 
 const navTextButtonSx: SxProps = {
   fontSize: '18px',
