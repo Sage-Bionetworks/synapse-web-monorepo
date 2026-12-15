@@ -2,6 +2,7 @@ import { GRID_CELL_LIMIT, GridSize } from './gridCellUsage'
 import {
   ESTIMATED_BYTES_PER_TABLE_CELL,
   FileNameTypeAndSize,
+  getGridCsvImportSizeWarning,
   getGridUploadSizeWarning,
   GRID_CELL_LIMIT_ADVICE,
 } from './gridUploadSizeWarning'
@@ -119,9 +120,55 @@ describe('getGridUploadSizeWarning', () => {
     ).toBe(FILES_WARNING)
   })
 
+  it('does not warn about table files when there are none, even for a grid over the limit', () => {
+    expect(
+      getGridUploadSizeWarning(gridOf(GRID_CELL_LIMIT * 2), [pdfOf(1)]),
+    ).toBeUndefined()
+  })
+
   it('does not warn with no files', () => {
     expect(
       getGridUploadSizeWarning(gridOf(GRID_CELL_LIMIT * 2), []),
     ).toBeUndefined()
+  })
+})
+
+describe('getGridCsvImportSizeWarning', () => {
+  /** A file of any type whose size is estimated to hold `cellCount` cells */
+  function fileOf(cellCount: number) {
+    return { size: cellCount * ESTIMATED_BYTES_PER_TABLE_CELL }
+  }
+
+  it("counts the file's own cells until its columns are known", () => {
+    const nearlyFullGrid = gridOf(GRID_CELL_LIMIT - 100)
+
+    expect(getGridCsvImportSizeWarning(nearlyFullGrid, fileOf(101))).toBe(
+      ONE_FILE_WARNING,
+    )
+    expect(
+      getGridCsvImportSizeWarning(nearlyFullGrid, fileOf(100)),
+    ).toBeUndefined()
+  })
+
+  it("counts each of a narrow file's rows at the grid's width, once its columns are known", () => {
+    // 10 columns, so a 2-column file's rows each take 5 times their own cells
+    const halfFullGrid = gridOf(GRID_CELL_LIMIT / 2)
+    // Its own cells would fit, but at the grid's width a 2-column file's rows would not
+    const file = fileOf(110_000)
+
+    expect(getGridCsvImportSizeWarning(halfFullGrid, file)).toBeUndefined()
+    expect(getGridCsvImportSizeWarning(halfFullGrid, file, 2)).toBe(
+      ONE_FILE_WARNING,
+    )
+    expect(getGridCsvImportSizeWarning(halfFullGrid, file, 5)).toBeUndefined()
+  })
+
+  it('counts a file wider than the grid at its own width, since its extra columns may be added', () => {
+    const grid = gridOf(GRID_CELL_LIMIT - 100)
+
+    expect(getGridCsvImportSizeWarning(grid, fileOf(101), 40)).toBe(
+      ONE_FILE_WARNING,
+    )
+    expect(getGridCsvImportSizeWarning(grid, fileOf(100), 40)).toBeUndefined()
   })
 })

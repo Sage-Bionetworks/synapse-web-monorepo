@@ -596,6 +596,7 @@ function SynapseGridInner({
                 )}
                 <SynapseGridToolbar
                   gridSession={session}
+                  gridSize={gridSize}
                   isSyncing={isSyncing}
                   startContent={
                     validationAlertToggle.isHidden && (

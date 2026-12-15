@@ -1,4 +1,8 @@
 import {
+  MOCK_GRID_SIZE,
+  MOCK_GRID_SIZE_AT_CELL_LIMIT,
+} from '@/mocks/grid/mockGridSize'
+import {
   DISMISS_DROP_ERROR_LABEL,
   FILE_DROP_ZONE_LABEL,
 } from '@/components/SynapseChat/components/ChatFileDropZone/ChatFileDropZone'
@@ -30,7 +34,6 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { GRID_CELL_LIMIT } from '../../utils/gridCellUsage'
 import {
   getGridUploadSizeWarning,
   GRID_CELL_LIMIT_ADVICE,
@@ -56,7 +59,7 @@ type DialogChatProps = Extract<GridAgentChatProps, { variant?: 'dialog' }>
 const defaultProps: Omit<DialogChatProps, 'onClose'> = {
   gridSessionId: 'test-grid-session',
   usersReplicaId: 7,
-  gridSize: { rowCount: 100, columnCount: 9 },
+  gridSize: MOCK_GRID_SIZE,
   open: true,
 }
 
@@ -308,8 +311,7 @@ describe('GridAgentChat', () => {
   })
 
   describe('with a grid at the cell limit', () => {
-    // At the limit, so any CSV could take the grid past it
-    const GRID_AT_LIMIT = { rowCount: GRID_CELL_LIMIT, columnCount: 1 }
+    const GRID_AT_LIMIT = MOCK_GRID_SIZE_AT_CELL_LIMIT
     const csvFile = () =>
       new File(['name,age\nAda,36'], 'people.csv', { type: 'text/csv' })
     const SIZE_WARNING = getGridUploadSizeWarning(GRID_AT_LIMIT, [csvFile()])!
@@ -461,7 +463,7 @@ describe('GridAgentChat', () => {
     })
 
     it('warns about a CSV dropped on the sidebar of a grid at the cell limit, once Add files is open', async () => {
-      const gridSize = { rowCount: GRID_CELL_LIMIT, columnCount: 1 }
+      const gridSize = MOCK_GRID_SIZE_AT_CELL_LIMIT
       const csvFile = new File(['a,b'], 'people.csv', { type: 'text/csv' })
       const user = renderSidebarChat({ gridSize })
 

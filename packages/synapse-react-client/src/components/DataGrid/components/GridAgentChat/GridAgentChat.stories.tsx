@@ -1,5 +1,8 @@
+import {
+  MOCK_GRID_SIZE,
+  MOCK_GRID_SIZE_AT_CELL_LIMIT,
+} from '@/mocks/grid/mockGridSize'
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
-import { GRID_CELL_LIMIT } from '@/components/DataGrid/utils/gridCellUsage'
 import { mockWideTableAgentChatResponse } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
@@ -93,7 +96,7 @@ const meta = {
   },
   args: {
     variant: 'sidebar',
-    gridSize: { rowCount: 100, columnCount: 9 },
+    gridSize: MOCK_GRID_SIZE,
     gridHeight: 1200,
   },
 } satisfies Meta<typeof GridAgentChatDemo>
@@ -108,7 +111,7 @@ export const Sidebar: Story = {}
 /** A grid at the cell limit, so the Add files dialog warns about any CSV or TSV file */
 export const AtCellLimit: Story = {
   args: {
-    gridSize: { rowCount: GRID_CELL_LIMIT, columnCount: 1 },
+    gridSize: MOCK_GRID_SIZE_AT_CELL_LIMIT,
   },
 }
 

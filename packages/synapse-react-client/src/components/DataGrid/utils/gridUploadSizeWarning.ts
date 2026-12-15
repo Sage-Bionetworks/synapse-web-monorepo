@@ -29,18 +29,20 @@ function isTableFile({ name, type }: FileNameTypeAndSize) {
   return TABLE_CONTENT_TYPES.has(fixDefaultContentType(type, name))
 }
 
-function couldTableFilesExceedLimit(
-  gridSize: GridSize,
-  tableFiles: readonly FileNameTypeAndSize[],
-) {
-  if (tableFiles.length === 0) {
-    return false
-  }
-  const tableBytes = tableFiles.reduce((total, file) => total + file.size, 0)
-  const estimatedCellCount = tableBytes / ESTIMATED_BYTES_PER_TABLE_CELL
-  return (
-    getGridCellUsage(gridSize).cellCount + estimatedCellCount > GRID_CELL_LIMIT
-  )
+function estimateCellCount(bytes: number) {
+  return bytes / ESTIMATED_BYTES_PER_TABLE_CELL
+}
+
+function couldExceedLimit(gridSize: GridSize, addedCellCount: number) {
+  return getGridCellUsage(gridSize).cellCount + addedCellCount > GRID_CELL_LIMIT
+}
+
+function getSizeWarning(fileCount: number) {
+  const subject =
+    fileCount === 1
+      ? 'Based on its size, this file'
+      : 'Based on their size, these files'
+  return `${subject} could produce a grid with more than ${GRID_CELL_LIMIT_LABEL} cells. You can continue, but grids this large may become slow or unstable.`
 }
 
 /**
@@ -52,12 +54,37 @@ export function getGridUploadSizeWarning(
   files: readonly FileNameTypeAndSize[],
 ): string | undefined {
   const tableFiles = files.filter(isTableFile)
-  if (!couldTableFilesExceedLimit(gridSize, tableFiles)) {
+  const tableBytes = tableFiles.reduce((total, file) => total + file.size, 0)
+  if (
+    tableFiles.length === 0 ||
+    !couldExceedLimit(gridSize, estimateCellCount(tableBytes))
+  ) {
     return undefined
   }
-  const subject =
-    tableFiles.length === 1
-      ? 'Based on its size, this file'
-      : 'Based on their size, these files'
-  return `${subject} could produce a grid with more than ${GRID_CELL_LIMIT_LABEL} cells. You can continue, but grids this large may become slow or unstable.`
+  return getSizeWarning(tableFiles.length)
+}
+
+/**
+ * A warning for when importing `file` into a grid of `gridSize` could, by its size, take the grid
+ * over the cell limit, or `undefined` when it couldn't. The import reads any file as a table, so
+ * its type doesn't matter.
+ *
+ * @param csvColumnCount the file's column count, once known. Each imported row fills every column
+ *   of the grid, so the file's rows are estimated from its own width and counted at the grid's.
+ *   Until then, the file is taken to be as wide as the grid.
+ */
+export function getGridCsvImportSizeWarning(
+  gridSize: GridSize,
+  file: Pick<File, 'size'>,
+  csvColumnCount?: number,
+): string | undefined {
+  const fileCellCount = estimateCellCount(file.size)
+  const addedCellCount = csvColumnCount
+    ? (fileCellCount / csvColumnCount) *
+      // A column only the file has may be added to the grid
+      Math.max(gridSize.columnCount, csvColumnCount)
+    : fileCellCount
+  return couldExceedLimit(gridSize, addedCellCount)
+    ? getSizeWarning(1)
+    : undefined
 }

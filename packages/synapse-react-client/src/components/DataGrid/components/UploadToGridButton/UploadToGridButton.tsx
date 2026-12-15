@@ -1,5 +1,6 @@
 import GridMenuButton from '@/components/DataGrid/components/GridMenuButton/GridMenuButton'
 import UploadCsvToGridDialog from '@/components/DataGrid/components/UploadCsvToGridDialog'
+import { GridSize } from '@/components/DataGrid/utils/gridCellUsage'
 import { useGetEntity } from '@/synapse-queries/entity/useEntity'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import UploadTwoTone from '@mui/icons-material/UploadTwoTone'
@@ -19,6 +20,8 @@ export const SEND_FILES_TO_CURIE_DESCRIPTION =
 
 export type UploadToGridButtonProps = {
   gridSessionId: string
+  /** The grid's size, from `getGridSize`, to warn about a CSV that could make it too large */
+  gridSize: GridSize
   /** The grid's source entity. A CSV can be uploaded only to a grid whose source is a record set. */
   sourceEntityId?: string
   /** Sends supporting documents to Curie. Without it, the button offers only CSV upload. */
@@ -32,6 +35,7 @@ export type UploadToGridButtonProps = {
  */
 export default function UploadToGridButton({
   gridSessionId,
+  gridSize,
   sourceEntityId,
   onSendFilesToCurie,
 }: UploadToGridButtonProps) {
@@ -128,6 +132,7 @@ export default function UploadToGridButton({
         // This prevents a user from getting stuck in an error state/uploading the wrong CSV
         <UploadCsvToGridDialog
           gridSessionId={gridSessionId}
+          gridSize={gridSize}
           open={showCsvDialog}
           onClose={() => setShowCsvDialog(false)}
           onComplete={() => setShowCsvDialog(false)}

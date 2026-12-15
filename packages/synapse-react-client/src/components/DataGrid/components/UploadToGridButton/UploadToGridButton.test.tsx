@@ -1,3 +1,4 @@
+import { MOCK_GRID_SIZE } from '@/mocks/grid/mockGridSize'
 import { UPLOAD_CSV_DIALOG_TITLE } from '@/components/DataGrid/components/UploadCsvToGridDialog'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
@@ -60,6 +61,7 @@ function renderButton(source: SourceName, hasCurie: boolean) {
   const { container } = render(
     <UploadToGridButton
       gridSessionId={GRID_SESSION_ID}
+      gridSize={MOCK_GRID_SIZE}
       sourceEntityId={
         source === 'no source' ? undefined : sourceEntities[source].id
       }
