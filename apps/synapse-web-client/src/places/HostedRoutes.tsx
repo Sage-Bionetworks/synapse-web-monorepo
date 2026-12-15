@@ -54,14 +54,15 @@ export default function HostedRoutes({ basename, routes }: HostedRoutesProps) {
     () => ({
       createHref: to => (typeof to === 'string' ? to : createPath(to)),
       go: delta => void navigate(delta),
-      push: (to, state: unknown, options) =>
+      push: (to, state: unknown, options) => {
+        const staysOnPage =
+          (getPathname(to) ?? location.pathname) === location.pathname
         void navigate(to, {
           ...options,
           state,
-          preventScrollReset:
-            options?.preventScrollReset ??
-            (getPathname(to) ?? location.pathname) === location.pathname,
-        }),
+          preventScrollReset: options?.preventScrollReset ?? staysOnPage,
+        })
+      },
       replace: (to, state: unknown, options) =>
         void navigate(to, {
           ...options,

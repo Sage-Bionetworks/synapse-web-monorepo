@@ -3,7 +3,7 @@ import SWCPageLayout from '@/components/layout/SWCPageLayout'
 import { Outlet, RouteObject } from 'react-router'
 import CuratorDashboardContent from './CuratorDashboard'
 
-/** The Curator Dashboard's routes. SWC mounts them at `/CuratorDashboard:0`. */
+/** The Curator Dashboard's routes. SWC and synapse-web-client mount them at `/CuratorDashboard:0`. */
 export const curatorDashboardRoutes: RouteObject[] = [
   {
     element: (
