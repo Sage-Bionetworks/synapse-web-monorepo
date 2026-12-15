@@ -136,6 +136,28 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     )
   })
 
+  it("frames the sites the wiki's External Website widget allows, but not any site or bucket", () => {
+    const frameSrc = getPolicy(STACKS.production).policy.get('frame-src')!
+    expect(frameSrc).toEqual(
+      expect.arrayContaining([
+        'https://*.synapse.org',
+        'https://*.sagebase.org',
+        'https://s3.amazonaws.com/static.synapse.org/',
+        'https://docs.google.com',
+        'https://calendar.google.com',
+        'https://sage-bionetworks.shinyapps.io',
+        'https://sagebio.shinyapps.io',
+        'https://olssol.shinyapps.io',
+        'https://publish.smartsheet.com',
+        'https://airtable.com',
+      ]),
+    )
+    for (const source of frameSrc) {
+      expect(source).not.toMatch(/^(https?:|\*|data:)$|^http:/)
+    }
+    expect(frameSrc).not.toContain('https://s3.amazonaws.com')
+  })
+
   it('refuses a build without the Synapse endpoints', () => {
     expect(() =>
       getSynapseWebClientContentSecurityPolicy({

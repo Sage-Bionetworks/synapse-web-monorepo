@@ -3,6 +3,7 @@ import { SynapseErrorBoundary } from '../error/ErrorBanner'
 import type { ButtonLinkWidgetParams } from './widget/MarkdownButton'
 import type { MarkdownEntityPreviewProps } from './widget/MarkdownEntityPreview'
 import type { MarkdownIDUReportProps } from './widget/MarkdownIDUReport'
+import type { MarkdownIFrameProps } from './widget/MarkdownIFrame'
 import type { MarkdownProvenanceGraphProps } from './widget/MarkdownProvenanceGraph'
 import type { ImageWidgetParams } from './widget/MarkdownSynapseImage'
 import type { MarkdownSynapsePlotProps } from './widget/MarkdownSynapsePlot'
@@ -29,6 +30,7 @@ const MarkdownSynapseTable = lazy(() => import('./widget/MarkdownSynapseTable'))
 const MarkdownTableOfContents = lazy(
   () => import('./widget/MarkdownTableOfContents'),
 )
+const MarkdownIFrame = lazy(() => import('./widget/MarkdownIFrame'))
 
 type ButtonLink = {
   widgetType: 'buttonlink'
@@ -85,6 +87,11 @@ type Preview = {
   widgetParamsMapped: MarkdownEntityPreviewProps
 }
 
+type IFrame = {
+  widgetType: 'iframe'
+  widgetParamsMapped: MarkdownIFrameProps
+}
+
 type MarkdownWidgetDefinition =
   | ButtonLink
   | Image
@@ -97,6 +104,7 @@ type MarkdownWidgetDefinition =
   | SynapseTableMarkdown
   | ProvenanceGraph
   | Preview
+  | IFrame
 
 export type MarkdownWidgetProps = MarkdownWidgetDefinition & {
   originalMarkup: string
@@ -128,6 +136,8 @@ function MarkdownWidget(props: MarkdownWidgetProps) {
       return <MarkdownProvenanceGraph {...widgetParamsMapped} />
     case 'preview':
       return <MarkdownEntityPreview {...widgetParamsMapped} />
+    case 'iframe':
+      return <MarkdownIFrame {...widgetParamsMapped} />
     default:
       console.warn(`Unsupported widget: ${widgetType}.`)
       return <></>
