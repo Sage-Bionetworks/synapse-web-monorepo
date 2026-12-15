@@ -29,18 +29,26 @@ const UPLOAD_INSTRUCTIONS = 'Upload one CSV file'
 const ERROR_TITLE = 'The import failed'
 const ERROR_MESSAGE = 'A column is missing'
 
+const MOCK_CSV_FILE = new File(['name,age'], 'data.csv', { type: 'text/csv' })
+
 vi.mocked(BasicFileHandleUpload).mockImplementation(
-  ({ onFileUploadComplete }: BasicFileHandleUploadProps) => (
-    <button
-      onClick={() =>
-        onFileUploadComplete?.(
-          MOCK_FILE_HANDLE_ID,
-          new File(['name,age'], 'data.csv', { type: 'text/csv' }),
-        )
-      }
-    >
-      Upload
-    </button>
+  ({
+    onUploadingFilesChange,
+    onFileUploadComplete,
+  }: BasicFileHandleUploadProps) => (
+    <>
+      <button onClick={() => onUploadingFilesChange?.([MOCK_CSV_FILE])}>
+        Start upload
+      </button>
+      <button
+        onClick={() => {
+          onFileUploadComplete?.(MOCK_FILE_HANDLE_ID, MOCK_CSV_FILE)
+          onUploadingFilesChange?.([])
+        }}
+      >
+        Upload
+      </button>
+    </>
   ),
 )
 
@@ -118,6 +126,29 @@ describe('CsvPreviewDialog', () => {
     await simulateFileUpload(user)
 
     expect(screen.queryByText(UPLOAD_INSTRUCTIONS)).not.toBeInTheDocument()
+  })
+
+  it('asks getFileWarning about the chosen CSV, with its column count once previewed, and shows the warning throughout', async () => {
+    const getFileWarning = vi.fn(
+      (_file: File, columnCount?: number) =>
+        `Columns: ${columnCount ?? 'unknown'}`,
+    )
+    const { user } = renderComponent({ getFileWarning })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Start upload' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Columns: unknown')
+    expect(getFileWarning).toHaveBeenLastCalledWith(MOCK_CSV_FILE, undefined)
+
+    await simulateFileUpload(user)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `Columns: ${MOCK_CSV_PREVIEW_COLUMNS.length}`,
+    )
+    expect(getFileWarning).toHaveBeenLastCalledWith(
+      MOCK_CSV_FILE,
+      MOCK_CSV_PREVIEW_COLUMNS.length,
+    )
   })
 
   it('shows an error message under its title, above the content', () => {

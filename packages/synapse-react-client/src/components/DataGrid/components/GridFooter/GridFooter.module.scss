@@ -1,0 +1,54 @@
+$section-spacing: 16px;
+$bar-height: 8px;
+
+// Takes the place of react-datasheet-grid's add-rows bar, so it keeps that bar's frame
+.footer {
+  display: flex;
+  align-items: center;
+  padding: 7px 10px;
+  border: 1px solid var(--dsg-border-color);
+  border-top: none;
+  background: var(--synapse-gray-100);
+  color: var(--synapse-gray-800);
+  font-size: 14px;
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 $section-spacing;
+
+  &:first-child {
+    padding-left: 0;
+  }
+
+  & + & {
+    border-left: 1px solid var(--synapse-gray-400);
+  }
+}
+
+// A button only so that keyboard users can open its tooltip, so it looks like the text around it
+.cellUsage {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.cellUsageBar:global(.MuiLinearProgress-root) {
+  width: 96px;
+  height: $bar-height;
+  border-radius: calc($bar-height / 2);
+}
+
+.cellUsageBar :global(.MuiLinearProgress-bar) {
+  border-radius: calc($bar-height / 2);
+}
+
+// The add-rows control brings its own bar, which this footer replaces
+.section :global(.dsg-add-row) {
+  padding: 0;
+  border: none;
+  background: none;
+}

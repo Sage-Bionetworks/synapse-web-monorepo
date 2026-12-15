@@ -11,13 +11,18 @@ import '@sage-bionetworks/react-datasheet-grid/dist/style.css'
 import '../../style/components/_data-grid-extra.scss'
 import { SelectionWithId } from '@sage-bionetworks/react-datasheet-grid'
 import {
-  renderAddRowsComponent,
   renderRecordSetContextMenu,
   renderViewContextMenu,
 } from './components/contextMenu'
+import {
+  DataSheetGridFooter,
+  GridSizeContext,
+  ReadOnlyDataSheetGridFooter,
+} from './components/GridFooter/DataSheetGridFooter'
 import { DataGridRow, Operation } from './DataGridTypes'
 import { GRID_ROW_REACT_KEY_PROPERTY } from './utils/DataGridUtils'
 import { getCellClassName } from './utils/getCellClassName'
+import { GridSize } from './utils/gridCellUsage'
 import { useColumnResizeHandles } from './hooks/useColumnResizeHandles'
 import { useGridScrollAreaHeight } from './hooks/useGridScrollAreaHeight'
 import {
@@ -30,6 +35,8 @@ type DataGridProps = {
   gridRef: React.RefObject<DataSheetGridRef | null>
   columnNames: string[]
   columnOrder: number[]
+  /** The grid's size, from `getGridSize`, which the footer shows */
+  gridSize: GridSize
   schemaPropertiesInfo: SchemaPropertiesMap
   rowValues: DataGridRow[]
   entityIsView: boolean
@@ -44,7 +51,7 @@ type DataGridProps = {
   /** Called for the redo shortcut while a cell is active and not being edited */
   onRedo?: () => void
   /**
-   * Height in pixels for the whole grid, including the add-rows bar below the rows. A grid whose
+   * Height in pixels for the whole grid, including the footer below the rows. A grid whose
    * rows need less height is shorter. Omit it for react-datasheet-grid's default height.
    */
   height?: number
@@ -61,6 +68,7 @@ export default function DataGrid(props: DataGridProps) {
     rowValues,
     columnNames,
     columnOrder,
+    gridSize,
     schemaPropertiesInfo,
     entityIsView,
     jsonSchema,
@@ -165,18 +173,6 @@ export default function DataGrid(props: DataGridProps) {
   )
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
 
-  // Memoize contextMenuComponent
-  const contextMenuComponent = useMemo(
-    () => (entityIsView ? renderViewContextMenu : renderRecordSetContextMenu),
-    [entityIsView],
-  )
-
-  // Memoize addRowsComponent
-  const addRowsComponent = useMemo(
-    () => (entityIsView ? false : renderAddRowsComponent),
-    [entityIsView],
-  )
-
   // Wrap rowClassName in useCallback
   const rowClassNameCallback = useCallback(
     ({ rowData, rowIndex }: { rowData: DataGridRow; rowIndex: number }) =>
@@ -273,25 +269,31 @@ export default function DataGrid(props: DataGridProps) {
 
   return (
     <div ref={wrapperRef} style={{ position: 'relative', width: '100%' }}>
-      <DynamicDataSheetGrid
-        ref={gridRef}
-        value={rowValues}
-        columns={colValues}
-        height={scrollAreaHeight}
-        autoAddRow={false}
-        disableSmartDelete
-        addRowsComponent={addRowsComponent}
-        contextMenuComponent={contextMenuComponent}
-        rowKey={GRID_ROW_REACT_KEY_PROPERTY}
-        rowClassName={rowClassNameCallback}
-        cellClassName={cellClassNameCallback}
-        duplicateRow={duplicateRowCallback}
-        onChange={handleChange}
-        onActiveCellChange={handleActiveCellChange}
-        onSelectionChange={handleSelectionChange}
-        onUndo={onUndo}
-        onRedo={onRedo}
-      />
+      <GridSizeContext.Provider value={gridSize}>
+        <DynamicDataSheetGrid
+          ref={gridRef}
+          value={rowValues}
+          columns={colValues}
+          height={scrollAreaHeight}
+          autoAddRow={false}
+          disableSmartDelete
+          addRowsComponent={
+            entityIsView ? ReadOnlyDataSheetGridFooter : DataSheetGridFooter
+          }
+          contextMenuComponent={
+            entityIsView ? renderViewContextMenu : renderRecordSetContextMenu
+          }
+          rowKey={GRID_ROW_REACT_KEY_PROPERTY}
+          rowClassName={rowClassNameCallback}
+          cellClassName={cellClassNameCallback}
+          duplicateRow={duplicateRowCallback}
+          onChange={handleChange}
+          onActiveCellChange={handleActiveCellChange}
+          onSelectionChange={handleSelectionChange}
+          onUndo={onUndo}
+          onRedo={onRedo}
+        />
+      </GridSizeContext.Provider>
     </div>
   )
 }

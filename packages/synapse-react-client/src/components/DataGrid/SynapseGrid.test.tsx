@@ -543,6 +543,18 @@ describe('SynapseGrid', () => {
     expect(helpLink).toHaveFocus()
   })
 
+  it("counts the columns removed from the grid in the footer's size, since their cells stay in every row", async () => {
+    const model = createTestModel(3, 3, REPLICA_ID)
+    // Removing a column takes it out of the column order only
+    model.api.arr(['columnOrder']).del(1, 1)
+    mockConnectedWebSocketWithModel(model)
+    const { user } = await renderGridWithSession()
+
+    expect(screen.getByText('Rows: 3')).toBeInTheDocument()
+    await user.hover(screen.getByRole('button', { name: /^Cells Used/ }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Columns: 3')
+  })
+
   describe('errors', () => {
     beforeEach(() => {
       // React logs the errors that error boundaries catch
