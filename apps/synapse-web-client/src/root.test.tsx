@@ -1,0 +1,170 @@
+import { render, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { renderToString } from 'react-dom/server'
+import { createRoutesStub, Outlet } from 'react-router'
+import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
+import {
+  dispatchEntry,
+  generateAsyncJobHandlers,
+} from 'synapse-react-client/mocks/msw/handlers/asyncJobHandlers'
+import { MOCK_SYNAPSE_VERSION } from 'synapse-react-client/mocks/msw/handlers/versionHandlers'
+import { server } from 'synapse-react-client/mocks/msw/server'
+import { MOCK_ACCESS_TOKEN } from 'synapse-react-client/mocks/MockSynapseContext'
+import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
+import { ACCESS_REQUEST_SUBMISSION_SEARCH } from 'synapse-react-client/utils/APIConstants'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from 'synapse-react-client/utils/functions/getEndpoint'
+import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
+import AppShell, { handle as shellHandle } from './layouts/AppShell'
+import NotFoundPage, { loader as notFoundLoader } from './pages/NotFoundPage'
+import Root, { ErrorBoundary, Layout } from './root'
+
+const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+
+const App = createRoutesStub([
+  {
+    Component: Root,
+    ErrorBoundary,
+    children: [
+      {
+        Component: AppShell,
+        children: [
+          { path: '*', Component: NotFoundPage, loader: notFoundLoader },
+        ],
+      },
+      {
+        path: '/broken',
+        loader: () => {
+          throw new Error('The page failed to load')
+        },
+        Component: () => null,
+      },
+    ],
+  },
+])
+
+/** The nav drawer's signed-in requests that synapse-react-client's default handlers don't answer. */
+function mockSignedInNavDrawerRequests() {
+  server.use(
+    ...generateAsyncJobHandlers(
+      dispatchEntry(
+        'org.sagebionetworks.repo.model.download.DownloadListQueryRequest',
+        () => ({
+          concreteType:
+            'org.sagebionetworks.repo.model.download.DownloadListQueryResponse',
+          responseDetails: {
+            concreteType:
+              'org.sagebionetworks.repo.model.download.FilesStatisticsResponse',
+            totalNumberOfFiles: 0,
+            numberOfFilesAvailableForDownload: 0,
+            numberOfFilesAvailableForDownloadAndEligibleForPackaging: 0,
+            numberOfFilesRequiringAction: 0,
+            sumOfFileSizesAvailableForDownload: 0,
+          },
+        }),
+      ),
+      {
+        asyncTypeServicePaths: {
+          requestPath: '/repo/v1/download/list/query/async/start',
+          responsePath: token =>
+            `/repo/v1/download/list/query/async/get/${token}`,
+        },
+      },
+    ),
+    http.post(`${REPO}/repo/v1/curation/task/list`, () =>
+      HttpResponse.json({ page: [] }),
+    ),
+  )
+}
+
+describe('the app shell', () => {
+  beforeEach(() => {
+    // The mock user bundle is an access requirement reviewer, signed in or not, so the drawer counts submissions
+    server.use(
+      http.post(`${REPO}${ACCESS_REQUEST_SUBMISSION_SEARCH}`, () =>
+        HttpResponse.json({ results: [] }),
+      ),
+    )
+  })
+
+  afterEach(() => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
+  })
+
+  it('shows a signed-in user the not-found page for an unknown path, inside the nav drawer and footer', async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    mockSignedInNavDrawerRequests()
+
+    render(<App initialEntries={['/no/such/place']} />)
+
+    expect(await screen.findByText(NOT_FOUND_TITLE)).toBeVisible()
+    expect(
+      await screen.findByRole('button', { name: 'Projects' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText(`repo: ${MOCK_SYNAPSE_VERSION.version}`),
+    ).toBeInTheDocument()
+  })
+
+  it('offers a signed-out user sign-in from the nav drawer', async () => {
+    // With no stored token the session is the anonymous user's
+    server.use(
+      http.post(`${REPO}/auth/v1/oauth2/introspect`, () =>
+        HttpResponse.json({
+          active: true,
+          sub: MOCK_REALM_PRINCIPAL.anonymousUser,
+        }),
+      ),
+    )
+    render(<App initialEntries={['/no/such/place']} />)
+
+    expect(await screen.findByText(NOT_FOUND_TITLE)).toBeVisible()
+    expect(
+      await screen.findByRole('button', { name: 'Sign in' }),
+    ).toBeInTheDocument()
+  })
+
+  it('answers an unknown path with HTTP 404', () => {
+    expect(notFoundLoader().init?.status).toBe(404)
+  })
+
+  it('shows an error page when a page fails to load', async () => {
+    render(<App initialEntries={['/broken']} />)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Something went wrong' }),
+    ).toBeVisible()
+    expect(screen.getByText('The page failed to load')).toBeVisible()
+  })
+})
+
+describe('Layout', () => {
+  function renderDocument(path: string) {
+    const Document = createRoutesStub([
+      {
+        Component: () => (
+          <Layout>
+            <Outlet />
+          </Layout>
+        ),
+        children: [
+          { path: '/shell', handle: shellHandle, Component: () => null },
+          { path: '/bare', Component: () => null },
+        ],
+      },
+    ])
+    return renderToString(<Document initialEntries={[path]} />)
+  }
+
+  it('makes room for the nav drawer on the whole document when the page shows it', () => {
+    expect(renderDocument('/shell')).toMatch(
+      /<body class="SynapseNavDrawerIsShowing"/,
+    )
+  })
+
+  it('leaves the document alone when the page shows no nav drawer', () => {
+    expect(renderDocument('/bare')).not.toContain('SynapseNavDrawerIsShowing')
+  })
+})
