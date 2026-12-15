@@ -40,7 +40,7 @@ import { server } from '@/mocks/msw/server'
 import { mockUserBundle } from '@/mocks/user/mock_user_profile'
 import { getLocationTracker } from '@/testutils/LocationTracker'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
-import { ENTITY_ID, USER_BUNDLE } from '@/utils/APIConstants'
+import { ENTITY_BUNDLE_V2, ENTITY_ID, USER_BUNDLE } from '@/utils/APIConstants'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   BackendDestinationEnum,
@@ -120,11 +120,9 @@ import {
   UPDATE_DOI_FOR,
 } from './entityActionStates'
 import EntityPageActionMenu from './EntityPageActionMenu'
-import {
-  CREATING_WORKING_COPY_TITLE,
-  getFullTextSearchToggledMessage,
-} from './useEntityActionHandlers'
+import { getFullTextSearchToggledMessage } from './useEntityActionHandlers'
 import { getPreflightOutcome } from './useEntityActionPreflight'
+import { CREATING_WORKING_COPY_TITLE } from './WorkingCopyProgressDialog'
 import {
   useEntityActions,
   UseEntityActionsOptions,

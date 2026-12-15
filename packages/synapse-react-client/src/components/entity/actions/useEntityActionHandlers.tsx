@@ -1,13 +1,9 @@
 import type { ActionConfiguration } from '@/components/entity/page/action_menu/EntityActionMenu'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
-import { DialogBase } from '@/components/DialogBase'
-import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import type { WikiPageActionName } from '@/components/Wiki/WikiPageActions/wikiPageActionStates'
 import { useUpdateCurrentEntity } from '@/synapse-queries/entity/useEntity'
-import { useCreateGridSession } from '@/synapse-queries/grid/useGridSession'
 import { isVersionableEntity } from '@/utils/functions/EntityTypeUtils'
 import { REPORT_VIOLATION_URL } from '@/utils/SynapseConstants'
-import { Stack, Typography } from '@mui/material'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import {
   EntityBundle,
@@ -15,26 +11,21 @@ import {
   Table,
 } from '@sage-bionetworks/synapse-types'
 import { MouseEvent, ReactNode, useState } from 'react'
-import { useNavigate } from 'react-router'
 import EntityActionDialogs, {
   ENTITY_ACTION_DIALOG_NAMES,
   EntityActionDialogName,
 } from './EntityActionDialogs'
 import { EntityActionHost } from './EntityActionHost'
 import { ENTITY_ACTION_GUARDS, GuardedActionName } from './entityActionGuards'
-import {
-  getAccessRequirementsPath,
-  getGridSessionPath,
-} from './entityActionPaths'
+import { getAccessRequirementsPath } from './entityActionPaths'
 import {
   EntityActionStateName,
   getStaleVersionErrorMessage,
 } from './entityActionStates'
+import { useCreateWorkingCopy } from './useCreateWorkingCopy'
 import { EntityActionPreflight } from './useEntityActionPreflight'
 import { useNavigationAction } from './useNavigationAction'
 
-export const CREATING_WORKING_COPY_TITLE = 'Loading...'
-export const CREATING_WORKING_COPY_MESSAGE = 'Creating Working Copy...'
 export const getFullTextSearchToggledMessage = (
   isSearchEnabled: boolean,
   entityTypeName: string,
@@ -87,7 +78,6 @@ export function useEntityActionHandlers(
     preflight,
     host,
   } = options
-  const navigate = useNavigate()
   const linkTo = useNavigationAction()
   const [openDialog, setOpenDialog] = useState<EntityActionDialogName>()
 
@@ -105,12 +95,11 @@ export function useEntityActionHandlers(
     onError: error => displayToast(error.reason, 'danger'),
   })
 
-  const { mutate: createGridSession, isPending: isCreatingGridSession } =
-    useCreateGridSession({
-      onSuccess: response =>
-        void navigate(getGridSessionPath(response.gridSession!.sessionId!)),
-      onError: error => displayToast(error.reason, 'danger'),
-    })
+  const {
+    createWorkingCopy,
+    isCreatingWorkingCopy,
+    dialog: workingCopyDialog,
+  } = useCreateWorkingCopy()
 
   if (!bundle) {
     return { handlers: {}, dialogs: null }
@@ -169,9 +158,9 @@ export function useEntityActionHandlers(
   // A table or view's working copy starts from the query on screen, so the page showing it owns that action
   if (entityType === EntityType.recordset) {
     handlers.CREATE_NEW_GRID = {
-      disabled: isCreatingGridSession,
+      disabled: isCreatingWorkingCopy,
       onClick: () =>
-        createGridSession({
+        createWorkingCopy({
           concreteType: 'org.sagebionetworks.repo.model.grid.CreateGridRequest',
           recordSetId: entityId,
         }),
@@ -190,19 +179,7 @@ export function useEntityActionHandlers(
         dataFileHandle={dataFileHandle}
         host={host}
       />
-      <DialogBase
-        open={isCreatingGridSession}
-        title={CREATING_WORKING_COPY_TITLE}
-        hasCloseButton={false}
-        maxWidth="xs"
-        onCancel={() => {}}
-        content={
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-            <SynapseSpinner />
-            <Typography>{CREATING_WORKING_COPY_MESSAGE}</Typography>
-          </Stack>
-        }
-      />
+      {workingCopyDialog}
     </>
   )
 
