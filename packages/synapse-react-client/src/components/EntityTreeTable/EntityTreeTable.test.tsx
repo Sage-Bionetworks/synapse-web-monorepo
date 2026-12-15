@@ -85,7 +85,12 @@ describe('EntityTreeTable', () => {
       />,
     )
 
-    expect(mockUseEntityTreeState).toHaveBeenCalledWith('syn456', false, false)
+    expect(mockUseEntityTreeState).toHaveBeenCalledWith(
+      'syn456',
+      false,
+      false,
+      undefined,
+    )
   })
 
   it('should pass showCheckboxColumn=true to useTableColumns when onToggleSelection is provided', () => {

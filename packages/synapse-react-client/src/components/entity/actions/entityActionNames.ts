@@ -65,9 +65,12 @@ export const ENTITY_ACTION_NAMES = [
 
 export type EntityActionName = (typeof ENTITY_ACTION_NAMES)[number]
 
-/** Configurations keyed by entity action name, e.g. the actions a host supplies itself */
+/**
+ * Configurations keyed by entity action name, e.g. the actions a host supplies itself. Each sets only the fields it
+ * names, such as a host-owned action's `onClick`, over the computed configuration.
+ */
 export type EntityActionConfigurationMap = Partial<
-  Record<EntityActionName, ActionConfiguration>
+  Record<EntityActionName, Partial<ActionConfiguration>>
 >
 
 /**
