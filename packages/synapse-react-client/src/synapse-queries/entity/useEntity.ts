@@ -311,8 +311,9 @@ export function useGetVersionsInfinite<
       number | undefined
     >
   >,
+  /** The number of versions each page fetches */
+  pageSize = 200,
 ) {
-  const LIMIT = 200
   const { accessToken, keyFactory } = useSynapseContext()
   return useInfiniteQuery<
     PaginatedResults<VersionInfo>,
@@ -328,7 +329,7 @@ export function useGetVersionsInfinite<
         entityId,
         accessToken,
         context.pageParam,
-        LIMIT,
+        pageSize,
       )
     },
     initialPageParam: undefined,
