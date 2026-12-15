@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { data, LoaderFunctionArgs, redirect, useLoaderData } from 'react-router'
 import { SynapseSpinner } from 'synapse-react-client/components/LoadingScreen/LoadingScreen'
 import { AuthenticationGuard } from 'synapse-react-client/utils/AppUtils/session/AuthenticationGuard'
+import { RouteErrorBoundary } from 'synapse-react-client/components/error/RouteErrorBoundary'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -42,4 +43,9 @@ export default function PlacePage() {
   ) : (
     <AuthenticationGuard>{content}</AuthenticationGuard>
   )
+}
+
+/** A view that fails to render or load shows the error in its page, inside the shell, until the next navigation. */
+export function ErrorBoundary() {
+  return <RouteErrorBoundary />
 }
