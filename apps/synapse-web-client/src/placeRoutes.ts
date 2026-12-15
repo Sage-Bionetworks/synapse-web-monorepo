@@ -141,9 +141,19 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   Profile: { redirect: getProfileRedirect },
   ComingSoon: {},
   Synapse: {},
-  Wiki: {},
+  Wiki: {
+    view: {
+      Component: lazy(() => import('./places/WikiPlacePage')),
+      isOpenToAnyone: true,
+    },
+  },
   Challenges: {},
-  Help: {},
+  Help: {
+    view: {
+      Component: lazy(() => import('./places/HelpPage')),
+      isOpenToAnyone: true,
+    },
+  },
   Governance: { redirect: () => DEFAULT_PLACE_PATH },
   Team: {},
   Map: {},
@@ -153,7 +163,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   Account: {},
   ChangeUsername: {},
   Trash: { view: { Component: lazy(() => import('./places/TrashPage')) } },
-  StandaloneWiki: {},
+  StandaloneWiki: {
+    view: {
+      Component: lazy(() => import('./places/StandaloneWikiPage')),
+      isOpenToAnyone: true,
+    },
+  },
   SignedToken: {},
   Error: {},
   ACT: {},

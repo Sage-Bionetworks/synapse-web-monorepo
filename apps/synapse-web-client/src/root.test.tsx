@@ -1,5 +1,5 @@
 import { runInNewContext } from 'node:vm'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpHandler, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
@@ -29,6 +29,12 @@ import { mockQueryResultBundle as mockDataCatalogQueryResultBundle } from 'synap
 import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 'synapse-react-client/mocks/mockSourceAppConfigQuery'
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
 import { mockUserBundle } from 'synapse-react-client/mocks/user/mock_user_profile'
+import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
+import {
+  mockEntityRootWikiPage,
+  mockEntityWikiPage,
+} from 'synapse-react-client/mocks/mockWiki'
+import { WIKI_ALIASES } from 'synapse-react-client/utils/places/WikiPlaceToken'
 import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
   AGENT_SESSION,
@@ -299,6 +305,32 @@ const PLACE_PAGES = {
       ),
     ],
   },
+  Wiki: {
+    // The root page of the mock entity's wiki, which has a subpage
+    token: `${MOCK_FILE_ENTITY_ID}/ENTITY`,
+    content: mockEntityRootWikiPage.markdown,
+    handlers: [],
+  },
+  Help: {
+    token: 'Governance',
+    content: 'How Synapse is governed',
+    handlers: [
+      http.get(
+        `${REPO}/repo/v1/entity/${WIKI_ALIASES.Governance.ownerObjectId}/wiki/${WIKI_ALIASES.Governance.wikiPageId}`,
+        () =>
+          HttpResponse.json({
+            ...mockEntityRootWikiPage,
+            id: WIKI_ALIASES.Governance.wikiPageId,
+            markdown: 'How Synapse is governed',
+          }),
+      ),
+    ],
+  },
+  StandaloneWiki: {
+    token: `${MOCK_FILE_ENTITY_ID}/ENTITY/${mockEntityWikiPage.id}`,
+    content: mockEntityWikiPage.markdown,
+    handlers: [],
+  },
 } satisfies Partial<Record<PlacePrefix, PageExpectation>>
 
 describe('the app shell', () => {
@@ -553,6 +585,84 @@ describe('the app shell', () => {
       await waitFor(() => expect(document.title).toBe(title))
     },
   )
+
+  it.each([
+    ['a Wiki token that names no wiki', '/Wiki:syn1', 'Not a wiki: syn1'],
+    [
+      'an unknown help page',
+      '/Help:NoSuchAlias',
+      'Help page not found: NoSuchAlias',
+    ],
+    [
+      'an unknown standalone wiki alias',
+      '/StandaloneWiki:NoSuchAlias',
+      'Wiki alias not found: NoSuchAlias',
+    ],
+    [
+      "a standalone wiki owner without the page, as SynapseWebClient didn't show either",
+      '/StandaloneWiki:syn1/ENTITY',
+      'Wiki alias not found: syn1/ENTITY',
+    ],
+    [
+      'a standalone wiki with no name',
+      '/StandaloneWiki:',
+      'No wiki alias or key given.',
+    ],
+  ])('says why it shows no wiki for %s', async (_, path, message) => {
+    mockSignedOut()
+    render(<App initialEntries={[path]} />)
+
+    expect(
+      await screen.findByText(message, undefined, PAGE_LOAD_WAIT),
+    ).toBeVisible()
+  })
+
+  it('shows a standalone wiki by its alias', async () => {
+    mockSignedOut()
+    const { ownerObjectId, wikiPageId } = WIKI_ALIASES.DigitalHealth
+    server.use(
+      http.get(
+        `${REPO}/repo/v1/entity/${ownerObjectId}/wiki/${wikiPageId}`,
+        () =>
+          HttpResponse.json({
+            ...mockEntityRootWikiPage,
+            id: wikiPageId,
+            markdown: 'Digital health research',
+          }),
+      ),
+    )
+    render(<App initialEntries={['/StandaloneWiki:DigitalHealth']} />)
+
+    expect(
+      await screen.findByText(
+        'Digital health research',
+        undefined,
+        PAGE_LOAD_WAIT,
+      ),
+    ).toBeVisible()
+  })
+
+  it("links a wiki's page tree to each page's Wiki place", async () => {
+    mockSignedOut()
+    render(<App initialEntries={[`/Wiki:${MOCK_FILE_ENTITY_ID}/ENTITY`]} />)
+
+    const tree = await screen.findByRole(
+      'navigation',
+      { name: 'Wiki pages' },
+      PAGE_LOAD_WAIT,
+    )
+    const subpageLink = await within(tree).findByRole('link', {
+      name: mockEntityWikiPage.title,
+    })
+    expect(subpageLink).toHaveAttribute(
+      'href',
+      `/Wiki:${MOCK_FILE_ENTITY_ID}/ENTITY/${mockEntityWikiPage.id}`,
+    )
+
+    await userEvent.click(subpageLink)
+
+    expect(await screen.findByText(mockEntityWikiPage.markdown)).toBeVisible()
+  })
 
   function loadPlace(path: string) {
     return placeLoader({
