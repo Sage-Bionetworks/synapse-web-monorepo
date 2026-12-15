@@ -159,12 +159,26 @@ describe('SynapseFooter', () => {
       } as UseQueryResult<Realm, SynapseClientError>)
     })
 
-    it('shows the version the host passes', () => {
+    it('shows the version the host passes, without asking the repository', async () => {
+      const versionRequested = vi.fn()
+      server.use(
+        http.get(
+          `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/version`,
+          () => {
+            versionRequested()
+            return HttpResponse.json(MOCK_SYNAPSE_VERSION)
+          },
+        ),
+      )
+
       renderComponent()
 
       expect(
         screen.getByText(`repo: ${defaultProps.repoVersion}`),
       ).toBeInTheDocument()
+      // A query that was enabled would have started as the footer mounted
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(versionRequested).not.toHaveBeenCalled()
     })
 
     it('fetches the version from the repository when the host passes none', async () => {
