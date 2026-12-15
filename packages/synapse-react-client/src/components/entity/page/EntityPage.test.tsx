@@ -216,6 +216,11 @@ function holdResponse() {
   return { released, release }
 }
 
+// The Files tab's preview has its own tests
+vi.mock('@/components/FilePreview/FileEntityPreview', () => ({
+  default: () => <p>File preview</p>,
+}))
+
 vi.spyOn(EntityPageActionMenuModule, 'default').mockImplementation(props => (
   <button>{`Menu of ${props.entityId} ${props.area ?? ''}`}</button>
 ))
