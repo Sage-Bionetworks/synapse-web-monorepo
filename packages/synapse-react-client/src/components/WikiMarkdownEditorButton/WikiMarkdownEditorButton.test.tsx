@@ -29,6 +29,10 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { NO_WIKI_CONTENT } from '../Markdown/MarkdownSynapse'
 import {
+  EDIT_WIDGET_LABEL,
+  INSERT_MENU_LABEL,
+} from '../WikiMarkdownEditor/widgets/WikiWidgetInsertMenu'
+import {
   DEFAULT_BUTTON_TEXT,
   WikiMarkdownEditorButton,
   WikiMarkdownEditorButtonProps,
@@ -358,5 +362,21 @@ describe('WikiMarkdownEditorButton', () => {
     await waitForNotDisabled(button)
     expect(screen.queryByLabelText('markdown')).toBeNull()
     expect(screen.queryByText(NO_WIKI_CONTENT)).toBeNull()
+  })
+
+  // SynapseWebClient's access requirement wiki editor had the full widget menus
+  test("offers the wiki widget commands in the editor's toolbar", async () => {
+    const { button, user } = setUp(existingRootProps)
+    await waitForNotDisabled(button)
+    await user.click(button)
+
+    const dialog = await findEditorDialog()
+
+    expect(
+      within(dialog).getByRole('button', { name: INSERT_MENU_LABEL }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: EDIT_WIDGET_LABEL }),
+    ).toBeInTheDocument()
   })
 })
