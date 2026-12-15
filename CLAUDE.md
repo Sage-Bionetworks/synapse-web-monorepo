@@ -14,6 +14,7 @@ This is a **pnpm + Nx monorepo** for Sage Bionetworks' Synapse web applications.
 - `apps/portals/` — individual data portal apps (adknowledgeportal, nf, genie, etc.)
 - `apps/SageAccountWeb` — User account management app
 - `apps/synapse-oauth-signin` — OAuth2/OIDC authentication app
+- `apps/synapse-web-client` — React Synapse web client (rewrite of SynapseWebClient), server-rendered with React Router framework mode; hosts synapse-react-client components
 - `apps/portals-e2e` — Playwright E2E tests for data portal apps
 
 **Dependency order:** `synapse-client` → `synapse-react-client` → `synapse-portal-framework` → portal apps

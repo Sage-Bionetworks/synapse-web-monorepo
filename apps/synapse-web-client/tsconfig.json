@@ -1,0 +1,22 @@
+{
+  "extends": "../../shared/tsconfig.ssg-portal.json",
+  "compilerOptions": {
+    "types": [
+      "vite/client",
+      "node",
+      "vitest/globals",
+      "@testing-library/jest-dom"
+    ],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "references": [
+    {
+      "path": "../../packages/synapse-react-client"
+    },
+    {
+      "path": "../../packages/vite-config"
+    }
+  ]
+}
