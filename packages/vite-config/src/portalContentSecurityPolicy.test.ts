@@ -58,6 +58,16 @@ describe('getPortalAllowedSources', () => {
       'https://maps.googleapis.com',
     )
   })
+
+  it.each(portalKeys)(
+    "converts notebook previews with the production stack's nbconvert service, which staging also uses, for portal %s",
+    portalKey => {
+      const nbconvertSources = getPortalPolicy(portalKey)
+        .get('connect-src')!
+        .filter(source => /^https:\/\/api-[^.]+\.synapse\.org$/.test(source))
+      expect(nbconvertSources).toEqual(['https://api-prod.synapse.org'])
+    },
+  )
 })
 
 describe('getPortalContentSecurityPolicy', () => {

@@ -312,6 +312,25 @@ export function getSynapseSources(
   ]
 }
 
+const DEPLOYED_REPO_HOST_PATTERN = /^repo-[^.]+\.([^.]+)\.sagebase\.org$/i
+
+/**
+ * The nbconvert service of a repository endpoint's stack, which converts Jupyter notebooks to HTML for file previews.
+ * Its stack is the one in the repository host (`repo-<x>.<stack>.sagebase.org`), else `dev`, as synapse-react-client's
+ * `getStackFromRepoEndpoint` derives it; that function's tests fail if the two disagree.
+ */
+export function getNbConvertSource(repoEndpoint: string): AllowedSource {
+  const stack =
+    DEPLOYED_REPO_HOST_PATTERN.exec(new URL(repoEndpoint).hostname)?.[1] ??
+    'dev'
+  return {
+    source: `https://api-${stack}.synapse.org`,
+    directives: ['connect-src'],
+    purpose: 'Jupyter notebook previews, converted to HTML by nbconvert',
+    owner: SAGE,
+  }
+}
+
 /**
  * Serializes a policy from its allowed sources.
  *
