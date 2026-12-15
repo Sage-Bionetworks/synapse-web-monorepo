@@ -1,5 +1,6 @@
 import { ErrorBanner } from 'synapse-react-client/components/error/ErrorBanner'
 import WikiPage from 'synapse-react-client/components/Wiki/WikiPage/WikiPage'
+import { useCanEditWiki } from 'synapse-react-client/synapse-queries/wiki/useCanEditWiki'
 import type { WikiPageOrRootReference } from 'synapse-react-client/synapse-queries/wiki/WikiPageReference'
 import {
   getWikiPlacePath,
@@ -13,12 +14,15 @@ export type WikiPlaceViewProps = {
   wikiPage: WikiPageOrRootReference | null
   /** Why the place shows no wiki, when it names none */
   notFoundMessage: string
+  /** Whether the reader may edit the wiki */
+  canEdit?: boolean
 }
 
 /** A wiki page in a wiki place, whose page tree links to the `Wiki:` place of each page. */
 export function WikiPlaceView({
   wikiPage,
   notFoundMessage,
+  canEdit = false,
 }: WikiPlaceViewProps) {
   return (
     <div className={styles.page}>
@@ -28,6 +32,7 @@ export function WikiPlaceView({
           getWikiPagePath={wikiPageId =>
             getWikiPlacePath({ ...wikiPage, wikiPageId })
           }
+          canEdit={canEdit}
         />
       ) : (
         <ErrorBanner error={notFoundMessage} />
@@ -36,11 +41,29 @@ export function WikiPlaceView({
   )
 }
 
-export default function WikiPlacePage({ token }: PlaceViewProps) {
+/** The wiki a `Wiki:` place names, which the reader may edit if they may update its owner, as SynapseWebClient allowed. */
+function OwnerWikiPlaceView({
+  wikiPage,
+  notFoundMessage,
+}: Omit<WikiPlaceViewProps, 'canEdit'> & {
+  wikiPage: WikiPageOrRootReference
+}) {
+  const canEdit = useCanEditWiki(wikiPage)
   return (
     <WikiPlaceView
-      wikiPage={parseWikiPlaceToken(token)}
-      notFoundMessage={`Not a wiki: ${token}`}
+      wikiPage={wikiPage}
+      notFoundMessage={notFoundMessage}
+      canEdit={canEdit}
     />
+  )
+}
+
+export default function WikiPlacePage({ token }: PlaceViewProps) {
+  const wikiPage = parseWikiPlaceToken(token)
+  const notFoundMessage = `Not a wiki: ${token}`
+  return wikiPage ? (
+    <OwnerWikiPlaceView wikiPage={wikiPage} notFoundMessage={notFoundMessage} />
+  ) : (
+    <WikiPlaceView wikiPage={null} notFoundMessage={notFoundMessage} />
   )
 }

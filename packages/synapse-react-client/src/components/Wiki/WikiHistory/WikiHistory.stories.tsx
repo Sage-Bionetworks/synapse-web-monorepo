@@ -52,6 +52,10 @@ type Story = StoryObj<typeof meta>
 
 export const ManyVersions: Story = {}
 
+export const ForEditors: Story = {
+  args: { canEdit: true, onRestored: fn() },
+}
+
 export const FewVersions: Story = {
   parameters: {
     msw: {
@@ -118,7 +122,9 @@ export const InFooter: Story = {
       <Stack spacing={2}>
         {selectedVersion && (
           <OldWikiVersionAlert
+            wikiPage={args.wikiPage}
             version={selectedVersion}
+            canEdit={args.canEdit}
             onViewCurrent={() => setSelectedVersion(undefined)}
           />
         )}
@@ -131,8 +137,17 @@ export const InFooter: Story = {
             args.onSelectVersion(version)
             setSelectedVersion(version)
           }}
+          onRestored={() => {
+            args.onRestored?.()
+            setSelectedVersion(undefined)
+          }}
         />
       </Stack>
     )
   },
+}
+
+export const InFooterForEditors: Story = {
+  ...InFooter,
+  args: { canEdit: true, onRestored: fn() },
 }

@@ -248,6 +248,105 @@ describe('WikiPage', () => {
     ).toBeNull()
   })
 
+  describe('restoring a version', () => {
+    const RESTORED_MARKDOWN = 'The restored first version'
+
+    /**
+     * The root page has two versions. Restoring version 0 makes its markdown the current page's. Returns the
+     * paths of the restorations requested.
+     */
+    function serveRestorableVersions() {
+      const restorations: string[] = []
+      let isRestored = false
+      server.use(
+        getWikiHistoryHandler(REPO, createMockWikiHistorySnapshots(2)),
+        http.get(
+          `${REPO}/repo/v1/entity/${MOCK_FILE_ENTITY_ID}/wiki/${mockEntityRootWikiPage.id}`,
+          ({ request }) =>
+            HttpResponse.json({
+              ...mockEntityRootWikiPage,
+              markdown:
+                isRestored ||
+                new URL(request.url).searchParams.get('wikiVersion') === '0'
+                  ? RESTORED_MARKDOWN
+                  : mockEntityRootWikiPage.markdown,
+            }),
+        ),
+        http.put(
+          `${REPO}/repo/v1/entity/:ownerId/wiki2/:wikiId/:wikiVersion`,
+          ({ request, params }) => {
+            restorations.push(new URL(request.url).pathname)
+            isRestored = true
+            return HttpResponse.json({ id: params.wikiId })
+          },
+        ),
+      )
+      return restorations
+    }
+
+    async function confirmRestoration() {
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'OK',
+        }),
+      )
+    }
+
+    it('offers no restoration to a reader who cannot edit the wiki', async () => {
+      serveRestorableVersions()
+      renderWikiPage()
+
+      await previewFirstVersion()
+
+      await screen.findByText(RESTORED_MARKDOWN)
+      expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
+      expect(screen.queryByRole('columnheader', { name: 'Restore' })).toBeNull()
+    })
+
+    it('restores the previewed version from its alert, then shows the current version', async () => {
+      const restorations = serveRestorableVersions()
+      renderWikiPage({ canEdit: true })
+      await previewFirstVersion()
+      const alert = await screen.findByRole('alert')
+
+      await userEvent.click(
+        within(alert).getByRole('button', { name: 'Restore' }),
+      )
+      await confirmRestoration()
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText('You are viewing an old version of this page.'),
+        ).toBeNull(),
+      )
+      expect(restorations).toEqual([
+        `/repo/v1/entity/${MOCK_FILE_ENTITY_ID}/wiki2/${mockEntityRootWikiPage.id}/0`,
+      ])
+      // The current version, reloaded, is the restored one
+      expect(await screen.findByText(RESTORED_MARKDOWN)).toBeVisible()
+    })
+
+    it("restores a version from the history, reloading the current version's content", async () => {
+      const restorations = serveRestorableVersions()
+      renderWikiPage({ canEdit: true })
+      await screen.findByText(mockEntityRootWikiPage.markdown)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Wiki Revision History' }),
+      )
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Restore' }),
+      )
+      await confirmRestoration()
+
+      expect(await screen.findByText(RESTORED_MARKDOWN)).toBeVisible()
+      expect(restorations).toHaveLength(1)
+      expect(
+        screen.queryByText('You are viewing an old version of this page.'),
+      ).toBeNull()
+    })
+  })
+
   it('hides and shows the page tree', async () => {
     renderWikiPage()
     await screen.findByRole('navigation', { name: 'Wiki pages' })
