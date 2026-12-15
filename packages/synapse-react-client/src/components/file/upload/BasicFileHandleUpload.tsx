@@ -32,6 +32,11 @@ export type BasicFileHandleUploadProps = {
   onStateChange?: (state: UploaderState) => void
   /** Callback that is invoked when component is ready to upload */
   onUploadReady?: () => void
+  /**
+   * Invoked with the files whose upload starts, whether they were chosen in the file picker or
+   * passed to `handleUploads`
+   */
+  onUploadStart?: (files: File[]) => void
   /** Callback that is invoked when an individual upload is complete */
   onFileUploadComplete?: (fileHandleId: string, file: File) => void
   /**
@@ -78,6 +83,7 @@ export const BasicFileHandleUpload = forwardRef(function FileHandleUpload(
     disableFolderUpload = false,
     onStateChange = noop,
     onUploadReady = noop,
+    onUploadStart = noop,
     onFileUploadComplete = noop,
     acceptedContentTypes,
     maxFileSizeBytes,
@@ -102,12 +108,9 @@ export const BasicFileHandleUpload = forwardRef(function FileHandleUpload(
   }, [onUploadReady])
 
   function uploadFileList(fileList: ArrayLike<File>) {
-    const args = Array.from(fileList).map(file => {
-      return {
-        file,
-      }
-    })
-    startUpload(...args)
+    const files = Array.from(fileList)
+    startUpload(...files.map(file => ({ file })))
+    onUploadStart(files)
   }
 
   useImperativeHandle(ref, () => ({

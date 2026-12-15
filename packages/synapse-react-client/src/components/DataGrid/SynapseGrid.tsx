@@ -478,6 +478,7 @@ function SynapseGridInner({
         onClose={closeAgentSidebar}
         gridSessionId={session.sessionId!}
         usersReplicaId={replicaId!}
+        gridSize={gridSize}
         chatbotName="Curie"
       />
     )
@@ -624,6 +625,7 @@ function SynapseGridInner({
                     onClose={closeChat}
                     gridSessionId={session.sessionId!}
                     usersReplicaId={replicaId!}
+                    gridSize={gridSize}
                     chatbotName="Curie"
                   />
                 )}

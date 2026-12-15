@@ -68,7 +68,8 @@ When you change code on these paths, test with a large grid (several thousand ro
 
 - `SynapseGrid`: the main component. Wires everything together.
 - `DataGrid`: renders DSG: columns, row keys, row and cell styles, the context menu, the footer, and column resizing.
-- `gridCellUsage`: the cell limit (`GRID_CELL_LIMIT`), above which a grid may become slow, and how much of it a grid uses. A grid's cells are its rows times every named column in the model, including removed columns, which keep their cells in every row. `SynapseGrid` works out the size once with `getGridSize` and passes it to everything that shows or checks it: the footer, and `useNearCellLimitWarning`, which warns in a toast when a change takes the grid near the limit.
+- `gridCellUsage`: the cell limit (`GRID_CELL_LIMIT`), above which a grid may become slow, and how much of it a grid uses. A grid's cells are its rows times every named column in the model, including removed columns, which keep their cells in every row. `SynapseGrid` works out the size once with `getGridSize` and passes it to everything that shows or checks it: the footer; `useNearCellLimitWarning`, which warns in a toast when a change takes the grid near the limit; and the grid agent's chat.
+- `gridUploadSizeWarning`: estimates, from their size, whether CSV and TSV files could take a grid past the cell limit, and the note and warning that say so. `GridAgentChat` turns them into `SynapseChat`'s `attachmentAdvice`, shown in the Add files dialog, which keeps `SynapseChat` free of grid code.
 - `DataGridTypes`: `gridSchema` and the shared types.
 - `DataGridWebSocket`: the connection, patch queue, and sync logic.
 - `useDataGridWebSocket`: React hook that owns the connection and reconnects.
