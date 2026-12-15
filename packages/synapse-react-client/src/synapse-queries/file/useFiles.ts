@@ -181,6 +181,26 @@ export async function getPresignedFileUrl(
 }
 
 /**
+ * Get a presigned URL for the file in a file handle association, for a player that streams the file from it. The URL
+ * expires, so each mount asks for a new one, and a mounted caller keeps the URL it started with.
+ */
+export function useGetPresignedFileUrl(
+  fileHandleAssociation: FileHandleAssociation,
+  options?: Partial<
+    Omit<UseQueryOptions<string, Error>, 'staleTime' | 'queryKey' | 'queryFn'>
+  >,
+): UseQueryResult<string, Error> {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery<string, Error>({
+    gcTime: 0,
+    ...options,
+    queryKey: keyFactory.getPresignedFileUrlQueryKey(fileHandleAssociation),
+    queryFn: () => getPresignedFileUrl(synapseClient, fileHandleAssociation),
+    staleTime: Infinity,
+  })
+}
+
+/**
  * Downloads the start of a file as UTF-8 text, truncated by truncatePreviewText. A non-2xx response rejects with an
  * Error whose message is the response's status text, which may be empty.
  */
