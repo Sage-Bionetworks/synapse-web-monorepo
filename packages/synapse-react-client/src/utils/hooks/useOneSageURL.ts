@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useSynapseContext } from '../context/SynapseContext'
+import { useIsHydrated } from './useIsHydrated'
 import { BackendDestinationEnum, getEndpoint } from '../functions/index'
 import {
   ONE_SAGE_APPID_QUERY_PARAM_KEY,
@@ -87,6 +88,9 @@ export function useOneSageURL(
   hash?: string,
 ): URL {
   const { appId } = useSynapseContext()
+  // The server has no hostname, so the first render in the browser must use none either, or hydration would keep the
+  // server's URL
+  const isHydrated = useIsHydrated()
 
   const currentBackendEndpoint = getEndpoint(
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -95,15 +99,13 @@ export function useOneSageURL(
   return useMemo(
     () =>
       getOneSageUrl(
-        typeof window !== 'undefined'
-          ? window.location.hostname.toLowerCase()
-          : '',
+        isHydrated ? window.location.hostname.toLowerCase() : '',
         currentBackendEndpoint,
         appId,
         path,
         search,
         hash,
       ),
-    [currentBackendEndpoint, appId, path, search, hash],
+    [isHydrated, currentBackendEndpoint, appId, path, search, hash],
   )
 }

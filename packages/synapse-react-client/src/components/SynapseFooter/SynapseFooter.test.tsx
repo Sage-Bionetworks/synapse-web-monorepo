@@ -1,11 +1,22 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MOCK_SYNAPSE_VERSION } from '@/mocks/msw/handlers/versionHandlers'
+import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { SYNAPSE_REALM } from '@/utils/SynapseConstants'
 import { SynapseClientError, useApplicationSessionContext } from '@/utils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { useGetCurrentRealm } from '@/synapse-queries/realm/useRealmPrincipals'
 import { useOneSageURL } from '@/utils/hooks/useOneSageURL'
-import { SynapseFooter, SynapseFooterProps } from './SynapseFooter'
+import {
+  SynapseFooter,
+  SynapseFooterProps,
+  UNKNOWN_REPO_VERSION,
+} from './SynapseFooter'
 import { ApplicationSessionContextType } from '@/utils/AppUtils/session/ApplicationSessionContext'
 import { UseQueryResult } from '@tanstack/react-query'
 import { Realm } from '@sage-bionetworks/synapse-client'
@@ -134,6 +145,49 @@ describe('SynapseFooter', () => {
     expect(vi.mocked(ExperimentalFeatures).mock.calls[0][0]).toEqual({
       scopes: ['SYNAPSE'],
       onPreferencesSaved: defaultProps.onExperimentalFeaturesSaved,
+    })
+  })
+
+  describe('Repository version', () => {
+    beforeEach(() => {
+      mockUseApplicationSessionContext.mockReturnValue({
+        isAuthenticated: false,
+        clearSession: mockClearSession,
+      } as unknown as ApplicationSessionContextType)
+      mockUseGetCurrentRealm.mockReturnValue({
+        data: { id: SYNAPSE_REALM, name: 'Synapse' },
+      } as UseQueryResult<Realm, SynapseClientError>)
+    })
+
+    it('shows the version the host passes', () => {
+      renderComponent()
+
+      expect(
+        screen.getByText(`repo: ${defaultProps.repoVersion}`),
+      ).toBeInTheDocument()
+    })
+
+    it('fetches the version from the repository when the host passes none', async () => {
+      renderComponent({ ...defaultProps, repoVersion: undefined })
+
+      expect(
+        await screen.findByText(`repo: ${MOCK_SYNAPSE_VERSION.version}`),
+      ).toBeInTheDocument()
+    })
+
+    it('shows an unknown version when the repository rejects the request', async () => {
+      server.use(
+        http.get(
+          `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/version`,
+          () => HttpResponse.json({ reason: 'not found' }, { status: 404 }),
+        ),
+      )
+
+      renderComponent({ ...defaultProps, repoVersion: undefined })
+
+      expect(
+        await screen.findByText(`repo: ${UNKNOWN_REPO_VERSION}`),
+      ).toBeInTheDocument()
     })
   })
 })
