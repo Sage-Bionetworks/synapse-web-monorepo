@@ -16,13 +16,14 @@ import { MuiContainer } from '../MuiContainer'
 import { ProgrammaticInstructionsModal } from '../ProgrammaticInstructionsModal/ProgrammaticInstructionsModal'
 import AvailableForDownloadTable from './AvailableForDownloadTable'
 import { CreatePackageV2 } from './CreatePackageV2'
-import { PYTHON_CLIENT_IMPORT_AND_LOGIN } from './DirectProgrammaticDownload'
+import { PYTHON_CLIENT_IMPORT_AND_LOGIN } from '../ProgrammaticInstructionsModal/programmaticDownloadCode'
 import { calculateFriendlyFileSize } from '@/utils/functions/calculateFriendlyFileSize'
 import { DownloadIneligibleForPackagingFilesFromListButton } from './DownloadIneligibleForPackagingFilesFromListButton'
 import { DownloadListActionsRequired } from './DownloadListActionsRequired'
 import ComponentCollapse from '../ComponentCollapse'
 
 const pythonDownloadCode = `${PYTHON_CLIENT_IMPORT_AND_LOGIN}
+
 dl_list_file_entities = syn.get_download_list()`
 
 const cliDownloadCode = `synapse get-download-list`
