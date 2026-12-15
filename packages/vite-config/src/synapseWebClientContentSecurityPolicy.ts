@@ -23,6 +23,7 @@ import {
 } from './contentSecurityPolicy.js'
 
 const CONTENTSQUARE = 'Contentsquare (Hotjar)'
+const SHINYAPPS = 'Posit (shinyapps.io)'
 
 const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
   APP_BUILD_SOURCE,
@@ -92,6 +93,69 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
     owner: CONTENTSQUARE,
   },
   ...WIKI_MARKDOWN_SOURCES,
+  // Frames: the External Website (`iframe`) widget's allowed sites, IFRAME_WIDGET_ALLOWED_HOST_SUFFIXES and
+  // IFRAME_WIDGET_ALLOWED_URL_BASES in synapse-react-client's MarkdownIFrame
+  {
+    source: 'https://*.synapse.org',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: any Synapse site',
+    owner: SAGE,
+  },
+  {
+    source: 'https://*.sagebase.org',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: any Sage site',
+    owner: SAGE,
+  },
+  {
+    source: 'https://s3.amazonaws.com/static.synapse.org/',
+    directives: ['frame-src'],
+    purpose:
+      'External Website widget: the static.synapse.org bucket (this path only)',
+    owner: 'Amazon Web Services (Sage-owned bucket)',
+  },
+  {
+    source: 'https://docs.google.com',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: Google Forms',
+    owner: 'Google',
+  },
+  {
+    source: 'https://calendar.google.com',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: Google Calendar',
+    owner: 'Google',
+  },
+  {
+    source: 'https://sage-bionetworks.shinyapps.io',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: Sage Shiny apps',
+    owner: SHINYAPPS,
+  },
+  {
+    source: 'https://sagebio.shinyapps.io',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: Sage Shiny apps',
+    owner: SHINYAPPS,
+  },
+  {
+    source: 'https://olssol.shinyapps.io',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: rwebgenie Shiny app',
+    owner: SHINYAPPS,
+  },
+  {
+    source: 'https://publish.smartsheet.com',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: published Smartsheets',
+    owner: 'Smartsheet',
+  },
+  {
+    source: 'https://airtable.com',
+    directives: ['frame-src'],
+    purpose: 'External Website widget: Airtable embeds (SWC-7772)',
+    owner: 'Airtable',
+  },
 ]
 
 /**

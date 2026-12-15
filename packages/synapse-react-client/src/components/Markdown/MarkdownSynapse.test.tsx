@@ -21,6 +21,7 @@ import MarkdownSynapseImage from './widget/MarkdownSynapseImage'
 import MarkdownSynapsePlot from './widget/MarkdownSynapsePlot'
 import { MemoryRouter } from 'react-router'
 import * as MarkdownUtils from './MarkdownUtils'
+import { IFRAME_WIDGET_TITLE } from './widget/MarkdownIFrame'
 
 vi.mock('./widget/MarkdownSynapseImage')
 vi.mock('./widget/MarkdownSynapsePlot')
@@ -257,6 +258,15 @@ describe('MarkdownSynapse tests', () => {
     })
   })
 
+  it('renders an iframe widget', async () => {
+    mockWikiPageMarkdown(
+      '${iframe?site=https%3A%2F%2Fwww%2Esynapse%2Eorg%2F&height=500}',
+    )
+    renderComponent({ ownerId: '_', wikiId: '_' })
+    const frame = await screen.findByTitle(IFRAME_WIDGET_TITLE)
+    expect(frame).toHaveAttribute('src', 'https://www.synapse.org/')
+    expect(frame).toHaveAttribute('height', '500')
+  })
   it('renders the SynapsePlot component', async () => {
     mockWikiPageMarkdown(
       '${plot?query=select "Age"%2C "Insol" from syn9872596&title=&type=BAR&barmode=GROUP&horizontal=false&showlegend=true}',
