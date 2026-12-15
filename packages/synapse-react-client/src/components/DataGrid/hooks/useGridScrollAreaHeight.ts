@@ -7,7 +7,7 @@ const SCROLL_AREA_SELECTOR = '.dsg-container'
 /**
  * The value for react-datasheet-grid's `height` prop that makes the whole grid `height` tall. That
  * prop sets the height of the grid's scroll area, so the height of what the grid renders below its
- * scroll area, such as the add-rows bar, is taken out of `height`.
+ * scroll area, such as the footer, is taken out of `height`.
  *
  * @param wrapperRef the element that contains the grid
  * @param height the height for the whole grid. While it is `undefined` or 0 (an element with no
@@ -38,7 +38,8 @@ export function useGridScrollAreaHeight(
   useLayoutEffect(() => {
     measure()
   }, [measure])
-  // The add-rows bar comes and goes with the grid's source entity type, which resizes only the grid
+  // The footer's add-rows control comes and goes with the grid's source entity type, which resizes
+  // only the grid
   useResizeObserver(gridRoot, measure)
 
   if (!height) {

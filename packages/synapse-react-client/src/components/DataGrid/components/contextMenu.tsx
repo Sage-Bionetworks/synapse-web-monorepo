@@ -1,5 +1,4 @@
 import {
-  createAddRowsComponent,
   createContextMenuComponent,
   ContextMenuItem,
   DataSheetGrid,
@@ -11,9 +10,6 @@ const VIEW_ALLOWED_MENU_ITEMS: ReadonlySet<ContextMenuItem['type']> = new Set([
   'PASTE',
   'CUT',
 ])
-
-// Create components outside of render to avoid recreating on every render
-const AddRowsComponent = createAddRowsComponent()
 
 // Keyed by the full item type union, so adding a new item type upstream is a
 // compile error here rather than a menu entry that silently renders nothing.
@@ -55,10 +51,6 @@ const ViewContextMenuComponent: React.FC<
 }
 
 // Create stable render functions outside the component
-export const renderAddRowsComponent: React.ComponentProps<
-  typeof DataSheetGrid
->['addRowsComponent'] = props => <AddRowsComponent {...props} />
-
 export const renderViewContextMenu: React.ComponentProps<
   typeof DataSheetGrid
 >['contextMenuComponent'] = props => <ViewContextMenuComponent {...props} />
