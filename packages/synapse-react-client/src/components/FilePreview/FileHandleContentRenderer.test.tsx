@@ -1,60 +1,111 @@
 import mockFileEntityData from '@/mocks/entity/mockFileEntity'
 import { MOCK_FILE_HANDLE_ID } from '@/mocks/mock_file_handle'
 import { server } from '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { MB } from '@/utils/SynapseConstants'
 import {
   BatchFileResult,
   FileHandle,
   FileHandleAssociateType,
   FileHandleAssociation,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import FileHandleContentRenderer, {
-  FileHandleContentRendererProps,
-} from './FileHandleContentRenderer'
+import { MockInstance } from 'vitest'
+import FileHandleContentRenderer from './FileHandleContentRenderer'
 import * as HtmlPreviewModule from './HtmlPreview/HtmlPreview'
 import * as PdfPreviewModule from './PdfPreview'
+import {
+  getHtmlPreviewTooLargeText,
+  MAX_HTML_PREVIEW_SIZE,
+} from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
 
-vi.spyOn(HtmlPreviewModule, 'default').mockImplementation(() => {
-  return <div data-testid="HtmlPreview"></div>
-})
-
-vi.spyOn(PdfPreviewModule, 'default').mockImplementation(() => {
-  return <div data-testid="PdfPreview"></div>
-})
-
-function renderComponent(props: FileHandleContentRendererProps) {
-  return render(<FileHandleContentRenderer {...props} />, {
-    wrapper: createWrapper({
-      // Need to wrap in an error boundary
-      withErrorBoundary: true,
-      isInExperimentalMode: false,
-      utcTime: false,
-      downloadCartPageUrl: '/DownloadCart:0',
-    }),
-  })
+function mockRenderer(module: { default: unknown }, name: string) {
+  return vi
+    .spyOn(module as { default: () => unknown }, 'default')
+    .mockImplementation(() => <div>{name}</div>)
 }
 
-const PRESIGNED_URL = 'https://fake-presigned-url.not-real.gov/file'
+const renderers = {
+  HtmlPreview: mockRenderer(HtmlPreviewModule, 'HtmlPreview'),
+  PdfPreview: mockRenderer(PdfPreviewModule, 'PdfPreview'),
+} satisfies Record<string, MockInstance>
 
-describe('FileHandleContentRenderer tests', () => {
+type RendererName = keyof typeof renderers
+
+// A Record so that a new PreviewRendererType fails type-checking until the dispatcher and this table handle it
+const expectedRenderers: Record<
+  PreviewRendererType,
+  { renderer: RendererName; extraProps?: object } | null
+> = {
+  [PreviewRendererType.PLAINTEXT]: null,
+  [PreviewRendererType.ZIP]: null,
+  [PreviewRendererType.CODE]: null,
+  [PreviewRendererType.MARKDOWN]: null,
+  [PreviewRendererType.CSV]: null,
+  [PreviewRendererType.TAB]: null,
+  [PreviewRendererType.IMAGE]: null,
+  [PreviewRendererType.TIFF]: null,
+  [PreviewRendererType.VIDEO]: null,
+  // HTML is downloaded by the dispatcher, then rendered by HtmlPreview
+  [PreviewRendererType.HTML]: { renderer: 'HtmlPreview' },
+  [PreviewRendererType.IPYNB]: null,
+  [PreviewRendererType.PDF]: { renderer: 'PdfPreview' },
+  [PreviewRendererType.NONE]: null,
+}
+
+const PRESIGNED_URL = 'https://mock-bucket.s3.amazonaws.com/file'
+
+const fileHandle: FileHandle = {
+  id: MOCK_FILE_HANDLE_ID,
+  fileName: 'test.html',
+  contentSize: 100,
+  contentType: 'text/html',
+  etag: '',
+  createdBy: '',
+  createdOn: '',
+  concreteType: 'org.sagebionetworks.repo.model.file.S3FileHandle',
+  storageLocationId: 0,
+  modifiedOn: '',
+  status: 'AVAILABLE',
+}
+const fileHandleAssociation: FileHandleAssociation = {
+  fileHandleId: fileHandle.id,
+  associateObjectId: mockFileEntityData.id,
+  associateObjectType: FileHandleAssociateType.FileEntity,
+}
+
+function renderComponent(
+  previewType: PreviewRendererType,
+  fileHandleToRender: FileHandle = fileHandle,
+) {
+  const { wrapperFn, queryClient } = createWrapperAndQueryClient({
+    withErrorBoundary: true,
+  })
+  const result = render(
+    <FileHandleContentRenderer
+      fileHandle={fileHandleToRender}
+      fileHandleAssociation={fileHandleAssociation}
+      previewType={previewType}
+      entityName="My file"
+    />,
+    { wrapper: wrapperFn },
+  )
+  return { ...result, queryClient }
+}
+
+describe('FileHandleContentRenderer', () => {
   const onGetPresignedUrl = vi.fn<() => void>()
 
   beforeEach(() => {
     onGetPresignedUrl.mockClear()
     server.use(
-      // Handler to return the presigned URL for the requested file
       http.post(
-        `${getEndpoint(
-          BackendDestinationEnum.REPO_ENDPOINT,
-        )}/file/v1/fileHandle/batch`,
+        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/file/v1/fileHandle/batch`,
         () => {
           onGetPresignedUrl()
           const result: BatchFileResult = {
@@ -68,172 +119,65 @@ describe('FileHandleContentRenderer tests', () => {
           return HttpResponse.json(result, { status: 200 })
         },
       ),
-      // Handler for the presigned URL to return the file contents
-      http.get(PRESIGNED_URL, () => {
-        return new Response('file contents here', {
-          status: 200,
-          headers: { 'Content-Type': 'text/plain' },
+      http.get(PRESIGNED_URL, () => HttpResponse.text('<p>file contents</p>')),
+    )
+  })
+
+  it.each(Object.entries(expectedRenderers))(
+    'renders a %s preview with its renderer',
+    async (previewType, expected) => {
+      const { container, queryClient } = renderComponent(
+        previewType as PreviewRendererType,
+      )
+
+      if (expected == null) {
+        await waitFor(() => expect(container).toBeEmptyDOMElement())
+        Object.values(renderers).forEach(renderer =>
+          expect(renderer).not.toHaveBeenCalled(),
+        )
+        return
+      }
+
+      await screen.findByText(expected.renderer)
+      const renderer = renderers[expected.renderer]
+      if (expected.renderer === 'HtmlPreview') {
+        expect(renderer).toHaveBeenRenderedWithProps({
+          rawHtml: '<p>file contents</p>',
+          createdByUserId: fileHandle.createdBy,
         })
-      }),
-    )
-  })
+      } else {
+        expect(renderer).toHaveBeenRenderedWithProps({
+          fileHandle,
+          fileHandleAssociation,
+          entityName: 'My file',
+          ...expected.extraProps,
+        })
+        // Every renderer other than HTML downloads the file itself
+        expect(queryClient.isFetching()).toBe(0)
+        expect(onGetPresignedUrl).not.toHaveBeenCalled()
+      }
+      Object.entries(renderers)
+        .filter(([name]) => name !== expected.renderer)
+        .forEach(([, otherRenderer]) =>
+          expect(otherRenderer).not.toHaveBeenCalled(),
+        )
+    },
+  )
 
-  it('Will render HTML content', async () => {
-    const fileHandle: FileHandle = {
-      id: MOCK_FILE_HANDLE_ID,
-      fileName: 'test.html',
-      contentSize: 100,
-      contentType: 'text/html',
-      etag: '',
-      createdBy: '',
-      createdOn: '',
-      concreteType: 'org.sagebionetworks.repo.model.file.S3FileHandle',
-      storageLocationId: 0,
-      modifiedOn: '',
-      status: 'AVAILABLE',
-    }
-    const fileHandleAssociation: FileHandleAssociation = {
-      fileHandleId: fileHandle.id,
-      associateObjectId: mockFileEntityData.id,
-      associateObjectType: FileHandleAssociateType.FileEntity,
-    }
-    renderComponent({
-      fileHandle,
-      fileHandleAssociation,
-      previewType: PreviewRendererType.HTML,
-    })
+  it.each([MAX_HTML_PREVIEW_SIZE, MAX_HTML_PREVIEW_SIZE + 1, undefined])(
+    'does not download HTML of %s bytes, over the maximum preview size or unknown',
+    async contentSize => {
+      const { queryClient } = renderComponent(PreviewRendererType.HTML, {
+        ...fileHandle,
+        contentSize: contentSize as number,
+      })
 
-    await screen.findByTestId('HtmlPreview')
-  })
-
-  it('Delegates fetching to PdfPreview rather than downloading the content itself', async () => {
-    const fileHandle: FileHandle = {
-      id: MOCK_FILE_HANDLE_ID,
-      fileName: 'test.pdf',
-      contentSize: 100,
-      contentType: 'application/pdf',
-      etag: '',
-      createdBy: '',
-      createdOn: '',
-      concreteType: 'org.sagebionetworks.repo.model.file.S3FileHandle',
-      storageLocationId: 0,
-      modifiedOn: '',
-      status: 'AVAILABLE',
-    }
-    const fileHandleAssociation: FileHandleAssociation = {
-      fileHandleId: fileHandle.id,
-      associateObjectId: mockFileEntityData.id,
-      associateObjectType: FileHandleAssociateType.FileEntity,
-    }
-
-    renderComponent({
-      fileHandle,
-      fileHandleAssociation,
-      previewType: PreviewRendererType.PDF,
-    })
-
-    await screen.findByTestId('PdfPreview')
-
-    // PdfPreview is mocked out, so any request here would be a redundant second download of the same file.
-    expect(onGetPresignedUrl).not.toHaveBeenCalled()
-  })
-
-  it('Throws an error if the file content size is > 30MB', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const fileSize = 100 * MB
-    const fileHandle: FileHandle = {
-      id: MOCK_FILE_HANDLE_ID,
-      fileName: 'test.html',
-      contentSize: fileSize,
-      contentType: 'text/html',
-      etag: '',
-      createdBy: '',
-      createdOn: '',
-      concreteType: 'org.sagebionetworks.repo.model.file.S3FileHandle',
-      storageLocationId: 0,
-      modifiedOn: '',
-      status: 'AVAILABLE',
-    }
-    const fileHandleAssociation: FileHandleAssociation = {
-      fileHandleId: fileHandle.id,
-      associateObjectId: mockFileEntityData.id,
-      associateObjectType: FileHandleAssociateType.FileEntity,
-    }
-
-    renderComponent({
-      fileHandle,
-      fileHandleAssociation,
-      previewType: PreviewRendererType.HTML,
-    })
-    const errorBoundary = await screen.findByRole('alert')
-    await within(errorBoundary).findByText(
-      /File size \(100\.0 MB\) exceeds the maximum size that can be downloaded \(30\.0 MB\)/,
-    )
-  })
-
-  it('Renders nothing if the preview type is NONE', async () => {
-    const fileHandle: FileHandle = {
-      id: MOCK_FILE_HANDLE_ID,
-      fileName: 'test.html',
-      contentSize: 100,
-      contentType: 'text/html',
-      etag: '',
-      createdBy: '',
-      createdOn: '',
-      concreteType: 'org.sagebionetworks.repo.model.file.S3FileHandle',
-      storageLocationId: 0,
-      modifiedOn: '',
-      status: 'AVAILABLE',
-    }
-    const fileHandleAssociation: FileHandleAssociation = {
-      fileHandleId: fileHandle.id,
-      associateObjectId: mockFileEntityData.id,
-      associateObjectType: FileHandleAssociateType.FileEntity,
-    }
-
-    const { container } = renderComponent({
-      fileHandle,
-      fileHandleAssociation,
-      previewType: PreviewRendererType.NONE, // !
-    })
-
-    await waitFor(() => {
-      expect(container).toBeEmptyDOMElement()
-    })
-  })
-  it('Renders nothing for unsupported render types', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const fileHandle: FileHandle = {
-      id: MOCK_FILE_HANDLE_ID,
-      fileName: 'test.html',
-      contentSize: 100,
-      contentType: 'text/html',
-      etag: '',
-      createdBy: '',
-      createdOn: '',
-      concreteType: 'org.sagebionetworks.repo.model.file.S3FileHandle',
-      storageLocationId: 0,
-      modifiedOn: '',
-      status: 'AVAILABLE',
-    }
-    const fileHandleAssociation: FileHandleAssociation = {
-      fileHandleId: fileHandle.id,
-      associateObjectId: mockFileEntityData.id,
-      associateObjectType: FileHandleAssociateType.FileEntity,
-    }
-
-    const { container } = renderComponent({
-      fileHandle,
-      fileHandleAssociation,
-      previewType: PreviewRendererType.IMAGE, // !
-    })
-
-    await waitFor(() => {
-      expect(container).toBeEmptyDOMElement()
-    })
-
-    expect(console.warn).toHaveBeenCalledWith(
-      'Rendering a preview of type IMAGE is not supported in Portals',
-    )
-  })
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        getHtmlPreviewTooLargeText(contentSize),
+      )
+      expect(queryClient.isFetching()).toBe(0)
+      expect(onGetPresignedUrl).not.toHaveBeenCalled()
+      expect(renderers.HtmlPreview).not.toHaveBeenCalled()
+    },
+  )
 })

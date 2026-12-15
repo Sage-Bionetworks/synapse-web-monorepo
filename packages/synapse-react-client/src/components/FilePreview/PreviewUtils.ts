@@ -1,5 +1,13 @@
-import { implementsCloudProviderFileHandleInterface } from '@/utils/types/IsType'
-import { FileHandle } from '@sage-bionetworks/synapse-types'
+import {
+  implementsCloudProviderFileHandleInterface,
+  isFileEntity,
+} from '@/utils/types/IsType'
+import {
+  EntityBundle,
+  FileHandle,
+  FileHandleAssociateType,
+  FileHandleAssociation,
+} from '@sage-bionetworks/synapse-types'
 import { PreviewRendererType } from './PreviewRendererType'
 
 export const IMAGE_CONTENT_TYPES = [
@@ -83,6 +91,14 @@ function getFileExtension(fileName: string): string | null {
   return fileName.substring(index)
 }
 
+const CSV_CONTENT_TYPE = 'text/csv'
+const TSV_CONTENT_TYPE = 'text/tab-separated-values'
+const ZIP_CONTENT_TYPE = 'application/zip'
+
+function hasContentType(fileHandle: FileHandle, contentType: string) {
+  return fileHandle.contentType.toLowerCase().startsWith(contentType)
+}
+
 /**
  * Given a file handle that represents a link to original data, return the type of renderer that we could use to
  * display the file contents in the browser.
@@ -110,11 +126,11 @@ export function getOriginalFileHandleRenderer(
     return PreviewRendererType.IMAGE
   }
 
-  if (dataFileHandle.contentType === 'text/html') {
+  if (hasContentType(dataFileHandle, 'text/html')) {
     return PreviewRendererType.HTML
   }
 
-  if (dataFileHandle.contentType.toLowerCase().startsWith('application/pdf')) {
+  if (hasContentType(dataFileHandle, 'application/pdf')) {
     return PreviewRendererType.PDF
   }
 
@@ -145,7 +161,6 @@ export function getPreviewFileHandleRenderer(
   previewFileHandle: FileHandle,
   originalFileHandle: FileHandle,
 ): PreviewRendererType {
-  const contentType = previewFileHandle.contentType
   if (!implementsCloudProviderFileHandleInterface(previewFileHandle)) {
     return PreviewRendererType.NONE
   }
@@ -153,23 +168,105 @@ export function getPreviewFileHandleRenderer(
     return PreviewRendererType.IMAGE
   }
 
-  if (contentType.toLowerCase().startsWith('text/')) {
-    if (contentType.toLowerCase() === 'text/csv') {
-      if (originalFileHandle.contentType === 'application/zip') {
-        return PreviewRendererType.ZIP
-      } else {
-        return PreviewRendererType.CSV
-      }
-    } else if (contentType.toLowerCase() === 'text/tab-separated-values') {
-      return PreviewRendererType.TAB
-    } else {
-      return PreviewRendererType.PLAINTEXT
+  if (hasContentType(previewFileHandle, 'text/')) {
+    // A ZIP file's preview is a CSV listing of its contents
+    if (hasContentType(previewFileHandle, CSV_CONTENT_TYPE)) {
+      return hasContentType(originalFileHandle, ZIP_CONTENT_TYPE)
+        ? PreviewRendererType.ZIP
+        : PreviewRendererType.CSV
     }
+    if (hasContentType(originalFileHandle, CSV_CONTENT_TYPE)) {
+      return PreviewRendererType.CSV
+    }
+    if (
+      hasContentType(previewFileHandle, TSV_CONTENT_TYPE) ||
+      hasContentType(originalFileHandle, TSV_CONTENT_TYPE)
+    ) {
+      return PreviewRendererType.TAB
+    }
+    return PreviewRendererType.PLAINTEXT
   }
 
-  if (contentType.toLowerCase().startsWith('application/pdf')) {
+  if (hasContentType(previewFileHandle, 'application/pdf')) {
     return PreviewRendererType.PDF
   }
 
   return PreviewRendererType.NONE
+}
+
+/** The renderer and file handle a FileEntity bundle is previewed with */
+export type FileEntityPreviewTarget =
+  | {
+      status: 'ready'
+      previewType: Exclude<PreviewRendererType, PreviewRendererType.NONE>
+      fileHandle: FileHandle
+      fileHandleAssociation: FileHandleAssociation
+    }
+  /** The data file handle is not in the bundle and the user is not signed in, so signing in may reveal it */
+  | { status: 'signInRequired' }
+  /** The entity is not a file, or none of its file handles can be rendered */
+  | { status: 'none' }
+
+function toPreviewTarget(
+  entityId: string,
+  previewType: PreviewRendererType,
+  fileHandle: FileHandle,
+): FileEntityPreviewTarget {
+  if (previewType === PreviewRendererType.NONE) {
+    return { status: 'none' }
+  }
+  return {
+    status: 'ready',
+    previewType,
+    fileHandle,
+    fileHandleAssociation: {
+      fileHandleId: fileHandle.id,
+      associateObjectId: entityId,
+      associateObjectType: FileHandleAssociateType.FileEntity,
+    },
+  }
+}
+
+/**
+ * Choose how a FileEntity bundle is previewed: the data file handle when its own type can be rendered, otherwise the
+ * preview file handle Synapse generated for it. A preview image is shown from the data file handle, at full resolution.
+ */
+export function getFileEntityPreviewTarget(
+  bundle: EntityBundle,
+  isAuthenticated: boolean,
+): FileEntityPreviewTarget {
+  const { entity, fileHandles } = bundle
+  if (!isFileEntity(entity)) {
+    return { status: 'none' }
+  }
+  const entityId = entity.id!
+  const dataFileHandle = fileHandles.find(
+    fh => fh.id === entity.dataFileHandleId,
+  )
+  if (!dataFileHandle) {
+    return isAuthenticated ? { status: 'none' } : { status: 'signInRequired' }
+  }
+
+  const originalType = getOriginalFileHandleRenderer(dataFileHandle)
+  if (originalType !== PreviewRendererType.NONE) {
+    return toPreviewTarget(entityId, originalType, dataFileHandle)
+  }
+
+  const previewFileHandle = fileHandles.find(
+    fh => implementsCloudProviderFileHandleInterface(fh) && fh.isPreview,
+  )
+  if (!previewFileHandle) {
+    return { status: 'none' }
+  }
+  const previewType = getPreviewFileHandleRenderer(
+    previewFileHandle,
+    dataFileHandle,
+  )
+  return toPreviewTarget(
+    entityId,
+    previewType,
+    previewType === PreviewRendererType.IMAGE
+      ? dataFileHandle
+      : previewFileHandle,
+  )
 }

@@ -1,30 +1,27 @@
 import { useGetPresignedUrlContent } from '@/synapse-queries/file/useFiles'
-import { MB } from '@/utils/SynapseConstants'
-import {
-  BatchFileRequest,
-  FileHandle,
-  FileHandleAssociation,
-} from '@sage-bionetworks/synapse-types'
+import { Alert } from '@mui/material'
+import { BatchFileRequest } from '@sage-bionetworks/synapse-types'
 import { useMemo } from 'react'
 import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
+import { FilePreviewRendererProps } from './FilePreviewRendererProps'
 import HtmlPreview from './HtmlPreview/HtmlPreview'
 import PdfPreview from './PdfPreview'
+import {
+  getHtmlPreviewTooLargeText,
+  isWithinPreviewSizeLimit,
+  MAX_HTML_PREVIEW_SIZE,
+} from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
-
-const MAX_FILE_SIZE = 30 * MB
-
-type FileHandleContentProps = {
-  /** The file handle whose contents should be downloaded and rendered */
-  fileHandle: FileHandle
-  /** The association between the file handle and an object which will give the user permission to access the file data */
-  fileHandleAssociation: FileHandleAssociation
-}
 
 /**
  * Downloads a file handle's contents as text and renders it as sanitized HTML.
  */
-function HtmlPreviewLoader(props: FileHandleContentProps) {
+function HtmlPreviewLoader(props: FilePreviewRendererProps) {
   const { fileHandle, fileHandleAssociation } = props
+  const exceedsMaxSize = !isWithinPreviewSizeLimit(
+    fileHandle,
+    MAX_HTML_PREVIEW_SIZE,
+  )
 
   const batchFileRequest: BatchFileRequest = useMemo(
     () => ({
@@ -39,9 +36,17 @@ function HtmlPreviewLoader(props: FileHandleContentProps) {
   const { data: content, isLoading } = useGetPresignedUrlContent(
     fileHandle,
     batchFileRequest,
-    MAX_FILE_SIZE,
-    { throwOnError: true },
+    MAX_HTML_PREVIEW_SIZE,
+    { throwOnError: true, enabled: !exceedsMaxSize },
   )
+
+  if (exceedsMaxSize) {
+    return (
+      <Alert severity="error">
+        {getHtmlPreviewTooLargeText(fileHandle.contentSize)}
+      </Alert>
+    )
+  }
 
   if (isLoading) {
     return <SynapseSpinner />
@@ -52,7 +57,7 @@ function HtmlPreviewLoader(props: FileHandleContentProps) {
   )
 }
 
-export type FileHandleContentRendererProps = FileHandleContentProps & {
+export type FileHandleContentRendererProps = FilePreviewRendererProps & {
   /** Informs how to render the file data */
   previewType: PreviewRendererType
 }
@@ -60,35 +65,33 @@ export type FileHandleContentRendererProps = FileHandleContentProps & {
 /**
  * Renders the contents of a file handle. Each supported preview type is responsible for retrieving the file data in
  * whichever form it needs.
- * @param props
- * @returns
  */
 export default function FileHandleContentRenderer(
   props: FileHandleContentRendererProps,
 ) {
-  const { fileHandle, fileHandleAssociation, previewType } = props
+  const { previewType, ...rendererProps } = props
 
   switch (previewType) {
     case PreviewRendererType.HTML:
-      return (
-        <HtmlPreviewLoader
-          fileHandle={fileHandle}
-          fileHandleAssociation={fileHandleAssociation}
-        />
-      )
+      return <HtmlPreviewLoader {...rendererProps} />
+    case PreviewRendererType.PLAINTEXT:
+    case PreviewRendererType.ZIP:
+    case PreviewRendererType.CODE:
+    case PreviewRendererType.MARKDOWN:
+    case PreviewRendererType.CSV:
+    case PreviewRendererType.TAB:
+    case PreviewRendererType.IMAGE:
+    case PreviewRendererType.VIDEO:
+    case PreviewRendererType.TIFF:
+    case PreviewRendererType.IPYNB:
+      return null
     case PreviewRendererType.PDF:
-      return (
-        <PdfPreview
-          fileHandle={fileHandle}
-          fileHandleAssociation={fileHandleAssociation}
-        />
-      )
+      return <PdfPreview {...rendererProps} />
     case PreviewRendererType.NONE:
-      return <></>
-    default:
-      console.warn(
-        `Rendering a preview of type ${previewType} is not supported in Portals`,
-      )
-      return <></>
+      return null
+    default: {
+      const unhandledType: never = previewType
+      throw new Error(`Unhandled preview type: ${String(unhandledType)}`)
+    }
   }
 }
