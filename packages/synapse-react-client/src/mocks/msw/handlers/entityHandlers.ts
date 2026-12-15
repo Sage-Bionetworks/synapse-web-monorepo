@@ -62,6 +62,37 @@ function getMatchingMockEntity(entityId: string): MockEntityData | undefined {
   return matches[0]
 }
 
+/**
+ * Serves the headers a `POST /entity/header` request references, from `headers` when given and otherwise from the
+ * mock entities. Unknown references are left out; each header keeps the ID as the request wrote it (with or without
+ * the syn prefix).
+ */
+export function getEntityHeadersHandler(
+  backendOrigin: string,
+  headers?: EntityHeader[],
+) {
+  return http.post<never, { references: Reference[] }>(
+    `${backendOrigin}${ENTITY_HEADERS}`,
+    async ({ request }) => {
+      const { references } = await request.json()
+      const results = references.flatMap(ref => {
+        const header = headers
+          ? headers.find(
+              candidate =>
+                normalizeSynPrefix(candidate.id) ===
+                normalizeSynPrefix(ref.targetId),
+            )
+          : getMatchingMockEntity(ref.targetId)?.entityHeader
+        return header ? [{ ...header, id: ref.targetId }] : []
+      })
+      return HttpResponse.json<PaginatedResults<EntityHeader>>({
+        results,
+        totalNumberOfResults: results.length,
+      })
+    },
+  )
+}
+
 /** Serves `permissions` for any entity's `GET /entity/:id/permissions`. */
 export function getEntityPermissionsHandler(
   backendOrigin: string,
@@ -283,39 +314,7 @@ export const getEntityHandlers = (backendOrigin: string) => [
     },
   ),
 
-  http.post<{ entityId: string }, { references: Reference[] }>(
-    `${backendOrigin}${ENTITY_HEADERS}`,
-
-    async ({ params, request }) => {
-      let status = 404
-      let response: SynapseApiResponse<PaginatedResults<EntityHeader>> = {
-        concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-        reason: `Mock Service worker could not find a mock entity bundle with ID ${params.entityId}`,
-      }
-
-      const referenceList = await request.json()
-      const entityData: EntityHeader[] = referenceList.references
-        .map(ref => {
-          const entityHeader = getMatchingMockEntity(ref.targetId)?.entityHeader
-          if (entityHeader) {
-            return {
-              ...entityHeader,
-              // ID should match what is passed in (i.e. may or may not have syn prefix)
-              id: ref.targetId,
-            }
-          }
-          return undefined
-        })
-        .filter((header): header is EntityHeader => !!header)
-
-      if (entityData) {
-        response = { results: entityData }
-        status = 200
-      }
-
-      return HttpResponse.json(response, { status })
-    },
-  ),
+  getEntityHeadersHandler(backendOrigin),
 
   http.get(
     `${backendOrigin}${ENTITY_ID(':entityId')}/path`,

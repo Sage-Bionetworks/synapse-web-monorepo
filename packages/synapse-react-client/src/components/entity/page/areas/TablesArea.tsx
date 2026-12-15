@@ -21,6 +21,7 @@ import { TablePanelFeature } from './tables/TablePanelFeature'
 import { useTableEntityQuery } from './tables/useTableEntityQuery'
 import { useTableSchemaFeature } from './tables/useTableSchemaFeature'
 import { useTableWorkingCopyFeature } from './tables/useTableWorkingCopyFeature'
+import { useViewScopeFeature } from './tables/useViewScopeFeature'
 
 export const TABLE_PROVENANCE_HEIGHT = '500px'
 const TABLE_CONFIGURATION = {}
@@ -65,7 +66,9 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   const showQueryBuilderControl = useGetFeatureFlag(
     FeatureFlagEnum.QUERY_BUILDER_CONTROL,
   )
+  // In SynapseWebClient's order: scope, then schema
   const features = Object.entries({
+    viewScope: useViewScopeFeature(target),
     schema: useTableSchemaFeature(target),
     workingCopy: useTableWorkingCopyFeature(query),
   } satisfies Record<string, TablePanelFeature>)

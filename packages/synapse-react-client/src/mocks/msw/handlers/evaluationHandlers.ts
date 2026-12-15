@@ -22,6 +22,30 @@ export function getAvailableEvaluationsHandler(backendOrigin: string) {
   })
 }
 
+/**
+ * Serves `GET /evaluation` from `evaluations`: only the queues its `evaluationIds` name, when it names any, and the
+ * request's `limit` of them from its `offset`
+ */
+export function getEvaluationsHandler(
+  backendOrigin: string,
+  evaluations: Evaluation[] = mockEvaluations,
+) {
+  return http.get(`${backendOrigin}${EVALUATION}`, ({ request }) => {
+    const params = new URL(request.url).searchParams
+    const ids = params.get('evaluationIds')?.split(',')
+    const matching = ids
+      ? evaluations.filter(evaluation => ids.includes(evaluation.id!))
+      : evaluations
+    const offset = Number(params.get('offset') ?? 0)
+    const limit = Number(params.get('limit') ?? matching.length)
+    const response: SynapseApiResponse<PaginatedResults<Evaluation>> = {
+      results: matching.slice(offset, offset + limit),
+      totalNumberOfResults: matching.length,
+    }
+    return HttpResponse.json(response, { status: 200 })
+  })
+}
+
 /** The team and the mock user are eligible */
 export function getTeamSubmissionEligibilityHandler(backendOrigin: string) {
   return http.get(
@@ -95,19 +119,6 @@ export function getEvaluationHandlers(backendOrigin: string) {
       },
     ),
 
-    /**
-     * Get paginated list
-     */
-    http.get(`${backendOrigin}${EVALUATION}`, () => {
-      const status = 200
-      const response: SynapseApiResponse<PaginatedResults<Evaluation>> = {
-        results: mockEvaluations,
-        totalNumberOfResults: mockEvaluations.length,
-      }
-
-      // TODO: Filtering
-
-      return HttpResponse.json(response, { status })
-    }),
+    getEvaluationsHandler(backendOrigin),
   ]
 }
