@@ -8,6 +8,7 @@ import {
   useUploadFileEntities,
 } from '@/utils/hooks/useUploadFileEntity/useUploadFileEntities'
 import { Typography } from '@mui/material'
+import { instanceOfExternalObjectStoreUploadDestination } from '@sage-bionetworks/synapse-client'
 import { noop } from 'lodash-es'
 import {
   ForwardedRef,
@@ -117,13 +118,17 @@ export const EntityUpload = forwardRef(function EntityUpload(
           didUploadsExceedLimit={didUploadsExceedStorageLimit}
         />
       )}
-      <ExternalObjectStoreCredentialsForm
-        uploadDestination={uploadDestination}
-        accessKey={accessKey}
-        setAccessKey={setAccessKey}
-        secretKey={secretKey}
-        setSecretKey={setSecretKey}
-      />
+      {uploadDestination &&
+        instanceOfExternalObjectStoreUploadDestination(uploadDestination) &&
+        uploadDestination.endpointUrl && (
+          <ExternalObjectStoreCredentialsForm
+            endpointUrl={uploadDestination.endpointUrl}
+            accessKey={accessKey}
+            setAccessKey={setAccessKey}
+            secretKey={secretKey}
+            setSecretKey={setSecretKey}
+          />
+        )}
       <UploadFilePanel
         onUploadFileList={uploadFileList}
         allowMultipleFiles={!isFileEntity}
