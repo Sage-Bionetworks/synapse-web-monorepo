@@ -12,8 +12,13 @@ import {
 import { MOCK_SYNAPSE_VERSION } from 'synapse-react-client/mocks/msw/handlers/versionHandlers'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import { MOCK_ACCESS_TOKEN } from 'synapse-react-client/mocks/MockSynapseContext'
+import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 'synapse-react-client/mocks/mockSourceAppConfigQuery'
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
-import { ACCESS_REQUEST_SUBMISSION_SEARCH } from 'synapse-react-client/utils/APIConstants'
+import {
+  ACCESS_REQUEST_SUBMISSION_SEARCH,
+  TABLE_QUERY_ASYNC_GET,
+  TABLE_QUERY_ASYNC_START,
+} from 'synapse-react-client/utils/APIConstants'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -43,6 +48,7 @@ const App = createRoutesStub([
     children: [
       {
         Component: AppShell,
+        handle: shellHandle,
         children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
       },
       {
@@ -90,6 +96,21 @@ function mockSignedInNavDrawerRequests() {
   )
 }
 
+/** With no stored token the session is the anonymous user's. */
+function mockSignedOut() {
+  server.use(
+    http.post(`${REPO}/auth/v1/oauth2/introspect`, () =>
+      HttpResponse.json({
+        active: true,
+        sub: MOCK_REALM_PRINCIPAL.anonymousUser,
+      }),
+    ),
+  )
+}
+
+// SageResourcesPopover's default table of Sage resources
+const SAGE_RESOURCES_TABLE_ID = 'syn45291362'
+
 const PLACES_WITH_VIEWS = PLACE_PREFIXES.filter(
   prefix => PLACE_ROUTES[prefix].view,
 )
@@ -98,7 +119,14 @@ const PLACES_WITH_VIEWS = PLACE_PREFIXES.filter(
 const SIGNED_IN_PAGES: Partial<
   Record<
     PlacePrefix,
-    { title: string; content: string; handlers: HttpHandler[] }
+    {
+      /** The place token; `0` if not given */
+      token?: string
+      /** The page header's title, for pages with one */
+      title?: string
+      content: string
+      handlers: HttpHandler[]
+    }
   >
 > = {
   Trash: {
@@ -143,6 +171,41 @@ const SIGNED_IN_PAGES: Partial<
     title: 'Your Download List',
     content: 'No actions are currently required.',
     handlers: [],
+  },
+  TrustCenter: {
+    token: 'TermsOfService',
+    content: 'Synapse Terms of Service',
+    handlers: [
+      http.get(
+        'https://cdn.jsdelivr.net/gh/Sage-Bionetworks/Sage-Governance-Documents@:tag/Terms.md',
+        () => HttpResponse.text('# Synapse Terms of Service'),
+      ),
+    ],
+  },
+  Chat: {
+    // SynapseWebClient decoded the chatbot's name as a query string
+    token: 'chatbotName=Data+Curator%21',
+    content: 'Data Curator!',
+    handlers: [],
+  },
+  Plans: {
+    content: 'Explore Synapse plans',
+    handlers: [
+      // The Sage resources menu in the page's navigation bar
+      ...generateAsyncJobHandlers(
+        dispatchEntry(
+          'org.sagebionetworks.repo.model.table.QueryBundleRequest',
+          () => mockSourceAppConfigQueryResultBundle,
+        ),
+        {
+          asyncTypeServicePaths: {
+            requestPath: TABLE_QUERY_ASYNC_START(SAGE_RESOURCES_TABLE_ID),
+            responsePath: token =>
+              TABLE_QUERY_ASYNC_GET(SAGE_RESOURCES_TABLE_ID, token),
+          },
+        },
+      ),
+    ],
   },
 }
 
@@ -196,15 +259,7 @@ describe('the app shell', () => {
   })
 
   it('offers a signed-out user sign-in from the nav drawer', async () => {
-    // With no stored token the session is the anonymous user's
-    server.use(
-      http.post(`${REPO}/auth/v1/oauth2/introspect`, () =>
-        HttpResponse.json({
-          active: true,
-          sub: MOCK_REALM_PRINCIPAL.anonymousUser,
-        }),
-      ),
-    )
+    mockSignedOut()
     render(<App initialEntries={['/no/such/place']} />)
 
     expect(await screen.findByText(NOT_FOUND_TITLE)).toBeVisible()
@@ -226,15 +281,17 @@ describe('the app shell', () => {
       document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
       mockSignedInNavDrawerRequests()
       server.use(...page.handlers)
-      render(<App initialEntries={[getPlacePath(prefix, '0')]} />)
+      render(<App initialEntries={[getPlacePath(prefix, page.token ?? '0')]} />)
 
-      expect(
-        await screen.findByRole(
-          'heading',
-          { name: page.title },
-          PAGE_LOAD_WAIT,
-        ),
-      ).toBeVisible()
+      if (page.title) {
+        expect(
+          await screen.findByRole(
+            'heading',
+            { name: page.title },
+            PAGE_LOAD_WAIT,
+          ),
+        ).toBeVisible()
+      }
       expect(
         await screen.findByText(page.content, undefined, PAGE_LOAD_WAIT),
       ).toBeVisible()
@@ -243,18 +300,29 @@ describe('the app shell', () => {
   )
 
   it('asks a signed-out user to sign in before showing a page that needs it', async () => {
-    server.use(
-      http.post(`${REPO}/auth/v1/oauth2/introspect`, () =>
-        HttpResponse.json({
-          active: true,
-          sub: MOCK_REALM_PRINCIPAL.anonymousUser,
-        }),
-      ),
-    )
+    mockSignedOut()
     render(<App initialEntries={['/Trash:0']} />)
 
     expect(await screen.findByText('Redirecting to sign in...')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Trash Can' })).toBeNull()
+  })
+
+  it('shows a signed-out user a page SynapseWebClient showed to anyone, without the nav drawer where it hid it', async () => {
+    mockSignedOut()
+    server.use(...SIGNED_IN_PAGES.Plans!.handlers)
+    render(<App initialEntries={['/Plans:0']} />)
+
+    expect(await screen.findByText('Explore Synapse plans')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  })
+
+  it('names a Trust Center document it does not know', async () => {
+    mockSignedOut()
+    render(<App initialEntries={['/TrustCenter:Unknown']} />)
+
+    expect(
+      await screen.findByText('Unrecognized document key: Unknown'),
+    ).toBeVisible()
   })
 
   function loadPlace(path: string) {
@@ -302,7 +370,7 @@ describe('Layout', () => {
           </Layout>
         ),
         children: [
-          { path: '/shell', handle: shellHandle, Component: () => null },
+          { path: '*', handle: shellHandle, Component: () => null },
           { path: '/bare', Component: () => null },
         ],
       },
@@ -334,6 +402,9 @@ describe('Layout', () => {
 
   it('leaves the document alone when the page shows no nav drawer', () => {
     expect(renderDocument('/bare')).not.toContain('SynapseNavDrawerIsShowing')
+    expect(renderDocument('/Plans:0')).not.toContain(
+      'SynapseNavDrawerIsShowing',
+    )
   })
 
   function runDocumentScripts(hash: string) {

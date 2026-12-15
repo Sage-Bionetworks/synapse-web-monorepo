@@ -13,6 +13,7 @@ import {
   APP_BUILD_SOURCE,
   GOOGLE_ADS,
   GOOGLE_ANALYTICS_SOURCES,
+  GOVERNANCE_DOCUMENTS_SOURCE,
   SAGE,
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
@@ -44,6 +45,7 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
     owner: 'Amazon Web Services (Sage-owned bucket)',
   },
   ...STYLE_AND_FONT_SOURCES,
+  GOVERNANCE_DOCUMENTS_SOURCE,
   ...GOOGLE_ANALYTICS_SOURCES,
   // The Tag Manager container loads these tags only on synapse.org
   {

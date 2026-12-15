@@ -18,6 +18,7 @@ import {
   ONE_SAGE_REGISTER_PATH,
   ONE_SAGE_RESET_PASSWORD_PATH,
 } from 'synapse-react-client/utils/SynapseConstants'
+import { decodeQueryComponent } from './decodeQueryComponent'
 
 /** What a redirect needs to know about the request. */
 export type PlaceRequest = {
@@ -37,6 +38,8 @@ export type PlaceView = {
   Component: ComponentType<PlaceViewProps>
   /** SynapseWebClient showed the place to anyone; other views ask the user to sign in first. */
   isOpenToAnyone?: true
+  /** SynapseWebClient showed the place without the navigation drawer */
+  hidesNavDrawer?: true
 }
 
 /** How the app answers a SynapseWebClient place. A place with neither a redirect nor a view yet answers 404. */
@@ -80,17 +83,6 @@ function getOneSageRedirect(
 
 function toOneSage(path: string): PlaceRoute['redirect'] {
   return (_token, request) => getOneSageRedirect(request, path)
-}
-
-function decodeQueryComponent(value: string): string {
-  // SynapseWebClient decoded these as query strings, so `+` is a space
-  const withSpaces = value.replaceAll('+', ' ')
-  try {
-    return decodeURIComponent(withSpaces)
-  } catch {
-    // A malformed escape is kept as typed
-    return withSpaces
-  }
 }
 
 function getLegacySearchRedirect(token: string): string {
@@ -190,9 +182,20 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   Following: {
     view: { Component: lazy(() => import('./places/FollowingPage')) },
   },
-  TrustCenter: {},
-  Chat: {},
-  Plans: {},
+  TrustCenter: {
+    view: {
+      Component: lazy(() => import('./places/TrustCenterPage')),
+      isOpenToAnyone: true,
+    },
+  },
+  Chat: { view: { Component: lazy(() => import('./places/ChatPage')) } },
+  Plans: {
+    view: {
+      Component: lazy(() => import('./places/PlansPage')),
+      isOpenToAnyone: true,
+      hidesNavDrawer: true,
+    },
+  },
   DataCatalog: {},
   Grid: {},
   SearchV2: {},

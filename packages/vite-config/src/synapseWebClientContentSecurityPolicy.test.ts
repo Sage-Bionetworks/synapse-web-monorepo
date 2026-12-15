@@ -91,6 +91,12 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     )
   })
 
+  it("fetches the Trust Center's governance documents", () => {
+    expect(getPolicy(STACKS.production).policy.get('connect-src')).toContain(
+      'https://cdn.jsdelivr.net',
+    )
+  })
+
   it('refuses a build without the Synapse endpoints', () => {
     expect(() =>
       getSynapseWebClientContentSecurityPolicy({
