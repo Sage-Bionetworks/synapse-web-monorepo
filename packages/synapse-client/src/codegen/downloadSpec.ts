@@ -18,6 +18,7 @@ const PROD_SPEC_URL =
 const args = minimist(process.argv.slice(2))
 
 const stack = (args['stack'] as string | undefined) || 'production'
+const fromStdin = Boolean(args['stdin'])
 
 let restDocsUrl
 switch (stack) {
@@ -29,6 +30,7 @@ switch (stack) {
     restDocsUrl = PROD_SPEC_URL
 }
 
-const { body } = await request(restDocsUrl)
-const spec = await body.text()
+const spec = fromStdin
+  ? fs.readFileSync(0, 'utf8')
+  : await (await request(restDocsUrl)).body.text()
 fs.writeFileSync(outputFile, patchSpec(spec))
