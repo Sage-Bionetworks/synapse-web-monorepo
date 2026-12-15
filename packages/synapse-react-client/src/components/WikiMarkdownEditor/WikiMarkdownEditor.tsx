@@ -1,4 +1,5 @@
 import { UpdateWikiPageInput, useUpdateWikiPage } from '@/synapse-queries'
+import { NAVIGATE_AWAY_CONFIRMATION_MESSAGE } from '@/utils/context/GlobalIsEditingContext'
 import { Alert, Box, Button, TextField } from '@mui/material'
 import { ObjectType, WikiPage } from '@sage-bionetworks/synapse-types'
 import { noop } from 'lodash-es'
@@ -9,8 +10,6 @@ import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
 import { MarkdownEditor } from '../Markdown/MarkdownEditor'
 
 export const UNSAVED_CHANGES = 'Unsaved Changes'
-export const NAVIGATE_AWAY_CONFIRMATION_MESSAGE =
-  'Any unsaved changes may be lost. Are you sure that you would like to navigate away from this editor?'
 export const ERROR_SAVING_WIKI =
   'Could not save your changes. It is recommended that you copy your version of the wiki text so that it is not lost. '
 

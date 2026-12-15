@@ -13,9 +13,9 @@ import { ErrorResponse } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { NAVIGATE_AWAY_CONFIRMATION_MESSAGE } from '@/utils/context/GlobalIsEditingContext'
 import {
   ERROR_SAVING_WIKI,
-  NAVIGATE_AWAY_CONFIRMATION_MESSAGE,
   UNSAVED_CHANGES,
   WikiMarkdownEditor,
   WikiMarkdownEditorProps,

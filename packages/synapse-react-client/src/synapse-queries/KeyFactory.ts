@@ -253,6 +253,10 @@ export class KeyFactory {
     return this.getKey('featureflag')
   }
 
+  public getSynapseVersionQueryKey() {
+    return this.getKeyAnonymous('synapseVersion')
+  }
+
   public getAllEntityDataQueryKey() {
     return this.getKey(entityQueryKeyObjects.all)
   }

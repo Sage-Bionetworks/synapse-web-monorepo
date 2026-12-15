@@ -119,6 +119,7 @@ import {
   SearchQueryResults,
   AgentChatRequest,
   AgentChatResponse,
+  SynapseVersionInfo,
 } from '@sage-bionetworks/synapse-client'
 import { TwoFactorAuthErrorResponse } from '@sage-bionetworks/synapse-client/generated/models/TwoFactorAuthErrorResponse'
 import {
@@ -305,7 +306,6 @@ import {
   SubscriptionPagedResults,
   SubscriptionQuery,
   SubscriptionRequest,
-  SynapseVersion,
   TableUpdateTransactionRequest,
   Team,
   TeamMember,
@@ -374,8 +374,8 @@ export function getRootURL(): string {
   return `${window.location.protocol}//${window.location.hostname}${portString}/`
 }
 
-export const getVersion = (): Promise<SynapseVersion> => {
-  return doGet<SynapseVersion>(
+export const getVersion = (): Promise<SynapseVersionInfo> => {
+  return doGet<SynapseVersionInfo>(
     '/repo/v1/version',
     undefined,
     BackendDestinationEnum.REPO_ENDPOINT,
