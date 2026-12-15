@@ -1,81 +1,104 @@
 import QueryWrapperPlotNav from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import SearchQueryWrapperPlotNav from '@/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { EntityType } from '@sage-bionetworks/synapse-client'
-import { EntityBundle, Query } from '@sage-bionetworks/synapse-types'
 import { useMemo } from 'react'
+import { TableArea } from '../entityPageAreas'
+import EntityAreaLayout from './EntityAreaLayout'
 import { EntityAreaProps } from './EntityAreaProps'
 import EntityProvenance from './EntityProvenance'
 import EntityWiki from './EntityWiki'
-import { getTableEntitySql, TABLE_PAGE_SIZE } from './tables/tableQueryHash'
+import { useTableEntityQuery } from './tables/useTableEntityQuery'
 
-const TABLE_PROVENANCE_HEIGHT = '500px'
+export const TABLE_PROVENANCE_HEIGHT = '500px'
 const TABLE_CONFIGURATION = {}
 const SEARCH_INDEX_TABLE_CONFIGURATION = { showDownloadColumn: false }
 
-function TableQuery({
-  entityId,
-  versionNumber,
-  name,
-}: {
-  entityId: string
-  versionNumber?: number
-  name: string
-}) {
-  const query = useMemo<Query>(
-    () => ({
-      sql: getTableEntitySql(entityId, versionNumber),
-      limit: TABLE_PAGE_SIZE,
-    }),
-    [entityId, versionNumber],
-  )
+export type TablesAreaProps = EntityAreaProps & {
+  area: TableArea
+}
+
+function TableProvenance({ target }: EntityAreaProps) {
+  const { bundle, isCurrentVersion, project } = target
   return (
-    <QueryWrapperPlotNav
-      query={query}
-      name={name}
-      defaultShowPlots={false}
-      tableConfiguration={TABLE_CONFIGURATION}
+    <EntityProvenance
+      bundle={bundle}
+      projectId={project.id}
+      isCurrentVersion={isCurrentVersion}
+      height={TABLE_PROVENANCE_HEIGHT}
     />
   )
 }
 
-function TableEntityQuery({
-  bundle,
-  versionNumber,
-}: {
-  bundle: EntityBundle
-  versionNumber?: number
-}) {
-  const entityId = bundle.entity.id!
-  const name = bundle.entity.name
-  if (bundle.entityType === EntityType.searchindex) {
-    return (
+/** A search index is searched, without its wiki */
+function SearchIndexArea({ target, area }: TablesAreaProps) {
+  const { bundle } = target
+  return (
+    <EntityAreaLayout target={target} area={area}>
       <SearchQueryWrapperPlotNav
-        searchIndexId={entityId}
-        name={name}
+        searchIndexId={bundle.entity.id!}
+        name={bundle.entity.name}
         defaultShowPlots={false}
         defaultShowSearchBar
         tableConfiguration={SEARCH_INDEX_TABLE_CONFIGURATION}
       />
-    )
-  }
-  return (
-    <TableQuery entityId={entityId} versionNumber={versionNumber} name={name} />
+      <TableProvenance target={target} />
+    </EntityAreaLayout>
   )
 }
 
-/** What the Tables or Datasets tab shows below the header of a table or dataset: its query, wiki and provenance */
-export default function TablesArea({ target }: EntityAreaProps) {
-  const { bundle, versionNumber, isCurrentVersion, project } = target
-  return (
-    <>
-      <TableEntityQuery bundle={bundle} versionNumber={versionNumber} />
-      <EntityWiki bundle={bundle} />
-      <EntityProvenance
-        bundle={bundle}
-        projectId={project.id}
-        isCurrentVersion={isCurrentVersion}
-        height={TABLE_PROVENANCE_HEIGHT}
-      />
-    </>
+function TableEntityArea({ target, area }: TablesAreaProps) {
+  const { bundle } = target
+  const query = useTableEntityQuery(target, area)
+  const showQueryBuilderControl = useGetFeatureFlag(
+    FeatureFlagEnum.QUERY_BUILDER_CONTROL,
   )
+
+  const { restoreCount, initQuery, onQueryChange, onQueryResultBundleChange } =
+    query
+  const name = bundle.entity.name
+  // Its results re-render only when the query's UI starts over, not each time the tab's state changes
+  const queryResults = useMemo(
+    () => (
+      <QueryWrapperPlotNav
+        // Back or Forward to another query starts the query's UI over from it
+        key={restoreCount}
+        query={initQuery}
+        name={name}
+        defaultShowPlots={false}
+        tableConfiguration={TABLE_CONFIGURATION}
+        hideSqlEditorControl={false}
+        showQueryBuilderControl={showQueryBuilderControl}
+        onQueryChange={onQueryChange}
+        onQueryResultBundleChange={onQueryResultBundleChange}
+      />
+    ),
+    [
+      restoreCount,
+      initQuery,
+      name,
+      showQueryBuilderControl,
+      onQueryChange,
+      onQueryResultBundleChange,
+    ],
+  )
+
+  return (
+    <EntityAreaLayout target={target} area={area}>
+      <EntityWiki bundle={bundle} />
+      {queryResults}
+      <TableProvenance target={target} />
+    </EntityAreaLayout>
+  )
+}
+
+/**
+ * The Tables or Datasets tab of a table, view or dataset: its header, then its wiki, its query and its provenance
+ */
+export default function TablesArea(props: TablesAreaProps) {
+  if (props.target.bundle.entityType === EntityType.searchindex) {
+    return <SearchIndexArea {...props} />
+  }
+  return <TableEntityArea {...props} />
 }

@@ -16,6 +16,7 @@ import { PROVENANCE_EDITOR_TITLE } from '@/components/ProvenanceEditor/Provenanc
 import * as ProvenanceGraphModule from '@/components/ProvenanceGraph/ProvenanceGraph'
 import { EDIT_PROVENANCE_TEXT } from '@/components/ProvenanceGraph/ProvenanceGraph'
 import * as QueryWrapperPlotNavModule from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
+import { QueryWrapperPlotNavProps } from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import * as SearchQueryWrapperPlotNavModule from '@/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
 import * as UserOrTeamBadgeModule from '@/components/UserOrTeamBadge/UserOrTeamBadge'
 import * as WikiPageModule from '@/components/Wiki/WikiPage/WikiPage'
@@ -43,8 +44,13 @@ import {
 import { parsePlaceUrl } from '@/utils/places/PlaceUrl'
 import { parseSynapsePlaceToken } from '@/utils/places/SynapsePlaceToken'
 import { EntityType } from '@sage-bionetworks/synapse-client'
-import { Entity, EntityBundle } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  Entity,
+  EntityBundle,
+  Query,
+  VersionInfo,
+} from '@sage-bionetworks/synapse-types'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import {
@@ -57,7 +63,10 @@ import {
   CHALLENGE_PARTICIPANTS_TITLE,
   EVALUATION_QUEUES_TITLE,
 } from './areas/ChallengeArea'
-import { TABLE_PAGE_SIZE } from './areas/tables/tableQueryHash'
+import {
+  encodeTableQueryHash,
+  getDefaultTableQuery,
+} from './areas/tables/tableQueryHash'
 import EntityPage from './EntityPage'
 import { getProjectListTypes } from './entityPageAreas'
 
@@ -75,6 +84,7 @@ const DOCKER_ID = 'syn8190007'
 const OTHER_PROJECT_ID = 'syn8190008'
 /** The child each mocked tree opens */
 const TREE_CHILD_ID = 'syn8190009'
+const DATASET_ID = 'syn8190010'
 const FORUM_ID = '8190'
 const PROJECT_NAME = 'My project'
 /** Short enough that its breadcrumb isn't truncated */
@@ -158,6 +168,26 @@ const dockerBundle = childBundle(
   { repositoryName: REPOSITORY_NAME } as Partial<Entity>,
   { rootWikiId: '5' },
 )
+const datasetDraftBundle = childBundle(
+  EntityType.dataset,
+  DATASET_ID,
+  'Cohort',
+  {
+    versionNumber: 4,
+    isLatestVersion: true,
+    items: [{ entityId: FILE_ID, versionNumber: 2 }],
+  } as Partial<Entity>,
+)
+const datasetVersion3Bundle = childBundle(
+  EntityType.dataset,
+  DATASET_ID,
+  'Cohort',
+  {
+    versionNumber: 3,
+    isLatestVersion: false,
+    items: [{ entityId: FILE_ID, versionNumber: 2 }],
+  } as Partial<Entity>,
+)
 
 function mockBackend(
   options: { canEditProject?: boolean; hasRootWiki?: boolean } = {},
@@ -186,6 +216,21 @@ function mockBackend(
     },
     [SEARCH_INDEX_ID]: { bundle: searchIndexBundle },
     [DOCKER_ID]: { bundle: dockerBundle },
+    [DATASET_ID]: {
+      bundle: datasetDraftBundle,
+      versionBundles: { 3: datasetVersion3Bundle },
+      versions: [
+        {
+          id: DATASET_ID,
+          versionNumber: 3,
+          versionLabel: '3',
+          modifiedBy: '1',
+          modifiedOn: '2026-01-01T00:00:00.000Z',
+          contentSize: '0',
+          contentMd5: '',
+        } as VersionInfo,
+      ],
+    },
   }
   const forbidden = () =>
     HttpResponse.json({ reason: 'Forbidden' }, { status: 403 })
@@ -260,9 +305,11 @@ vi.spyOn(ProvenanceGraphModule, 'default').mockImplementation(props => (
     )}
   </div>
 ))
-vi.spyOn(QueryWrapperPlotNavModule, 'default').mockImplementation(props => (
-  <p>{`Query ${props.query?.sql}`}</p>
-))
+let queryProps: QueryWrapperPlotNavProps
+vi.spyOn(QueryWrapperPlotNavModule, 'default').mockImplementation(props => {
+  queryProps = props
+  return <p>{`Query ${props.query?.sql}`}</p>
+})
 vi.spyOn(SearchQueryWrapperPlotNavModule, 'default').mockImplementation(
   props => <p>{`Search of ${props.searchIndexId}`}</p>,
 )
@@ -576,7 +623,7 @@ describe('EntityPage', () => {
     ).toBeVisible()
     expect(QueryWrapperPlotNavModule.default).toHaveBeenRenderedWithProps(
       expect.objectContaining({
-        query: { sql: `SELECT * FROM ${TABLE_ID}.2`, limit: TABLE_PAGE_SIZE },
+        query: getDefaultTableQuery(TABLE_ID, 2),
       }),
     )
     expect(
@@ -585,6 +632,61 @@ describe('EntityPage', () => {
     expect(screen.getByText('Provenance graph')).toBeVisible()
     expect(router.state.location.pathname).toBe(
       `/Synapse:${TABLE_ID}.2/tables/`,
+    )
+  })
+
+  it.each([
+    ['an entity without its tab', `/Synapse:${TABLE_ID}`],
+    ['the current version', `/Synapse:${TABLE_ID}.3/tables/`],
+  ])(
+    'keeps the query in the hash when a link to %s redirects',
+    async (_, path) => {
+      mockBackend()
+      const query: Query = { sql: `SELECT * FROM ${TABLE_ID}`, offset: 25 }
+      const hash = encodeTableQueryHash(query)
+      const router = renderPage(path + hash)
+
+      await waitForPath(router, `/Synapse:${TABLE_ID}/tables/`)
+      expect(router.state.location.hash).toBe(hash)
+      expect(await screen.findByText(`Query ${query.sql}`)).toBeVisible()
+      expect(QueryWrapperPlotNavModule.default).toHaveBeenRenderedWithProps(
+        expect.objectContaining({ query }),
+      )
+    },
+  )
+
+  it("settles on a dataset's draft when its stable version's tab queries the draft (SWC-4942)", async () => {
+    mockBackend()
+    const router = renderPage(`/Synapse:${DATASET_ID}.3/datasets/`)
+    await screen.findByText(`Query SELECT * FROM ${DATASET_ID}.3`)
+    const draftQuery: Query = { sql: `SELECT * FROM ${DATASET_ID}`, limit: 25 }
+    const reportDraftResults = () =>
+      act(() =>
+        queryProps.onQueryResultBundleChange!(
+          JSON.stringify({
+            concreteType:
+              'org.sagebionetworks.repo.model.table.QueryResultBundle',
+            queryResult: {
+              concreteType: 'org.sagebionetworks.repo.model.table.QueryResult',
+              queryResults: { tableId: DATASET_ID, headers: [], rows: [] },
+            },
+          }),
+          JSON.stringify(draftQuery),
+        ),
+      )
+
+    reportDraftResults()
+    await waitForPath(router, `/Synapse:${DATASET_ID}.draft/datasets/`)
+    expect(
+      await screen.findByText(`Query SELECT * FROM ${DATASET_ID}`),
+    ).toBeVisible()
+    const { key } = router.state.location
+
+    // The draft's tab runs the query again, which is now of the draft shown
+    reportDraftResults()
+    expect(router.state.location.key).toBe(key)
+    expect(router.state.location.pathname).toBe(
+      `/Synapse:${DATASET_ID}.draft/datasets/`,
     )
   })
 

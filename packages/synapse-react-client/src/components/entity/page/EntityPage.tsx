@@ -38,6 +38,7 @@ import {
   getEntityPageTitle,
   getRememberedAreaPaths,
   isProjectListArea,
+  isTableArea,
   rememberAreaPath,
   resolveEntityPageArea,
 } from './entityPageAreas'
@@ -111,12 +112,12 @@ function AreaContent({
     if (target.bundle.entityType === EntityType.project) {
       return <ProjectAreaList projectId={projectId} area={area} />
     }
+    if (isTableArea(area)) {
+      return <TablesArea target={target} area={area} />
+    }
     return (
       <EntityAreaLayout target={target} area={area}>
-        {(area === 'tables' || area === 'datasets') && (
-          <TablesArea target={target} />
-        )}
-        {area === 'docker' && <EntityWiki bundle={target.bundle} />}
+        <EntityWiki bundle={target.bundle} />
       </EntityAreaLayout>
     )
   }
@@ -173,11 +174,12 @@ function ReadyEntityPage(props: ReadyEntityPageProps) {
     return <SynapseSpinner />
   }
   if (resolution.status === 'redirect') {
-    // The redirect belongs to the target shown while the next one loads, whose place has already replaced it
+    // The redirect belongs to the target shown while the next one loads, whose place has already replaced it. The
+    // hash, such as a table's query, belongs to the page and stays.
     return isLoadingNextTarget ? (
       <SynapseSpinner />
     ) : (
-      <Navigate replace to={resolution.path} />
+      <Navigate replace to={resolution.path + location.hash} />
     )
   }
   const openArea = resolution.area
@@ -255,6 +257,7 @@ export default function EntityPage({
   renderMetadataArea,
 }: EntityPageProps) {
   const target = useEntityPageTarget(place)
+  const location = useLocation()
   const lastReadyTarget = useRef<ReadyEntityPageTarget | undefined>(undefined)
   // The page shown while the next entity loads or redirects; after an error, the next entity loads on its own
   if (target.status === 'ready' || target.status === 'error') {
@@ -280,7 +283,9 @@ export default function EntityPage({
   )
 
   const redirect =
-    target.status === 'redirect' ? <Navigate replace to={target.path} /> : null
+    target.status === 'redirect' ? (
+      <Navigate replace to={target.path + location.hash} />
+    ) : null
   if (shownTarget == null) {
     return redirect ?? <SynapseSpinner />
   }
