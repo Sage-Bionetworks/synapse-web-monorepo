@@ -164,10 +164,14 @@ describe('Layout', () => {
   }
 
   it("gives every inline script the response's nonce, so the Content Security Policy runs them", () => {
-    const scripts = renderDocument('/bare', 'abc123').match(/<script\b[^>]*>/g)
-    expect(scripts).not.toBeNull()
-    for (const script of scripts!) {
-      expect(script).toContain('nonce="abc123"')
+    const document = new DOMParser().parseFromString(
+      renderDocument('/bare', 'abc123'),
+      'text/html',
+    )
+    const scripts = [...document.querySelectorAll('script')]
+    expect(scripts).not.toHaveLength(0)
+    for (const script of scripts) {
+      expect(script.getAttribute('nonce')).toBe('abc123')
     }
   })
 
