@@ -3,9 +3,16 @@
   $secondary-action-color: #469285
 );
 
-// The page header synapse-react-client's SWC pages render (SWCHeader and the hosted features), styled as
-// SynapseWebClient styled it
+// Page titles and headers of synapse-react-client's SWC pages (SWCHeader, the download list and the hosted
+// features), styled as SynapseWebClient styled them
 $page-header-title-color: #f9f9fa;
+
+h3.pageHeaderTitle {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: 0.5px;
+}
 
 .pageHeader {
   padding: 10px 32px;
@@ -13,11 +20,8 @@ $page-header-title-color: #f9f9fa;
   background-color: var(--synapse-primary-action-color);
 
   h3.pageHeaderTitle {
-    margin: 0;
-    font-size: 24px;
     font-weight: 600;
     line-height: 32px;
-    letter-spacing: 0.5px;
     color: $page-header-title-color;
 
     a {
@@ -26,6 +30,7 @@ $page-header-title-color: #f9f9fa;
   }
 
   .description {
+    margin-bottom: 10.5px;
     color: white;
   }
 }

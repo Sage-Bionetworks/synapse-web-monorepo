@@ -6,8 +6,7 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
-import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
-import { getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
+import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
 import NotFoundPage from './NotFoundPage'
 
 /** Every SynapseWebClient URL, answered as its place's route says. */
@@ -20,25 +19,25 @@ export function loader({ request }: LoaderFunctionArgs) {
   if (destination) {
     return redirect(destination)
   }
-  const place = parsePlaceUrl(url.pathname)
-  if (!place || !PLACE_ROUTES[place.prefix].page) {
+  const found = findPlaceView(url.pathname)
+  if (!found) {
     return data(null, { status: 404 })
   }
-  return place
+  return found.place
 }
 
 export default function PlacePage() {
   const place = useLoaderData<typeof loader>()
-  const page = place && PLACE_ROUTES[place.prefix].page
-  if (!place || !page) {
+  const view = place && PLACE_ROUTES[place.prefix].view
+  if (!place || !view) {
     return <NotFoundPage />
   }
   const content = (
     <Suspense fallback={<SynapseSpinner />}>
-      <page.Component token={place.token} />
+      <view.Component token={place.token} />
     </Suspense>
   )
-  return page.isOpenToAnyone ? (
+  return view.isOpenToAnyone ? (
     content
   ) : (
     <AuthenticationGuard>{content}</AuthenticationGuard>

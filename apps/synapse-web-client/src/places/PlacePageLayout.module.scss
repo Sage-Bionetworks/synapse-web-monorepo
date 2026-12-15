@@ -1,11 +1,10 @@
-// The spacing SynapseWebClient gave a page's content under its header
+// The space SynapseWebClient left between a page's header (or banner) and its content
 .content {
-  padding: 0 43px 40px;
+  composes: pageContent from global;
   margin-top: 60px;
 }
 
-// Content that follows a banner sits closer to it
-.contentAfterBanner {
-  composes: content;
+.closeContent {
+  composes: pageContent from global;
   margin-top: 30px;
 }
