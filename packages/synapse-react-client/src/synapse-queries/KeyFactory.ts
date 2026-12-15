@@ -1214,6 +1214,10 @@ export class KeyFactory {
   public getProjectStorageUsageKey(projectId: string) {
     return this.getKey('projectstorageusage', projectId)
   }
+  /** Prefix of every page of a Docker repository's tags */
+  public getDockerTagsQueryKey(id: string) {
+    return this.getKey('dockerTag', id)
+  }
   public getPaginatedDockerTagQueryKey(
     id: string,
     offset: string,
@@ -1362,6 +1366,35 @@ export class KeyFactory {
       'list',
       organizationName,
       schemaName,
+    )
+  }
+
+  public getAllUploadDestinationsQueryKey() {
+    return this.getKey('uploadDestination')
+  }
+
+  public getMyStorageLocationSettingsQueryKey() {
+    return this.getKey('storageLocation', 'mine')
+  }
+
+  public getChallengeRegistratableTeamsQueryKey(challengeId: string) {
+    return this.getKey('challenge', challengeId, 'registratableTeams')
+  }
+
+  public getAvailableEvaluationsQueryKey(evaluationIds?: string[]) {
+    return this.getKey('evaluation', 'available', { evaluationIds })
+  }
+
+  /** Without a team ID, the key of every team's eligibility for the evaluation */
+  public getTeamSubmissionEligibilityQueryKey(
+    evaluationId: string,
+    teamId?: string,
+  ) {
+    return this.getKey(
+      'evaluation',
+      evaluationId,
+      'teamSubmissionEligibility',
+      teamId,
     )
   }
 }
