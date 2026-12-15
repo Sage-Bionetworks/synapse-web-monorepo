@@ -1,5 +1,28 @@
 import { mockFileHandle } from '@/mocks/mock_file_handle'
-import { isWithinPreviewSizeLimit } from './previewLimits'
+import {
+  isWithinPreviewSizeLimit,
+  MAX_PREVIEW_TEXT_LENGTH,
+  truncatePreviewText,
+} from './previewLimits'
+
+describe('truncatePreviewText', () => {
+  it.each([0, 1, MAX_PREVIEW_TEXT_LENGTH])(
+    'leaves text of %d characters whole',
+    length => {
+      const text = 'a'.repeat(length)
+      expect(truncatePreviewText(text)).toBe(text)
+    },
+  )
+
+  it.each([MAX_PREVIEW_TEXT_LENGTH + 1, MAX_PREVIEW_TEXT_LENGTH * 4])(
+    'truncates text of %d characters',
+    length => {
+      expect(truncatePreviewText('a'.repeat(length))).toBe(
+        `${'a'.repeat(MAX_PREVIEW_TEXT_LENGTH)}...`,
+      )
+    },
+  )
+})
 
 describe('isWithinPreviewSizeLimit', () => {
   const MAX_SIZE = 1000

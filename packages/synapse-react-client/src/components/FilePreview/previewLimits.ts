@@ -2,7 +2,18 @@ import { calculateFriendlyFileSize } from '@/utils/functions/calculateFriendlyFi
 import { MB } from '@/utils/SynapseConstants'
 import { FileHandle } from '@sage-bionetworks/synapse-types'
 
+/** Text previews show at most this many characters, followed by '...' */
+export const MAX_PREVIEW_TEXT_LENGTH = 100_000
+/** The bytes requested for a text preview: a UTF-8 character is at most 4 bytes */
+export const MAX_PREVIEW_TEXT_BYTES = 4 * MAX_PREVIEW_TEXT_LENGTH
 export const MAX_HTML_PREVIEW_SIZE = 30 * MB
+
+/** The text a preview shows: at most MAX_PREVIEW_TEXT_LENGTH characters, followed by '...' when the text is longer */
+export function truncatePreviewText(text: string): string {
+  return text.length > MAX_PREVIEW_TEXT_LENGTH
+    ? `${text.substring(0, MAX_PREVIEW_TEXT_LENGTH)}...`
+    : text
+}
 
 /** Whether a file is small enough to preview; a file of unknown size is not */
 export function isWithinPreviewSizeLimit(

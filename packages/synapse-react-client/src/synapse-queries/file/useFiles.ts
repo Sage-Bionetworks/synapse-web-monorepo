@@ -1,6 +1,11 @@
+import {
+  MAX_PREVIEW_TEXT_BYTES,
+  truncatePreviewText,
+} from '@/components/FilePreview/previewLimits'
 import SynapseClient from '@/synapse-client'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { fetchBlob, useCreateUrlForData } from '@/utils/hooks'
+import { SynapseClient as GeneratedSynapseClient } from '@sage-bionetworks/synapse-client'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { isFileEntity } from '@/utils/types/IsType'
 import { useGetEntity } from '../entity/useEntity'
@@ -143,6 +148,79 @@ export function useGetPresignedUrlContentFromFHA(
       getPresignedUrlContentFromFHA(
         fileHandleAssociation,
         forceAnonymous ? undefined : accessToken,
+      ),
+    staleTime: Infinity,
+  })
+}
+
+/**
+ * A presigned URL for the file in a file handle association. Synapse presigned URLs expire, so request one just before
+ * it is used.
+ * @throws if Synapse does not return a URL, e.g. because the caller may not download the file
+ */
+export async function getPresignedFileUrl(
+  synapseClient: GeneratedSynapseClient,
+  fileHandleAssociation: FileHandleAssociation,
+): Promise<string> {
+  const { requestedFiles } =
+    await synapseClient.fileServicesClient.postFileV1FileHandleBatch({
+      batchFileRequest: {
+        requestedFiles: [fileHandleAssociation],
+        includeFileHandles: false,
+        includePreSignedURLs: true,
+        includePreviewPreSignedURLs: false,
+      },
+    })
+  const { preSignedURL, failureCode } = requestedFiles?.[0] ?? {}
+  if (!preSignedURL) {
+    throw new Error(
+      `Could not download ${fileHandleAssociation.associateObjectId}: ${failureCode ?? 'no presigned URL returned'}`,
+    )
+  }
+  return preSignedURL
+}
+
+/**
+ * Downloads the start of a file as UTF-8 text, truncated by truncatePreviewText. A non-2xx response rejects with an
+ * Error whose message is the response's status text, which may be empty.
+ */
+async function fetchPreviewText(presignedUrl: string): Promise<string> {
+  // No Content-Type header: GCS signs it into the URL, so sending one fails the request with a 403 (SWC-5014)
+  const response = await fetch(presignedUrl, {
+    method: 'GET',
+    mode: 'cors',
+    cache: 'no-cache',
+    headers: { Range: `bytes=0-${MAX_PREVIEW_TEXT_BYTES - 1}` },
+  })
+  // No byte range of an empty file can be satisfied, so storage answers a ranged GET of one with 416
+  if (response.status === 416) {
+    return ''
+  }
+  if (!response.ok) {
+    throw new Error(response.statusText)
+  }
+  // A UTF-8 character is at most 3 bytes per UTF-16 code unit, so a response that fills the requested range always
+  // holds more than MAX_PREVIEW_TEXT_LENGTH code units; one cut off by the range is then truncated as well.
+  return truncatePreviewText(await response.text())
+}
+
+/**
+ * Get the text shown in a preview of a file: its first MAX_PREVIEW_TEXT_LENGTH characters, followed by '...' when the
+ * file is longer. Unlike {@link useGetPresignedUrlContentFromFHA}, files of any size can be previewed.
+ */
+export function useGetPreviewText(
+  fileHandleAssociation: FileHandleAssociation,
+  options?: Partial<
+    Omit<UseQueryOptions<string, Error>, 'staleTime' | 'queryKey' | 'queryFn'>
+  >,
+): UseQueryResult<string, Error> {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery<string, Error>({
+    ...options,
+    queryKey: keyFactory.getPreviewTextQueryKey(fileHandleAssociation),
+    queryFn: async () =>
+      fetchPreviewText(
+        await getPresignedFileUrl(synapseClient, fileHandleAssociation),
       ),
     staleTime: Infinity,
   })
