@@ -1,6 +1,7 @@
 {
   "extends": "../../shared/tsconfig.ssg-portal.json",
   "compilerOptions": {
+    "noImplicitAny": true,
     "types": [
       "vite/client",
       "node",

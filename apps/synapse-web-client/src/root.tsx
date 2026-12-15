@@ -1,9 +1,5 @@
 import { CssBaseline } from '@mui/material'
-import {
-  environmentManager,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query'
+import { environmentManager, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import type { MetaDescriptor, UIMatch } from 'react-router'
 import {
@@ -13,6 +9,7 @@ import {
   Scripts,
   ScrollRestoration,
   useMatches,
+  useRouteError,
 } from 'react-router'
 import CookiesNotification from 'synapse-react-client/components/CookiesNotification/CookiesNotification'
 import { RouteErrorBoundary } from 'synapse-react-client/components/error/RouteErrorBoundary'
@@ -21,12 +18,13 @@ import { ThemeProvider } from 'synapse-react-client/theme/ThemeProvider'
 import useGoogleAnalytics from 'synapse-react-client/utils/analytics/useGoogleAnalytics'
 import ApplicationSessionManager from 'synapse-react-client/utils/AppUtils/session/ApplicationSessionManager'
 import { DocumentMetadataProvider } from 'synapse-react-client/utils/context/DocumentMetadataContext'
-import { defaultQueryClientConfig } from 'synapse-react-client/utils/context/FullContextProvider'
 import {
   createIsEditingStore,
   GlobalIsEditingContextProvider,
+  type IsEditingStore,
 } from 'synapse-react-client/utils/context/GlobalIsEditingContext'
 import { useConstant } from 'synapse-react-client/utils/hooks/useConstant'
+import { createAppQueryClient } from './createAppQueryClient'
 import type { ShellHandle } from './layouts/AppShell'
 import { SYNAPSE_STACK } from './synapseStack'
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
@@ -60,10 +58,15 @@ export function links() {
 const endpointConfigScript = `window.SRC_OVERRIDE_ENDPOINT_CONFIG = ${JSON.stringify(SYNAPSE_STACK)}`
 
 export function Layout({ children }: { children: ReactNode }) {
-  // The class makes room for the nav drawer on the whole page, including fixed-position banners and toasts
-  const showsNavDrawer = useMatches().some(
-    match => (match as UIMatch<unknown, ShellHandle>).handle?.showsNavDrawer,
-  )
+  // The class makes room for the nav drawer on the whole page, including fixed-position banners and toasts. The root
+  // error page replaces the shell, so it shows no drawer even though the shell's route still matches.
+  const routeError = useRouteError()
+  const matches = useMatches()
+  const showsNavDrawer =
+    !routeError &&
+    matches.some(
+      match => (match as UIMatch<unknown, ShellHandle>).handle?.showsNavDrawer,
+    )
   return (
     <html lang="en">
       <head>
@@ -85,29 +88,19 @@ export function Layout({ children }: { children: ReactNode }) {
   )
 }
 
-function UnsavedChangesPrompt() {
-  useUnsavedChangesPrompt()
+function UnsavedChangesPrompt({
+  isEditingStore,
+}: {
+  isEditingStore: IsEditingStore
+}) {
+  useUnsavedChangesPrompt(isEditingStore)
   return null
 }
 
 export default function Root() {
   useGoogleAnalytics()
-  const queryClient = useConstant(
-    () =>
-      new QueryClient(
-        environmentManager.isServer()
-          ? {
-              // A server render's cache is discarded with the response, so its queries must not hold it in memory
-              // with garbage collection timers
-              defaultOptions: {
-                queries: {
-                  ...defaultQueryClientConfig.defaultOptions.queries,
-                  gcTime: Infinity,
-                },
-              },
-            }
-          : defaultQueryClientConfig,
-      ),
+  const queryClient = useConstant(() =>
+    createAppQueryClient(environmentManager.isServer()),
   )
   const isEditingStore = useConstant(() => createIsEditingStore())
 
@@ -117,7 +110,7 @@ export default function Root() {
       <QueryClientProvider client={queryClient}>
         <ApplicationSessionManager downloadCartPageUrl="/DownloadCart:0">
           <GlobalIsEditingContextProvider {...isEditingStore}>
-            <UnsavedChangesPrompt />
+            <UnsavedChangesPrompt isEditingStore={isEditingStore} />
             <DocumentMetadataProvider defaultTitle={SYNAPSE_TITLE}>
               <SynapseToastContainer />
               <CookiesNotification />
