@@ -149,13 +149,26 @@ const fileVersion1Bundle = childBundle(EntityType.file, FILE_ID, 'data.csv', {
 const linkBundle = childBundle(EntityType.link, LINK_ID, 'A link', {
   linksTo: { targetId: FOLDER_ID },
 } as Partial<Entity>)
-const tableBundle = childBundle(EntityType.table, TABLE_ID, 'Samples', {
-  versionNumber: 3,
-} as Partial<Entity>)
-const tableVersion2Bundle = childBundle(EntityType.table, TABLE_ID, 'Samples', {
-  versionNumber: 2,
-  isLatestVersion: false,
-} as Partial<Entity>)
+const TABLE_WITH_COLUMNS: Partial<EntityBundle> = {
+  tableBundle: {
+    columnModels: [{ id: '1', name: 'sample', columnType: 'STRING' }],
+    maxRowsPerPage: 25,
+  },
+}
+const tableBundle = childBundle(
+  EntityType.table,
+  TABLE_ID,
+  'Samples',
+  { versionNumber: 3 } as Partial<Entity>,
+  TABLE_WITH_COLUMNS,
+)
+const tableVersion2Bundle = childBundle(
+  EntityType.table,
+  TABLE_ID,
+  'Samples',
+  { versionNumber: 2, isLatestVersion: false } as Partial<Entity>,
+  TABLE_WITH_COLUMNS,
+)
 const searchIndexBundle = childBundle(
   EntityType.searchindex,
   SEARCH_INDEX_ID,
@@ -177,6 +190,7 @@ const datasetDraftBundle = childBundle(
     isLatestVersion: true,
     items: [{ entityId: FILE_ID, versionNumber: 2 }],
   } as Partial<Entity>,
+  TABLE_WITH_COLUMNS,
 )
 const datasetVersion3Bundle = childBundle(
   EntityType.dataset,
@@ -187,6 +201,7 @@ const datasetVersion3Bundle = childBundle(
     isLatestVersion: false,
     items: [{ entityId: FILE_ID, versionNumber: 2 }],
   } as Partial<Entity>,
+  TABLE_WITH_COLUMNS,
 )
 
 function mockBackend(
