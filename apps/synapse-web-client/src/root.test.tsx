@@ -213,6 +213,9 @@ describe('the app shell', () => {
     ).toBeInTheDocument()
   })
 
+  // A page's code loads on first use, and the larger pages take a while to transform in a cold test run
+  const PAGE_LOAD_WAIT = { timeout: 4000 }
+
   it.each(PLACES_WITH_VIEWS)(
     'shows a signed-in user the %s page at its SynapseWebClient URL',
     async prefix => {
@@ -226,10 +229,17 @@ describe('the app shell', () => {
       render(<App initialEntries={[getPlacePath(prefix, '0')]} />)
 
       expect(
-        await screen.findByRole('heading', { name: page.title }),
+        await screen.findByRole(
+          'heading',
+          { name: page.title },
+          PAGE_LOAD_WAIT,
+        ),
       ).toBeVisible()
-      expect(await screen.findByText(page.content)).toBeVisible()
+      expect(
+        await screen.findByText(page.content, undefined, PAGE_LOAD_WAIT),
+      ).toBeVisible()
     },
+    2 * PAGE_LOAD_WAIT.timeout,
   )
 
   it('asks a signed-out user to sign in before showing a page that needs it', async () => {
