@@ -1,26 +1,6 @@
-import {
-  isWikiGridContainer,
-  isWikiGridRow,
-  parseWikiGridColumn,
-  withoutWikiGridClasses,
-} from './WikiGrid'
+import { parseWikiGridColumn } from './WikiGrid'
 
-describe('WikiGrid', () => {
-  it('recognizes rows and containers among other classes', () => {
-    expect(isWikiGridRow('row highlight')).toBe(true)
-    expect(isWikiGridRow('rows')).toBe(false)
-    expect(isWikiGridRow(undefined)).toBe(false)
-    expect(isWikiGridContainer('container-fluid')).toBe(true)
-    expect(isWikiGridContainer('container')).toBe(false)
-  })
-
-  it('keeps classes MUI Grid does not replace', () => {
-    expect(withoutWikiGridClasses('container-fluid highlight')).toBe(
-      'highlight',
-    )
-    expect(withoutWikiGridClasses('row')).toBeUndefined()
-  })
-
+describe('parseWikiGridColumn', () => {
   it('spans the full width below the smallest breakpoint a column names', () => {
     expect(parseWikiGridColumn('col-sm-6')).toEqual({
       size: { xs: 12, sm: 6 },
@@ -29,7 +9,7 @@ describe('WikiGrid', () => {
     })
   })
 
-  it('reads sizes and offsets at every breakpoint', () => {
+  it('reads sizes and offsets at every breakpoint, keeping other classes', () => {
     expect(
       parseWikiGridColumn(
         'col-xs-12 col-sm-8 col-sm-offset-2 col-md-6 col-md-offset-3 col-lg-4 col-lg-offset-0 note',

@@ -12,7 +12,7 @@ import {
   useGetWikiAttachments,
 } from '@/synapse-queries/wiki/useWiki'
 import { sanitize } from '@/utils/functions/SanitizeHtmlUtils'
-import { Grid, Link, Typography } from '@mui/material'
+import { Link, Typography } from '@mui/material'
 import { ObjectType } from '@sage-bionetworks/synapse-types'
 import * as markdownitSynapse from 'markdown-it-synapse'
 import { ComponentProps, ElementType, useEffect, useMemo, useRef } from 'react'
@@ -32,13 +32,7 @@ import MarkdownWidget from './MarkdownWidget'
 import { SynapseWikiContextProvider } from './SynapseWikiContext'
 import { synapseMarkdownIt as md } from './synapseMarkdownIt'
 import Bookmarks from './widget/Bookmarks'
-import {
-  isWikiGridContainer,
-  isWikiGridRow,
-  parseWikiGridColumn,
-  WIKI_GRID_GUTTER,
-  withoutWikiGridClasses,
-} from './WikiGrid'
+import { renderWikiGridElement } from './WikiGrid'
 
 export const NO_WIKI_CONTENT = 'There is no content.'
 
@@ -168,11 +162,6 @@ function isPlainCodeBlock(preNode: DomElement): boolean {
   )
 }
 
-function isInWikiGridRow(domNode: DomElement) {
-  const parent = domNode.parent
-  return parent instanceof DomElement && isWikiGridRow(parent.attribs.class)
-}
-
 /**
  * Builds the `html-react-parser` options used to convert the parsed markdown
  * HTML tree into React elements.
@@ -281,47 +270,8 @@ function getParserOptions(markdown: string): HTMLReactParserOptions {
               {children}
             </MarkdownCodeBlock>
           )
-        case 'div': {
-          const className = domNode.attribs.class
-          if (isWikiGridRow(className)) {
-            return (
-              <Grid
-                container
-                columnSpacing={WIKI_GRID_GUTTER}
-                {...attributeProps}
-                className={withoutWikiGridClasses(className)}
-              >
-                {children}
-              </Grid>
-            )
-          }
-          const column = isInWikiGridRow(domNode)
-            ? parseWikiGridColumn(className)
-            : null
-          if (column) {
-            return (
-              <Grid
-                {...attributeProps}
-                size={column.size}
-                offset={column.offset}
-                className={column.className}
-              >
-                {children}
-              </Grid>
-            )
-          }
-          if (isWikiGridContainer(className)) {
-            return (
-              <div
-                {...attributeProps}
-                className={withoutWikiGridClasses(className)}
-              >
-                {children}
-              </div>
-            )
-          }
-          return undefined
-        }
+        case 'div':
+          return renderWikiGridElement(domNode, attributeProps, children)
         default:
           // Let html-react-parser render the element with default handling.
           return undefined
