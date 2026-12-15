@@ -31,6 +31,7 @@ import { useShowsNavDrawer } from './layouts/useShowsNavDrawer'
 import { useNonce } from './nonce'
 import { SYNAPSE_STACK } from './synapseStack'
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
+import { useLegacyHashLinks } from './useLegacyHashLinks'
 import './App.scss'
 
 const SYNAPSE_TITLE = 'Synapse | Sage Bionetworks'
@@ -122,6 +123,7 @@ function UnsavedChangesPrompt({
 export default function Root() {
   const { oneSageAppId } = useLoaderData<typeof loader>()
   useGoogleAnalytics()
+  useLegacyHashLinks()
   const queryClient = useConstant(() =>
     createAppQueryClient(environmentManager.isServer()),
   )
