@@ -117,6 +117,25 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     },
   )
 
+  it('shows wiki images, video, and audio from any HTTPS host, but not over plain HTTP', () => {
+    const { policy } = getPolicy(STACKS.production)
+    for (const directive of ['img-src', 'media-src']) {
+      expect(policy.get(directive)).toContain('https:')
+      expect(policy.get(directive)).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/^(http:|\*)/)]),
+      )
+    }
+  })
+
+  it("frames the wiki video widget's YouTube and Vimeo players", () => {
+    expect(getPolicy(STACKS.production).policy.get('frame-src')).toEqual(
+      expect.arrayContaining([
+        'https://www.youtube.com',
+        'https://player.vimeo.com',
+      ]),
+    )
+  })
+
   it('refuses a build without the Synapse endpoints', () => {
     expect(() =>
       getSynapseWebClientContentSecurityPolicy({
