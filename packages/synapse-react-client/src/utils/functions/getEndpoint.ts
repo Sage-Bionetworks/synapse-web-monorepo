@@ -23,22 +23,47 @@ export const KNOWN_SYNAPSE_ORG_URLS = [
   '127.0.0.1',
 ]
 
+const PREVIEW_HOST_PATTERN =
+  /^(?:accounts-)?([a-z][a-z0-9]{2,15})\.previews\.dev\.synapse\.org$/
+
+/**
+ * Synapse previews serve the web client at `<id>.previews.dev.synapse.org` and the sign-in app at
+ * `accounts-<id>.previews.dev.synapse.org`, each with the REST API on its own origin.
+ * @returns the id of the preview the host name belongs to, or undefined if it is not a preview host
+ */
+export const getPreviewId = (hostname: string): string | undefined =>
+  PREVIEW_HOST_PATTERN.exec(hostname.toLowerCase())?.[1]
+
+export const getPreviewAccountsOrigin = (previewId: string): string =>
+  `https://accounts-${previewId}.previews.dev.synapse.org`
+
 export const getSynapsePortalEndpoint = (hostname: string): string => {
+  const previewId = getPreviewId(hostname)
+  if (previewId) {
+    return `https://${previewId}.previews.dev.synapse.org/`
+  }
   return KNOWN_SYNAPSE_ORG_URLS.includes(hostname.toLowerCase())
     ? '/'
     : 'https://www.synapse.org/'
 }
-function getDefaultSynapsePortal(): string {
-  if (typeof window === 'undefined') return getSynapsePortalEndpoint('')
-  return getSynapsePortalEndpoint(window.location.hostname)
+
+export const getSynapseRepoEndpoint = (hostname: string): string =>
+  getPreviewId(hostname)
+    ? `https://${hostname.toLowerCase()}`
+    : SYNAPSE_BACKEND_PRODUCTION_URL
+
+function getHostname(): string {
+  return typeof window === 'undefined' ? '' : window.location.hostname
 }
 
 export const PRODUCTION_ENDPOINT_CONFIG: EndpointObject = {
-  REPO: SYNAPSE_BACKEND_PRODUCTION_URL,
-  // Computed lazily via a getter so this object can be imported in Node.js (SSR/pre-render)
+  // Computed lazily via getters so this object can be imported in Node.js (SSR/pre-render)
   // without crashing on the `window.location.hostname` access.
+  get REPO() {
+    return getSynapseRepoEndpoint(getHostname())
+  },
   get PORTAL() {
-    return getDefaultSynapsePortal()
+    return getSynapsePortalEndpoint(getHostname())
   },
 }
 

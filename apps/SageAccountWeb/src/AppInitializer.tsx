@@ -11,6 +11,40 @@ import useMaybeForceEnable2FA from './hooks/useMaybeForceEnable2FA'
 import useGoogleAnalytics from 'synapse-react-client/utils/analytics/useGoogleAnalytics'
 import { BlockingLoader } from 'synapse-react-client/components/LoadingScreen/LoadingScreen'
 import useMaybePromptEmailQuarantine from './hooks/useMaybePromptEmailQuarantine'
+import {
+  type EndpointObject,
+  getPreviewId,
+} from 'synapse-react-client/utils/functions/getEndpoint'
+
+const STAGING_ENDPOINTS: EndpointObject = {
+  REPO: SynapseConstants.SYNAPSE_BACKEND_STAGING_URL,
+  PORTAL: 'https://staging.synapse.org/',
+}
+
+const DEV_ENDPOINTS: EndpointObject = {
+  REPO: SynapseConstants.SYNAPSE_BACKEND_DEV_URL,
+  PORTAL: 'https://dev.synapse.org/',
+}
+
+/**
+ * PORTALS-3138: a staging or dev sign-in host uses its stack's endpoints instead of the build's.
+ * A preview host keeps the build's endpoints, although its name contains 'dev'.
+ * @returns the endpoints that replace the build's, or undefined to keep them
+ */
+export function getHostEndpointOverride(
+  hostname: string,
+): EndpointObject | undefined {
+  if (getPreviewId(hostname)) {
+    return undefined
+  }
+  if (hostname.includes('staging')) {
+    return STAGING_ENDPOINTS
+  }
+  if (hostname.includes('dev')) {
+    return DEV_ENDPOINTS
+  }
+  return undefined
+}
 
 function AppInitializer(props: { children?: ReactNode }) {
   const [signedToken, setSignedToken] = useState<
@@ -22,28 +56,13 @@ function AppInitializer(props: { children?: ReactNode }) {
   useGoogleAnalytics()
 
   useEffect(() => {
-    // PORTALS-3138: override endpoints if staging or dev are inthe hostname
-    const isStaging: boolean = window.location.hostname.includes('staging')
-    const isDev: boolean = window.location.hostname.includes('dev')
-
-    const stagingConfig = {
-      REPO: SynapseConstants.SYNAPSE_BACKEND_STAGING_URL,
-      PORTAL: 'https://staging.synapse.org/',
-    }
-
-    const devConfig = {
-      REPO: SynapseConstants.SYNAPSE_BACKEND_DEV_URL,
-      PORTAL: 'https://dev.synapse.org/',
-    }
-
-    if (isStaging || isDev) {
+    const endpointOverride = getHostEndpointOverride(window.location.hostname)
+    if (endpointOverride) {
       if (!(window as any).SRC) {
         ;(window as any).SRC = {}
       }
 
-      ;(window as any).SRC_OVERRIDE_ENDPOINT_CONFIG = isStaging
-        ? stagingConfig
-        : devConfig
+      ;(window as any).SRC_OVERRIDE_ENDPOINT_CONFIG = endpointOverride
     }
   }, [])
   useEffect(() => {

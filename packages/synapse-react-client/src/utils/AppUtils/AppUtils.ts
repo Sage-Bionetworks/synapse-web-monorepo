@@ -5,6 +5,7 @@ import {
   LAST_PLACE_LOCALSTORAGE_KEY,
 } from '../SynapseConstants'
 import Cookies from 'js-cookie'
+import { getPreviewId } from '../functions/getEndpoint'
 
 export function storeLastPlace() {
   // save current route (so that we can go back here after SSO)
@@ -15,6 +16,10 @@ export const ONE_SAGE_REDIRECT_COOKIE_KEY =
   'org.sagebionetworks.cookies.redirect-after-login'
 
 export const getCookieDomain = () => {
+  // A preview's cookies stay on its own host so they never reach other synapse.org sites
+  if (getPreviewId(window.location.hostname)) {
+    return undefined
+  }
   if (window.location.hostname.toLowerCase().endsWith('.synapse.org')) {
     return '.synapse.org'
   }
