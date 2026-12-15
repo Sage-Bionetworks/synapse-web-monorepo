@@ -1,0 +1,38 @@
+.editorLayout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+
+  @media (max-width: 900px) {
+    flex-direction: column;
+  }
+}
+
+.editorColumn {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+}
+
+.formattingGuide {
+  flex: 0 0 40%;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding-left: 24px;
+  border-left: 1px solid var(--synapse-gray-400);
+
+  @media (max-width: 900px) {
+    flex-basis: auto;
+    width: 100%;
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+.formattingGuideHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
