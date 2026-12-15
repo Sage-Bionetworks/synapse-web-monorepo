@@ -19,6 +19,7 @@ import {
   getCspReportUrl,
   getSynapseEndpointsFromEnv,
   getSynapseSources,
+  WIKI_MARKDOWN_SOURCES,
 } from './contentSecurityPolicy.js'
 
 const CONTENTSQUARE = 'Contentsquare (Hotjar)'
@@ -90,6 +91,7 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
     purpose: 'Hotjar NPS survey widget script and fonts (SWC-7749)',
     owner: CONTENTSQUARE,
   },
+  ...WIKI_MARKDOWN_SOURCES,
 ]
 
 /**

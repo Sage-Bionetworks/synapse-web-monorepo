@@ -112,6 +112,29 @@ export const GOVERNANCE_DOCUMENTS_SOURCE: AllowedSource = {
   owner: 'jsDelivr (Sage GitHub repository)',
 }
 
+/** The images, video, and audio that wiki markdown, rendered by synapse-react-client's `MarkdownSynapse`, shows. */
+export const WIKI_MARKDOWN_SOURCES: AllowedSource[] = [
+  {
+    source: 'https:',
+    directives: ['img-src', 'media-src'],
+    purpose:
+      'Wiki markdown may show images, video, and audio from any HTTPS host. Display-only content; script-src is not affected',
+    owner: 'Wiki authors',
+  },
+  {
+    source: 'https://www.youtube.com',
+    directives: ['frame-src'],
+    purpose: 'YouTube video widget in wiki markdown',
+    owner: 'Google',
+  },
+  {
+    source: 'https://player.vimeo.com',
+    directives: ['frame-src'],
+    purpose: 'Vimeo video widget in wiki markdown',
+    owner: 'Vimeo',
+  },
+]
+
 /** Google Tag Manager and the tags in the Sage container, loaded once the user allows analytics cookies. */
 export const GOOGLE_ANALYTICS_SOURCES: AllowedSource[] = [
   {

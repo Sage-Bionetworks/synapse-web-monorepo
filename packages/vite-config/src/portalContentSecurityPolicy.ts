@@ -13,6 +13,7 @@ import {
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
   getSynapseSources,
+  WIKI_MARKDOWN_SOURCES,
 } from './contentSecurityPolicy.js'
 
 /** Sources every portal needs. */
@@ -61,13 +62,6 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
       'Synapse files fetched into object URLs: images, avatars, PDF and data use certificate previews',
     owner: SAGE,
   },
-  {
-    source: 'https:',
-    directives: ['img-src', 'media-src'],
-    purpose:
-      'Wiki markdown may show images, video, and audio from any HTTPS host. Display-only content; script-src is not affected',
-    owner: 'Wiki authors',
-  },
   ...getSynapseSources(PRODUCTION_SYNAPSE_ENDPOINTS),
   // Lets a developer test a portal build against the staging stack by setting SRC_OVERRIDE_ENDPOINT_CONFIG
   ...getSynapseSources(STAGING_SYNAPSE_ENDPOINTS),
@@ -97,18 +91,7 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
     purpose: 'Formatted citations for DOIs (CitationPopover)',
     owner: 'DOI Foundation',
   },
-  {
-    source: 'https://www.youtube.com',
-    directives: ['frame-src'],
-    purpose: 'YouTube video widget in wiki markdown',
-    owner: 'Google',
-  },
-  {
-    source: 'https://player.vimeo.com',
-    directives: ['frame-src'],
-    purpose: 'Vimeo video widget in wiki markdown',
-    owner: 'Vimeo',
-  },
+  ...WIKI_MARKDOWN_SOURCES,
   ...STYLE_AND_FONT_SOURCES,
   ...BOOTSTRAP_SOURCES,
   ...GOOGLE_ANALYTICS_SOURCES,
