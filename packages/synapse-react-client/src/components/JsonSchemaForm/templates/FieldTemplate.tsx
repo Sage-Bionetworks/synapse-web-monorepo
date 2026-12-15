@@ -11,6 +11,7 @@ import {
   StrictRJSFSchema,
   templateDrawsLabel,
 } from '@rjsf/utils'
+import styles from '../JsonSchemaForm.module.scss'
 
 export function FieldTemplate<
   T = any,
@@ -29,7 +30,6 @@ export function FieldTemplate<
     registry,
     uiSchema,
     schema,
-    hasErrors,
   } = props
   const uiOptions = getUiOptions<T, S, F>(uiSchema, registry.globalUiOptions)
   const hasDescription = Boolean(uiOptions.description ?? schema.description)
@@ -46,23 +46,12 @@ export function FieldTemplate<
   )
 
   if (hidden) {
-    // The `hidden` attribute hides the field on pages without Bootstrap 3, which styles the `hidden` class
-    return (
-      <div className="hidden" hidden>
-        {children}
-      </div>
-    )
+    return <div hidden>{children}</div>
   }
-  const classNamesList: string[] = ['form-group', props.classNames || '']
-  if (hasErrors) {
-    classNamesList.push('has-error')
-  }
+  const classNames = [styles.field, props.classNames].filter(Boolean).join(' ')
 
   return (
-    <WrapIfAdditionalTemplate
-      {...props}
-      classNames={classNamesList.join(' ').trim()}
-    >
+    <WrapIfAdditionalTemplate {...props} classNames={classNames}>
       <RJSFInputLabelWrapper<T, S, F>
         // `JsonSchemaForm`'s presentation has this template label every field but MUI's real
         // checkbox, which labels itself.
