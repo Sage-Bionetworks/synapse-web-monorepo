@@ -19,6 +19,7 @@ import {
   SAGE,
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
+  getNbConvertSource,
   getSynapseEndpointsFromEnv,
   getSynapseSources,
   WIKI_MARKDOWN_SOURCES,
@@ -177,6 +178,7 @@ export function getSynapseWebClientContentSecurityPolicy(
     allowedSources: [
       ...SYNAPSE_WEB_CLIENT_SOURCES,
       ...getSynapseSources(endpoints),
+      getNbConvertSource(endpoints.repo),
     ],
     reportUrl: getCspReportUrl(endpoints),
   }

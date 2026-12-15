@@ -34,7 +34,7 @@ export function isWithinPreviewSizeLimit(
   return fileHandle.contentSize != null && fileHandle.contentSize < maxSize
 }
 
-/** Shown instead of an HTML preview of a file over MAX_HTML_PREVIEW_SIZE */
+/** Shown instead of an HTML or notebook preview of a file over MAX_HTML_PREVIEW_SIZE */
 export function getHtmlPreviewTooLargeText(contentSize: number | undefined) {
   return `The preview was not shown because the size (${calculateFriendlyFileSize(contentSize)}) exceeds the maximum preview size (${calculateFriendlyFileSize(MAX_HTML_PREVIEW_SIZE)})`
 }

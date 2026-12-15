@@ -811,6 +811,12 @@ export class KeyFactory {
     return this.getKey('previewText', fileHandleAssociation)
   }
 
+  public getNotebookPreviewHtmlQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('notebookPreviewHtml', fileHandleAssociation)
+  }
+
   public getTiffPreviewPngQueryKey(
     fileHandleAssociation: FileHandleAssociation,
   ) {

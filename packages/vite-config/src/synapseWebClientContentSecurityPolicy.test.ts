@@ -69,6 +69,29 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     expect(connectSrc.join(' ')).not.toMatch(/staging|dev\.|localhost/)
   })
 
+  it.each([
+    { stack: 'production', nbconvert: 'https://api-prod.synapse.org' },
+    { stack: 'staging', nbconvert: 'https://api-prod.synapse.org' },
+    { stack: 'development', nbconvert: 'https://api-dev.synapse.org' },
+  ] as const)(
+    "converts notebook previews with the $stack stack's nbconvert service only",
+    ({ stack, nbconvert }) => {
+      const nbconvertSources = getPolicy(STACKS[stack])
+        .policy.get('connect-src')!
+        .filter(source => source.startsWith('https://api-'))
+      expect(nbconvertSources).toEqual([nbconvert])
+    },
+  )
+
+  it('converts notebook previews with the dev nbconvert service for a local repository', () => {
+    expect(
+      getPolicy({
+        repo: 'https://localhost:8888',
+        portal: STACKS.development.portal,
+      }).policy.get('connect-src'),
+    ).toContain('https://api-dev.synapse.org')
+  })
+
   it('allows no Bootstrap stylesheet, which the web client does not load', () => {
     const { policy } = getPolicy(STACKS.production)
     expect(policy.get('style-src')).not.toContain(
