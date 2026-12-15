@@ -2,3 +2,34 @@
   $primary-action-color: #395979,
   $secondary-action-color: #469285
 );
+
+// The page header synapse-react-client's SWC pages render (SWCHeader and the hosted features), styled as
+// SynapseWebClient styled it
+$page-header-title-color: #f9f9fa;
+
+.pageHeader {
+  padding: 10px 32px;
+  min-height: 52px;
+  background-color: var(--synapse-primary-action-color);
+
+  h3.pageHeaderTitle {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 32px;
+    letter-spacing: 0.5px;
+    color: $page-header-title-color;
+
+    a {
+      color: $page-header-title-color;
+    }
+  }
+
+  .description {
+    color: white;
+  }
+}
+
+.pageContent {
+  padding: 0 43px 40px;
+}

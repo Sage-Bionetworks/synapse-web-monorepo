@@ -13,7 +13,7 @@ import {
   ONE_SAGE_RESET_PASSWORD_PATH,
   ONE_SAGE_STAGING_URL,
 } from 'synapse-react-client/utils/SynapseConstants'
-import { getPlaceRedirect } from './placeRoutes'
+import { getPlaceRedirect, PLACE_ROUTES } from './placeRoutes'
 
 const PRODUCTION = 'https://www.synapse.org'
 const STAGING = 'https://staging.synapse.org'
@@ -48,6 +48,53 @@ const REDIRECTING_PLACES: Partial<Record<PlacePrefix, true>> = {
   TwoFactorAuth: true,
   Search: true,
 }
+
+/** The places SynapseWebClient showed without asking the user to sign in (AppActivityMapper.openAccessPlaces). */
+const OPEN_PLACES: Partial<Record<PlacePrefix, true>> = {
+  Home: true,
+  Error: true,
+  LoginPlace: true,
+  PasswordReset: true,
+  RegisterAccount: true,
+  Synapse: true,
+  Wiki: true,
+  ComingSoon: true,
+  Governance: true,
+  Challenges: true,
+  Help: true,
+  SearchV2: true,
+  Search: true,
+  Team: true,
+  Map: true,
+  TeamSearch: true,
+  PeopleSearch: true,
+  Profile: true,
+  StandaloneWiki: true,
+  SignedToken: true,
+  PasswordResetSignedToken: true,
+  SynapseForum: true,
+  EmailInvitation: true,
+  AccessRequirements: true,
+  AccessRequirement: true,
+  TrustCenter: true,
+  Plans: true,
+  DataCatalog: true,
+}
+
+describe('PLACE_ROUTES', () => {
+  const placesWithPages = PLACE_PREFIXES.filter(
+    prefix => PLACE_ROUTES[prefix].page,
+  )
+
+  it.each(placesWithPages)(
+    'asks for sign-in to show the %s page only where SynapseWebClient did',
+    prefix => {
+      expect(PLACE_ROUTES[prefix].page?.isOpenToAnyone ?? false).toBe(
+        OPEN_PLACES[prefix] ?? false,
+      )
+    },
+  )
+})
 
 describe('getPlaceRedirect', () => {
   it.each(PLACE_PREFIXES)(

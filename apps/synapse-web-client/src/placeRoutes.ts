@@ -1,3 +1,4 @@
+import { ComponentType, lazy } from 'react'
 import { SYNAPSE_ENTITY_ID_REGEX } from 'synapse-react-client/utils/functions/RegularExpressions'
 import {
   getOneSageUrl,
@@ -24,10 +25,24 @@ export type PlaceRequest = {
   repoEndpoint: string
 }
 
-/** How the app answers a SynapseWebClient place. */
+/** What a place's page receives. */
+export type PlacePageProps = {
+  /** The place's token, still URL-encoded */
+  token: string
+}
+
+/** The page that shows a place. */
+export type PlacePage = {
+  Component: ComponentType<PlacePageProps>
+  /** SynapseWebClient showed the place to anyone; other pages ask the user to sign in first. */
+  isOpenToAnyone?: true
+}
+
+/** How the app answers a SynapseWebClient place. A place with neither a redirect nor a page yet answers 404. */
 export type PlaceRoute = {
-  /** Where the place goes instead, or `null` to show the place. A place with no page yet answers 404. */
+  /** Where the place goes instead, or `null` to show the place */
   redirect?: (token: string, request: PlaceRequest) => string | null
+  page?: PlacePage
 }
 
 /** Paths SynapseWebClient's server forwarded to a place or another site. */
@@ -135,10 +150,10 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   Map: {},
   TeamSearch: {},
   PeopleSearch: {},
-  Quiz: {},
+  Quiz: { page: { Component: lazy(() => import('./places/QuizPage')) } },
   Account: {},
   ChangeUsername: {},
-  Trash: {},
+  Trash: { page: { Component: lazy(() => import('./places/TrashPage')) } },
   StandaloneWiki: {},
   SignedToken: {},
   Error: {},
@@ -156,12 +171,24 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   PersonalAccessTokens: {
     redirect: toOneSage(ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH),
   },
-  DownloadCart: {},
+  DownloadCart: {
+    // The download list renders its own page header
+    page: {
+      Component: lazy(
+        () =>
+          import('synapse-react-client/components/DownloadCart/DownloadCartPage'),
+      ),
+    },
+  },
   DataAccessManagement: {},
   RequestHistory: {},
-  OAuthClientEditor: {},
+  OAuthClientEditor: {
+    page: { Component: lazy(() => import('./places/OAuthClientEditorPage')) },
+  },
   TwoFactorAuth: { redirect: toOneSage(ONE_SAGE_ACCOUNT_SETTINGS_PATH) },
-  Following: {},
+  Following: {
+    page: { Component: lazy(() => import('./places/FollowingPage')) },
+  },
   TrustCenter: {},
   Chat: {},
   Plans: {},

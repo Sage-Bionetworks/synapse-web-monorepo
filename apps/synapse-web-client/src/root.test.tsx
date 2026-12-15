@@ -151,13 +151,44 @@ describe('the app shell', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows a signed-in user the page of a place at its SynapseWebClient URL', async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    mockSignedInNavDrawerRequests()
+    server.use(
+      http.get(`${REPO}/repo/v1/trashcan/view`, () =>
+        HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
+      ),
+    )
+    render(<App initialEntries={['/Trash:0']} />)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Trash Can' }),
+    ).toBeVisible()
+  })
+
+  it('asks a signed-out user to sign in before showing a page that needs it', async () => {
+    server.use(
+      http.post(`${REPO}/auth/v1/oauth2/introspect`, () =>
+        HttpResponse.json({
+          active: true,
+          sub: MOCK_REALM_PRINCIPAL.anonymousUser,
+        }),
+      ),
+    )
+    render(<App initialEntries={['/Trash:0']} />)
+
+    expect(await screen.findByText('Redirecting to sign in...')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Trash Can' })).toBeNull()
+  })
+
   function loadPlace(path: string) {
     return placeLoader({
       request: new Request(`https://www.synapse.org${path}`),
     } as LoaderFunctionArgs)
   }
 
-  it('answers a path with no page yet with HTTP 404', () => {
+  it('answers a place with a page, and nothing else, with its page', () => {
+    expect(loadPlace('/Trash:0')).toEqual({ prefix: 'Trash', token: '0' })
     for (const path of ['/Synapse:syn123/files', '/Unknown:1', '/files']) {
       expect(loadPlace(path)).toMatchObject({ init: { status: 404 } })
     }
