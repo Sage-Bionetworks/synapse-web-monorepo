@@ -1,5 +1,11 @@
 import { Suspense } from 'react'
-import { data, LoaderFunctionArgs, redirect, useLoaderData } from 'react-router'
+import {
+  data,
+  LoaderFunctionArgs,
+  redirect,
+  ShouldRevalidateFunctionArgs,
+  useLoaderData,
+} from 'react-router'
 import { SynapseSpinner } from 'synapse-react-client/components/LoadingScreen/LoadingScreen'
 import { AuthenticationGuard } from 'synapse-react-client/utils/AppUtils/session/AuthenticationGuard'
 import { RouteErrorBoundary } from 'synapse-react-client/components/error/RouteErrorBoundary'
@@ -26,6 +32,17 @@ export function loader({ request }: LoaderFunctionArgs) {
     return data(null, { status: 404 })
   }
   return found.place
+}
+
+/** A view's answer depends only on the path, so a page that changes its search parameters keeps it. */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return currentUrl.pathname === nextUrl.pathname
+    ? false
+    : defaultShouldRevalidate
 }
 
 export default function PlacePage() {

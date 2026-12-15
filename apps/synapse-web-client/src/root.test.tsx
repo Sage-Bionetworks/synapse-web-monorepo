@@ -9,6 +9,7 @@ import {
   LoaderFunctionArgs,
   Outlet,
   RouterProvider,
+  ShouldRevalidateFunctionArgs,
 } from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
 import {
@@ -48,7 +49,10 @@ import {
   ONE_SAGE_APPID_QUERY_PARAM_KEY,
 } from 'synapse-react-client/utils/SynapseConstants'
 import AppShell, { handle as shellHandle } from './layouts/AppShell'
-import PlacePage, { loader as placeLoader } from './pages/PlacePage'
+import PlacePage, {
+  loader as placeLoader,
+  shouldRevalidate as placeShouldRevalidate,
+} from './pages/PlacePage'
 import { NonceProvider } from './nonce'
 import Root, {
   ErrorBoundary,
@@ -57,6 +61,7 @@ import Root, {
   SYNAPSE_DESCRIPTION,
 } from './root'
 import { PLACE_ROUTES } from './placeRoutes'
+import { GRID_TITLE } from './places/GridPage'
 import {
   DATA_CATALOG_DESCRIPTION,
   DATA_CATALOG_TITLE,
@@ -248,6 +253,16 @@ const SIGNED_IN_PAGES: Partial<
     content:
       "The Accelerating Medicines Partnership Alzheimer's Disease Diverse Cohorts Study",
     handlers: mockTableQuery(':id', mockDataCatalogQueryResultBundle),
+  },
+  Grid: {
+    // The grid opens the curation session its URL names
+    content: 'Missing sessionId',
+    handlers: [],
+  },
+  SearchV2: {
+    content: 'Filter Search Results',
+    // Portal banners beside the results
+    handlers: mockTableQuery(':id', mockSourceAppConfigQueryResultBundle),
   },
 }
 
@@ -499,6 +514,14 @@ describe('the app shell', () => {
     description.remove()
   })
 
+  it('titles the grid as SynapseWebClient did', async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    mockSignedInNavDrawerRequests()
+    render(<App initialEntries={['/Grid:default']} />)
+
+    await waitFor(() => expect(document.title).toBe(GRID_TITLE))
+  })
+
   function loadPlace(path: string) {
     return placeLoader({
       request: new Request(`https://www.synapse.org${path}`),
@@ -513,6 +536,20 @@ describe('the app shell', () => {
     expect(loadPlace('/Synapse:syn123/files')).toMatchObject({
       init: { status: 404 },
     })
+  })
+
+  it("keeps a page's answer while the page changes its search parameters", () => {
+    function revalidates(from: string, to: string) {
+      return placeShouldRevalidate({
+        currentUrl: new URL(`https://www.synapse.org${from}`),
+        nextUrl: new URL(`https://www.synapse.org${to}`),
+        defaultShouldRevalidate: true,
+      } as ShouldRevalidateFunctionArgs)
+    }
+    expect(revalidates('/SearchV2:default', '/SearchV2:default?query=x')).toBe(
+      false,
+    )
+    expect(revalidates('/SearchV2:default', '/Trash:0')).toBe(true)
   })
 
   it('forwards a SynapseWebClient alias', () => {

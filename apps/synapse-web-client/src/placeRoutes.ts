@@ -208,8 +208,16 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  Grid: {},
-  SearchV2: {},
+  Grid: { view: { Component: lazy(() => import('./places/GridPage')) } },
+  SearchV2: {
+    view: {
+      Component: lazy(
+        () =>
+          import('synapse-react-client/components/SynapseSearchPageResults/SynapseSearchPage'),
+      ),
+      isOpenToAnyone: true,
+    },
+  },
   Search: { redirect: getLegacySearchRedirect },
   CuratorDashboard: {},
 }
