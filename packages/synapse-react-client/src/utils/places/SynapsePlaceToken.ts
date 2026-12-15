@@ -63,13 +63,24 @@ export function parseSynapsePlaceToken(token: string): SynapsePlace {
 }
 
 /**
- * The path of a `Synapse:` place, the inverse of {@link parseSynapsePlaceToken}: `/Synapse:syn123[.<version>][/<area>/]`.
+ * The path of a `Synapse:` place, the inverse of {@link parseSynapsePlaceToken}:
+ * `/Synapse:syn123[.<version>|.draft][/<area>/[<area token>]]`. A version takes precedence over `isDraft`; an area
+ * token without an area is dropped because the token format cannot express it.
  */
 export function getSynapsePlacePath(
-  place: Pick<SynapsePlace, 'entityId' | 'versionNumber' | 'area'>,
+  place: Pick<
+    SynapsePlace,
+    'entityId' | 'versionNumber' | 'area' | 'areaToken'
+  > &
+    Partial<Pick<SynapsePlace, 'isDraft'>>,
 ): string {
-  const { entityId, versionNumber, area } = place
-  const version = versionNumber == null ? '' : `.${versionNumber}`
-  const areaPath = area == null ? '' : `/${area}/`
-  return getPlacePath('Synapse', `${entityId}${version}${areaPath}`)
+  const { entityId, versionNumber, isDraft, area, areaToken } = place
+  let suffix = ''
+  if (versionNumber != null) {
+    suffix = `.${versionNumber}`
+  } else if (isDraft) {
+    suffix = `.${DRAFT_SUFFIX}`
+  }
+  const areaPath = area == null ? '' : `/${area}/${areaToken ?? ''}`
+  return getPlacePath('Synapse', `${entityId}${suffix}${areaPath}`)
 }
