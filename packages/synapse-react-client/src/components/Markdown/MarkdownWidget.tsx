@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { SynapseErrorBoundary } from '../error/ErrorBanner'
+import type { MarkdownAttachmentPreviewProps } from './widget/MarkdownAttachmentPreview'
 import type { ButtonLinkWidgetParams } from './widget/MarkdownButton'
 import type { MarkdownEntityPreviewProps } from './widget/MarkdownEntityPreview'
 import type { MarkdownIDUReportProps } from './widget/MarkdownIDUReport'
@@ -31,6 +32,12 @@ const MarkdownTableOfContents = lazy(
   () => import('./widget/MarkdownTableOfContents'),
 )
 const MarkdownIFrame = lazy(() => import('./widget/MarkdownIFrame'))
+const MarkdownWikiFilesPreview = lazy(
+  () => import('./widget/MarkdownWikiFilesPreview'),
+)
+const MarkdownAttachmentPreview = lazy(
+  () => import('./widget/MarkdownAttachmentPreview'),
+)
 
 type ButtonLink = {
   widgetType: 'buttonlink'
@@ -92,6 +99,16 @@ type IFrame = {
   widgetParamsMapped: MarkdownIFrameProps
 }
 
+type WikiFilesPreview = {
+  widgetType: 'wikifilepreview'
+  widgetParamsMapped: never
+}
+
+type AttachmentPreview = {
+  widgetType: 'previewattachment'
+  widgetParamsMapped: MarkdownAttachmentPreviewProps
+}
+
 type MarkdownWidgetDefinition =
   | ButtonLink
   | Image
@@ -105,6 +122,8 @@ type MarkdownWidgetDefinition =
   | ProvenanceGraph
   | Preview
   | IFrame
+  | WikiFilesPreview
+  | AttachmentPreview
 
 export type MarkdownWidgetProps = MarkdownWidgetDefinition & {
   originalMarkup: string
@@ -138,6 +157,10 @@ function MarkdownWidget(props: MarkdownWidgetProps) {
       return <MarkdownEntityPreview {...widgetParamsMapped} />
     case 'iframe':
       return <MarkdownIFrame {...widgetParamsMapped} />
+    case 'wikifilepreview':
+      return <MarkdownWikiFilesPreview />
+    case 'previewattachment':
+      return <MarkdownAttachmentPreview {...widgetParamsMapped} />
     default:
       console.warn(`Unsupported widget: ${widgetType}.`)
       return <></>
