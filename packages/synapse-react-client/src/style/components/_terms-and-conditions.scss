@@ -6,9 +6,10 @@
 
   font-size: 14px;
 
-  .page-header {
+  .terms-heading {
+    margin: calc(2 * var(--terms-margin)) 0 var(--terms-margin);
+    padding-bottom: 9px;
     font-size: 24px;
-    border-bottom: 0;
   }
   label {
     font-weight: normal;

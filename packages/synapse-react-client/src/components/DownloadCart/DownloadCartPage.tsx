@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ErrorBanner } from '../error/ErrorBanner'
 import FullWidthAlert from '../FullWidthAlert/FullWidthAlert'
 import IconSvg from '../IconSvg/IconSvg'
+import { MuiContainer } from '../MuiContainer'
 import { ProgrammaticInstructionsModal } from '../ProgrammaticInstructionsModal/ProgrammaticInstructionsModal'
 import AvailableForDownloadTable from './AvailableForDownloadTable'
 import { CreatePackageV2 } from './CreatePackageV2'
@@ -104,7 +105,7 @@ export function DownloadCartPage() {
     <div className={styles.DownloadCartPage}>
       <div>
         <div className={`${styles.pageHeader}`}>
-          <div className="container">
+          <MuiContainer>
             <div className={styles.grid}>
               <h3 className="pageHeaderTitle">Your Download List</h3>
               <Tooltip
@@ -124,11 +125,11 @@ export function DownloadCartPage() {
                 </Button>
               </Tooltip>
             </div>
-          </div>
+          </MuiContainer>
         </div>
       </div>
       <div className={styles.tabsContainer}>
-        <div className="container">
+        <MuiContainer>
           <ul className={styles.navTabs}>
             <li
               className={`${styles.navItem}${
@@ -162,7 +163,7 @@ export function DownloadCartPage() {
               </button>
             </li>
           </ul>
-        </div>
+        </MuiContainer>
       </div>
 
       <div
@@ -184,9 +185,9 @@ export function DownloadCartPage() {
             // file was removed from the download cart.
             // In the typical case where the download cart is cleared, unmounting the component ensures that the actions are cleared out.
             <div>
-              <div className="container">
+              <MuiContainer>
                 <DownloadListActionsRequired />
-              </div>
+              </MuiContainer>
             </div>
           )}
         {data?.numberOfFilesRequiringAction === 0 && (
@@ -199,7 +200,7 @@ export function DownloadCartPage() {
       {selectedTabIndex == 1 && !isError && !isLoading && data && (
         <div>
           {data.numberOfFilesAvailableForDownload > 0 && (
-            <div className={`container ${styles.DownloadListTabContent}`}>
+            <MuiContainer className={styles.DownloadListTabContent}>
               <h3 className={`${styles.sectionTitle} pageHeaderTitle`}>
                 Bulk Download Options
                 {data.sumOfFileSizesAvailableForDownload != null && (
@@ -488,7 +489,7 @@ export function DownloadCartPage() {
                   />
                 </div>
               </div>
-            </div>
+            </MuiContainer>
           )}
           {data.numberOfFilesAvailableForDownload === 0 && (
             <div className={styles.placeholder}>

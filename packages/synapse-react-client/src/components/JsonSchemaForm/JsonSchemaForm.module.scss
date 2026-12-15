@@ -5,7 +5,7 @@
   // An `auto` column grows to fit its widest child, overflowing the form's container
   grid-template-columns: minmax(0, 1fr);
 
-  > :global(.form-group) {
+  > .field {
     grid-row-start: 1;
   }
 
@@ -18,7 +18,11 @@
 .jsonSchemaForm {
   margin-bottom: 15px;
 
-  :global(.form-group.rjsf-field-array) {
+  .field {
+    margin-bottom: 15px;
+  }
+
+  .field:global(.rjsf-field-array) {
     margin-bottom: 0px;
   }
 
@@ -35,7 +39,7 @@
 
   // A primitive array item's label, description, and help button repeat the array's, so they are
   // hidden. The fields of an object item keep theirs.
-  :global(.rjsf-array-item) > * > * > :global(.form-group) {
+  :global(.rjsf-array-item) > * > * > .field {
     > :global(.LabelContainer),
     > :global(.field-description),
     > :global(.field-description-inline) {
