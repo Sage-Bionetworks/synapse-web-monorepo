@@ -1,11 +1,15 @@
-import SynapseClient from '@/synapse-client'
-import { useGetEntityHeaders } from '@/synapse-queries'
+import {
+  getEntityHeadersQueryOptions,
+  useGetEntityHeaders,
+} from '@/synapse-queries/entity/useGetEntityHeaders'
+import { getActivityForEntityQueryOptions } from '@/synapse-queries/provenance/useGetActivityForEntity'
 import {
   entityTypeToFriendlyName,
   getEntityTypeFromHeader,
 } from '@/utils/functions/EntityTypeUtils'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { CircularProgress, Typography, Button, Stack } from '@mui/material'
+import { ActivityToJSON } from '@sage-bionetworks/synapse-client'
 import {
   Activity,
   EntityHeader,
@@ -15,6 +19,7 @@ import {
   UsedEntity,
   UsedURL,
 } from '@sage-bionetworks/synapse-types'
+import { useQueryClient } from '@tanstack/react-query'
 import { MouseEvent, useCallback, useEffect, useState, WheelEvent } from 'react'
 import { useErrorHandler } from 'react-error-boundary'
 import ReactFlow, {
@@ -84,7 +89,8 @@ const ProvenanceReactFlow = (props: ProvenanceProps): React.ReactNode => {
     onEdgesChangedListener,
     onEditProvenanceClicked,
   } = props
-  const { accessToken } = useSynapseContext()
+  const { accessToken, synapseClient, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
   const [tempNodes, setTempNodes] = useState<Node[]>(initialNodes)
   const [tempEdges, setTempEdges] = useState<Edge[]>(initialEdges)
   const [nodes, setNodes] = useNodesState([])
@@ -93,6 +99,38 @@ const ProvenanceReactFlow = (props: ProvenanceProps): React.ReactNode => {
   const [initialBuildComplete, setInitialBuildComplete] =
     useState<boolean>(false)
   const handleError = useErrorHandler()
+
+  // Through the query cache, so the graph mounted again (such as when it is shown full screen) loads nothing again
+  const fetchActivity = useCallback(
+    async (entityHeader: EntityHeader): Promise<Activity> => {
+      const activity = await queryClient.query(
+        getActivityForEntityQueryOptions(
+          synapseClient,
+          keyFactory,
+          entityHeader.id,
+          entityHeader.versionNumber,
+        ),
+      )
+      if (activity == null) {
+        throw new Error(`No activity generated ${entityHeader.id}`)
+      }
+      // The graph's nodes hold the activity as Synapse sends it
+      return ActivityToJSON(activity) as Activity
+    },
+    [queryClient, synapseClient, keyFactory],
+  )
+  const fetchEntityHeaders = useCallback(
+    (references: ReferenceList) =>
+      queryClient.query(
+        getEntityHeadersQueryOptions(
+          queryClient,
+          keyFactory,
+          accessToken,
+          references,
+        ),
+      ),
+    [queryClient, keyFactory, accessToken],
+  )
 
   const { data: rootEntityHeadersPage, isSuccess } = useGetEntityHeaders(
     rootEntityRefs,
@@ -156,11 +194,7 @@ const ProvenanceReactFlow = (props: ProvenanceProps): React.ReactNode => {
       })
       //look for Activity
       try {
-        const activity = await SynapseClient.getActivityForEntity(
-          entityHeader.id,
-          entityHeader.versionNumber,
-          accessToken,
-        )
+        const activity = await fetchActivity(entityHeader)
         // if this is not a root node (or there are too many items to show), add an expand node
         if (
           !isRootEntity({ entityHeader, rootEntityHeaders }) ||
@@ -191,7 +225,7 @@ const ProvenanceReactFlow = (props: ProvenanceProps): React.ReactNode => {
         }
       }
     },
-    [accessToken, rootEntityHeaders],
+    [fetchActivity, rootEntityHeaders],
   )
 
   /**
@@ -230,11 +264,7 @@ const ProvenanceReactFlow = (props: ProvenanceProps): React.ReactNode => {
     }) => {
       const { entityHeader, nodesCopy, edgesCopy } = params
       try {
-        const activity = await SynapseClient.getActivityForEntity(
-          entityHeader.id,
-          entityHeader.versionNumber,
-          accessToken,
-        )
+        const activity = await fetchActivity(entityHeader)
         addActivityNode({
           activity,
           entityHeader,
@@ -253,10 +283,8 @@ const ProvenanceReactFlow = (props: ProvenanceProps): React.ReactNode => {
               addExternalNode({ usedURL, activity, nodesCopy, edgesCopy })
             }
           })
-          const usedEntityHeadersPage = await SynapseClient.getEntityHeaders(
-            usedEntityReferences,
-            accessToken,
-          )
+          const usedEntityHeadersPage =
+            await fetchEntityHeaders(usedEntityReferences)
           const { results: usedEntityHeaderPageResults } = usedEntityHeadersPage
           // find refs that were not returned by the entity header call
           const refsMissingEntityHeaders = usedEntityReferences.filter(ref => {
@@ -285,7 +313,7 @@ const ProvenanceReactFlow = (props: ProvenanceProps): React.ReactNode => {
         console.error(e)
       }
     },
-    [accessToken, addEntity],
+    [fetchActivity, fetchEntityHeaders, addEntity],
   )
 
   /**
