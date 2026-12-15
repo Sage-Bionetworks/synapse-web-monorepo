@@ -1,14 +1,17 @@
 import type { ActionConfiguration } from '@/components/entity/page/action_menu/EntityActionMenu'
 import { entityTypeToFriendlyName } from '@/utils/functions/EntityTypeUtils'
 import { EntityType } from '@sage-bionetworks/synapse-client'
+import type { EntityActionName } from '@/components/entity/actions/entityActionNames'
 
 /** The wiki page actions, named as SynapseWebClient's entity action menu names them */
-export type WikiPageActionName =
+export type WikiPageActionName = Extract<
+  EntityActionName,
   | 'EDIT_WIKI_PAGE'
   | 'VIEW_WIKI_SOURCE'
   | 'ADD_WIKI_SUBPAGE'
   | 'REORDER_WIKI_SUBPAGES'
   | 'DELETE_WIKI_PAGE'
+>
 
 export const WIKI_PAGE_ACTION_TEXT: Record<WikiPageActionName, string> = {
   EDIT_WIKI_PAGE: 'Edit Wiki',

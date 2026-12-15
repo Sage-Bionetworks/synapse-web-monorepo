@@ -1,4 +1,8 @@
-import { ENTITY_AREAS, parseSynapsePlaceToken } from './SynapsePlaceToken'
+import {
+  ENTITY_AREAS,
+  getSynapsePlacePath,
+  parseSynapsePlaceToken,
+} from './SynapsePlaceToken'
 
 describe('parseSynapsePlaceToken', () => {
   it('reads the entity ID alone', () => {
@@ -84,5 +88,27 @@ describe('parseSynapsePlaceToken', () => {
       area: undefined,
       areaToken: '456',
     })
+  })
+})
+
+describe('getSynapsePlacePath', () => {
+  it('builds the path of an entity, a version and an area', () => {
+    expect(getSynapsePlacePath({ entityId: 'syn1' })).toBe('/Synapse:syn1')
+    expect(getSynapsePlacePath({ entityId: 'syn1', versionNumber: 2 })).toBe(
+      '/Synapse:syn1.2',
+    )
+    expect(
+      getSynapsePlacePath({
+        entityId: 'syn1',
+        versionNumber: 2,
+        area: 'tables',
+      }),
+    ).toBe('/Synapse:syn1.2/tables/')
+  })
+
+  it.each(ENTITY_AREAS)('is the inverse of parsing for area %s', area => {
+    const place = { entityId: 'syn1', versionNumber: 3, area }
+    const token = getSynapsePlacePath(place).replace('/Synapse:', '')
+    expect(parseSynapsePlaceToken(token)).toMatchObject(place)
   })
 })
