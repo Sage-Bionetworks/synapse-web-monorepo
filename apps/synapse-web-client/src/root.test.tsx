@@ -132,6 +132,12 @@ function mockSignedInNavDrawerRequests() {
   )
 }
 
+/** Signs the user in with a stored token. */
+function mockSignedIn() {
+  document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+  mockSignedInNavDrawerRequests()
+}
+
 /** With no stored token the session is the anonymous user's. */
 function mockSignedOut() {
   server.use(
@@ -167,20 +173,17 @@ const PLACES_WITH_VIEWS = PLACE_PREFIXES.filter(
   prefix => PLACE_ROUTES[prefix].view,
 )
 
-/** What each place's page shows a signed-in user, and the requests it makes that the default handlers don't answer. */
-const SIGNED_IN_PAGES: Partial<
-  Record<
-    PlacePrefix,
-    {
-      /** The place token; `0` if not given */
-      token?: string
-      /** The page header's title, for pages with one */
-      title?: string
-      content: string
-      handlers: HttpHandler[]
-    }
-  >
-> = {
+type PageExpectation = {
+  /** The place token; `0` if not given */
+  token?: string
+  /** The page header's title, for pages with one */
+  title?: string
+  content: string
+  handlers: HttpHandler[]
+}
+
+/** What each place's page shows, and the requests it makes that the default handlers don't answer. */
+const PLACE_PAGES = {
   Trash: {
     title: 'Trash Can',
     content: 'Your trash can is currently empty.',
@@ -296,7 +299,7 @@ const SIGNED_IN_PAGES: Partial<
       ),
     ],
   },
-}
+} satisfies Partial<Record<PlacePrefix, PageExpectation>>
 
 describe('the app shell', () => {
   beforeEach(() => {
@@ -313,8 +316,7 @@ describe('the app shell', () => {
   })
 
   it('shows a signed-in user the not-found page for an unknown path, inside the nav drawer and footer', async () => {
-    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-    mockSignedInNavDrawerRequests()
+    mockSignedIn()
 
     render(<App initialEntries={['/no/such/place']} />)
 
@@ -328,8 +330,7 @@ describe('the app shell', () => {
   })
 
   it("names the app to OneSage in the user's account links", async () => {
-    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-    mockSignedInNavDrawerRequests()
+    mockSignedIn()
     render(<App initialEntries={['/no/such/place']} />)
 
     await userEvent.click(
@@ -363,12 +364,12 @@ describe('the app shell', () => {
   it.each(PLACES_WITH_VIEWS)(
     'shows a signed-in user the %s page at its SynapseWebClient URL',
     async prefix => {
-      const page = SIGNED_IN_PAGES[prefix]
+      const page: PageExpectation | undefined =
+        PLACE_PAGES[prefix as keyof typeof PLACE_PAGES]
       if (!page) {
-        throw new Error(`Add what the ${prefix} page shows to SIGNED_IN_PAGES`)
+        throw new Error(`Add what the ${prefix} page shows to PLACE_PAGES`)
       }
-      document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-      mockSignedInNavDrawerRequests()
+      mockSignedIn()
       server.use(...page.handlers)
       render(<App initialEntries={[getPlacePath(prefix, page.token ?? '0')]} />)
 
@@ -398,7 +399,7 @@ describe('the app shell', () => {
 
   it('shows a signed-out user a page SynapseWebClient showed to anyone', async () => {
     mockSignedOut()
-    server.use(...SIGNED_IN_PAGES.Plans!.handlers)
+    server.use(...PLACE_PAGES.Plans.handlers)
     render(<App initialEntries={['/Plans:0']} />)
 
     expect(await screen.findByText('Explore Synapse plans')).toBeVisible()
@@ -406,7 +407,7 @@ describe('the app shell', () => {
 
   it('hides the nav drawer on a page where SynapseWebClient hid it', async () => {
     mockSignedOut()
-    server.use(...SIGNED_IN_PAGES.Plans!.handlers)
+    server.use(...PLACE_PAGES.Plans.handlers)
     render(<App initialEntries={['/Plans:0']} />)
 
     await screen.findByText('Explore Synapse plans')
@@ -452,8 +453,7 @@ describe('the app shell', () => {
   })
 
   it("sends Chat's decoded initial message to the agent the URL names, as written", async () => {
-    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-    mockSignedInNavDrawerRequests()
+    mockSignedIn()
     // jsdom has no layout; the chat scrolls to its newest message
     window.HTMLElement.prototype.scrollIntoView = vi.fn()
     const sessionRequests: unknown[] = []
@@ -481,9 +481,8 @@ describe('the app shell', () => {
   })
 
   it('sends a signed-in user from the home page to their projects, as SynapseWebClient did', async () => {
-    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-    mockSignedInNavDrawerRequests()
-    server.use(...SIGNED_IN_PAGES.Home!.handlers)
+    mockSignedIn()
+    server.use(...PLACE_PAGES.Home.handlers)
     render(<App initialEntries={['/Home:0']} />)
 
     expect(await screen.findByText('Your projects')).toBeVisible()
@@ -491,7 +490,7 @@ describe('the app shell', () => {
 
   it('keeps a signed-out user on the home page', async () => {
     mockSignedOut()
-    server.use(...SIGNED_IN_PAGES.Home!.handlers)
+    server.use(...PLACE_PAGES.Home.handlers)
     render(<App initialEntries={['/Home:0']} />)
 
     // The home page waits for the session before it shows
@@ -500,8 +499,8 @@ describe('the app shell', () => {
   })
 
   it('shows a signed-in user the home page its own link names', async () => {
-    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-    server.use(...SIGNED_IN_PAGES.Home!.handlers)
+    mockSignedIn()
+    server.use(...PLACE_PAGES.Home.handlers)
     render(<App initialEntries={[HOMEPAGE_LINK]} />)
 
     // The home page offers the dashboard once it knows the user is signed in
@@ -516,7 +515,7 @@ describe('the app shell', () => {
     description.name = 'description'
     document.head.append(description)
     mockSignedOut()
-    server.use(...SIGNED_IN_PAGES.DataCatalog!.handlers)
+    server.use(...PLACE_PAGES.DataCatalog.handlers)
     const router = createMemoryRouter(
       [
         {
@@ -547,9 +546,8 @@ describe('the app shell', () => {
     async (prefix, title) => {
       // The title outlives a test's render
       document.title = ''
-      document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-      mockSignedInNavDrawerRequests()
-      server.use(...SIGNED_IN_PAGES[prefix]!.handlers)
+      mockSignedIn()
+      server.use(...PLACE_PAGES[prefix].handlers)
       render(<App initialEntries={[getPlacePath(prefix, '0')]} />)
 
       await waitFor(() => expect(document.title).toBe(title))
