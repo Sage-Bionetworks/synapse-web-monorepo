@@ -27,9 +27,14 @@ import {
   WikiHistory,
   WikiHistoryProps,
 } from './WikiHistory'
+import {
+  RESTORE_WIKI_VERSION_MESSAGE,
+  RESTORE_WIKI_VERSION_TITLE,
+} from './RestoreWikiVersion'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const WIKI_HISTORY_URL = `${REPO}/repo/v1/entity/:ownerId/wiki2/:wikiId/wikihistory`
+const RESTORE_URL = `${REPO}/repo/v1/entity/:ownerId/wiki2/:wikiId/:wikiVersion`
 
 const wikiPage: WikiPageReference = {
   ownerObjectType: ObjectType.ENTITY,
@@ -57,15 +62,17 @@ function recordRequests(pathSuffix: string) {
 
 function renderComponent(props?: Partial<WikiHistoryProps>) {
   const onSelectVersion = vi.fn()
+  const onRestored = vi.fn()
   render(
     <WikiHistory
       wikiPage={wikiPage}
       onSelectVersion={onSelectVersion}
+      onRestored={onRestored}
       {...props}
     />,
     { wrapper: createWrapper() },
   )
-  return { onSelectVersion }
+  return { onSelectVersion, onRestored }
 }
 
 async function getBodyRows() {
@@ -235,7 +242,6 @@ describe('WikiHistory', () => {
         if (Number(new URL(request.url).searchParams.get('offset')) > 0) {
           return errorResponse(reason)
         }
-        // The first page falls through to the next handler
         return undefined
       }),
       getWikiHistoryHandler(REPO, snapshots),
@@ -249,5 +255,123 @@ describe('WikiHistory', () => {
 
     expect(await screen.findByText(reason)).toBeInTheDocument()
     expect(await getBodyRows()).toHaveLength(WIKI_HISTORY_PAGE_SIZE)
+  })
+})
+
+describe('WikiHistory restoration', () => {
+  /** The paths of the restorations requested, each answered with `status`. */
+  function serveRestorations(status = 200) {
+    const paths: string[] = []
+    server.use(
+      http.put(RESTORE_URL, ({ request, params }) => {
+        paths.push(new URL(request.url).pathname)
+        return status === 200
+          ? HttpResponse.json({ id: params.wikiId })
+          : errorResponse('The version could not be restored')
+      }),
+    )
+    return paths
+  }
+
+  async function askToRestoreOldestVersion() {
+    const rows = await getBodyRows()
+    await userEvent.click(
+      within(rows.at(-1)!).getByRole('button', { name: 'Restore' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(RESTORE_WIKI_VERSION_TITLE)
+    expect(dialog).toHaveTextContent(RESTORE_WIKI_VERSION_MESSAGE)
+    return dialog
+  }
+
+  beforeEach(() => {
+    server.use(getWikiHistoryHandler(REPO, createMockWikiHistorySnapshots(3)))
+  })
+
+  afterEach(() => {
+    server.events.removeAllListeners('request:start')
+  })
+
+  it('offers no restoration to a reader who cannot edit the wiki', async () => {
+    renderComponent()
+
+    await getBodyRows()
+    expect(
+      screen.queryByRole('columnheader', { name: 'Restore' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Restore' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers editors a restoration of each version but the current one', async () => {
+    renderComponent({ canEdit: true })
+
+    const [newest, ...older] = await getBodyRows()
+    expect(
+      screen.getByRole('columnheader', { name: 'Restore' }),
+    ).toBeInTheDocument()
+    expect(
+      within(newest).getByText(WIKI_HISTORY_CURRENT_LABEL),
+    ).toBeInTheDocument()
+    expect(within(newest).queryByRole('button')).not.toBeInTheDocument()
+    for (const row of older) {
+      expect(
+        within(row).getByRole('button', { name: 'Restore' }),
+      ).toBeInTheDocument()
+      expect(
+        within(row).getByRole('button', { name: 'Preview' }),
+      ).toBeInTheDocument()
+    }
+  })
+
+  it('restores the version the editor confirms, then reloads the history', async () => {
+    const restorations = serveRestorations()
+    const historyRequests = recordRequests('/wikihistory')
+    const { onRestored, onSelectVersion } = renderComponent({ canEdit: true })
+
+    const dialog = await askToRestoreOldestVersion()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
+
+    await waitFor(() => expect(onRestored).toHaveBeenCalledOnce())
+    expect(restorations).toEqual([
+      `/repo/v1/entity/${MOCK_FILE_ENTITY_ID}/wiki2/${wikiPage.wikiPageId}/0`,
+    ])
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    await waitFor(() => expect(historyRequests).toHaveLength(2))
+    expect(onSelectVersion).not.toHaveBeenCalled()
+  })
+
+  it('restores nothing when the editor cancels', async () => {
+    const restorations = serveRestorations()
+    const { onRestored } = renderComponent({ canEdit: true })
+
+    const dialog = await askToRestoreOldestVersion()
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(restorations).toEqual([])
+    expect(onRestored).not.toHaveBeenCalled()
+  })
+
+  it('shows why a version could not be restored', async () => {
+    const restorations = serveRestorations(500)
+    const { onRestored } = renderComponent({ canEdit: true })
+
+    const dialog = await askToRestoreOldestVersion()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
+
+    expect(
+      await screen.findByText('The version could not be restored'),
+    ).toBeInTheDocument()
+    expect(restorations).toHaveLength(1)
+    expect(onRestored).not.toHaveBeenCalled()
+    expect(await getBodyRows()).toHaveLength(3)
   })
 })
