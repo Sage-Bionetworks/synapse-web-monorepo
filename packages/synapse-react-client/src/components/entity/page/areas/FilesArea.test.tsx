@@ -1,7 +1,10 @@
 import * as EntityPageActionMenuModule from '@/components/entity/actions/EntityPageActionMenu'
 import { ENTITY_AREA_TITLES } from '@/components/entity/page/entityPageAreas'
 import * as EntityPageEntityHeaderModule from '@/components/entity/page/header/EntityPageEntityHeader'
+import type { EntityUploadModalProps } from '@/components/EntityUpload/EntityUploadModal'
+import type { EntityUploadHandle } from '@/components/EntityUpload/EntityUpload'
 import * as EntityTreeTableModule from '@/components/EntityTreeTable/EntityTreeTable'
+import { FILE_DROP_ZONE_LABEL } from '@/components/FileDropOverlay/FileDropOverlay'
 import * as ForumTableModule from '@/components/Forum/ForumTable'
 import * as ProvenanceEditorDialogModule from '@/components/ProvenanceEditor/ProvenanceEditorDialog'
 import * as ProvenanceGraphModule from '@/components/ProvenanceGraph/ProvenanceGraph'
@@ -13,13 +16,27 @@ import {
 } from '@/mocks/entity/mockEntityActionBundles'
 import '@/mocks/msw/server'
 import * as QueryFilterUtilsModule from '@/synapse-queries/QueryFilterUtils'
+import { createFileDragEventInit } from '@/testutils/FileDragTestUtils'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { Entity, EntityBundle } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createContext, use, useMemo } from 'react'
+import {
+  createContext,
+  Ref,
+  use,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+} from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { getDiscussionThreadPath } from './DiscussionArea'
 import { ReadyEntityPageTarget } from './EntityAreaProps'
@@ -35,14 +52,41 @@ import FilesArea, {
   getDiscussionAboutTitle,
   PREVIEW_TITLE,
 } from './FilesArea'
+import { DROP_FILES_TEXT } from './FilesAreaUploadTarget'
 
 const FILE_ID = MOCK_ENTITY_ACTIONS_ENTITY_ID
 const PROJECT_ID = MOCK_ENTITY_ACTIONS_PROJECT_ID
 const FILE_NAME = 'data.csv'
 const FAILING_PREVIEW_ERROR = 'The preview could not be downloaded'
+const UPLOAD_NEW_VERSION_TEXT = 'Upload a new version'
+const UPLOAD_FILE_TEXT = 'Upload or link to a file'
+const UPLOAD_DIALOG_LABEL = 'Upload or Link to File'
 const VIEW_FORUM_TEXT = 'View forum'
 const SAVE_PROVENANCE_TEXT = 'Save provenance'
+const DROPPED_FILE = new File(['a,b'], 'dropped.csv', { type: 'text/csv' })
 
+const { handleUploads } = vi.hoisted(() => ({ handleUploads: vi.fn() }))
+
+// The upload dialog uploads files from the browser; it has its own tests
+vi.mock('@/components/EntityUpload/EntityUploadModal', () => {
+  function EntityUploadModal({
+    ref,
+    entityId,
+    open,
+    onClose,
+    onUploadReady,
+  }: EntityUploadModalProps & { ref?: Ref<EntityUploadHandle> }) {
+    useImperativeHandle(ref, () => ({ handleUploads }))
+    useEffect(() => onUploadReady?.(), [onUploadReady])
+    return open ? (
+      <dialog open aria-label={UPLOAD_DIALOG_LABEL}>
+        <p>{`Upload dialog for ${entityId}`}</p>
+        <button onClick={onClose}>Finish</button>
+      </dialog>
+    ) : null
+  }
+  return { EntityUploadModal }
+})
 // An HTML file's preview fails as one whose download fails does
 vi.mock('@/components/FilePreview/FileEntityPreview', () => ({
   default: ({ bundle }: { bundle: EntityBundle }) => {
@@ -53,12 +97,28 @@ vi.mock('@/components/FilePreview/FileEntityPreview', () => ({
   },
 }))
 
-vi.spyOn(EntityPageEntityHeaderModule, 'default').mockImplementation(() => (
-  <div />
-))
-vi.spyOn(EntityPageActionMenuModule, 'default').mockImplementation(() => (
-  <span />
-))
+vi.spyOn(EntityPageEntityHeaderModule, 'default').mockImplementation(
+  ({ hostActions }) => (
+    <div>
+      {hostActions?.UPLOAD_NEW_FILE?.onClick && (
+        <button onClick={hostActions.UPLOAD_NEW_FILE.onClick}>
+          {UPLOAD_NEW_VERSION_TEXT}
+        </button>
+      )}
+    </div>
+  ),
+)
+vi.spyOn(EntityPageActionMenuModule, 'default').mockImplementation(
+  ({ hostActions }) => (
+    <span>
+      {hostActions?.UPLOAD_FILE?.onClick && (
+        <button onClick={hostActions.UPLOAD_FILE.onClick}>
+          {UPLOAD_FILE_TEXT}
+        </button>
+      )}
+    </span>
+  ),
+)
 vi.spyOn(EntityTreeTableModule, 'default').mockImplementation(props => (
   <p>{`Contents of ${props.rootId}`}</p>
 ))
@@ -159,7 +219,14 @@ function renderFilesArea(target: ReadyEntityPageTarget) {
   return { router }
 }
 
+const queryDropZone = () =>
+  screen.queryByRole('region', { name: FILE_DROP_ZONE_LABEL })
+
 describe('FilesArea', () => {
+  beforeEach(() => {
+    handleUploads.mockClear()
+  })
+
   describe('a file', () => {
     it('shows its preview beside its provenance, and the discussion threads about it', () => {
       renderFilesArea(getTarget(fileBundle))
@@ -329,6 +396,35 @@ describe('FilesArea', () => {
         getSynapsePlacePath({ entityId: PROJECT_ID, area: 'discussion' }),
       )
     })
+
+    it('uploads files dropped on the tab, or chosen from the menu, to a new version of the file', async () => {
+      renderFilesArea(getTarget(fileBundle))
+      const preview = screen.getByText(`Preview of ${FILE_ID}`)
+
+      fireEvent.dragEnter(preview, createFileDragEventInit([DROPPED_FILE]))
+      expect(queryDropZone()).toHaveTextContent(DROP_FILES_TEXT)
+      fireEvent.drop(preview, createFileDragEventInit([DROPPED_FILE]))
+
+      expect(handleUploads).toHaveBeenCalledExactlyOnceWith([DROPPED_FILE])
+      const dialog = screen.getByRole('dialog', { name: UPLOAD_DIALOG_LABEL })
+      expect(dialog).toHaveTextContent(`for ${FILE_ID}`)
+      expect(queryDropZone()).not.toBeInTheDocument()
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Finish' }),
+      )
+      expect(invalidateEntity).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        FILE_ID,
+      )
+
+      await userEvent.click(
+        screen.getByRole('button', { name: UPLOAD_NEW_VERSION_TEXT }),
+      )
+      expect(
+        screen.getByRole('dialog', { name: UPLOAD_DIALOG_LABEL }),
+      ).toHaveTextContent(`for ${FILE_ID}`)
+    })
   })
 
   describe('a folder', () => {
@@ -344,7 +440,7 @@ describe('FilesArea', () => {
   })
 
   describe('a project', () => {
-    it('heads its files with the tab title', () => {
+    it('heads its files with the tab title and the menu, whose upload uploads to the project', async () => {
       renderFilesArea(getTarget(projectBundle))
 
       expect(
@@ -354,6 +450,12 @@ describe('FilesArea', () => {
         }),
       ).toBeVisible()
       expect(screen.getByText(`Contents of ${PROJECT_ID}`)).toBeVisible()
+      await userEvent.click(
+        screen.getByRole('button', { name: UPLOAD_FILE_TEXT }),
+      )
+      expect(
+        screen.getByRole('dialog', { name: UPLOAD_DIALOG_LABEL }),
+      ).toHaveTextContent(`for ${PROJECT_ID}`)
     })
   })
 })

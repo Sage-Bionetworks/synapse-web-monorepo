@@ -1,7 +1,7 @@
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { UserEntityPermissions } from '@sage-bionetworks/synapse-types'
-import { ReactNode, useState } from 'react'
+import { ReactNode, useCallback, useState } from 'react'
 import { useNavigate } from 'react-router'
 import CertificationRequiredDialog from './CertificationRequiredDialog'
 import { LOGIN_PATH } from './entityActionPaths'
@@ -85,19 +85,22 @@ export function useEntityActionPreflight(
   const [showCertificationDialog, setShowCertificationDialog] = useState(false)
   const isLoggedIn = Boolean(accessToken)
 
-  const runChecked = (check: PreflightCheck, action: () => void) => {
-    switch (getPreflightOutcome(check, { permissions, isLoggedIn })) {
-      case 'proceed':
-        action()
-        break
-      case 'login':
-        void navigate(LOGIN_PATH)
-        break
-      case 'certify':
-        setShowCertificationDialog(true)
-        break
-    }
-  }
+  const runChecked = useCallback(
+    (check: PreflightCheck, action: () => void) => {
+      switch (getPreflightOutcome(check, { permissions, isLoggedIn })) {
+        case 'proceed':
+          action()
+          break
+        case 'login':
+          void navigate(LOGIN_PATH)
+          break
+        case 'certify':
+          setShowCertificationDialog(true)
+          break
+      }
+    },
+    [permissions, isLoggedIn, navigate],
+  )
 
   return {
     runChecked,

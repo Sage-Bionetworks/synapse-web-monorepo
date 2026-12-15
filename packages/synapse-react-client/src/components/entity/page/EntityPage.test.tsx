@@ -217,9 +217,12 @@ function holdResponse() {
   return { released, release }
 }
 
-// The Files tab's preview and discussion have their own tests
+// The Files tab's preview, upload dialog and discussion have their own tests
 vi.mock('@/components/FilePreview/FileEntityPreview', () => ({
   default: () => <p>File preview</p>,
+}))
+vi.mock('@/components/EntityUpload/EntityUploadModal', () => ({
+  EntityUploadModal: () => null,
 }))
 vi.spyOn(ForumTableModule, 'default').mockImplementation(() => (
   <p>Threads about the file</p>
