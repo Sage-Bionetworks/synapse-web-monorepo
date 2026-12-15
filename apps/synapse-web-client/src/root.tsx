@@ -34,7 +34,7 @@ import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
 import './App.scss'
 
 const SYNAPSE_TITLE = 'Synapse | Sage Bionetworks'
-const SYNAPSE_DESCRIPTION =
+export const SYNAPSE_DESCRIPTION =
   'Synapse is a platform for supporting scientific collaborations centered around shared biomedical data sets. Our goal is to make biomedical research more transparent, more reproducible, and more accessible to a broader audience of scientists. Synapse serves as the host site for a variety of scientific collaborations, individual research projects, and DREAM challenges.'
 const SOCIAL_IMAGE = 'https://www.synapse.org/images/ogimage.png'
 
@@ -137,7 +137,10 @@ export default function Root() {
         >
           <GlobalIsEditingContextProvider {...isEditingStore}>
             <UnsavedChangesPrompt isEditingStore={isEditingStore} />
-            <DocumentMetadataProvider defaultTitle={SYNAPSE_TITLE}>
+            <DocumentMetadataProvider
+              defaultTitle={SYNAPSE_TITLE}
+              defaultDescription={SYNAPSE_DESCRIPTION}
+            >
               <SynapseToastContainer />
               <CookiesNotification />
               <Outlet />

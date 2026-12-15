@@ -128,7 +128,13 @@ function getProfileRedirect(
  * moved to OneSage go there.
  */
 export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
-  Home: {},
+  Home: {
+    view: {
+      Component: lazy(() => import('./places/HomePage')),
+      isOpenToAnyone: true,
+      hidesNavDrawer: true,
+    },
+  },
   LoginPlace: {},
   PasswordReset: { redirect: toOneSage(ONE_SAGE_RESET_PASSWORD_PATH) },
   RegisterAccount: { redirect: getRegisterAccountRedirect },
@@ -196,7 +202,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       hidesNavDrawer: true,
     },
   },
-  DataCatalog: {},
+  DataCatalog: {
+    view: {
+      Component: lazy(() => import('./places/DataCatalogPage')),
+      isOpenToAnyone: true,
+    },
+  },
   Grid: {},
   SearchV2: {},
   Search: { redirect: getLegacySearchRedirect },

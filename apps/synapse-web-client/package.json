@@ -34,6 +34,7 @@
     "@vitest/coverage-v8": "catalog:",
     "@vitest/ui": "catalog:",
     "msw": "^2.14.6",
+    "react-intersection-observer": "^10.0.3",
     "sass": "^1.100.0",
     "tslib": "^2.8.1",
     "typescript": "6.0.3",

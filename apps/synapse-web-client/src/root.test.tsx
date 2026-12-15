@@ -3,8 +3,18 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpHandler, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
-import { createRoutesStub, LoaderFunctionArgs, Outlet } from 'react-router'
+import {
+  createMemoryRouter,
+  createRoutesStub,
+  LoaderFunctionArgs,
+  Outlet,
+  RouterProvider,
+} from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
+import {
+  DASHBOARD_LINK,
+  HOMEPAGE_LINK,
+} from 'synapse-react-client/components/SynapseHomepageV2/SynapseHomepageNavBar'
 import { mockAgentSession } from 'synapse-react-client/mocks/chat/mockChat'
 import {
   dispatchEntry,
@@ -14,6 +24,7 @@ import { getChatbotHandlers } from 'synapse-react-client/mocks/msw/handlers/chat
 import { MOCK_SYNAPSE_VERSION } from 'synapse-react-client/mocks/msw/handlers/versionHandlers'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import { MOCK_ACCESS_TOKEN } from 'synapse-react-client/mocks/MockSynapseContext'
+import { mockQueryResultBundle as mockDataCatalogQueryResultBundle } from 'synapse-react-client/mocks/mockDataCatalogQuery'
 import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 'synapse-react-client/mocks/mockSourceAppConfigQuery'
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
 import {
@@ -28,6 +39,7 @@ import {
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import {
   getPlacePath,
+  parsePlaceUrl,
   PLACE_PREFIXES,
   PlacePrefix,
 } from 'synapse-react-client/utils/places/PlaceUrl'
@@ -38,8 +50,17 @@ import {
 import AppShell, { handle as shellHandle } from './layouts/AppShell'
 import PlacePage, { loader as placeLoader } from './pages/PlacePage'
 import { NonceProvider } from './nonce'
-import Root, { ErrorBoundary, Layout, loader as rootLoader } from './root'
+import Root, {
+  ErrorBoundary,
+  Layout,
+  loader as rootLoader,
+  SYNAPSE_DESCRIPTION,
+} from './root'
 import { PLACE_ROUTES } from './placeRoutes'
+import {
+  DATA_CATALOG_DESCRIPTION,
+  DATA_CATALOG_TITLE,
+} from './places/DataCatalogPage'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -52,7 +73,11 @@ const App = createRoutesStub([
       {
         Component: AppShell,
         handle: shellHandle,
-        children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
+        children: [
+          { path: '*', Component: PlacePage, loader: placeLoader },
+          // Stands in for the signed-in user's projects, which have no view yet
+          { path: DASHBOARD_LINK, Component: () => 'Your projects' },
+        ],
       },
       {
         path: '/broken',
@@ -111,7 +136,23 @@ function mockSignedOut() {
   )
 }
 
-// SageResourcesPopover's default table of Sage resources
+/** Answers every query of a table (or of every table, given `:id`) with one result. */
+function mockTableQuery(tableId: string, result: object) {
+  return generateAsyncJobHandlers(
+    dispatchEntry(
+      'org.sagebionetworks.repo.model.table.QueryBundleRequest',
+      () => result,
+    ),
+    {
+      asyncTypeServicePaths: {
+        requestPath: TABLE_QUERY_ASYNC_START(tableId),
+        responsePath: token => TABLE_QUERY_ASYNC_GET(tableId, token),
+      },
+    },
+  )
+}
+
+// SageResourcesPopover's default table of Sage resources, in the navigation bar of the home and plans pages
 const SAGE_RESOURCES_TABLE_ID = 'syn45291362'
 
 const PLACES_WITH_VIEWS = PLACE_PREFIXES.filter(
@@ -193,22 +234,20 @@ const SIGNED_IN_PAGES: Partial<
   },
   Plans: {
     content: 'Explore Synapse plans',
-    handlers: [
-      // The Sage resources menu in the page's navigation bar
-      ...generateAsyncJobHandlers(
-        dispatchEntry(
-          'org.sagebionetworks.repo.model.table.QueryBundleRequest',
-          () => mockSourceAppConfigQueryResultBundle,
-        ),
-        {
-          asyncTypeServicePaths: {
-            requestPath: TABLE_QUERY_ASYNC_START(SAGE_RESOURCES_TABLE_ID),
-            responsePath: token =>
-              TABLE_QUERY_ASYNC_GET(SAGE_RESOURCES_TABLE_ID, token),
-          },
-        },
-      ),
-    ],
+    handlers: mockTableQuery(
+      SAGE_RESOURCES_TABLE_ID,
+      mockSourceAppConfigQueryResultBundle,
+    ),
+  },
+  Home: {
+    token: parsePlaceUrl(HOMEPAGE_LINK)!.token,
+    content: 'About Sage Bionetworks',
+    handlers: mockTableQuery(':id', mockSourceAppConfigQueryResultBundle),
+  },
+  DataCatalog: {
+    content:
+      "The Accelerating Medicines Partnership Alzheimer's Disease Diverse Cohorts Study",
+    handlers: mockTableQuery(':id', mockDataCatalogQueryResultBundle),
   },
 }
 
@@ -392,6 +431,72 @@ describe('the app shell', () => {
         expect.objectContaining({ agentRegistrationId: 'a%2B1' }),
       ]),
     )
+  })
+
+  it('sends a signed-in user from the home page to their projects, as SynapseWebClient did', async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    mockSignedInNavDrawerRequests()
+    server.use(...SIGNED_IN_PAGES.Home!.handlers)
+    render(<App initialEntries={['/Home:0']} />)
+
+    expect(await screen.findByText('Your projects')).toBeVisible()
+  })
+
+  it('keeps a signed-out user on the home page', async () => {
+    mockSignedOut()
+    server.use(...SIGNED_IN_PAGES.Home!.handlers)
+    render(<App initialEntries={['/Home:0']} />)
+
+    // The home page waits for the session before it shows
+    expect(await screen.findByText('About Sage Bionetworks')).toBeVisible()
+    expect(screen.queryByText('Your projects')).toBeNull()
+  })
+
+  it('shows a signed-in user the home page its own link names', async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    server.use(...SIGNED_IN_PAGES.Home!.handlers)
+    render(<App initialEntries={[HOMEPAGE_LINK]} />)
+
+    // The home page offers the dashboard once it knows the user is signed in
+    expect(
+      await screen.findByRole('button', { name: 'View Dashboard' }),
+    ).toBeVisible()
+    expect(screen.queryByText('Your projects')).toBeNull()
+  })
+
+  it('titles the Data Catalog as SynapseWebClient did', async () => {
+    mockSignedOut()
+    server.use(...SIGNED_IN_PAGES.DataCatalog!.handlers)
+    render(<App initialEntries={['/DataCatalog:0']} />)
+
+    await waitFor(() => expect(document.title).toBe(DATA_CATALOG_TITLE))
+  })
+
+  it("puts back the app's description when the user leaves the Data Catalog", async () => {
+    const description = document.createElement('meta')
+    description.name = 'description'
+    document.head.append(description)
+    mockSignedOut()
+    server.use(...SIGNED_IN_PAGES.DataCatalog!.handlers)
+    const router = createMemoryRouter(
+      [
+        {
+          Component: Root,
+          loader: rootLoader,
+          children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
+        },
+      ],
+      { initialEntries: ['/DataCatalog:0'] },
+    )
+    render(<RouterProvider router={router} />)
+    await waitFor(() =>
+      expect(description.content).toBe(DATA_CATALOG_DESCRIPTION),
+    )
+
+    await router.navigate('/TrustCenter:Unknown')
+
+    await waitFor(() => expect(description.content).toBe(SYNAPSE_DESCRIPTION))
+    description.remove()
   })
 
   function loadPlace(path: string) {
