@@ -26,6 +26,7 @@ import {
 } from 'synapse-react-client/utils/context/GlobalIsEditingContext'
 import { useConstant } from 'synapse-react-client/utils/hooks/useConstant'
 import { getSynapseWebClientOneSageAppId } from 'synapse-react-client/utils/hooks/useOneSageURL'
+import { getPathFromLegacyHashUrl } from 'synapse-react-client/utils/places/LegacyHashUrl'
 import { createAppQueryClient } from './createAppQueryClient'
 import type { ShellHandle } from './layouts/AppShell'
 import { useNonce } from './nonce'
@@ -57,8 +58,12 @@ export function links() {
 }
 
 // synapse-react-client reads the stack to call from this global; it must be set before any of its code runs in the
-// browser. entry.server sets it for server renders.
-const endpointConfigScript = `window.SRC_OVERRIDE_ENDPOINT_CONFIG = ${JSON.stringify(SYNAPSE_STACK)}`
+// browser. entry.server sets it for server renders. A legacy `/#!Place:token` link never reaches the server, so the
+// browser also moves it to the path before the app renders whatever page the bare path is.
+const headScript = [
+  `(function () { var path = (${getPathFromLegacyHashUrl.toString()})(window.location); if (path) window.location.replace(path) })()`,
+  `window.SRC_OVERRIDE_ENDPOINT_CONFIG = ${JSON.stringify(SYNAPSE_STACK)}`,
+].join(';\n')
 
 export function loader({ request }: LoaderFunctionArgs) {
   return {
@@ -93,7 +98,7 @@ export function Layout({ children }: { children: ReactNode }) {
           nonce={nonce}
           // The server renders the nonce; the browser hydrates without it
           suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: endpointConfigScript }}
+          dangerouslySetInnerHTML={{ __html: headScript }}
         />
         <Meta />
         <Links />

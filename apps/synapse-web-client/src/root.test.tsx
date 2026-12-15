@@ -1,8 +1,9 @@
+import { runInNewContext } from 'node:vm'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
-import { createRoutesStub, Outlet } from 'react-router'
+import { createRoutesStub, LoaderFunctionArgs, Outlet } from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
 import {
   dispatchEntry,
@@ -22,7 +23,7 @@ import {
   ONE_SAGE_APPID_QUERY_PARAM_KEY,
 } from 'synapse-react-client/utils/SynapseConstants'
 import AppShell, { handle as shellHandle } from './layouts/AppShell'
-import NotFoundPage, { loader as notFoundLoader } from './pages/NotFoundPage'
+import PlacePage, { loader as placeLoader } from './pages/PlacePage'
 import { NonceProvider } from './nonce'
 import Root, { ErrorBoundary, Layout, loader as rootLoader } from './root'
 
@@ -36,9 +37,7 @@ const App = createRoutesStub([
     children: [
       {
         Component: AppShell,
-        children: [
-          { path: '*', Component: NotFoundPage, loader: notFoundLoader },
-        ],
+        children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
       },
       {
         path: '/broken',
@@ -152,8 +151,25 @@ describe('the app shell', () => {
     ).toBeInTheDocument()
   })
 
-  it('answers an unknown path with HTTP 404', () => {
-    expect(notFoundLoader().init?.status).toBe(404)
+  function loadPlace(path: string) {
+    return placeLoader({
+      request: new Request(`https://www.synapse.org${path}`),
+    } as LoaderFunctionArgs)
+  }
+
+  it('answers a path with no page yet with HTTP 404', () => {
+    for (const path of ['/Synapse:syn123/files', '/Unknown:1', '/files']) {
+      expect(loadPlace(path)).toMatchObject({ init: { status: 404 } })
+    }
+  })
+
+  it('forwards a SynapseWebClient alias', () => {
+    const response = loadPlace('/Governance:0')
+    if (!(response instanceof Response)) {
+      throw new Error('Expected a redirect')
+    }
+    expect(response.status).toBe(302)
+    expect(response.headers.get('Location')).toBe('/Home:0')
   })
 
   it('shows an error page when a page fails to load', async () => {
@@ -208,5 +224,28 @@ describe('Layout', () => {
 
   it('leaves the document alone when the page shows no nav drawer', () => {
     expect(renderDocument('/bare')).not.toContain('SynapseNavDrawerIsShowing')
+  })
+
+  function runDocumentScripts(hash: string) {
+    const document = new DOMParser().parseFromString(
+      renderDocument('/bare'),
+      'text/html',
+    )
+    const location = { hash, replace: vi.fn() }
+    // The head's scripts run before the app loads
+    for (const script of document.head.querySelectorAll('script')) {
+      runInNewContext(script.textContent, { window: { location } })
+    }
+    return location.replace
+  }
+
+  it('moves a legacy #! URL to its path before the app loads', () => {
+    expect(runDocumentScripts('#!Synapse:syn123/wiki/4')).toHaveBeenCalledWith(
+      '/Synapse:syn123/wiki/4',
+    )
+  })
+
+  it('leaves a page hash alone', () => {
+    expect(runDocumentScripts('#query/abc')).not.toHaveBeenCalled()
   })
 })
