@@ -3,6 +3,7 @@ import { MB } from '@/utils/SynapseConstants'
 import {
   BatchFileRequest,
   FileHandle,
+  FileHandleAssociateType,
   FileHandleAssociation,
 } from '@sage-bionetworks/synapse-types'
 import { useMemo } from 'react'
@@ -18,13 +19,15 @@ type FileHandleContentProps = {
   fileHandle: FileHandle
   /** The association between the file handle and an object which will give the user permission to access the file data */
   fileHandleAssociation: FileHandleAssociation
+  /** The version of the file entity being previewed */
+  versionNumber?: number
 }
 
 /**
  * Downloads a file handle's contents as text and renders it as sanitized HTML.
  */
 function HtmlPreviewLoader(props: FileHandleContentProps) {
-  const { fileHandle, fileHandleAssociation } = props
+  const { fileHandle, fileHandleAssociation, versionNumber } = props
 
   const batchFileRequest: BatchFileRequest = useMemo(
     () => ({
@@ -48,7 +51,17 @@ function HtmlPreviewLoader(props: FileHandleContentProps) {
   }
 
   return (
-    <HtmlPreview rawHtml={content!} createdByUserId={fileHandle.createdBy} />
+    <HtmlPreview
+      rawHtml={content!}
+      createdByUserId={fileHandle.createdBy}
+      entityId={
+        fileHandleAssociation.associateObjectType ===
+        FileHandleAssociateType.FileEntity
+          ? fileHandleAssociation.associateObjectId
+          : undefined
+      }
+      versionNumber={versionNumber}
+    />
   )
 }
 
@@ -66,7 +79,8 @@ export type FileHandleContentRendererProps = FileHandleContentProps & {
 export default function FileHandleContentRenderer(
   props: FileHandleContentRendererProps,
 ) {
-  const { fileHandle, fileHandleAssociation, previewType } = props
+  const { fileHandle, fileHandleAssociation, previewType, versionNumber } =
+    props
 
   switch (previewType) {
     case PreviewRendererType.HTML:
@@ -74,6 +88,7 @@ export default function FileHandleContentRenderer(
         <HtmlPreviewLoader
           fileHandle={fileHandle}
           fileHandleAssociation={fileHandleAssociation}
+          versionNumber={versionNumber}
         />
       )
     case PreviewRendererType.PDF:

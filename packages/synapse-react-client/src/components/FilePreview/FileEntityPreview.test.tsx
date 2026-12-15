@@ -114,6 +114,7 @@ describe('FileHandleContentRenderer tests', () => {
       expect.objectContaining({
         fileHandleAssociation,
         previewType: PreviewRendererType.HTML,
+        versionNumber: mockFileEntityData.entity.versionNumber,
       }),
     )
   })
