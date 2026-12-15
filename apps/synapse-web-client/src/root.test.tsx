@@ -255,7 +255,7 @@ const SIGNED_IN_PAGES: Partial<
     handlers: mockTableQuery(':id', mockDataCatalogQueryResultBundle),
   },
   Grid: {
-    // The grid opens the curation session its URL names
+    // Without a curation session in its URL, the grid says so; opening one needs the grid's websocket
     content: 'Missing sessionId',
     handlers: [],
   },
@@ -528,8 +528,8 @@ describe('the app shell', () => {
     } as LoaderFunctionArgs)
   }
 
-  it('gives a place with a view to the page', () => {
-    expect(loadPlace('/Trash:0')).toEqual({ prefix: 'Trash', token: '0' })
+  it('answers a place with a view with HTTP 200', () => {
+    expect(loadPlace('/Trash:0')).toBeNull()
   })
 
   it('answers a path the app has no view for with HTTP 404', () => {
@@ -538,18 +538,73 @@ describe('the app shell', () => {
     })
   })
 
+  function revalidates(
+    from: string,
+    to: string,
+    defaultShouldRevalidate = true,
+  ) {
+    return placeShouldRevalidate({
+      currentUrl: new URL(`https://www.synapse.org${from}`),
+      nextUrl: new URL(`https://www.synapse.org${to}`),
+      defaultShouldRevalidate,
+    } as ShouldRevalidateFunctionArgs)
+  }
+
   it("keeps a page's answer while the page changes its search parameters", () => {
-    function revalidates(from: string, to: string) {
-      return placeShouldRevalidate({
-        currentUrl: new URL(`https://www.synapse.org${from}`),
-        nextUrl: new URL(`https://www.synapse.org${to}`),
-        defaultShouldRevalidate: true,
-      } as ShouldRevalidateFunctionArgs)
-    }
     expect(revalidates('/SearchV2:default', '/SearchV2:default?query=x')).toBe(
       false,
     )
-    expect(revalidates('/SearchV2:default', '/Trash:0')).toBe(true)
+  })
+
+  it("keeps a page's answer while its view moves to another token", () => {
+    expect(
+      revalidates('/TrustCenter:Cookies', '/TrustCenter:PrivacyPolicy'),
+    ).toBe(false)
+  })
+
+  it("leaves any other navigation to React Router's default", () => {
+    for (const defaultShouldRevalidate of [true, false]) {
+      expect(
+        revalidates('/SearchV2:default', '/Trash:0', defaultShouldRevalidate),
+      ).toBe(defaultShouldRevalidate)
+      // A place with no view yet answers each token on its own
+      expect(
+        revalidates('/Synapse:syn1', '/Synapse:syn2', defaultShouldRevalidate),
+      ).toBe(defaultShouldRevalidate)
+    }
+  })
+
+  it('gives a view the token it moves to without asking the loader again', async () => {
+    mockSignedOut()
+    server.use(
+      http.get(
+        'https://cdn.jsdelivr.net/gh/Sage-Bionetworks/Sage-Governance-Documents@:tag/:file',
+        ({ params }) => HttpResponse.text(`# The document in ${params.file}`),
+      ),
+    )
+    const router = createMemoryRouter(
+      [
+        {
+          Component: Root,
+          loader: rootLoader,
+          children: [
+            {
+              path: '*',
+              Component: PlacePage,
+              loader: placeLoader,
+              shouldRevalidate: placeShouldRevalidate,
+            },
+          ],
+        },
+      ],
+      { initialEntries: ['/TrustCenter:Cookies'] },
+    )
+    render(<RouterProvider router={router} />)
+    expect(await screen.findByText('The document in cookies.md')).toBeVisible()
+
+    await router.navigate('/TrustCenter:PrivacyPolicy')
+
+    expect(await screen.findByText('The document in privacy.md')).toBeVisible()
   })
 
   it('forwards a SynapseWebClient alias', () => {
