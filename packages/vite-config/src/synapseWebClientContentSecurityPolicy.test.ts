@@ -117,6 +117,21 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     },
   )
 
+  it('fetches file previews from external S3 and Google Cloud storage locations', () => {
+    expect(getPolicy(STACKS.production).policy.get('connect-src')).toEqual(
+      expect.arrayContaining([
+        'https://*.s3.amazonaws.com',
+        'https://storage.googleapis.com',
+      ]),
+    )
+  })
+
+  it('frames PDF previews from object URLs', () => {
+    expect(getPolicy(STACKS.production).policy.get('frame-src')).toContain(
+      'blob:',
+    )
+  })
+
   it('shows wiki images, video, and audio from any HTTPS host, but not over plain HTTP', () => {
     const { policy } = getPolicy(STACKS.production)
     for (const directive of ['img-src', 'media-src']) {

@@ -11,9 +11,11 @@ import {
   type AllowedSource,
   type ContentSecurityPolicyConfig,
   APP_BUILD_SOURCE,
+  EXTERNAL_STORAGE_SOURCES,
   GOOGLE_ADS,
   GOOGLE_ANALYTICS_SOURCES,
   GOVERNANCE_DOCUMENTS_SOURCE,
+  HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   SAGE,
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
@@ -27,6 +29,7 @@ const SHINYAPPS = 'Posit (shinyapps.io)'
 
 const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
   APP_BUILD_SOURCE,
+  HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   {
     source: 'data:',
     directives: ['img-src'],
@@ -35,8 +38,9 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
   },
   {
     source: 'blob:',
-    directives: ['img-src'],
-    purpose: 'Synapse files fetched into object URLs: avatars',
+    directives: ['img-src', 'frame-src'],
+    purpose:
+      'Synapse files fetched into object URLs: avatars and PDF previews',
     owner: SAGE,
   },
   {
@@ -64,6 +68,7 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
       "Path-style presigned URLs for Synapse-managed S3 buckets, e.g. the Grid's CSV export",
     owner: 'Amazon Web Services (Sage-owned buckets)',
   },
+  ...EXTERNAL_STORAGE_SOURCES,
   ...GOOGLE_ANALYTICS_SOURCES,
   // The Tag Manager container loads these tags only on synapse.org
   {
