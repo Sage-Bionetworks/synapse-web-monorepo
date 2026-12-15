@@ -7,6 +7,8 @@ export const MAX_PREVIEW_TEXT_LENGTH = 100_000
 /** The bytes requested for a text preview: a UTF-8 character is at most 4 bytes */
 export const MAX_PREVIEW_TEXT_BYTES = 4 * MAX_PREVIEW_TEXT_LENGTH
 export const MAX_HTML_PREVIEW_SIZE = 30 * MB
+/** The height of the placeholder shown while a preview loads */
+export const PREVIEW_PLACEHOLDER_HEIGHT = '200px'
 
 /** The text a preview shows: at most MAX_PREVIEW_TEXT_LENGTH characters, followed by '...' when the text is longer */
 export function truncatePreviewText(text: string): string {
