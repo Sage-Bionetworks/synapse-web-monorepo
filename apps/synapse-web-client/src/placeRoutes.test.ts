@@ -121,7 +121,7 @@ describe('findPlaceView', () => {
   })
 
   it.each([
-    ['a place with no view yet', '/Synapse:syn123/files'],
+    ['a place with no view yet', '/Team:3379097'],
     ['an unknown place', '/Unknown:1'],
     ['a path that names no place', '/files'],
   ])('finds no view for %s', (_, path) => {

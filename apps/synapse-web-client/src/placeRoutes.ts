@@ -140,7 +140,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   RegisterAccount: { redirect: getRegisterAccountRedirect },
   Profile: { redirect: getProfileRedirect },
   ComingSoon: {},
-  Synapse: {},
+  Synapse: {
+    view: {
+      Component: lazy(() => import('./places/SynapsePlacePage')),
+      isOpenToAnyone: true,
+    },
+  },
   Wiki: {
     view: {
       Component: lazy(() => import('./places/WikiPlacePage')),

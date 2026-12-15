@@ -30,6 +30,7 @@ import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 's
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
 import { mockUserBundle } from 'synapse-react-client/mocks/user/mock_user_profile'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
+import { PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/EntityProvenance'
 import {
   mockEntityRootWikiPage,
   mockEntityWikiPage,
@@ -304,6 +305,12 @@ const PLACE_PAGES = {
         HttpResponse.json({ results: [] }),
       ),
     ],
+  },
+  Synapse: {
+    // The mock file, in the Files tab of its project
+    token: MOCK_FILE_ENTITY_ID,
+    content: PROVENANCE_TITLE,
+    handlers: [],
   },
   Wiki: {
     // The root page of the mock entity's wiki, which has a subpage
@@ -675,7 +682,7 @@ describe('the app shell', () => {
   })
 
   it('answers a path the app has no view for with HTTP 404', () => {
-    expect(loadPlace('/Synapse:syn123/files')).toMatchObject({
+    expect(loadPlace('/Team:3379097')).toMatchObject({
       init: { status: 404 },
     })
   })
@@ -710,9 +717,9 @@ describe('the app shell', () => {
         revalidates('/SearchV2:default', '/Trash:0', defaultShouldRevalidate),
       ).toBe(defaultShouldRevalidate)
       // A place with no view yet answers each token on its own
-      expect(
-        revalidates('/Synapse:syn1', '/Synapse:syn2', defaultShouldRevalidate),
-      ).toBe(defaultShouldRevalidate)
+      expect(revalidates('/Team:1', '/Team:2', defaultShouldRevalidate)).toBe(
+        defaultShouldRevalidate,
+      )
     }
   })
 
