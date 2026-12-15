@@ -26,6 +26,7 @@ import {
 import { useConstant } from 'synapse-react-client/utils/hooks/useConstant'
 import { createAppQueryClient } from './createAppQueryClient'
 import type { ShellHandle } from './layouts/AppShell'
+import { useNonce } from './nonce'
 import { SYNAPSE_STACK } from './synapseStack'
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
 import './App.scss'
@@ -58,6 +59,7 @@ export function links() {
 const endpointConfigScript = `window.SRC_OVERRIDE_ENDPOINT_CONFIG = ${JSON.stringify(SYNAPSE_STACK)}`
 
 export function Layout({ children }: { children: ReactNode }) {
+  const nonce = useNonce()
   // The class makes room for the nav drawer on the whole page, including fixed-position banners and toasts. The root
   // error page replaces the shell, so it shows no drawer even though the shell's route still matches.
   const routeError = useRouteError()
@@ -72,7 +74,12 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <script dangerouslySetInnerHTML={{ __html: endpointConfigScript }} />
+        <script
+          nonce={nonce}
+          // The server renders the nonce; the browser hydrates without it
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: endpointConfigScript }}
+        />
         <Meta />
         <Links />
       </head>
@@ -81,8 +88,8 @@ export function Layout({ children }: { children: ReactNode }) {
       >
         <noscript>You need to enable JavaScript to run this app.</noscript>
         {children}
-        <ScrollRestoration />
-        <Scripts />
+        <ScrollRestoration nonce={nonce} />
+        <Scripts nonce={nonce} />
       </body>
     </html>
   )

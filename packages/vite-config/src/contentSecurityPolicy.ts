@@ -44,7 +44,7 @@ export type ContentSecurityPolicyConfig = {
 export const SAGE = 'Sage Bionetworks'
 const GOOGLE_ANALYTICS =
   'Google (Sage GTM container GTM-KPW4KS62 / GA4 property G-CEKFPZDZX7)'
-const GOOGLE_ADS =
+export const GOOGLE_ADS =
   'Google (Google Ads accounts linked to GA4 property G-CEKFPZDZX7)'
 
 /** The app's own origin, for an app that serves its build: JavaScript and CSS bundles, fonts, images. */

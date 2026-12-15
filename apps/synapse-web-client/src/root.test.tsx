@@ -19,6 +19,7 @@ import {
 import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
 import AppShell, { handle as shellHandle } from './layouts/AppShell'
 import NotFoundPage, { loader as notFoundLoader } from './pages/NotFoundPage'
+import { NonceProvider } from './nonce'
 import Root, { ErrorBoundary, Layout } from './root'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
@@ -141,7 +142,7 @@ describe('the app shell', () => {
 })
 
 describe('Layout', () => {
-  function renderDocument(path: string) {
+  function renderDocument(path: string, nonce?: string) {
     const Document = createRoutesStub([
       {
         Component: () => (
@@ -155,8 +156,24 @@ describe('Layout', () => {
         ],
       },
     ])
-    return renderToString(<Document initialEntries={[path]} />)
+    return renderToString(
+      <NonceProvider value={nonce}>
+        <Document initialEntries={[path]} />
+      </NonceProvider>,
+    )
   }
+
+  it("gives every inline script the response's nonce, so the Content Security Policy runs them", () => {
+    const document = new DOMParser().parseFromString(
+      renderDocument('/bare', 'abc123'),
+      'text/html',
+    )
+    const scripts = [...document.querySelectorAll('script')]
+    expect(scripts).not.toHaveLength(0)
+    for (const script of scripts) {
+      expect(script.getAttribute('nonce')).toBe('abc123')
+    }
+  })
 
   it('makes room for the nav drawer on the whole document when the page shows it', () => {
     expect(renderDocument('/shell')).toMatch(
