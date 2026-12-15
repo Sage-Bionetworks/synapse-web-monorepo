@@ -209,6 +209,13 @@ export const PRIVACY_POLICY_LINK =
 export const CHILD_MINOR_ADDENDUM_LINK =
   'https://www.synapse.org/TrustCenter:ChildMinorAddendum'
 
+/** Sage's privacy, security and compliance help desk, where violations are reported */
+export const REPORT_VIOLATION_URL =
+  'https://sagebionetworks.jira.com/servicedesk/customer/portal/20'
+
+/** Short.io's public key for Sage's short links to shared pages */
+export const SHORT_IO_PUBLIC_API_KEY = 'pk_y4sPMLrxonM7kNQV'
+
 export const SYNAPSE_BACKEND_PRODUCTION_URL =
   'https://repo-prod.prod.sagebase.org'
 export const SYNAPSE_BACKEND_STAGING_URL =

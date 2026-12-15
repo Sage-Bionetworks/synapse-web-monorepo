@@ -20,7 +20,11 @@ import ExperimentalFeatures from '../ExperimentalFeatures/ExperimentalFeatures'
 import { PLANS_LINK } from '../SynapseHomepageV2/SynapseHomepageNavBar'
 import { SynapseLinksColumn } from './SynapseLinksColumn'
 import LogoutTwoTone from '@mui/icons-material/LogoutTwoTone'
-import { ONE_SAGE_REGISTER_PATH, SYNAPSE_REALM } from '@/utils/SynapseConstants'
+import {
+  ONE_SAGE_REGISTER_PATH,
+  REPORT_VIOLATION_URL,
+  SYNAPSE_REALM,
+} from '@/utils/SynapseConstants'
 import { useGetCurrentRealm } from '@/synapse-queries/realm/useRealmPrincipals'
 import { useGetSynapseVersion } from '@/synapse-queries/version/useGetSynapseVersion'
 
@@ -184,9 +188,7 @@ export function SynapseFooter({
                   },
                   {
                     text: 'Report Violations',
-                    props: {
-                      href: 'https://sagebionetworks.jira.com/servicedesk/customer/portal/20',
-                    },
+                    props: { href: REPORT_VIOLATION_URL },
                   },
                   {
                     text: 'Trust Center',
