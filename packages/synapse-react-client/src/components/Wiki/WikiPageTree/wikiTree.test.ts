@@ -1,6 +1,8 @@
 import { V2WikiHeader } from '@sage-bionetworks/synapse-client'
 import {
   buildWikiTree,
+  findWikiTreeNode,
+  getWikiTreeIdList,
   getWikiTreePath,
   sortWikiHeadersByOrderHint,
 } from './wikiTree'
@@ -81,5 +83,34 @@ describe('getWikiTreePath', () => {
 
   it('is empty for a page not in the tree', () => {
     expect(getWikiTreePath(tree, '404')).toEqual([])
+  })
+})
+
+describe('findWikiTreeNode', () => {
+  const tree = buildWikiTree([root, a, b, b1])!
+
+  it('finds a page anywhere in the tree, with the pages beneath it', () => {
+    expect(findWikiTreeNode(tree, '1')).toBe(tree)
+    expect(findWikiTreeNode(tree, '3')).toEqual({
+      id: '3',
+      title: 'B',
+      children: [{ id: '5', title: 'B1', children: [] }],
+    })
+    expect(findWikiTreeNode(tree, '5')?.title).toBe('B1')
+  })
+
+  it('is undefined for a page not in the tree', () => {
+    expect(findWikiTreeNode(tree, '404')).toBeUndefined()
+  })
+})
+
+describe('getWikiTreeIdList', () => {
+  it('lists ids in pre-order', () => {
+    expect(getWikiTreeIdList(buildWikiTree([root, a, b, b1])!)).toEqual([
+      '1',
+      '2',
+      '3',
+      '5',
+    ])
   })
 })

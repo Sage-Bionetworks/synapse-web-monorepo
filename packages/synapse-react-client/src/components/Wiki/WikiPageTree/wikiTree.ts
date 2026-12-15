@@ -81,3 +81,29 @@ export function getWikiTreePath(
   }
   return []
 }
+
+/**
+ * The page with the given ID and the pages beneath it.
+ *
+ * @returns the page's node, or undefined if the page is not in the tree
+ */
+export function findWikiTreeNode(
+  root: WikiTreeNode,
+  wikiPageId: string,
+): WikiTreeNode | undefined {
+  if (root.id === wikiPageId) {
+    return root
+  }
+  for (const child of root.children) {
+    const found = findWikiTreeNode(child, wikiPageId)
+    if (found) {
+      return found
+    }
+  }
+  return undefined
+}
+
+/** Pre-order list of every page id in the tree, matching the order hint format. */
+export function getWikiTreeIdList(root: WikiTreeNode): string[] {
+  return [root.id, ...root.children.flatMap(getWikiTreeIdList)]
+}

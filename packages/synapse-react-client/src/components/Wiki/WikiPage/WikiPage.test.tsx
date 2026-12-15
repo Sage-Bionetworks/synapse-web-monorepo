@@ -373,6 +373,47 @@ describe('WikiPage', () => {
     expect(screen.getByRole('button', { name: 'Show Pages »' })).toBeVisible()
   })
 
+  it('shows the page order editor in place of the page tree while reordering, until the user is done', async () => {
+    const onReorderDone = vi.fn()
+    const wikiPageWhileReordering = (isReorderingPages: boolean) => (
+      <MemoryRouter>
+        <WikiPage
+          wikiPage={{
+            ownerObjectType: ObjectType.ENTITY,
+            ownerObjectId: MOCK_FILE_ENTITY_ID,
+          }}
+          getWikiPagePath={wikiPageId => `/pages/${wikiPageId}`}
+          isReorderingPages={isReorderingPages}
+          onReorderDone={onReorderDone}
+        />
+      </MemoryRouter>
+    )
+    const { rerender } = render(wikiPageWhileReordering(true), {
+      wrapper: createWrapper(),
+    })
+
+    expect(
+      await screen.findByRole('heading', { name: 'Edit Order' }),
+    ).toBeVisible()
+    // The order editor lists the pages once the tree has loaded, and the tree stays out of sight
+    expect(
+      await screen.findByRole('button', { name: mockEntityWikiPage.title }),
+    ).toBeVisible()
+    expect(screen.queryByRole('navigation', { name: 'Wiki pages' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '« Hide Pages' })).toBeNull()
+    expect(
+      await screen.findByText(mockEntityRootWikiPage.markdown),
+    ).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onReorderDone).toHaveBeenCalledTimes(1)
+
+    rerender(wikiPageWhileReordering(false))
+
+    expect(screen.queryByRole('heading', { name: 'Edit Order' })).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Wiki pages' })).toBeVisible()
+  })
+
   describe('a wiki whose page 126 has a subpage', () => {
     beforeEach(() => {
       // The mock wiki page handler serves each of these pages by its ID
