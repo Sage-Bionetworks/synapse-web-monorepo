@@ -151,7 +151,7 @@ class InternalSearch extends Component<InternalSearchProps, SearchState> {
     const { searchText } = this.state
     const columnName = resolveSearchColumn(
       this.state.columnName,
-      this.getSearchColumns(),
+      this.getOfferedSearchColumns(),
     )
     this.setState({
       show: false,
@@ -224,7 +224,7 @@ class InternalSearch extends Component<InternalSearchProps, SearchState> {
     })
   }
 
-  private getSearchColumns() {
+  private getOfferedSearchColumns() {
     const { searchable, columnModels, lockedColumn } = this.props
     return getSearchColumns(searchable, columnModels, lockedColumn)
   }
@@ -234,7 +234,7 @@ class InternalSearch extends Component<InternalSearchProps, SearchState> {
       queryVisualizationContext: { showSearchBar, getColumnDisplayName },
     } = this.props
     const { searchText, show, columnName } = this.state
-    const searchColumns = this.getSearchColumns()
+    const searchColumns = this.getOfferedSearchColumns()
     return (
       <div className={`QueryWrapperSearchInput`}>
         <Collapse in={showSearchBar}>
@@ -298,9 +298,14 @@ class InternalSearch extends Component<InternalSearchProps, SearchState> {
                   })
                 }}
                 onClick={event => {
-                  // A pointer click returns the user to the search box; arrow keys stay in the group
+                  // A pointer click returns the user to the search box; arrow keys stay in the group.
+                  // Deferred because clicking a label then focuses its radio.
                   if (event.detail > 0) {
-                    this.searchFormRef?.current?.querySelector('input')?.focus()
+                    setTimeout(() =>
+                      this.searchFormRef.current
+                        ?.querySelector('input')
+                        ?.focus(),
+                    )
                   }
                 }}
               >

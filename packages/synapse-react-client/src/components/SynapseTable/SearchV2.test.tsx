@@ -4,7 +4,7 @@ import {
   ColumnSingleValueFilterOperator,
   QueryBundleRequest,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   QueryContextProvider,
@@ -77,14 +77,24 @@ describe('SearchV2', () => {
 
   it('searches the field the user picks, returning them to the search box', async () => {
     renderSearch()
+    await screen.findByRole('radio', { name: 'name field' })
 
-    await userEvent.click(
-      await screen.findByRole('radio', { name: 'name field' }),
-    )
+    await userEvent.click(screen.getByText('name field'))
     expect(screen.getByRole('radio', { name: 'name field' })).toBeChecked()
-    expect(screen.getByRole('textbox')).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
     await userEvent.keyboard('brain{enter}')
 
     expectSearchIn('name')
+  })
+
+  it('keeps keyboard focus in the field list while choosing with arrow keys', async () => {
+    renderSearch()
+    ;(await screen.findByRole('radio', { name: 'organ field' })).focus()
+
+    await userEvent.keyboard('{ArrowDown}')
+
+    const nameField = screen.getByRole('radio', { name: 'name field' })
+    expect(nameField).toBeChecked()
+    expect(nameField).toHaveFocus()
   })
 })

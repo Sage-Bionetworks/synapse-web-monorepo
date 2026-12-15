@@ -1,6 +1,7 @@
 import { LockedColumn } from '@/utils'
 import { ColumnModel, ColumnTypeEnum } from '@sage-bionetworks/synapse-types'
 
+// Entity ID columns stay searchable: users search on Synapse IDs (PORTALS-2995)
 const UNSEARCHABLE_COLUMN_TYPES: ReadonlySet<string> = new Set([
   ColumnTypeEnum.FILEHANDLEID,
   ColumnTypeEnum.DATE,
