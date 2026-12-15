@@ -1,5 +1,6 @@
 import { EntityActionConfigurationMap } from '@/components/entity/actions/entityActionNames'
 import EntityPageActionMenu from '@/components/entity/actions/EntityPageActionMenu'
+import { EntityActionRequest } from '@/components/entity/actions/useEntityActions'
 import EntityPathBreadcrumbs from '@/components/entity/page/breadcrumbs/EntityPathBreadcrumbs'
 import EntityPageTitleBar from '@/components/entity/page/title_bar/EntityPageTitleBar'
 import EntityVersionHistory from '@/components/entity/page/versions/EntityVersionHistory'
@@ -24,6 +25,19 @@ export type EntityPageEntityHeaderProps = {
   area: EntityArea
   /** Host-owned actions of the entity's menu; the header supplies SHOW_VERSION_HISTORY */
   hostActions?: EntityActionConfigurationMap
+  /** An action the page asks the entity's menu to run */
+  actionRequest?: EntityActionRequest
+  /** Whether the version history is shown; the header keeps this itself when omitted */
+  isVersionHistoryShown?: boolean
+  /** Shows or hides the version history while `isVersionHistoryShown` is given */
+  onToggleVersionHistory?: () => void
+}
+
+/** Whether an entity's version history is shown when its page opens: an old version is opened from its history */
+export function isVersionHistoryShownInitially(
+  isCurrentVersion: boolean,
+): boolean {
+  return !isCurrentVersion
 }
 
 /** The header of an entity shown inside a project tab: its path, title, menu, version history and details */
@@ -37,17 +51,27 @@ export default function EntityPageEntityHeader(
     isCurrentVersion,
     area,
     hostActions,
+    actionRequest,
+    isVersionHistoryShown: controlledIsVersionHistoryShown,
+    onToggleVersionHistory,
   } = props
   const { entity } = bundle
   const entityId = entity.id!
   const host = useEntityPageActionHost(projectId)
-  // An old version is opened from its history, so the history stays in view while it is shown
-  const [isVersionHistoryShown, setIsVersionHistoryShown] =
-    useState(!isCurrentVersion)
-  const toggleVersionHistory = useCallback(
-    () => setIsVersionHistoryShown(shown => !shown),
-    [],
+  const [ownIsVersionHistoryShown, setOwnIsVersionHistoryShown] = useState(
+    isVersionHistoryShownInitially(isCurrentVersion),
   )
+  const isControlled = controlledIsVersionHistoryShown !== undefined
+  const isVersionHistoryShown = isControlled
+    ? controlledIsVersionHistoryShown
+    : ownIsVersionHistoryShown
+  const toggleVersionHistory = useCallback(() => {
+    if (isControlled) {
+      onToggleVersionHistory?.()
+    } else {
+      setOwnIsVersionHistoryShown(shown => !shown)
+    }
+  }, [isControlled, onToggleVersionHistory])
 
   const entityHostActions = useMemo<EntityActionConfigurationMap>(
     () => ({
@@ -79,6 +103,7 @@ export default function EntityPageEntityHeader(
                 isCurrentVersion={isCurrentVersion}
                 host={host}
                 hostActions={entityHostActions}
+                actionRequest={actionRequest}
               />
             }
           />
@@ -89,7 +114,7 @@ export default function EntityPageEntityHeader(
               versionNumber={versionNumber}
               isCurrentVersion={isCurrentVersion}
               permissions={bundle.permissions}
-              onClose={() => setIsVersionHistoryShown(false)}
+              onClose={toggleVersionHistory}
             />
           )}
         </Box>

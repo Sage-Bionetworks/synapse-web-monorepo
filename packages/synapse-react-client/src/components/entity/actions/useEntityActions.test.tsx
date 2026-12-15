@@ -67,7 +67,7 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { MouseEvent, ReactNode } from 'react'
+import { MouseEvent, ReactNode, useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { CONFIRM_DELETE_CHALLENGE_TITLE } from './challenge/DeleteChallengeDialog'
 import { SELECT_PARTICIPANT_TEAM_TITLE } from './challenge/CreateChallengeDialog'
@@ -124,6 +124,7 @@ import { getFullTextSearchToggledMessage } from './useEntityActionHandlers'
 import { getPreflightOutcome } from './useEntityActionPreflight'
 import { CREATING_WORKING_COPY_TITLE } from './WorkingCopyProgressDialog'
 import {
+  EntityActionRequest,
   useEntityActions,
   UseEntityActionsOptions,
   UseEntityActionsResult,
@@ -1398,5 +1399,203 @@ describe('EntityPageActionMenu', () => {
         name: WIKI_PAGE_ACTION_TEXT.REORDER_WIKI_SUBPAGES,
       }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('an action the page requests', () => {
+  const REQUEST_BUTTON = 'Request the action'
+
+  /** The menu of a page that asks it to run an action when its own button is clicked */
+  function RequestingPage({
+    bundle,
+    name,
+    hostActions,
+  }: {
+    bundle: EntityBundle
+    name: EntityActionRequest['name']
+    hostActions?: UseEntityActionsOptions['hostActions']
+  }) {
+    const [actionRequest, setActionRequest] = useState<EntityActionRequest>()
+    const [renderCount, setRenderCount] = useState(0)
+    return (
+      <>
+        <button
+          onClick={() =>
+            setActionRequest(previous => ({
+              name,
+              id: (previous?.id ?? 0) + 1,
+            }))
+          }
+        >
+          {REQUEST_BUTTON}
+        </button>
+        <button onClick={() => setRenderCount(renderCount + 1)}>
+          Render again
+        </button>
+        <EntityPageActionMenu
+          entityId={bundle.entity.id!}
+          host={host}
+          hostActions={hostActions}
+          actionRequest={actionRequest}
+        />
+      </>
+    )
+  }
+
+  async function waitForMenu() {
+    expect(
+      await screen.findByRole('button', { name: 'Tools' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
+  }
+
+  it('opens the dialog of a menu action', async () => {
+    const bundle = getMockEntityActionBundle(EntityType.table)
+    mockServer(bundle)
+    renderInRouter(
+      <RequestingPage bundle={bundle} name="CREATE_TABLE_VERSION" />,
+    )
+    await waitForMenu()
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+
+    expect(
+      await screen.findByRole('dialog', { name: CREATE_SNAPSHOT_TITLE }),
+    ).toBeInTheDocument()
+  })
+
+  it('runs the checks a click would, sending an anonymous user to sign in', async () => {
+    const bundle = getMockEntityActionBundle(EntityType.table)
+    mockServer(bundle)
+    renderInRouter(
+      <RequestingPage bundle={bundle} name="CREATE_TABLE_VERSION" />,
+      { isSignedOut: true },
+    )
+    await waitForMenu()
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+
+    await waitFor(() => expect(getLocation().pathname).toBe(LOGIN_PATH))
+    expect(
+      screen.queryByRole('dialog', { name: CREATE_SNAPSHOT_TITLE }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('runs a host-owned action once for each new request', async () => {
+    const bundle = getMockEntityActionBundle(EntityType.table)
+    mockServer(bundle)
+    const toggleSchema = vi.fn()
+    renderInRouter(
+      <RequestingPage
+        bundle={bundle}
+        name="SHOW_TABLE_SCHEMA"
+        hostActions={{ SHOW_TABLE_SCHEMA: { onClick: toggleSchema } }}
+      />,
+    )
+    await waitForMenu()
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+    await waitFor(() => expect(toggleSchema).toHaveBeenCalledTimes(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Render again' }))
+    expect(toggleSchema).toHaveBeenCalledTimes(1)
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+    await waitFor(() => expect(toggleSchema).toHaveBeenCalledTimes(2))
+  })
+
+  it('does not run an action the menu hides', async () => {
+    const bundle = getMockEntityActionBundle(EntityType.table)
+    mockServer(bundle)
+    const toggleScope = vi.fn()
+    renderInRouter(
+      <RequestingPage
+        bundle={bundle}
+        name="SHOW_VIEW_SCOPE"
+        hostActions={{ SHOW_VIEW_SCOPE: { onClick: toggleScope } }}
+      />,
+    )
+    await waitForMenu()
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+    await userEvent.click(screen.getByRole('button', { name: 'Render again' }))
+
+    expect(toggleScope).not.toHaveBeenCalled()
+  })
+
+  it('runs an action requested while the menu loads once it has loaded', async () => {
+    const bundle = getMockEntityActionBundle(EntityType.table)
+    mockServer(bundle)
+    const bundleRequested = Promise.withResolvers<void>()
+    const bundleReleased = Promise.withResolvers<void>()
+    // Registered after mockServer's bundle handler, so it answers first; the menu loads until it answers
+    server.use(
+      http.post(
+        `${REPO_ENDPOINT}${ENTITY_BUNDLE_V2(':entityId')}`,
+        async () => {
+          bundleRequested.resolve()
+          await bundleReleased.promise
+          return HttpResponse.json(bundle)
+        },
+      ),
+    )
+    renderInRouter(
+      <RequestingPage bundle={bundle} name="CREATE_TABLE_VERSION" />,
+    )
+    await bundleRequested.promise
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+    expect(
+      screen.queryByRole('dialog', { name: CREATE_SNAPSHOT_TITLE }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Tools' }),
+    ).not.toBeInTheDocument()
+
+    bundleReleased.resolve()
+
+    expect(
+      await screen.findByRole(
+        'dialog',
+        { name: CREATE_SNAPSHOT_TITLE },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('does not run an action the menu disables', async () => {
+    const bundle = getMockEntityActionBundle(EntityType.table)
+    mockServer(bundle)
+    const toggleSchema = vi.fn()
+    renderInRouter(
+      <RequestingPage
+        bundle={bundle}
+        name="SHOW_TABLE_SCHEMA"
+        hostActions={{
+          SHOW_TABLE_SCHEMA: { disabled: true, onClick: toggleSchema },
+        }}
+      />,
+    )
+    await waitForMenu()
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+    await userEvent.click(screen.getByRole('button', { name: 'Render again' }))
+
+    expect(toggleSchema).not.toHaveBeenCalled()
+  })
+
+  it('navigates to the path of a link action, which has no click of its own', async () => {
+    const bundle = getMockEntityActionBundle(EntityType.table)
+    mockServer(bundle, { isACTMember: true })
+    renderInRouter(
+      <RequestingPage bundle={bundle} name="MANAGE_ACCESS_REQUIREMENTS" />,
+    )
+    await waitForMenu()
+
+    await userEvent.click(screen.getByRole('button', { name: REQUEST_BUTTON }))
+
+    await waitFor(() =>
+      expect(getLocation().pathname).toBe(
+        getAccessRequirementsPath(bundle.entity.id!),
+      ),
+    )
   })
 })

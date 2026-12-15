@@ -22,7 +22,8 @@ export type ActionConfiguration = {
   text: string
   disabled?: boolean
   tooltipText?: string
-  onClick?: (e: MouseEvent) => void
+  /** Called without an event when the page runs the action itself instead of the user choosing it */
+  onClick?: (e?: MouseEvent) => void
   href?: string
 }
 
