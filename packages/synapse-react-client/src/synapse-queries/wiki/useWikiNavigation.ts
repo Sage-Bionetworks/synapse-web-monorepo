@@ -6,6 +6,7 @@ import {
   SynapseClientError,
   V2WikiHeader,
   V2WikiOrderHint,
+  V2WikiPage,
   WikiPage,
 } from '@sage-bionetworks/synapse-client'
 import { ObjectType } from '@sage-bionetworks/synapse-types'
@@ -27,14 +28,11 @@ export const WIKI_HISTORY_PAGE_SIZE = 10
 
 type OwnerPageRequest = { ownerId: string; offset: number; limit: number }
 type WikiPageRequest = OwnerPageRequest & { wikiId: string }
-type WikiVersionRequest = {
-  ownerId: string
-  wikiId: string
-  wikiVersion: number
-}
+type WikiRequest = { ownerId: string; wikiId: string }
+type WikiVersionRequest = WikiRequest & { wikiVersion: number }
 
 /** The generated client's wiki operations for each owner type, which differ only in their path. */
-type WikiOwnerClient = {
+export type WikiOwnerClient = {
   getHeaderTree: (
     request: OwnerPageRequest,
   ) => Promise<PaginatedResultsOfV2WikiHeader>
@@ -42,11 +40,28 @@ type WikiOwnerClient = {
     request: WikiPageRequest,
   ) => Promise<PaginatedResultsOfV2WikiHistorySnapshot>
   getVersion: (request: WikiVersionRequest) => Promise<WikiPage>
+  createPage: (request: {
+    ownerId: string
+    wikiPage: WikiPage
+  }) => Promise<WikiPage>
+  updatePage: (
+    request: WikiRequest & { wikiPage: WikiPage },
+  ) => Promise<WikiPage>
+  deletePage: (request: WikiRequest) => Promise<void>
+  restoreVersion: (request: WikiVersionRequest) => Promise<V2WikiPage>
+  getV2Page: (request: WikiRequest) => Promise<V2WikiPage>
+  updateV2Page: (
+    request: WikiRequest & { v2WikiPage: V2WikiPage },
+  ) => Promise<V2WikiPage>
 }
 
-function getWikiOwnerClient(
+/**
+ * The wiki operations for an owner type.
+ * @throws Error when objects of `ownerObjectType` cannot have a wiki
+ */
+export function getWikiOwnerClient(
   { wikiPageServicesClient: v1, wikiPageServices2Client: v2 }: SynapseClient,
-  ownerObjectType: WikiOwnerType,
+  ownerObjectType: ObjectType,
 ): WikiOwnerClient {
   switch (ownerObjectType) {
     case ObjectType.ENTITY:
@@ -54,12 +69,25 @@ function getWikiOwnerClient(
         getHeaderTree: r => v2.getRepoV1EntityOwnerIdWikiheadertree2(r),
         getHistory: r => v2.getRepoV1EntityOwnerIdWiki2WikiIdWikihistory(r),
         getVersion: r => v1.getRepoV1EntityOwnerIdWikiWikiId(r),
+        createPage: r => v1.postRepoV1EntityOwnerIdWiki(r),
+        updatePage: r => v1.putRepoV1EntityOwnerIdWikiWikiId(r),
+        deletePage: r => v2.deleteRepoV1EntityOwnerIdWiki2WikiId(r),
+        restoreVersion: r => v2.putRepoV1EntityOwnerIdWiki2WikiIdWikiVersion(r),
+        getV2Page: r => v2.getRepoV1EntityOwnerIdWiki2WikiId(r),
+        updateV2Page: r => v2.putRepoV1EntityOwnerIdWiki2WikiId(r),
       }
     case ObjectType.EVALUATION:
       return {
         getHeaderTree: r => v2.getRepoV1EvaluationOwnerIdWikiheadertree2(r),
         getHistory: r => v2.getRepoV1EvaluationOwnerIdWiki2WikiIdWikihistory(r),
         getVersion: r => v1.getRepoV1EvaluationOwnerIdWikiWikiId(r),
+        createPage: r => v1.postRepoV1EvaluationOwnerIdWiki(r),
+        updatePage: r => v1.putRepoV1EvaluationOwnerIdWikiWikiId(r),
+        deletePage: r => v2.deleteRepoV1EvaluationOwnerIdWiki2WikiId(r),
+        restoreVersion: r =>
+          v2.putRepoV1EvaluationOwnerIdWiki2WikiIdWikiVersion(r),
+        getV2Page: r => v2.getRepoV1EvaluationOwnerIdWiki2WikiId(r),
+        updateV2Page: r => v2.putRepoV1EvaluationOwnerIdWiki2WikiId(r),
       }
     case ObjectType.ACCESS_REQUIREMENT:
       return {
@@ -68,7 +96,16 @@ function getWikiOwnerClient(
         getHistory: r =>
           v2.getRepoV1AccessRequirementOwnerIdWiki2WikiIdWikihistory(r),
         getVersion: r => v1.getRepoV1AccessRequirementOwnerIdWikiWikiId(r),
+        createPage: r => v1.postRepoV1AccessRequirementOwnerIdWiki(r),
+        updatePage: r => v1.putRepoV1AccessRequirementOwnerIdWikiWikiId(r),
+        deletePage: r => v2.deleteRepoV1AccessRequirementOwnerIdWiki2WikiId(r),
+        restoreVersion: r =>
+          v2.putRepoV1AccessRequirementOwnerIdWiki2WikiIdWikiVersion(r),
+        getV2Page: r => v2.getRepoV1AccessRequirementOwnerIdWiki2WikiId(r),
+        updateV2Page: r => v2.putRepoV1AccessRequirementOwnerIdWiki2WikiId(r),
       }
+    default:
+      throw new Error(`A ${ownerObjectType} cannot have a wiki`)
   }
 }
 
