@@ -12,9 +12,14 @@ export const IMAGE_CONTENT_TYPES = [
   'image/png',
   'image/svg+xml',
 ]
-const MP4_EXTENSIONS = ['.mp4', '.m4a', '.m4p', '.m4b', '.m4r', '.m4v']
-const OGG_EXTENSIONS = ['.ogv', '.ogg']
-export const VIDEO_EXTENSIONS = [...MP4_EXTENSIONS, ...OGG_EXTENSIONS, '.webm']
+export const MP4_EXTENSIONS = ['.mp4', '.m4a', '.m4p', '.m4b', '.m4r', '.m4v']
+export const OGG_EXTENSIONS = ['.ogv', '.ogg']
+export const WEBM_EXTENSIONS = ['.webm']
+export const VIDEO_EXTENSIONS = [
+  ...MP4_EXTENSIONS,
+  ...OGG_EXTENSIONS,
+  ...WEBM_EXTENSIONS,
+]
 export const CODE_EXTENSIONS = [
   '.cwl',
   '.wdl',
