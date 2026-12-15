@@ -1,5 +1,13 @@
+import { getNamedColumnIndices } from './getNamedColumnIndices'
+
 /** Grids larger than this may become slow or unstable */
 export const GRID_CELL_LIMIT = 1_000_000
+
+/** `GRID_CELL_LIMIT` in words ("1 million"), for copy about the limit */
+export const GRID_CELL_LIMIT_LABEL = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  compactDisplay: 'long',
+}).format(GRID_CELL_LIMIT)
 
 /** The percent of `GRID_CELL_LIMIT` from which a grid's usage is high */
 export const HIGH_CELL_USAGE_PERCENT = 75
@@ -10,6 +18,18 @@ export const NEAR_LIMIT_CELL_USAGE_PERCENT = 90
 export type GridSize = {
   rowCount: number
   columnCount: number
+}
+
+/**
+ * The size of a grid with `rowCount` rows and the model's `columnNames`. Every named column counts,
+ * including removed ones, which leave `columnOrder` but keep their cells in every row.
+ */
+export function getGridSize(rowCount: number, columnNames: string[]): GridSize {
+  const columnIndices = columnNames.map((_name, index) => index)
+  return {
+    rowCount,
+    columnCount: getNamedColumnIndices(columnNames, columnIndices).length,
+  }
 }
 
 export type GridCellUsageLevel = 'normal' | 'high' | 'nearLimit'

@@ -22,7 +22,6 @@ import {
 import { DataGridRow, Operation } from './DataGridTypes'
 import { GRID_ROW_REACT_KEY_PROPERTY } from './utils/DataGridUtils'
 import { getCellClassName } from './utils/getCellClassName'
-import { getNamedColumnIndices } from './utils/getNamedColumnIndices'
 import { GridSize } from './utils/gridCellUsage'
 import { useColumnResizeHandles } from './hooks/useColumnResizeHandles'
 import { useGridScrollAreaHeight } from './hooks/useGridScrollAreaHeight'
@@ -36,6 +35,8 @@ type DataGridProps = {
   gridRef: React.RefObject<DataSheetGridRef | null>
   columnNames: string[]
   columnOrder: number[]
+  /** The grid's size, from `getGridSize`, which the footer shows */
+  gridSize: GridSize
   schemaPropertiesInfo: SchemaPropertiesMap
   rowValues: DataGridRow[]
   entityIsView: boolean
@@ -67,6 +68,7 @@ export default function DataGrid(props: DataGridProps) {
     rowValues,
     columnNames,
     columnOrder,
+    gridSize,
     schemaPropertiesInfo,
     entityIsView,
     jsonSchema,
@@ -170,21 +172,6 @@ export default function DataGrid(props: DataGridProps) {
     ],
   )
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
-
-  // Every column in the model counts, including removed ones, which leave `columnOrder` but keep
-  // their cells in every row, so they still slow the grid
-  const columnCount = useMemo(
-    () =>
-      getNamedColumnIndices(
-        columnNames,
-        columnNames.map((_name, index) => index),
-      ).length,
-    [columnNames],
-  )
-  const gridSize = useMemo<GridSize>(
-    () => ({ rowCount: rowValues.length, columnCount }),
-    [rowValues.length, columnCount],
-  )
 
   // Wrap rowClassName in useCallback
   const rowClassNameCallback = useCallback(

@@ -68,7 +68,7 @@ When you change code on these paths, test with a large grid (several thousand ro
 
 - `SynapseGrid`: the main component. Wires everything together.
 - `DataGrid`: renders DSG: columns, row keys, row and cell styles, the context menu, the footer, and column resizing.
-- `gridCellUsage`: the cell limit (`GRID_CELL_LIMIT`), above which a grid may become slow, and how much of it a grid uses. A grid's cells are its rows times every named column in the model, including removed columns, which keep their cells in every row.
+- `gridCellUsage`: the cell limit (`GRID_CELL_LIMIT`), above which a grid may become slow, and how much of it a grid uses. A grid's cells are its rows times every named column in the model, including removed columns, which keep their cells in every row. `SynapseGrid` works out the size once with `getGridSize` and passes it to everything that shows or checks it: the footer, and `useNearCellLimitWarning`, which warns in a toast when a change takes the grid near the limit.
 - `DataGridTypes`: `gridSchema` and the shared types.
 - `DataGridWebSocket`: the connection, patch queue, and sync logic.
 - `useDataGridWebSocket`: React hook that owns the connection and reconnects.

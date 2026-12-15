@@ -1,10 +1,40 @@
 import {
   getGridCellUsage,
+  getGridSize,
   GRID_CELL_LIMIT,
+  GRID_CELL_LIMIT_LABEL,
   GridCellUsageLevel,
   HIGH_CELL_USAGE_PERCENT,
   NEAR_LIMIT_CELL_USAGE_PERCENT,
 } from './gridCellUsage'
+
+describe('GRID_CELL_LIMIT_LABEL', () => {
+  it('names the limit in words, as copy about it does', () => {
+    expect(GRID_CELL_LIMIT_LABEL).toBe('1 million')
+  })
+})
+
+describe('getGridSize', () => {
+  it('counts every named column in the model', () => {
+    expect(getGridSize(4, ['name', 'age', 'species'])).toEqual({
+      rowCount: 4,
+      columnCount: 3,
+    })
+  })
+
+  it('leaves out column slots that have no name', () => {
+    // The model reports a slot whose name hasn't arrived as empty, and an unset slot as undefined
+    const columnNames = [
+      'name',
+      '',
+      'species',
+      undefined,
+      'notes',
+    ] as unknown as string[]
+
+    expect(getGridSize(4, columnNames).columnCount).toBe(3)
+  })
+})
 
 /** The usage of a one-column grid holding `cellCount` cells */
 function getUsageOfCellCount(cellCount: number) {

@@ -6,7 +6,7 @@ import { SelectionWithId } from '@sage-bionetworks/react-datasheet-grid'
 import DataGrid from './DataGrid'
 import { DataGridRow, Operation } from './DataGridTypes'
 import { GRID_ROW_REACT_KEY_PROPERTY } from './utils/DataGridUtils'
-import { GRID_CELL_LIMIT } from './utils/gridCellUsage'
+import { getGridSize, GRID_CELL_LIMIT } from './utils/gridCellUsage'
 import {
   getSchemaPropertiesInfo,
   SchemaPropertiesMap,
@@ -271,6 +271,7 @@ function DataGridStoryWrapper({
       rowValues={rowValues}
       columnNames={columnNames}
       columnOrder={columnOrder}
+      gridSize={getGridSize(rowValues.length, columnNames)}
       schemaPropertiesInfo={schemaPropertiesInfo}
       entityIsView={entityIsView}
       jsonSchema={jsonSchema}

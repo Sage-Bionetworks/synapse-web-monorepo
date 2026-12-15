@@ -7,8 +7,10 @@ import SynapseGridToolbar from '@/components/DataGrid/components/SynapseGridTool
 import { SEND_FILES_TO_CURIE_LABEL } from '@/components/DataGrid/components/UploadToGridButton/UploadToGridButton'
 import useGetSchemaForGrid from '@/components/DataGrid/hooks/useGetSchemaForGrid'
 import { useGridRows } from '@/components/DataGrid/hooks/useGridRows'
+import { useNearCellLimitWarning } from '@/components/DataGrid/hooks/useNearCellLimitWarning'
 import computeReplicaSelectionModel from '@/components/DataGrid/utils/computeReplicaSelectionModel'
 import { getNamedColumnIndices } from '@/components/DataGrid/utils/getNamedColumnIndices'
+import { getGridSize } from '@/components/DataGrid/utils/gridCellUsage'
 import { GRID_SOURCE_POLL_INTERVAL_MS } from '@/components/DataGrid/utils/gridSourceStatus'
 import { ErrorFallbackComponent } from '@/components/error/ErrorBanner'
 import { SynapseChatHandle } from '@/components/SynapseChat/SynapseChat'
@@ -302,6 +304,12 @@ function SynapseGridInner({
   )
 
   const rowValues = useGridRows(model, modelSnapshot, replicaUserMap)
+
+  const gridSize = useMemo(
+    () => getGridSize(rowValues.length, columnNames),
+    [rowValues.length, columnNames],
+  )
+  useNearCellLimitWarning(gridSize, hasCompletedInitialLoad)
 
   const commit = useCallback(() => {
     if (!isConnected || !websocketInstanceRef.current) {
@@ -626,6 +634,7 @@ function SynapseGridInner({
                     rowValues={rowValues}
                     columnNames={columnNames}
                     columnOrder={columnOrder}
+                    gridSize={gridSize}
                     schemaPropertiesInfo={schemaPropertiesInfo}
                     entityIsView={entityIsView}
                     jsonSchema={jsonSchema}
