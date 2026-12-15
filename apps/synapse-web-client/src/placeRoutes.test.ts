@@ -81,6 +81,13 @@ const OPEN_PLACES: Partial<Record<PlacePrefix, true>> = {
   DataCatalog: true,
 }
 
+/** The places SynapseWebClient showed without the navigation drawer. */
+const PLACES_WITHOUT_NAV_DRAWER: Partial<Record<PlacePrefix, true>> = {
+  Home: true,
+  LoginPlace: true,
+  Plans: true,
+}
+
 describe('PLACE_ROUTES', () => {
   const placesWithViews = PLACE_PREFIXES.filter(
     prefix => PLACE_ROUTES[prefix].view,
@@ -91,6 +98,15 @@ describe('PLACE_ROUTES', () => {
     prefix => {
       expect(PLACE_ROUTES[prefix].view?.isOpenToAnyone ?? false).toBe(
         OPEN_PLACES[prefix] ?? false,
+      )
+    },
+  )
+
+  it.each(placesWithViews)(
+    'shows the %s page with the nav drawer only where SynapseWebClient did',
+    prefix => {
+      expect(PLACE_ROUTES[prefix].view?.hidesNavDrawer ?? false).toBe(
+        PLACES_WITHOUT_NAV_DRAWER[prefix] ?? false,
       )
     },
   )

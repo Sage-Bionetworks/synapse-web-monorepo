@@ -1,7 +1,7 @@
 import { CssBaseline } from '@mui/material'
 import { environmentManager, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import type { LoaderFunctionArgs, MetaDescriptor, UIMatch } from 'react-router'
+import type { LoaderFunctionArgs, MetaDescriptor } from 'react-router'
 import {
   Links,
   Meta,
@@ -9,7 +9,6 @@ import {
   Scripts,
   ScrollRestoration,
   useLoaderData,
-  useMatches,
   useRouteError,
 } from 'react-router'
 import CookiesNotification from 'synapse-react-client/components/CookiesNotification/CookiesNotification'
@@ -28,7 +27,7 @@ import { useConstant } from 'synapse-react-client/utils/hooks/useConstant'
 import { getSynapseWebClientOneSageAppId } from 'synapse-react-client/utils/hooks/useOneSageURL'
 import { getPathFromLegacyHashUrl } from 'synapse-react-client/utils/places/LegacyHashUrl'
 import { createAppQueryClient } from './createAppQueryClient'
-import type { ShellHandle } from './layouts/AppShell'
+import { useShowsNavDrawer } from './layouts/useShowsNavDrawer'
 import { useNonce } from './nonce'
 import { SYNAPSE_STACK } from './synapseStack'
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
@@ -83,12 +82,8 @@ export function Layout({ children }: { children: ReactNode }) {
   // The class makes room for the nav drawer on the whole page, including fixed-position banners and toasts. The root
   // error page replaces the shell, so it shows no drawer even though the shell's route still matches.
   const routeError = useRouteError()
-  const matches = useMatches()
-  const showsNavDrawer =
-    !routeError &&
-    matches.some(
-      match => (match as UIMatch<unknown, ShellHandle>).handle?.showsNavDrawer,
-    )
+  const isNavDrawerPage = useShowsNavDrawer()
+  const showsNavDrawer = !routeError && isNavDrawerPage
   return (
     <html lang="en">
       <head>

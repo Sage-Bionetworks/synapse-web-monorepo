@@ -2,19 +2,20 @@ import { Outlet, useNavigate } from 'react-router'
 import { SynapseFooter } from 'synapse-react-client/components/SynapseFooter/SynapseFooter'
 import { SynapseNavDrawer } from 'synapse-react-client/components/SynapseNavDrawer/SynapseNavDrawer'
 import styles from './AppShell.module.scss'
-
-/** Route handle of a layout that shows the Synapse navigation drawer; the document makes room for the drawer. */
-export type ShellHandle = { showsNavDrawer: true }
+import { ShellHandle, useShowsNavDrawer } from './useShowsNavDrawer'
 
 export const handle: ShellHandle = { showsNavDrawer: true }
 
-/** The frame around every page that shows the Synapse navigation drawer: the drawer, the page, and the footer. */
+/** The frame around every page: the Synapse navigation drawer (unless the page hides it), the page, and the footer. */
 export default function AppShell() {
   const navigate = useNavigate()
+  const showsNavDrawer = useShowsNavDrawer()
 
   return (
     <div className={styles.shell}>
-      <SynapseNavDrawer gotoPlace={href => void navigate(href)} />
+      {showsNavDrawer && (
+        <SynapseNavDrawer gotoPlace={href => void navigate(href)} />
+      )}
       <main className={styles.page}>
         <Outlet />
       </main>
