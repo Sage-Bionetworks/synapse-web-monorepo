@@ -6,6 +6,7 @@ import { getFeatureFlags } from '@/synapse-client/SynapseClient'
 import { FeatureFlagEnum, FeatureFlags } from '@/utils/featureflag/FeatureFlags'
 
 export const CLIENT_ERROR_EVENT_NAME = 'src.error_boundary'
+export const HTML_PREVIEW_RENDER_EVENT_NAME = 'src.html_preview.render'
 export const LOG_SERVLET_PATH = 'Portal/log'
 const CLIENT_ERROR_COUNTS_KEY = 'srcClientErrorCounts'
 export const MAX_CLIENT_ERRORS_PER_EVENT = 25
@@ -154,16 +155,65 @@ export const isExpectedClientError = (e: unknown) =>
   !!getAggregateQueryError(e) ||
   (e instanceof SynapseClientError && (e.status === 401 || e.status === 403))
 
+// Only deployed Synapse sites (www, staging, dev and portals) report; local and other hosts don't.
+function isReportingHost(): boolean {
+  if (typeof window === 'undefined') return false
+  const { hostname } = window.location
+  return hostname === 'synapse.org' || hostname.endsWith('.synapse.org')
+}
+
+type ClientLogRecord = {
+  /** Must be in SWC's `LogServlet.ALLOWED_EVENT_NAMES`, or the record is rejected */
+  eventName: string
+  severityText: 'INFO' | 'ERROR'
+  message: string
+  attributes?: LogAttributes
+}
+
+/**
+ * Sends one record to SWC's `/Portal/log`, adding the page's URL template and domain. Best-effort: does nothing off
+ * deployed Synapse sites and never throws.
+ */
+export async function sendClientLog({
+  eventName,
+  severityText,
+  message,
+  attributes = {},
+}: ClientLogRecord): Promise<void> {
+  if (!isReportingHost()) return
+
+  try {
+    const portalEndpoint = getEndpoint(
+      BackendDestinationEnum.PORTAL_ENDPOINT,
+    ).replace(/\/+$/, '')
+    await fetch(`${portalEndpoint}/${LOG_SERVLET_PATH}`, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        timestamp: new Date().toISOString(),
+        severityText,
+        eventName,
+        body: { message },
+        attributes: {
+          ...attributes,
+          'url.template': getPageUrlTemplate(),
+          'url.domain': window.location.hostname,
+        },
+      }),
+    })
+  } catch {
+    // Logging is best-effort and must not create another application error.
+  }
+}
+
 export async function logClientError(
   error: unknown,
   attributes: LogAttributes = {},
 ): Promise<void> {
-  if (typeof window === 'undefined') return
-  const { hostname } = window.location
-  // Only deployed Synapse sites (www, staging, dev and portals) report; local and other hosts don't.
-  if (!(hostname === 'synapse.org' || hostname.endsWith('.synapse.org'))) {
-    return
-  }
+  if (!isReportingHost()) return
 
   const errorRecord = getErrorRecord(error)
   const scrubbedMessage = scrub(errorRecord.message)
@@ -191,37 +241,18 @@ export async function logClientError(
     MAX_STACKTRACE_LENGTH,
   )
 
-  const logAttributes: LogAttributes = {
-    ...attributes,
-    'exception.type': errorRecord.name,
-    'exception.message': message,
-    'exception.stacktrace': stacktrace,
-    'http.response.status_code': errorRecord.status,
-    'url.template': getPageUrlTemplate(),
-    'url.domain': window.location.hostname,
-  }
-
-  try {
-    const portalEndpoint = getEndpoint(
-      BackendDestinationEnum.PORTAL_ENDPOINT,
-    ).replace(/\/+$/, '')
-    await fetch(`${portalEndpoint}/${LOG_SERVLET_PATH}`, {
-      method: 'POST',
-      mode: 'cors',
-      credentials: 'omit',
-      keepalive: true,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        timestamp: new Date().toISOString(),
-        severityText: 'ERROR',
-        eventName: CLIENT_ERROR_EVENT_NAME,
-        body: { message },
-        attributes: logAttributes,
-      }),
-    })
-  } catch {
-    // Logging is best-effort and must not create another application error.
-  }
+  await sendClientLog({
+    eventName: CLIENT_ERROR_EVENT_NAME,
+    severityText: 'ERROR',
+    message,
+    attributes: {
+      ...attributes,
+      'exception.type': errorRecord.name,
+      'exception.message': message,
+      'exception.stacktrace': stacktrace,
+      'http.response.status_code': errorRecord.status,
+    },
+  })
 }
 
 export function logRouterError(error: unknown): void {
