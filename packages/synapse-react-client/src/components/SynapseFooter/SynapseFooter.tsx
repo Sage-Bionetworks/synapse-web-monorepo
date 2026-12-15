@@ -20,7 +20,7 @@ import ExperimentalFeatures from '../ExperimentalFeatures/ExperimentalFeatures'
 import { PLANS_LINK } from '../SynapseHomepageV2/SynapseHomepageNavBar'
 import { SynapseLinksColumn } from './SynapseLinksColumn'
 import LogoutTwoTone from '@mui/icons-material/LogoutTwoTone'
-import { SYNAPSE_REALM } from '@/utils/SynapseConstants'
+import { ONE_SAGE_REGISTER_PATH, SYNAPSE_REALM } from '@/utils/SynapseConstants'
 import { useGetCurrentRealm } from '@/synapse-queries/realm/useRealmPrincipals'
 import { useGetSynapseVersion } from '@/synapse-queries/version/useGetSynapseVersion'
 
@@ -53,7 +53,7 @@ export function SynapseFooter({
     synapseVersion?.version ??
     (isSynapseVersionError ? UNKNOWN_REPO_VERSION : '')
 
-  const registrationUrl = useOneSageURL('/register1')
+  const registrationUrl = useOneSageURL(ONE_SAGE_REGISTER_PATH)
   const sageResourcesUrl = useOneSageURL('/sageresources')
 
   return (

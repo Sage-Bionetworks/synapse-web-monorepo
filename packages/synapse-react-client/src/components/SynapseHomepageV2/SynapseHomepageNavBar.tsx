@@ -1,6 +1,7 @@
 import SynapseFullLogo from '@/assets/icons/SynapseFullLogo'
 import { useSynapseContext } from '@/utils'
 import { useOneSageURL } from '@/utils/hooks'
+import { ONE_SAGE_REGISTER_PATH } from '@/utils/SynapseConstants'
 import Close from '@mui/icons-material/Close'
 import MenuOutlined from '@mui/icons-material/MenuOutlined'
 import {
@@ -65,7 +66,7 @@ export function SynapseHomepageNavBar({
   gotoPlace,
 }: SynapseHomepageNavBarProps) {
   const { isAuthenticated } = useSynapseContext()
-  const registrationLink = useOneSageURL('/register1')
+  const registrationLink = useOneSageURL(ONE_SAGE_REGISTER_PATH)
   const theme = useTheme()
   const isSmallView = useMediaQuery(theme.breakpoints.down('md'))
   const sageResourcesURL = useOneSageURL('/sageresources')
