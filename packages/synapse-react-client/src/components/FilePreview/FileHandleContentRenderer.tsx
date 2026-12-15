@@ -7,6 +7,7 @@ import CodePreview from './CodePreview'
 import DelimitedTextPreview from './DelimitedTextPreview'
 import { FilePreviewRendererProps } from './FilePreviewRendererProps'
 import HtmlPreview from './HtmlPreview/HtmlPreview'
+import ImagePreview from './ImagePreview'
 import MarkdownPreview from './MarkdownPreview'
 import PdfPreview from './PdfPreview'
 import {
@@ -16,6 +17,7 @@ import {
 } from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
 import TextPreview from './TextPreview'
+import VideoPreview from './VideoPreview'
 
 /**
  * Downloads a file handle's contents as text and renders it as sanitized HTML.
@@ -87,10 +89,12 @@ export default function FileHandleContentRenderer(
       return <DelimitedTextPreview {...rendererProps} delimiter="," />
     case PreviewRendererType.TAB:
       return <DelimitedTextPreview {...rendererProps} delimiter={'\t'} />
+    case PreviewRendererType.IMAGE:
+      return <ImagePreview {...rendererProps} />
+    case PreviewRendererType.VIDEO:
+      return <VideoPreview {...rendererProps} />
     case PreviewRendererType.HTML:
       return <HtmlPreviewLoader {...rendererProps} />
-    case PreviewRendererType.IMAGE:
-    case PreviewRendererType.VIDEO:
     case PreviewRendererType.TIFF:
     case PreviewRendererType.IPYNB:
       return null

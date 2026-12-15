@@ -811,6 +811,12 @@ export class KeyFactory {
     return this.getKey('previewText', fileHandleAssociation)
   }
 
+  public getPresignedFileUrlQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('presignedFileUrl', fileHandleAssociation)
+  }
+
   public getPresignedUrlFromFHAJsonContentQueryKey(
     fileHandleAssociation: FileHandleAssociation,
     forceAnonymous: boolean,
