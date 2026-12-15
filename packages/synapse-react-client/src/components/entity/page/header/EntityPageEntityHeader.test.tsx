@@ -16,7 +16,7 @@ import {
 import { DEFAULT_ENTITY_ACTION_TEXT } from '@/components/entity/actions/defaultActionConfigurations'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { EntityBundle } from '@sage-bionetworks/synapse-types'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import EntityPageEntityHeader, {
@@ -141,5 +141,40 @@ describe('EntityPageEntityHeader', () => {
         name: DEFAULT_ENTITY_ACTION_TEXT.SHOW_VERSION_HISTORY,
       }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows the version history the page controls, asking the page to toggle it', async () => {
+    const onToggleVersionHistory = vi.fn()
+    renderHeader(fileBundle, {
+      isVersionHistoryShown: true,
+      onToggleVersionHistory,
+    })
+    expect(
+      await screen.findByRole('region', VERSION_HISTORY_REGION),
+    ).toBeInTheDocument()
+
+    await userEvent.click(await screen.findByText('V1 (Current)'))
+    expect(onToggleVersionHistory).toHaveBeenCalledTimes(1)
+    // The page decides; until it does, the history stays shown
+    expect(
+      screen.getByRole('region', VERSION_HISTORY_REGION),
+    ).toBeInTheDocument()
+
+    act(() =>
+      vi.mocked(EntityVersionHistoryModule.default).mock.lastCall![0]
+        .onClose!(),
+    )
+    expect(onToggleVersionHistory).toHaveBeenCalledTimes(2)
+  })
+
+  it('hides the version history of an old version when the page says so', async () => {
+    renderHeader(fileBundle, {
+      versionNumber: 1,
+      isCurrentVersion: false,
+      isVersionHistoryShown: false,
+      onToggleVersionHistory: vi.fn(),
+    })
+    await screen.findByRole('link', { name: 'Files' })
+    expect(screen.queryByRole('region', VERSION_HISTORY_REGION)).toBeNull()
   })
 })

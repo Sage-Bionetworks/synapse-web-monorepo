@@ -146,8 +146,8 @@ export function useEntityActionHandlers(
     MANAGE_ACCESS_REQUIREMENTS: linkTo(getAccessRequirementsPath(entityId)),
     REPORT_VIOLATION: {
       href: REPORT_VIOLATION_URL,
-      onClick: (e: MouseEvent) => {
-        e.preventDefault()
+      onClick: (e?: MouseEvent) => {
+        e?.preventDefault()
         window.open(REPORT_VIOLATION_URL, '_blank', 'noopener')
       },
     },

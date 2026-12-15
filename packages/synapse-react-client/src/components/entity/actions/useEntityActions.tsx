@@ -26,7 +26,7 @@ import {
   ObjectType,
   RestrictableObjectType,
 } from '@sage-bionetworks/synapse-types'
-import { MouseEvent, ReactNode, useMemo } from 'react'
+import { MouseEvent, ReactNode, useEffect, useMemo, useRef } from 'react'
 import { getDefaultActionConfigurations } from './defaultActionConfigurations'
 import { useEntityDownloadActions } from './download/useEntityDownloadActions'
 import { EntityActionHost } from './EntityActionHost'
@@ -51,6 +51,12 @@ import {
 import { useEntityActionHandlers } from './useEntityActionHandlers'
 import { useEntityActionPreflight } from './useEntityActionPreflight'
 
+/** The page asking the menu to run one of its actions as if it were chosen; each new `id` asks again */
+export type EntityActionRequest = {
+  name: EntityActionName
+  id: number
+}
+
 export type UseEntityActionsOptions = {
   entityId: string
   /** The version shown; undefined for the current version */
@@ -69,6 +75,11 @@ export type UseEntityActionsOptions = {
    * action's fields. A host-owned action the host gives no `onClick` or `href` is hidden.
    */
   hostActions?: EntityActionConfigurationMap
+  /**
+   * Runs the named action as a click on it would, with the same checks, once the menu has loaded and if the action
+   * is shown and enabled. Lets the page open what the menu owns, such as its dialogs.
+   */
+  actionRequest?: EntityActionRequest
 }
 
 export type UseEntityActionsResult = {
@@ -99,6 +110,7 @@ export function useEntityActions(
     wikiPageId,
     host,
     hostActions,
+    actionRequest,
   } = options
   const { accessToken } = useSynapseContext()
   const isLoggedIn = Boolean(accessToken)
@@ -265,7 +277,7 @@ export function useEntityActions(
       : {
           ...wikiAction,
           visible,
-          onClick: (e: MouseEvent) =>
+          onClick: (e?: MouseEvent) =>
             preflight.runChecked(ENTITY_ACTION_GUARDS[name].preflight, () =>
               wikiAction.onClick?.(e),
             ),
@@ -298,6 +310,30 @@ export function useEntityActions(
     [entityType, area],
   )
 
+  const isLoading =
+    isLoadingBundle ||
+    isLoadingUserBundle ||
+    isLoadingChallenge ||
+    isLoadingDownloadListStats ||
+    isLoadingActionsRequired ||
+    downloadActions.isLoading
+
+  const handledActionRequestId = useRef<number>(undefined)
+  useEffect(() => {
+    if (
+      !actionRequest ||
+      isLoading ||
+      handledActionRequestId.current === actionRequest.id
+    ) {
+      return
+    }
+    handledActionRequestId.current = actionRequest.id
+    const action = actionConfiguration[actionRequest.name]
+    if (action.visible && !action.disabled) {
+      action.onClick?.()
+    }
+  }, [actionRequest, isLoading, actionConfiguration])
+
   return {
     actionConfiguration,
     menuConfiguration,
@@ -312,13 +348,7 @@ export function useEntityActions(
     ),
     addToDownloadListConfirmation:
       downloadActions.addToDownloadListConfirmation,
-    isLoading:
-      isLoadingBundle ||
-      isLoadingUserBundle ||
-      isLoadingChallenge ||
-      isLoadingDownloadListStats ||
-      isLoadingActionsRequired ||
-      downloadActions.isLoading,
+    isLoading,
   }
 }
 
