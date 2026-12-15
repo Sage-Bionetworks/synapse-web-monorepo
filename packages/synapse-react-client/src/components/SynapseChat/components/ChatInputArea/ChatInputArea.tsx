@@ -25,7 +25,11 @@ import {
   ChatAttachmentStrip,
 } from '../ChatAttachmentStrip/ChatAttachmentStrip'
 import styles from './ChatInputArea.module.scss'
-import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
+import {
+  ChatAttachment,
+  ChatAttachmentAdvice,
+  ChatAttachmentPolicy,
+} from '../../utils/types'
 
 /** Max number of visible rows the textarea grows to before it scrolls internally. */
 export const MAX_CHAT_INPUT_ROWS = 6
@@ -63,6 +67,8 @@ export type ChatInputAreaProps = {
   allowAttachments?: boolean
   /** The limits on the files the user can attach, when `allowAttachments` is on */
   attachmentPolicy: ChatAttachmentPolicy
+  /** Advice shown in the Add files dialog, when `allowAttachments` is on */
+  attachmentAdvice?: ChatAttachmentAdvice
   /** Called when attachments start or finish uploading. Nothing can be sent while they upload. */
   onUploadingChange?: (isUploading: boolean) => void
   /**
@@ -104,6 +110,7 @@ export function ChatInputArea({
   disabled = false,
   allowAttachments = false,
   attachmentPolicy,
+  attachmentAdvice,
   onUploadingChange,
   refreshedDesign = false,
   ref,
@@ -227,8 +234,9 @@ export function ChatInputArea({
           ref={uploaderRef}
           open={isAddFilesDialogOpen}
           onClose={() => setIsAddFilesDialogOpen(false)}
-          currentAttachmentCount={attachments.length}
+          attachments={attachments}
           attachmentPolicy={attachmentPolicy}
+          attachmentAdvice={attachmentAdvice}
           onAttachmentUploaded={attachment =>
             onAttachmentsChange(prev => [...prev, attachment])
           }
