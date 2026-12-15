@@ -1,14 +1,16 @@
 import { runInNewContext } from 'node:vm'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpHandler, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
 import { createRoutesStub, LoaderFunctionArgs, Outlet } from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
+import { mockAgentSession } from 'synapse-react-client/mocks/chat/mockChat'
 import {
   dispatchEntry,
   generateAsyncJobHandlers,
 } from 'synapse-react-client/mocks/msw/handlers/asyncJobHandlers'
+import { getChatbotHandlers } from 'synapse-react-client/mocks/msw/handlers/chatHandlers'
 import { MOCK_SYNAPSE_VERSION } from 'synapse-react-client/mocks/msw/handlers/versionHandlers'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import { MOCK_ACCESS_TOKEN } from 'synapse-react-client/mocks/MockSynapseContext'
@@ -16,6 +18,7 @@ import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 's
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
 import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
+  AGENT_SESSION,
   TABLE_QUERY_ASYNC_GET,
   TABLE_QUERY_ASYNC_START,
 } from 'synapse-react-client/utils/APIConstants'
@@ -307,14 +310,51 @@ describe('the app shell', () => {
     expect(screen.queryByRole('heading', { name: 'Trash Can' })).toBeNull()
   })
 
-  it('shows a signed-out user a page SynapseWebClient showed to anyone, without the nav drawer where it hid it', async () => {
+  it('shows a signed-out user a page SynapseWebClient showed to anyone', async () => {
     mockSignedOut()
     server.use(...SIGNED_IN_PAGES.Plans!.handlers)
     render(<App initialEntries={['/Plans:0']} />)
 
     expect(await screen.findByText('Explore Synapse plans')).toBeVisible()
+  })
+
+  it('hides the nav drawer on a page where SynapseWebClient hid it', async () => {
+    mockSignedOut()
+    server.use(...SIGNED_IN_PAGES.Plans!.handlers)
+    render(<App initialEntries={['/Plans:0']} />)
+
+    await screen.findByText('Explore Synapse plans')
+    // A signed-out user's nav drawer offers sign-in
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
   })
+
+  it.each([
+    ['TermsOfService', 'Terms.md'],
+    ['PrivacyPolicy', 'privacy.md'],
+    ['Cookies', 'cookies.md'],
+    ['Subprocessors', 'subprocessors.md'],
+    ['ChildMinorAddendum', 'ChildMinorAddendum.md'],
+  ])(
+    'shows the Trust Center document %s names, %s',
+    async (token, fileName) => {
+      mockSignedOut()
+      server.use(
+        http.get(
+          `https://cdn.jsdelivr.net/gh/Sage-Bionetworks/Sage-Governance-Documents@:tag/${fileName}`,
+          () => HttpResponse.text(`# The document in ${fileName}`),
+        ),
+      )
+      render(<App initialEntries={[`/TrustCenter:${token}`]} />)
+
+      expect(
+        await screen.findByText(`The document in ${fileName}`),
+      ).toBeVisible()
+      // Only the addendum is a form that people print and sign
+      expect(screen.queryByRole('button', { name: 'Download' }) !== null).toBe(
+        token === 'ChildMinorAddendum',
+      )
+    },
+  )
 
   it('names a Trust Center document it does not know', async () => {
     mockSignedOut()
@@ -323,6 +363,35 @@ describe('the app shell', () => {
     expect(
       await screen.findByText('Unrecognized document key: Unknown'),
     ).toBeVisible()
+  })
+
+  it("sends Chat's decoded initial message to the agent the URL names, as written", async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    mockSignedInNavDrawerRequests()
+    // jsdom has no layout; the chat scrolls to its newest message
+    window.HTMLElement.prototype.scrollIntoView = vi.fn()
+    const sessionRequests: unknown[] = []
+    server.use(
+      http.post(`${REPO}${AGENT_SESSION}`, async ({ request }) => {
+        sessionRequests.push(await request.json())
+        return HttpResponse.json(mockAgentSession, { status: 201 })
+      }),
+      ...getChatbotHandlers(REPO),
+    )
+    render(
+      <App
+        initialEntries={[
+          '/Chat:initialMessage=Hello+there%21&agentRegistrationId=a%2B1',
+        ]}
+      />,
+    )
+
+    expect(await screen.findByText('Hello there!')).toBeVisible()
+    await waitFor(() =>
+      expect(sessionRequests).toEqual([
+        expect.objectContaining({ agentRegistrationId: 'a%2B1' }),
+      ]),
+    )
   })
 
   function loadPlace(path: string) {
