@@ -1,4 +1,9 @@
 import * as EntityPageActionMenuModule from '@/components/entity/actions/EntityPageActionMenu'
+import {
+  ENTITY_REFRESH_INTERVAL_MS,
+  OUT_OF_DATE_TEXT,
+  REFRESH_TEXT,
+} from '@/components/entity/page/EntityRefreshAlert'
 import { ENTITY_AREA_TITLES } from '@/components/entity/page/entityPageAreas'
 import * as EntityPageEntityHeaderModule from '@/components/entity/page/header/EntityPageEntityHeader'
 import type { EntityUploadModalProps } from '@/components/EntityUpload/EntityUploadModal'
@@ -14,14 +19,19 @@ import {
   MOCK_ENTITY_ACTIONS_ENTITY_ID,
   MOCK_ENTITY_ACTIONS_PROJECT_ID,
 } from '@/mocks/entity/mockEntityActionBundles'
-import '@/mocks/msw/server'
+import { server } from '@/mocks/msw/server'
 import * as QueryFilterUtilsModule from '@/synapse-queries/QueryFilterUtils'
 import { createFileDragEventInit } from '@/testutils/FileDragTestUtils'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { Entity, EntityBundle } from '@sage-bionetworks/synapse-types'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -29,6 +39,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import {
   createContext,
   Ref,
@@ -54,6 +65,7 @@ import FilesArea, {
 } from './FilesArea'
 import { DROP_FILES_TEXT } from './FilesAreaUploadTarget'
 
+const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 const FILE_ID = MOCK_ENTITY_ACTIONS_ENTITY_ID
 const PROJECT_ID = MOCK_ENTITY_ACTIONS_PROJECT_ID
 const FILE_NAME = 'data.csv'
@@ -204,19 +216,25 @@ function FilesAreaOfTarget() {
   return <FilesArea target={use(TargetContext)!} />
 }
 
-/** Renders the tab in a router */
+/** Renders the tab in a router; `showTarget` shows it another target, as the page does once it reloads the entity */
 function renderFilesArea(target: ReadyEntityPageTarget) {
   const router = createMemoryRouter(
     [{ path: '*', element: <FilesAreaOfTarget /> }],
     { initialEntries: [`/Synapse:${target.bundle.entity.id}`] },
   )
-  render(
+  const { rerender } = render(
     <TargetContext value={target}>
       <RouterProvider router={router} />
     </TargetContext>,
     { wrapper: createWrapper() },
   )
-  return { router }
+  const showTarget = (nextTarget: ReadyEntityPageTarget) =>
+    rerender(
+      <TargetContext value={nextTarget}>
+        <RouterProvider router={router} />
+      </TargetContext>,
+    )
+  return { router, showTarget }
 }
 
 const queryDropZone = () =>
@@ -424,6 +442,61 @@ describe('FilesArea', () => {
       expect(
         screen.getByRole('dialog', { name: UPLOAD_DIALOG_LABEL }),
       ).toHaveTextContent(`for ${FILE_ID}`)
+    })
+
+    describe('once it has changed', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+      })
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('says so and reloads it, then shows its current provenance and checks it again', async () => {
+        let currentEtag = 'changed'
+        server.use(
+          http.get(`${REPO}/entity/:id`, () =>
+            HttpResponse.json({ ...fileBundle.entity, etag: currentEtag }),
+          ),
+        )
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+        const { showTarget } = renderFilesArea(getTarget(fileBundle))
+        const shownGraph = screen.getByText(/Provenance graph/).textContent
+
+        await act(() => vi.advanceTimersByTimeAsync(ENTITY_REFRESH_INTERVAL_MS))
+        expect(await screen.findByText(OUT_OF_DATE_TEXT)).toBeVisible()
+        await user.click(screen.getByRole('button', { name: REFRESH_TEXT }))
+
+        expect(invalidateEntity).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          FILE_ID,
+        )
+        expect(screen.queryByText(OUT_OF_DATE_TEXT)).not.toBeInTheDocument()
+
+        showTarget(getTarget(withEntity(fileBundle, { etag: 'changed' })))
+
+        expect(screen.getByText(/Provenance graph/).textContent).not.toBe(
+          shownGraph,
+        )
+        currentEtag = 'changed-again'
+        await act(() => vi.advanceTimersByTimeAsync(ENTITY_REFRESH_INTERVAL_MS))
+        expect(await screen.findByText(OUT_OF_DATE_TEXT)).toBeVisible()
+      })
+
+      it('checks at once when the entity was loaded a check interval ago', async () => {
+        server.use(
+          http.get(`${REPO}/entity/:id`, () =>
+            HttpResponse.json({ ...fileBundle.entity, etag: 'changed' }),
+          ),
+        )
+        renderFilesArea({
+          ...getTarget(fileBundle),
+          bundleUpdatedAt: Date.now() - ENTITY_REFRESH_INTERVAL_MS,
+        })
+
+        expect(await screen.findByText(OUT_OF_DATE_TEXT)).toBeVisible()
+      })
     })
   })
 

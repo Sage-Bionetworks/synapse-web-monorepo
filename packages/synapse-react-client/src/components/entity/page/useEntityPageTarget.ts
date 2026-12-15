@@ -44,6 +44,8 @@ export type EntityPageTarget =
   | {
       status: 'ready'
       bundle: EntityBundle
+      /** When `bundle` was loaded, in milliseconds since the epoch */
+      bundleUpdatedAt?: number
       /** The version shown, or undefined for the current version */
       versionNumber?: number
       isCurrentVersion: boolean
@@ -56,6 +58,8 @@ export type EntityPageTarget =
 /** What has been loaded for a place so far; an error is only shown while its data is missing */
 export type EntityPageTargetInputs = {
   bundle?: EntityBundle
+  /** When `bundle` was loaded, in milliseconds since the epoch */
+  bundleUpdatedAt?: number
   bundleError?: SynapseClientError | null
   /** The first page of the entity's versions, newest first */
   latestVersions?: PaginatedResults<VersionInfo>
@@ -196,6 +200,7 @@ function planEntityPageTarget(
   return done({
     status: 'ready',
     bundle,
+    bundleUpdatedAt: inputs.bundleUpdatedAt,
     versionNumber,
     isCurrentVersion: isVersionableEntity(bundle.entity)
       ? (bundle.entity.isLatestVersion ?? true)
@@ -242,6 +247,7 @@ export function useEntityPageTarget(place: SynapsePlace): EntityPageTarget {
 
   return resolveEntityPageTarget(place, {
     bundle,
+    bundleUpdatedAt: bundleQuery.dataUpdatedAt,
     bundleError: bundleQuery.error,
     latestVersions: latestVersionsQuery.data,
     latestVersionsError: latestVersionsQuery.error,

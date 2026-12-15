@@ -262,6 +262,15 @@ export class KeyFactory {
     return this.getKey(entityQueryKeyObjects.all)
   }
 
+  /**
+   * Polls of whether an entity's etag is still `etag`. Outside the entity's own keys, so the page reloading the
+   * entity (after the user's own change) does not check it at the same time and find it changed before the page
+   * shows the change.
+   */
+  public getEntityEtagPollQueryKey(entityId: string, etag: string) {
+    return this.getKey(entityQueryKeyObjects.all, 'etagPoll', entityId, etag)
+  }
+
   public getEntityQueryKey(id: string) {
     return this.getKey(entityQueryKeyObjects.entity(id))
   }
