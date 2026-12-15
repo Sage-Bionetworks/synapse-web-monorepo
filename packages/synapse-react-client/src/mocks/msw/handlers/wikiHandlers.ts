@@ -9,6 +9,7 @@ import {
   V2WikiHeader,
   V2WikiHistorySnapshot,
   V2WikiOrderHint,
+  V2WikiPage,
 } from '@sage-bionetworks/synapse-client'
 import { http, HttpResponse } from 'msw'
 import { MOCK_WIKI_ETAG, mockWikiPages } from '../../mockWiki'
@@ -23,15 +24,30 @@ const wikiOwnerObjectTypes = [
   ObjectType.EVALUATION,
 ]
 
-const mockWikiPageService = new BasicMockedCrudService<WikiPage, 'id'>({
-  initialData: mockWikiPages,
-  idField: 'id',
-  autoGenerateId: true,
-})
+function createMockWikiPageService() {
+  return new BasicMockedCrudService<WikiPage, 'id'>({
+    initialData: mockWikiPages,
+    idField: 'id',
+    autoGenerateId: true,
+  })
+}
 
-const mockWikiPageKeyService = new BasicMockedCrudService<WikiPageKey>({
-  initialData: mockWikiPageKeys,
-})
+function createMockWikiPageKeyService() {
+  return new BasicMockedCrudService<WikiPageKey>({
+    initialData: mockWikiPageKeys,
+  })
+}
+
+let mockWikiPageService = createMockWikiPageService()
+let mockWikiPageKeyService = createMockWikiPageKeyService()
+const mockWikiOrderHints = new Map<string, string[]>()
+
+/** Restores the mock wikis' pages, root keys and order hints to their fixtures, undoing any saves. */
+export function resetMockWikiData() {
+  mockWikiPageService = createMockWikiPageService()
+  mockWikiPageKeyService = createMockWikiPageKeyService()
+  mockWikiOrderHints.clear()
+}
 
 export function getWikiPage(backendOrigin: string) {
   return wikiOwnerObjectTypes.map(ownerObjectType => {
@@ -89,7 +105,10 @@ export function getRootWikiPageKeyHandler(backendOrigin: string) {
           reason: `Mock Service worker could not find a WikiPageKey for ${ownerObjectType} ${params.ownerObjectId}`,
         }
         const wikiPageKey = mockWikiPageKeyService.getOneByPredicate(
-          wikiPageKey => wikiPageKey.ownerObjectId === params.ownerObjectId,
+          wikiPageKey =>
+            wikiPageKey.ownerObjectId === params.ownerObjectId &&
+            mockWikiPageService.getOneById(wikiPageKey.wikiPageId) !==
+              undefined,
         )
 
         if (wikiPageKey) {
@@ -107,7 +126,7 @@ export function createWikiPage(backendOrigin: string) {
   return wikiOwnerObjectTypes.map(ownerObjectType => {
     return http.post<{ ownerObjectId: string }, WikiPage>(
       `${backendOrigin}${WIKI_PAGE(ownerObjectType, ':ownerObjectId')}`,
-      async ({ request }) => {
+      async ({ params, request }) => {
         const requestBody: WikiPage = await request.json()
         const now = new Date().toISOString()
         const created = mockWikiPageService.create({
@@ -117,6 +136,11 @@ export function createWikiPage(backendOrigin: string) {
           createdOn: now,
           modifiedBy: String(MOCK_USER_ID),
           modifiedOn: now,
+        })
+        mockWikiPageKeyService.create({
+          ownerObjectType,
+          ownerObjectId: params.ownerObjectId,
+          wikiPageId: created.id,
         })
 
         return HttpResponse.json(created, { status: 201 })
@@ -144,6 +168,102 @@ export function updateWikiPage(backendOrigin: string) {
       },
     )
   })
+}
+
+/** The markdown file handle of every mock V2 wiki page. */
+export const MOCK_WIKI_MARKDOWN_FILE_HANDLE_ID =
+  'mock-wiki-markdown-file-handle'
+
+function toV2WikiPage(wikiPage: WikiPage): V2WikiPage {
+  const { markdown: _markdown, ...rest } = wikiPage
+  return { ...rest, markdownFileHandleId: MOCK_WIKI_MARKDOWN_FILE_HANDLE_ID }
+}
+
+function notFound(wikiId: string) {
+  return HttpResponse.json(
+    {
+      concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+      reason: `Mock Service worker could not find a wiki page with ID ${wikiId}`,
+    },
+    { status: 404 },
+  )
+}
+
+function deleteWikiPageAndDescendants(wikiId: string) {
+  mockWikiPageService
+    .getMany(wikiPage => wikiPage.parentWikiId === wikiId)
+    .forEach(child => deleteWikiPageAndDescendants(child.id))
+  mockWikiPageService.delete(wikiId)
+}
+
+/** Deletes, restores, reads and re-parents the mock wiki pages through the V2 API. */
+export function getWikiV2PageHandlers(backendOrigin: string) {
+  return wikiOwnerObjectTypes.flatMap(ownerObjectType => {
+    const wikiPagePath = `${backendOrigin}${WIKI_OBJECT_TYPE(ownerObjectType)}/:ownerId/wiki2/:wikiId`
+    return [
+      http.delete(wikiPagePath, ({ params }) => {
+        const wikiId = params.wikiId as string
+        if (!mockWikiPageService.getOneById(wikiId)) {
+          return notFound(wikiId)
+        }
+        deleteWikiPageAndDescendants(wikiId)
+        return new HttpResponse(null, { status: 200 })
+      }),
+      http.get(wikiPagePath, ({ params }) => {
+        const wikiPage = mockWikiPageService.getOneById(params.wikiId as string)
+        return wikiPage
+          ? HttpResponse.json(toV2WikiPage(wikiPage))
+          : notFound(params.wikiId as string)
+      }),
+      http.put<{ ownerId: string; wikiId: string }, V2WikiPage>(
+        wikiPagePath,
+        async ({ params, request }) => {
+          const wikiPage = mockWikiPageService.getOneById(params.wikiId)
+          if (!wikiPage) {
+            return notFound(params.wikiId)
+          }
+          const { parentWikiId, title } = await request.json()
+          const updated = mockWikiPageService.update(
+            params.wikiId,
+            { ...wikiPage, parentWikiId, title: title ?? wikiPage.title },
+            'replace',
+          )
+          return HttpResponse.json(updated && toV2WikiPage(updated))
+        },
+      ),
+      // The mock pages each have one version, so restoring one leaves the page as it is
+      http.put(`${wikiPagePath}/:wikiVersion`, ({ params }) => {
+        const wikiPage = mockWikiPageService.getOneById(params.wikiId as string)
+        return wikiPage
+          ? HttpResponse.json(toV2WikiPage(wikiPage))
+          : notFound(params.wikiId as string)
+      }),
+    ]
+  })
+}
+
+/** Serves and saves each entity wiki's order hint, which starts empty. */
+export function getWikiOrderHintCrudHandlers(backendOrigin: string) {
+  const orderHintPath = `${backendOrigin}${WIKI_OBJECT_TYPE(ObjectType.ENTITY)}/:ownerId/wiki2orderhint`
+  const toOrderHint = (ownerId: string): V2WikiOrderHint => ({
+    ownerId,
+    ownerObjectType: 'ENTITY',
+    idList: mockWikiOrderHints.get(ownerId) ?? [],
+    etag: MOCK_WIKI_ETAG,
+  })
+  return [
+    http.get(orderHintPath, ({ params }) =>
+      HttpResponse.json(toOrderHint(params.ownerId as string)),
+    ),
+    http.put<{ ownerId: string }, V2WikiOrderHint>(
+      orderHintPath,
+      async ({ params, request }) => {
+        const { idList } = await request.json()
+        mockWikiOrderHints.set(params.ownerId, idList ?? [])
+        return HttpResponse.json(toOrderHint(params.ownerId))
+      },
+    ),
+  ]
 }
 
 function getOwnerWikiPages(ownerObjectId: string) {
@@ -247,7 +367,7 @@ export function getWikiNavigationHandlers(backendOrigin: string) {
         },
       ),
     ),
-    getWikiOrderHintHandler(backendOrigin, []),
+    ...getWikiOrderHintCrudHandlers(backendOrigin),
   ]
 }
 
@@ -257,6 +377,7 @@ export function getAllWikiHandlers(backendOrigin: string) {
     ...getRootWikiPageKeyHandler(backendOrigin),
     ...createWikiPage(backendOrigin),
     ...updateWikiPage(backendOrigin),
+    ...getWikiV2PageHandlers(backendOrigin),
     ...getWikiNavigationHandlers(backendOrigin),
   ]
 }

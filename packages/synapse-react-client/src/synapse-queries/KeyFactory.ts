@@ -1248,6 +1248,10 @@ export class KeyFactory {
     return this.getKey('evaluation', evaluationId, 'rounds')
   }
 
+  public getEvaluationAccessQueryKey(evalId: string, accessType: string) {
+    return this.getKey('evaluation', evalId, 'access', accessType)
+  }
+
   public chatAgentSessionHistoryQueryKey(params?: SessionHistoryRequest) {
     return this.getKey('chatHistory', params)
   }
