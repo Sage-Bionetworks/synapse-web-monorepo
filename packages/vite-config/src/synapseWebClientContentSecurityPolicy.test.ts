@@ -107,6 +107,16 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     },
   )
 
+  it.each(stacks)(
+    "downloads the Grid's CSV export from the presigned S3 URL the $stack stack gives",
+    endpoints => {
+      // The production stack's export (GET /file/v1/fileHandle/{id}/url) answers with a path-style bucket URL
+      expect(getPolicy(endpoints).policy.get('connect-src')).toContain(
+        'https://s3.amazonaws.com',
+      )
+    },
+  )
+
   it('refuses a build without the Synapse endpoints', () => {
     expect(() =>
       getSynapseWebClientContentSecurityPolicy({

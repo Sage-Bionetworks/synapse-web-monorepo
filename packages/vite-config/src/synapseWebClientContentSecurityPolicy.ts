@@ -54,6 +54,14 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
       'Synapse Grid websocket, at the presigned URL the repository gives',
     owner: 'Amazon Web Services (Sage-owned API Gateway)',
   },
+  {
+    // Each stack keeps its files in its own bucket, so the S3 host is allowed rather than one bucket's path
+    source: 'https://s3.amazonaws.com',
+    directives: ['connect-src'],
+    purpose:
+      "Path-style presigned URLs for Synapse-managed S3 buckets, e.g. the Grid's CSV export",
+    owner: 'Amazon Web Services (Sage-owned buckets)',
+  },
   ...GOOGLE_ANALYTICS_SOURCES,
   // The Tag Manager container loads these tags only on synapse.org
   {
