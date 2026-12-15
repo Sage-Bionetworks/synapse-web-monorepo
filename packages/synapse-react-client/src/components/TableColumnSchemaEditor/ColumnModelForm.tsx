@@ -34,6 +34,7 @@ import {
   canHaveRestrictedValues,
   canHaveSize,
   configureFacetsForType,
+  FACET_SORT_NAMES,
   getAllowedColumnTypes,
   getColumnTypeFriendlyName,
   getFacetTypeFriendlyName,
@@ -84,12 +85,7 @@ function renderDefaultValue(
 }
 
 // Helper type for the combined sort configuration value
-type FacetSortValue =
-  | 'FREQUENCY_DESC'
-  | 'FREQUENCY_ASC'
-  | 'VALUE_DESC'
-  | 'VALUE_ASC'
-  | ''
+type FacetSortValue = keyof typeof FACET_SORT_NAMES | ''
 
 /**
  * Converts a FacetColumnSortConfig object to a single string value for the select dropdown
@@ -609,10 +605,11 @@ export default function ColumnModelForm(props: ColumnModelFormProps) {
               }}
               error={!!errorsByField['facetSortConfig']}
             >
-              <MenuItem value="FREQUENCY_DESC">Frequency Descending</MenuItem>
-              <MenuItem value="FREQUENCY_ASC">Frequency Ascending</MenuItem>
-              <MenuItem value="VALUE_DESC">Value Descending</MenuItem>
-              <MenuItem value="VALUE_ASC">Value Ascending</MenuItem>
+              {Object.entries(FACET_SORT_NAMES).map(([value, name]) => (
+                <MenuItem value={value} key={value}>
+                  {name}
+                </MenuItem>
+              ))}
             </Select>
             {errorsByField['facetSortConfig'] && (
               <FormHelperText color={'error.main'}>
