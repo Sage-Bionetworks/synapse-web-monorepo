@@ -257,6 +257,9 @@ export function useAddMemberToTeam(
         queryClient.invalidateQueries({
           queryKey: keyFactory.getAllSubmissionTeamsQueryKeys(),
         }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllUserTeamsQueryKey(),
+        }),
       ])
     },
   })

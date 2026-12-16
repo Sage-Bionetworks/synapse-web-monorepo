@@ -1169,6 +1169,10 @@ export class KeyFactory {
     return this.getKey('userTeams', userId)
   }
 
+  public getUserTeamsByNameQueryKey(userId: string) {
+    return this.getKey('userTeams', userId, 'byName')
+  }
+
   public getPersonalAccessTokensQueryKey() {
     return this.getKey('personalAccessTokens')
   }
