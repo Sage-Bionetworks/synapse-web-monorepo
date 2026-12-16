@@ -16,6 +16,7 @@ import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { PENDING_JOIN_REQUESTS_TITLE } from './TeamOpenRequests'
 import { TEAM_EMAIL_LABEL } from './TeamHeaderBadge'
 import { TEAM_MANAGER_LABEL } from './TeamMemberList'
 import TeamPage, {
@@ -387,7 +388,7 @@ describe('TeamPage', () => {
     expect(await screen.findByRole('button', { name: 'Join' })).toBeVisible()
   })
 
-  it("shows a member the team's email list, but no way to join", async () => {
+  it("shows a member the team's email list, but no way to join and no pending requests", async () => {
     usePageHandlers({ status: MEMBER_STATUS })
     renderPage()
 
@@ -396,6 +397,9 @@ describe('TeamPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Join' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: PENDING_JOIN_REQUESTS_TITLE }),
+    ).not.toBeInTheDocument()
   })
 
   it('offers a signed-in non-member of an open team a way to join', async () => {
@@ -403,6 +407,15 @@ describe('TeamPage', () => {
     renderPage()
 
     expect(await screen.findByRole('button', { name: 'Join' })).toBeVisible()
+  })
+
+  it("shows a manager the team's pending join requests", async () => {
+    usePageHandlers({ status: MEMBER_STATUS, viewerIsAdmin: true })
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: PENDING_JOIN_REQUESTS_TITLE }),
+    ).toBeVisible()
   })
 
   it('searches only the members, not the managers', async () => {
