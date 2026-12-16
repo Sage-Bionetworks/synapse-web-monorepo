@@ -4,11 +4,13 @@ import {
   IdList,
   InviteeVerificationSignedToken,
   PaginatedTeamIds,
+  ResponseMessage,
 } from '@sage-bionetworks/synapse-client'
 import {
   AccessControlList,
   CreateMembershipRequestRequest,
   CreateTeamRequest,
+  JoinTeamSignedToken,
   ListWrapper,
   MembershipInvitation,
   MembershipRequest,
@@ -774,6 +776,24 @@ export function getDeleteMembershipRequestHandler(backendOrigin: string) {
   )
 }
 
+/** Serves `PUT /teamMember`: adds the user a JoinTeamSignedToken names to its team */
+export function getJoinTeamWithSignedTokenHandler(backendOrigin: string) {
+  return http.put<never, JoinTeamSignedToken>(
+    `${backendOrigin}/repo/v1/teamMember`,
+    async ({ request }) => {
+      const { teamId, memberId } = await request.json()
+      if (!mockTeamState.teams.getOneById(teamId)) {
+        return notFound(`Team id: '${teamId}' does not exist`)
+      }
+      addTeamMember(teamId, memberId)
+      const response: ResponseMessage = {
+        message: `User ${memberId} has been added to team ${teamId}.`,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
 /**
  * The mock team services. They share the mock team state; the invitations are `initialInvitations` when given,
  * otherwise the default mock invitations. {@link resetMockTeamData} restores both.
@@ -801,6 +821,7 @@ export default function getAllTeamHandlers(
     getDeleteTeamMemberHandler(backendOrigin),
     getTeamMembersHandler(backendOrigin),
     getTeamMemberCountHandler(backendOrigin),
+    getJoinTeamWithSignedTokenHandler(backendOrigin),
     getCreateTeamMembershipRequestHandler(backendOrigin),
     getDeleteMembershipRequestHandler(backendOrigin),
     getOpenInvitationsForUserHandler(backendOrigin, invitations),
