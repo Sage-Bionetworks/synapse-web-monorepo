@@ -1,5 +1,9 @@
 import { delay } from '@/synapse-client/HttpClient'
-import { IdList, PaginatedTeamIds } from '@sage-bionetworks/synapse-client'
+import {
+  Count,
+  IdList,
+  PaginatedTeamIds,
+} from '@sage-bionetworks/synapse-client'
 import {
   CreateMembershipRequestRequest,
   CreateTeamRequest,
@@ -15,6 +19,7 @@ import { http, HttpResponse } from 'msw'
 import {
   mockTeamMembershipInvitations,
   mockTeamMembershipStatuses,
+  mockTeamOpenRequests,
   mockTeams,
 } from '../../team/mockTeam'
 import { MOCK_USER_ID } from '../../user/mock_user_profile'
@@ -358,6 +363,46 @@ export function getUserTeamsHandler(backendOrigin: string) {
   )
 }
 
+/** Serves `GET /team/:id/openRequest`: the team's requests among `openRequests`, by offset and limit */
+export function getTeamOpenRequestsHandler(
+  backendOrigin: string,
+  openRequests: readonly MembershipRequest[] = mockTeamOpenRequests,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/team/:teamId/openRequest`,
+    ({ params, request }) => {
+      const searchParams = new URL(request.url).searchParams
+      const offset = Number(searchParams.get('offset') ?? 0)
+      const limit = Number(searchParams.get('limit') ?? 10)
+      const teamRequests = openRequests.filter(
+        openRequest => openRequest.teamId === params.teamId,
+      )
+      const response: SynapseApiResponse<PaginatedResults<MembershipRequest>> =
+        {
+          results: teamRequests.slice(offset, offset + limit),
+          totalNumberOfResults: teamRequests.length,
+        }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+/** Serves `GET /membershipRequest/openRequestCount`: the number of `openRequests` */
+export function getOpenMembershipRequestCountHandler(
+  backendOrigin: string,
+  openRequests: readonly MembershipRequest[] = mockTeamOpenRequests,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/membershipRequest/openRequestCount`,
+    () => {
+      const response: SynapseApiResponse<Count> = {
+        count: openRequests.length,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
 export default function getAllTeamHandlers(
   backendOrigin: string,
   initialInvitations: MembershipInvitation[] = [
@@ -389,5 +434,7 @@ export default function getAllTeamHandlers(
     ),
     getUserTeamIdsHandler(backendOrigin),
     getUserTeamsHandler(backendOrigin),
+    getTeamOpenRequestsHandler(backendOrigin),
+    getOpenMembershipRequestCountHandler(backendOrigin),
   ]
 }
