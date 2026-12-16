@@ -250,7 +250,7 @@ function EvaluationEditorDropdown({
         />
       )}
 
-      <IconButton onClick={handleMenuClick}>
+      <IconButton onClick={handleMenuClick} aria-label="Options">
         <IconSvg icon="verticalEllipsis" wrap={false} />
       </IconButton>
       <Menu
