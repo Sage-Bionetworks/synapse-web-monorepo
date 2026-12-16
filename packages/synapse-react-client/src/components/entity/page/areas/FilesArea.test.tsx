@@ -27,7 +27,6 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { Entity, EntityBundle } from '@sage-bionetworks/synapse-types'
 import {
@@ -49,7 +48,7 @@ import {
   useMemo,
 } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { getDiscussionThreadPath } from './DiscussionArea'
+import { getDiscussionPath } from '@/utils/places/DiscussionPlaceToken'
 import { ReadyEntityPageTarget } from './EntityAreaProps'
 import {
   CLOSE_EXPANDED_SECTION_TEXT,
@@ -392,14 +391,14 @@ describe('FilesArea', () => {
         screen.getByRole('button', { name: 'Thread in another project' }),
       )
       expect(router.state.location.pathname).toBe(
-        getDiscussionThreadPath('syn99', '7'),
+        getDiscussionPath('syn99', { threadId: '7' }),
       )
 
       await userEvent.click(
         screen.getByRole('button', { name: 'Thread without a project' }),
       )
       expect(router.state.location.pathname).toBe(
-        getDiscussionThreadPath(PROJECT_ID, '8'),
+        getDiscussionPath(PROJECT_ID, { threadId: '8' }),
       )
     })
 
@@ -410,9 +409,7 @@ describe('FilesArea', () => {
         screen.getByRole('button', { name: VIEW_FORUM_TEXT }),
       )
 
-      expect(router.state.location.pathname).toBe(
-        getSynapsePlacePath({ entityId: PROJECT_ID, area: 'discussion' }),
-      )
+      expect(router.state.location.pathname).toBe(getDiscussionPath(PROJECT_ID))
     })
 
     it('uploads files dropped on the tab, or chosen from the menu, to a new version of the file', async () => {

@@ -1,10 +1,7 @@
 import { useGetEntity } from '@/synapse-queries'
 import { useGetForumMetadata } from '@/synapse-queries/forum/useForum'
 import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from '@/utils/functions/getEndpoint'
+import { getDiscussionPath } from '@/utils/places/DiscussionPlaceToken'
 import {
   Subscription,
   SubscriptionObjectType,
@@ -27,12 +24,7 @@ export default function ForumTopic(props: SubscriptionItemProps) {
     SubscriptionObjectType.FORUM,
   )
 
-  let href: string | undefined
-  if (forum) {
-    href = `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}Synapse:${
-      forum.projectId
-    }/discussion`
-  }
+  const href = forum ? getDiscussionPath(forum.projectId) : undefined
 
   return (
     <Topic
