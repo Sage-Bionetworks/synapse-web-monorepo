@@ -1083,6 +1083,15 @@ export class KeyFactory {
   public getTeamMembersQueryKey(teamId: string) {
     return this.getKey('team', teamId, 'membersList')
   }
+  /** Every team search */
+  public getAllTeamSearchQueryKey() {
+    return this.getKey('teamSearch')
+  }
+
+  public getTeamSearchQueryKey(fragment: string, start: number) {
+    return this.getKey('teamSearch', fragment, start)
+  }
+
   public getTeamMemberCountQueryKey(teamId: string) {
     return this.getKey('team', teamId, 'memberCount')
   }
