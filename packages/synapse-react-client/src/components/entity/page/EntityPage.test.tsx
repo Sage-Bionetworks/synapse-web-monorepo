@@ -28,11 +28,13 @@ import {
   getMockEntityActionBundle,
   MOCK_ENTITY_ACTIONS_PROJECT_ID,
 } from '@/mocks/entity/mockEntityActionBundles'
+import { mockDockerCommits } from '@/mocks/docker/mockDockerCommits'
 import { getActivityHandlers } from '@/mocks/msw/handlers/activityHandlers'
 import {
   getChallengeHandler,
   getNoChallengeHandler,
 } from '@/mocks/msw/handlers/challengeHandlers'
+import { getDockerTagsHandler } from '@/mocks/msw/handlers/dockerHandlers'
 import {
   getEntityByIdHandlers,
   MockEntityById,
@@ -67,6 +69,12 @@ import {
   CHALLENGE_PARTICIPANTS_TITLE,
   EVALUATION_QUEUES_TITLE,
 } from './areas/ChallengeArea'
+import {
+  DOCKER_PULL_COMMAND_TITLE,
+  getDockerPullCommand,
+  TAGS_TITLE,
+} from './areas/docker/DockerRepoContent'
+import { PROVENANCE_TITLE } from './areas/EntityProvenance'
 import {
   encodeTableQueryHash,
   getDefaultTableQuery,
@@ -881,8 +889,9 @@ describe('EntityPage', () => {
     await waitForPath(router, `/Synapse:${TREE_CHILD_ID}/datasets/`)
   })
 
-  it('shows a Docker repository in the Docker tab with its repository name and wiki, keeping its URL', async () => {
+  it('shows a Docker repository in the Docker tab with its repository name, pull command, tags, wiki and provenance, keeping its URL', async () => {
     mockBackend()
+    server.use(getDockerTagsHandler(REPO_ORIGIN))
     const router = renderPage(`/Synapse:${DOCKER_ID}`)
 
     expect(await screen.findByText('Wiki page 5')).toBeVisible()
@@ -897,7 +906,50 @@ describe('EntityPage', () => {
     expect(
       within(screen.getByRole('navigation')).getByText(REPOSITORY_NAME),
     ).toBeVisible()
+    expect(
+      within(
+        screen.getByRole('region', { name: DOCKER_PULL_COMMAND_TITLE }),
+      ).getByDisplayValue(getDockerPullCommand(REPOSITORY_NAME)),
+    ).toBeVisible()
+    expect(
+      await within(screen.getByRole('region', { name: TAGS_TITLE })).findByText(
+        mockDockerCommits[0].tag!,
+      ),
+    ).toBeVisible()
+    expect(
+      within(screen.getByRole('region', { name: PROVENANCE_TITLE })).getByText(
+        'Provenance graph',
+      ),
+    ).toBeVisible()
     expect(router.state.location.pathname).toBe(`/Synapse:${DOCKER_ID}`)
+  })
+
+  it("lists the project's Docker repositories by repository name in the Docker tab, opening each at its own place", async () => {
+    mockBackend()
+    server.use(
+      http.post(`${REPO}/entity/children`, () =>
+        HttpResponse.json({
+          page: [
+            {
+              id: DOCKER_ID,
+              name: DOCKER_ID,
+              type: dockerBundle.entity.concreteType,
+              modifiedOn: '2026-01-02T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    )
+    const router = renderPage(`/Synapse:${PROJECT_ID}/docker/`)
+
+    expect(await screen.findByRole('heading', { name: 'Docker' })).toBeVisible()
+    expect(
+      screen.queryByText(`Contents of ${PROJECT_ID}`),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      await screen.findByRole('link', { name: REPOSITORY_NAME }),
+    )
+    await waitForPath(router, `/Synapse:${DOCKER_ID}`)
   })
 
   it("shows the challenge's participant team and evaluation queues in the Challenge tab", async () => {
