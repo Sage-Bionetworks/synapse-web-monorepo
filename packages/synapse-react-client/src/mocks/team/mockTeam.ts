@@ -213,6 +213,21 @@ export const mockTeamMembershipInvitations: readonly Readonly<MembershipInvitati
       message:
         'Come join my cool team so we can submit to the challenge together!',
     },
+    {
+      id: '8001',
+      createdOn: '2024-02-01T21:11:59.000Z',
+      createdBy: String(MOCK_USER_ID),
+      teamId: mockTeamData.id,
+      inviteeId: String(MOCK_USER_ID_2),
+      message: 'Please join Mock Team',
+    },
+    {
+      id: '8002',
+      createdOn: '2024-02-02T21:11:59.000Z',
+      createdBy: String(MOCK_USER_ID),
+      teamId: mockTeamData.id,
+      inviteeEmail: 'invitee@example.com',
+    },
   ]
 
 /** Requests to join {@link mockTeamData}, the team {@link MOCK_USER_ID} belongs to */
