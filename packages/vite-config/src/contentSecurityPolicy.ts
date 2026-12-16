@@ -116,7 +116,8 @@ export const GOVERNANCE_DOCUMENTS_SOURCE: AllowedSource = {
 export const GOOGLE_MAPS_SOURCE: AllowedSource = {
   source: 'https://maps.googleapis.com',
   directives: ['script-src', 'connect-src'],
-  purpose: "Google Maps JavaScript API for synapse-react-client's GoogleMap",
+  purpose:
+    "Google Maps JavaScript API for synapse-react-client's GoogleMap: the challenges portal's map, and synapse-web-client's team member map and Map: place",
   owner: 'Google',
 }
 

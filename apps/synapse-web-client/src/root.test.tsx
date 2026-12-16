@@ -21,6 +21,7 @@ import {
   generateAsyncJobHandlers,
 } from 'synapse-react-client/mocks/msw/handlers/asyncJobHandlers'
 import { getChatbotHandlers } from 'synapse-react-client/mocks/msw/handlers/chatHandlers'
+import { getGeoDataHandlers } from 'synapse-react-client/mocks/msw/handlers/geoDataHandlers'
 import { MOCK_SYNAPSE_VERSION } from 'synapse-react-client/mocks/msw/handlers/versionHandlers'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import { MOCK_ACCESS_TOKEN } from 'synapse-react-client/mocks/MockSynapseContext'
@@ -67,6 +68,7 @@ import {
   mockDiscussionThreadBundle,
 } from 'synapse-react-client/mocks/discussion/mock_discussion'
 import { ERROR_PLACE_BACK_TEXT } from 'synapse-react-client/components/error/ErrorPlacePage'
+import { ALL_USERS_MAP_TITLE } from 'synapse-react-client/components/GoogleMap/UserMapPage'
 import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
   AGENT_SESSION,
@@ -493,6 +495,11 @@ const PLACE_PAGES = {
     link: ERROR_PLACE_BACK_TEXT,
     handlers: [],
   },
+  Map: {
+    token: 'all',
+    title: ALL_USERS_MAP_TITLE,
+    handlers: getGeoDataHandlers(),
+  },
 } satisfies Partial<Record<PlacePrefix, PageExpectation>>
 
 describe('the app shell', () => {
@@ -901,7 +908,7 @@ describe('the app shell', () => {
   })
 
   it('answers a path the app has no view for with HTTP 404', () => {
-    expect(loadPlace('/Map:0')).toMatchObject({
+    expect(loadPlace('/Unknown:1')).toMatchObject({
       init: { status: 404 },
     })
   })
@@ -935,10 +942,18 @@ describe('the app shell', () => {
       expect(
         revalidates('/SearchV2:default', '/Trash:0', defaultShouldRevalidate),
       ).toBe(defaultShouldRevalidate)
-      // A place with no view yet answers each token on its own
-      expect(revalidates('/Map:1', '/Map:2', defaultShouldRevalidate)).toBe(
-        defaultShouldRevalidate,
-      )
+      // A place that redirects answers each token on its own
+      expect(
+        revalidates(
+          '/Profile:v/projects',
+          '/Profile:v/settings',
+          defaultShouldRevalidate,
+        ),
+      ).toBe(defaultShouldRevalidate)
+      // So does a place with no view
+      expect(
+        revalidates('/Governance:1', '/Governance:2', defaultShouldRevalidate),
+      ).toBe(defaultShouldRevalidate)
     }
   })
 

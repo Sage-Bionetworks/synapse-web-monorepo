@@ -218,7 +218,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  Map: {},
+  Map: {
+    view: {
+      Component: lazy(() => import('./places/UserMapPage')),
+      isOpenToAnyone: true,
+    },
+  },
   TeamSearch: {
     redirect: token =>
       getTeamSearchRedirectPath(parseTeamSearchPlaceToken(token).searchTerm),
