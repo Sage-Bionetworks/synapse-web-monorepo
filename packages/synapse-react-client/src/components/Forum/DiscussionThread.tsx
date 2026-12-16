@@ -1,4 +1,7 @@
-import { useGetCurrentUserProfile, useGetEntityBundle } from '@/synapse-queries'
+import {
+  useGetCurrentUserProfile,
+  useGetEntityPermissions,
+} from '@/synapse-queries'
 import { useGetModerators } from '@/synapse-queries/forum/useForum'
 import { useGetRepliesInfinite } from '@/synapse-queries/forum/useReply'
 import {
@@ -21,6 +24,7 @@ import RestoreFromTrash from '@mui/icons-material/RestoreFromTrash'
 import Visibility from '@mui/icons-material/Visibility'
 import VisibilityOff from '@mui/icons-material/VisibilityOff'
 import {
+  Alert,
   Box,
   Button,
   TextField,
@@ -29,7 +33,6 @@ import {
   Typography,
 } from '@mui/material'
 import {
-  ALL_ENTITY_BUNDLE_FIELDS,
   ObjectType,
   SubscriptionObjectType,
 } from '@sage-bionetworks/synapse-types'
@@ -53,9 +56,27 @@ export type DiscussionThreadProps = {
   limit: number
   /** Shown as the thread's message while it has no body */
   emptyBodyContent?: string
+  /** Called once the thread has been deleted or restored, e.g. to show the thread list */
+  onDeletedOrRestored?: () => void
+  /**
+   * Whether the current user may delete, restore, pin and unpin the thread and delete its replies
+   * @default the current user's `canModerate` permission on the thread's project
+   */
+  canModerate?: boolean
 }
 
+export const DELETED_THREAD_TEXT = 'Deleted Thread'
 export const SHOW_ALL_REPLIES_TEXT = 'Show all replies'
+export const THREAD_TOAST: Record<
+  'deleted' | 'restored',
+  { title: string; message: string }
+> = {
+  deleted: { title: 'Thread deleted', message: 'A thread has been deleted.' },
+  restored: {
+    title: 'Thread restored',
+    message: 'A thread has been restored.',
+  },
+}
 const FOLLOWING_TEXT = 'You are following this topic. Click to stop following.'
 const UNFOLLOWING_TEXT = 'You are not following this topic. Click to follow.'
 const INPUT_PLACEHOLDER = 'Write a reply...'
@@ -94,7 +115,13 @@ function ReplyBox({ threadId, onSignInRequired }: ReplyBoxProps) {
 }
 
 export function DiscussionThread(props: DiscussionThreadProps) {
-  const { threadId, limit, emptyBodyContent } = props
+  const {
+    threadId,
+    limit,
+    emptyBodyContent,
+    onDeletedOrRestored,
+    canModerate: canModerateProp,
+  } = props
   const defaultMargin = '16px'
 
   const { isAuthenticated } = useSynapseContext()
@@ -110,13 +137,11 @@ export function DiscussionThread(props: DiscussionThreadProps) {
     enabled: !!threadData,
   })
   const { data: currentUserProfile } = useGetCurrentUserProfile()
-  const { data: entityBundle } = useGetEntityBundle(
+  const { data: permissions } = useGetEntityPermissions(
     threadData?.projectId ?? '',
-    undefined,
-    ALL_ENTITY_BUNDLE_FIELDS,
-    { enabled: !!threadData },
+    { enabled: canModerateProp === undefined && !!threadData },
   )
-  const canModerate = entityBundle?.permissions.canModerate ?? false
+  const canModerate = canModerateProp ?? permissions?.canModerate ?? false
   const isDeleted = threadData?.isDeleted ?? false
 
   const { data: moderatorList } = useGetModerators(threadData?.forumId ?? '', {
@@ -132,13 +157,19 @@ export function DiscussionThread(props: DiscussionThreadProps) {
   const { mutate: deleteThread } = useDeleteThread({
     onSuccess: () => {
       setShowDeleteModal(false)
-      displayToast('A thread has been deleted.', 'info')
+      displayToast(THREAD_TOAST.deleted.message, 'info', {
+        title: THREAD_TOAST.deleted.title,
+      })
+      onDeletedOrRestored?.()
     },
   })
   const { mutate: restoreThread } = useRestoreThread({
     onSuccess: () => {
       setShowRestoreModal(false)
-      displayToast('A thread has been restored.', 'info')
+      displayToast(THREAD_TOAST.restored.message, 'info', {
+        title: THREAD_TOAST.restored.title,
+      })
+      onDeletedOrRestored?.()
     },
   })
 
@@ -162,9 +193,6 @@ export function DiscussionThread(props: DiscussionThreadProps) {
   const isCurrentUserAuthor =
     threadData?.createdBy == currentUserProfile?.ownerId
   const isAuthorModerator = moderatorList?.includes(threadData?.createdBy ?? '')
-  const isForumModerator = moderatorList?.includes(
-    currentUserProfile?.ownerId ?? '',
-  )
 
   function handleFollowBtn() {
     if (isAuthenticated) {
@@ -180,6 +208,11 @@ export function DiscussionThread(props: DiscussionThreadProps) {
 
   return (
     <div className="DiscussionThread" role={'article'}>
+      {isDeleted && (
+        <Alert severity="warning" icon={false} sx={{ mb: 2 }}>
+          {DELETED_THREAD_TEXT}
+        </Alert>
+      )}
       {threadData && (
         <Box sx={{ mb: 2, textAlign: 'right' }}>
           <Typography component={'span'} sx={{ mr: 1 }}>
@@ -267,12 +300,14 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           }}
         >
           {isDeleted ? (
-            <CommandButton
-              label="Restore deleted thread"
-              onClick={() => setShowRestoreModal(true)}
-            >
-              <RestoreFromTrash />
-            </CommandButton>
+            canModerate && (
+              <CommandButton
+                label="Restore deleted thread"
+                onClick={() => setShowRestoreModal(true)}
+              >
+                <RestoreFromTrash />
+              </CommandButton>
+            )
           ) : (
             <>
               <CommandButton
@@ -320,7 +355,7 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           )}
         </Box>
       )}
-      {threadData && (
+      {threadData && !isDeleted && (
         <Box sx={{ mt: 2, mb: 3 }}>
           <ReplyBox
             threadId={threadId}
@@ -343,12 +378,13 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           <DiscussionReply
             key={reply.id}
             reply={reply}
-            isForumModerator={isForumModerator}
+            canModerate={canModerate}
+            isThreadDeleted={isDeleted}
             isReplyAuthorModerator={moderatorList?.includes(reply.createdBy)}
           />
         ))}
       </div>
-      {replies.length > 0 && (
+      {replies.length > 0 && !isDeleted && (
         <Box
           sx={theme => ({
             mt: 2,
