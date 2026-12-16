@@ -12,6 +12,9 @@ import {
 } from '@/utils/APIConstants'
 import { IdList } from '@sage-bionetworks/synapse-client'
 import {
+  AliasType,
+  PrincipalAliasRequest,
+  PrincipalAliasResponse,
   TwoFactorAuthStatus,
   TYPE_FILTER,
   UserBundle,
@@ -216,6 +219,34 @@ export const getUserProfileHandlers = (backendOrigin: string) => [
     }
     return HttpResponse.json(response, { status: 200 })
   }),
+
+  /**
+   * Looks up a mock user by username, ignoring case
+   */
+  http.post<never, PrincipalAliasRequest>(
+    `${backendOrigin}/repo/v1/principal/alias`,
+    async ({ request }) => {
+      const { alias, type } = await request.json()
+      const lowerCaseAlias = alias.toLowerCase()
+      const match =
+        type === AliasType.USER_NAME
+          ? mockUserData.find(
+              userData =>
+                userData.userProfile?.userName?.toLowerCase() ===
+                lowerCaseAlias,
+            )
+          : undefined
+      if (!match) {
+        const response: SynapseApiResponse<PrincipalAliasResponse> = {
+          concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+          reason: `Principal with alias '${alias}' does not exist`,
+        }
+        return HttpResponse.json(response, { status: 404 })
+      }
+      const response: PrincipalAliasResponse = { principalId: match.id }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  ),
 ]
 
 export function getCurrentUserCertifiedValidatedHandler(
