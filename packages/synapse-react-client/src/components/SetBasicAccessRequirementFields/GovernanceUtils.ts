@@ -72,3 +72,30 @@ export const hasIdentityProviderRequirement = (
     ar.concreteType === JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE
   )
 }
+
+/**
+ * Returns true iff the access requirement implements HasDelegatedClientRequirement, so it can restrict
+ * its data to downloads through the OAuth clients it delegates to
+ */
+export const hasDelegatedClientRequirement = (
+  ar: AccessRequirement,
+): ar is ManagedACTAccessRequirement | JsonSchemaAccessRequirement => {
+  return (
+    ar.concreteType === MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE ||
+    ar.concreteType === JSON_SCHEMA_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE
+  )
+}
+
+/**
+ * The OAuth client IDs entered for an access requirement, each once. An entry can hold several IDs
+ * separated by commas or whitespace, and anything that isn't a numeric client ID is dropped.
+ */
+export function normalizeDelegatedClientIds(entries: string[]) {
+  return [
+    ...new Set(
+      entries
+        .flatMap(entry => entry.split(/[\s,]+/))
+        .filter(id => /^\d+$/.test(id)),
+    ),
+  ]
+}

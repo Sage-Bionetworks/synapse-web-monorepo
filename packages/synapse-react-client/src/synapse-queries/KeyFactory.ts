@@ -24,6 +24,7 @@ import {
   ListCurationTaskRequest,
   ListGridSessionsRequest,
   SuggestionQuery,
+  TaskRunState,
   UploadToTablePreviewRequest,
   type UserSubmissionSearchRequest,
   ViewEntityType,
@@ -894,6 +895,10 @@ export class KeyFactory {
     return this.getKey('oauthClient', clientId, 'acl')
   }
 
+  public getOAuthClientExchangePolicyQueryKey(clientId: string) {
+    return this.getKey('oauthClient', clientId, 'exchangePolicy')
+  }
+
   public getHasCurrentUserAuthorizedOAuthClientQueryKey(
     request: OIDCAuthorizationRequest,
   ) {
@@ -1264,6 +1269,37 @@ export class KeyFactory {
 
   public getAllCurationTaskListKey() {
     return this.getKey('curationTask', 'list')
+  }
+
+  public getCurationTaskRunKey(taskId: number, runId: number) {
+    return this.getKey('curationTask', taskId, 'run', runId)
+  }
+
+  public getCurationTaskRunListKey(taskId: number) {
+    return this.getKey('curationTask', taskId, 'runList')
+  }
+
+  /** Under {@link getCurationTaskRunListKey}, so whatever refreshes the run list refreshes it. */
+  public getCurationTaskLatestRunKey(taskId: number) {
+    return this.getKey('curationTask', taskId, 'runList', 'latest')
+  }
+
+  /** Under {@link getCurationTaskRunKey}, so whatever refreshes the run refreshes its events. */
+  public getCurationTaskRunEventListKey(taskId: number, runId: number) {
+    return this.getKey('curationTask', taskId, 'run', runId, 'eventList')
+  }
+
+  /** The key of ACT's list of every task's runs in `state`; without `state`, a prefix of every such key. */
+  public getTaskRunQueueKey(state?: TaskRunState) {
+    return this.getKey('taskRunQueue', state)
+  }
+
+  public getTaskExecutorKey(executorId: string) {
+    return this.getKey('taskExecutor', executorId)
+  }
+
+  public getTaskExecutorListKey() {
+    return this.getKey('taskExecutorList')
   }
 
   public getCsvPreviewQueryKey(request: UploadToTablePreviewRequest) {

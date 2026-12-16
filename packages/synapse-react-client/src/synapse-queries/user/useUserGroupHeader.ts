@@ -62,31 +62,43 @@ export function useGetUserGroupHeaders(
   principalIds: string[],
   options?: Partial<UseQueryOptions<UserGroupHeader[], SynapseClientError>>,
 ) {
-  const { keyFactory, accessToken } = useSynapseContext()
+  const synapseContext = useSynapseContext()
   const queryClient = useQueryClient()
-  const queryKey = keyFactory.getUserGroupHeaderBatchQueryKey(principalIds)
-  const queryFn = async () => {
-    const response = await SynapseClient.getGroupHeadersBatch(
-      principalIds,
-      accessToken,
-    )
-
-    // Update the cache with each individual header
-    response.children.forEach(userGroupHeader => {
-      queryClient.setQueryData(
-        keyFactory.getUserGroupHeaderQueryKey(userGroupHeader.ownerId),
-        userGroupHeader,
-      )
-    })
-
-    return response.children
-  }
 
   return useQuery<UserGroupHeader[], SynapseClientError>({
     ...options,
-    queryKey,
-    queryFn,
+    ...getUserGroupHeadersQuery(principalIds, {
+      ...synapseContext,
+      queryClient,
+    }),
   })
+}
+
+/** The query of {@link useGetUserGroupHeaders}, for a caller that runs several batches at once. */
+export function getUserGroupHeadersQuery(
+  principalIds: string[],
+  context: SynapseQueriesContext,
+) {
+  const { accessToken, keyFactory, queryClient } = context
+  return {
+    queryKey: keyFactory.getUserGroupHeaderBatchQueryKey(principalIds),
+    queryFn: async () => {
+      const response = await SynapseClient.getGroupHeadersBatch(
+        principalIds,
+        accessToken,
+      )
+
+      // Update the cache with each individual header
+      response.children.forEach(userGroupHeader => {
+        queryClient.setQueryData(
+          keyFactory.getUserGroupHeaderQueryKey(userGroupHeader.ownerId),
+          userGroupHeader,
+        )
+      })
+
+      return response.children
+    },
+  }
 }
 
 export function useSearchUserGroupHeaders(

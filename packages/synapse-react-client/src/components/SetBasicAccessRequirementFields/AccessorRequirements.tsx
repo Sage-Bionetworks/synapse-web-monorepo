@@ -1,3 +1,5 @@
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
   getIdentityProviderDisplayName,
   IDENTITY_PROVIDER_NAMES,
@@ -5,8 +7,10 @@ import {
 import { AccessRequirement } from '@sage-bionetworks/synapse-types'
 import {
   hasAccessorRequirement,
+  hasDelegatedClientRequirement,
   hasIdentityProviderRequirement,
   hasTwoFactorAuthRequirement,
+  normalizeDelegatedClientIds,
 } from './GovernanceUtils'
 import {
   Autocomplete,
@@ -19,6 +23,13 @@ import {
 
 export const IDENTITY_PROVIDERS_FIELD_LABEL =
   'Accessors must sign in with one of these identity providers'
+export const DELEGATED_CLIENT_IDS_FIELD_LABEL =
+  'Data may be downloaded only through these OAuth clients'
+export const DELEGATED_CLIENT_IDS_HELPER_TEXT =
+  'Type the numeric ID of each OAuth client, separated by commas or spaces. Leave empty to allow any download.'
+
+// OAuth client IDs are typed in; there is no list of clients to pick from
+const NO_DELEGATED_CLIENT_OPTIONS: string[] = []
 
 type AccessorRequirementsProps = {
   accessRequirement: AccessRequirement
@@ -27,6 +38,9 @@ type AccessorRequirementsProps = {
 
 export function AccessorRequirements(props: AccessorRequirementsProps) {
   const { accessRequirement, onChange } = props
+  const showDelegatedClients = useGetFeatureFlag(
+    FeatureFlagEnum.CURATION_TASK_EXECUTORS,
+  )
 
   return (
     <>
@@ -103,6 +117,32 @@ export function AccessorRequirements(props: AccessorRequirementsProps) {
                 sx={{ mt: 1 }}
               />
             )}
+            {showDelegatedClients &&
+              hasDelegatedClientRequirement(accessRequirement) && (
+                <Autocomplete
+                  multiple
+                  freeSolo
+                  // Commits typed IDs on blur, so none left unentered is silently dropped on save
+                  autoSelect
+                  options={NO_DELEGATED_CLIENT_OPTIONS}
+                  value={accessRequirement.delegatedClientIds ?? []}
+                  onChange={(_event, delegatedClientIds) =>
+                    onChange({
+                      ...accessRequirement,
+                      delegatedClientIds:
+                        normalizeDelegatedClientIds(delegatedClientIds),
+                    })
+                  }
+                  renderInput={params => (
+                    <TextField
+                      {...params}
+                      label={DELEGATED_CLIENT_IDS_FIELD_LABEL}
+                      helperText={DELEGATED_CLIENT_IDS_HELPER_TEXT}
+                    />
+                  )}
+                  sx={{ mt: 2 }}
+                />
+              )}
           </Box>
         </>
       )}

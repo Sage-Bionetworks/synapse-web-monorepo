@@ -93,6 +93,8 @@ export type CurationTaskCardLayoutProps = {
   principalIds: string[]
   /** Renders the action button. `expanded` reflects whether the card is in its expanded layout. */
   renderActionButton: (props: { expanded: boolean }) => ReactNode
+  /** Renders the status in place of the task's own status chip, for a task whose state lives on its runs. */
+  renderStatus?: () => ReactNode
 }
 
 /** Derives the fields shared by every card variant from a task's common properties. */
@@ -118,6 +120,7 @@ export default function CurationTaskCardLayout(
     taskType,
     principalIds,
     renderActionButton,
+    renderStatus,
   } = props
 
   const navigate = useNavigate()
@@ -170,7 +173,11 @@ export default function CurationTaskCardLayout(
           </div>
         </div>
         <div className={styles.statusContainer}>
-          <TaskStatusChip state={taskBundle.status?.state} />
+          {renderStatus ? (
+            renderStatus()
+          ) : (
+            <TaskStatusChip state={taskBundle.status?.state} />
+          )}
           <DueDateChip
             dueDate={taskBundle.task?.dueDate}
             taskState={taskBundle.status?.state}

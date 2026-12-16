@@ -1,16 +1,13 @@
 import { useSearchFormTemplatesInfinite } from '@/synapse-queries/dataaccess/useFormTemplate'
 import SearchOutlined from '@mui/icons-material/SearchOutlined'
 import {
-  Alert,
   Box,
   Button,
   Chip,
   FormControlLabel,
   InputAdornment,
-  Skeleton,
   Switch,
   TextField,
-  Typography,
 } from '@mui/material'
 import { useDebouncedState } from '@react-hookz/web'
 import { FormTemplate } from '@sage-bionetworks/synapse-client'
@@ -22,7 +19,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import ColumnHeader from '../TanStackTable/ColumnHeader'
-import StyledTanStackTable from '../TanStackTable/StyledTanStackTable'
+import InfiniteTanStackTableContent from '../TanStackTable/InfiniteTanStackTableContent'
 import { keepPreviousData } from '@tanstack/react-query'
 
 export const FORM_TEMPLATES_ROUTE = 'FormTemplates'
@@ -73,17 +70,11 @@ export function FormTemplateTable() {
     () => ({ name: name || undefined, includeDeprecated }),
     [name, includeDeprecated],
   )
-  const {
-    data,
-    isLoading,
-    error,
-    hasNextPage,
-    fetchNextPage,
-    isFetchingNextPage,
-  } = useSearchFormTemplatesInfinite(request, {
+  const query = useSearchFormTemplatesInfinite(request, {
     // keepPreviousData avoids a flicker when the request changes
     placeholderData: keepPreviousData,
   })
+  const { data } = query
 
   const templates = useMemo(
     () => data?.pages.flatMap(page => page.results ?? []) ?? [],
@@ -96,47 +87,6 @@ export function FormTemplateTable() {
     getCoreRowModel: getCoreRowModel(),
     getRowId: row => row.id ?? '',
   })
-
-  const errorAlert = error && (
-    <Alert severity={'error'}>
-      <strong>Sorry, we couldn&apos;t load the form templates.</strong>
-      <br />
-      {error.reason}
-    </Alert>
-  )
-
-  let content
-  if (isLoading) {
-    content = <Skeleton variant={'rectangular'} height={200} />
-  } else if (error && !data) {
-    content = errorAlert
-  } else if (templates.length === 0) {
-    content = (
-      <Typography variant={'body1'} sx={{ textAlign: 'center', my: 2 }}>
-        No form templates found.
-      </Typography>
-    )
-  } else {
-    content = (
-      <>
-        <StyledTanStackTable
-          table={table}
-          styledTableContainerProps={{ sx: { my: 2 } }}
-        />
-        {/* A failed "Load more" keeps the loaded rows; clicking "Load more" again retries */}
-        {errorAlert}
-        {hasNextPage && (
-          <Button
-            variant={'outlined'}
-            disabled={isFetchingNextPage}
-            onClick={() => void fetchNextPage()}
-          >
-            Load more
-          </Button>
-        )}
-      </>
-    )
-  }
 
   return (
     <Box>
@@ -187,7 +137,12 @@ export function FormTemplateTable() {
           Create template
         </Button>
       </Box>
-      {content}
+      <InfiniteTanStackTableContent
+        table={table}
+        query={query}
+        emptyMessage={'No form templates found.'}
+        errorTitle={"Sorry, we couldn't load the form templates."}
+      />
     </Box>
   )
 }

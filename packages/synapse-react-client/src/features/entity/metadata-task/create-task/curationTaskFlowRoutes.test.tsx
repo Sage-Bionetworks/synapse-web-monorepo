@@ -3,6 +3,8 @@ import {
   useGetCurationTaskStatus,
 } from '@/synapse-queries/curation/task/useCurationTask'
 import { useGetEntityPermissions } from '@/synapse-queries/entity/useEntity'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { CurationTask } from '@sage-bionetworks/synapse-client'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -21,6 +23,11 @@ vi.mock('@/synapse-queries/curation/task/useCurationTask', () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   })),
+}))
+
+// The routes render without a query client, so the flag is set by mocking its hook
+vi.mock('@/synapse-queries/featureflags/useGetFeatureFlag', () => ({
+  useGetFeatureFlag: vi.fn(),
 }))
 
 vi.mock('@/synapse-queries/entity/useEntity', () => ({
@@ -67,6 +74,7 @@ vi.mock('@/components/EntityFinder/EntityIdTextField', () => ({
 const mockUseCreateCurationTask = vi.mocked(useCreateCurationTask)
 const mockUseGetCurationTaskStatus = vi.mocked(useGetCurationTaskStatus)
 const mockUseGetEntityPermissions = vi.mocked(useGetEntityPermissions)
+const mockUseGetFeatureFlag = vi.mocked(useGetFeatureFlag)
 const mockCreateMutateAsync = vi.fn()
 
 beforeEach(() => {
@@ -81,6 +89,7 @@ beforeEach(() => {
     isFetching: false,
   } as any)
   mockUseGetEntityPermissions.mockReturnValue({ data: undefined } as any)
+  mockUseGetFeatureFlag.mockReturnValue(false)
 })
 
 /**
@@ -210,6 +219,30 @@ describe('getCurationTaskFlowRoutes', () => {
     renderHostRouter('/create/confirmation/6852')
 
     expect(await screen.findByText(/task id: 6852/i)).toBeInTheDocument()
+  })
+
+  it('offers Upload Data tasks while CURATION_TASK_EXECUTORS is on', async () => {
+    mockUseGetFeatureFlag.mockReturnValue(true)
+
+    // call under test
+    renderHostRouter()
+
+    expect(
+      await screen.findByRole('button', { name: /upload data/i }),
+    ).toBeInTheDocument()
+    expect(mockUseGetFeatureFlag).toHaveBeenCalledWith(
+      FeatureFlagEnum.CURATION_TASK_EXECUTORS,
+    )
+  })
+
+  it('offers no Upload Data task while CURATION_TASK_EXECUTORS is off', async () => {
+    // call under test
+    renderHostRouter()
+
+    await screen.findByRole('button', { name: /compute data/i })
+    expect(
+      screen.queryByRole('button', { name: /upload data/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('redirects back to the category picker for an invalid taskId', async () => {

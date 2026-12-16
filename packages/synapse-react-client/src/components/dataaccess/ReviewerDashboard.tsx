@@ -1,6 +1,16 @@
+import { getTaskRunRoutes } from '@/features/entity/metadata-task/runs/taskRunRoutes'
+import {
+  TASK_RUN_QUEUE_PATH,
+  TASK_RUN_QUEUE_ROUTE,
+  TaskRunQueue,
+} from '@/features/entity/metadata-task/runs/TaskRunQueue'
+import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { useGetCurrentUserBundle } from '@/synapse-queries/user/useUserBundle'
+import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import DynamicFormOutlined from '@mui/icons-material/DynamicFormOutlined'
-import { Box, Typography } from '@mui/material'
+import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined'
+import PrecisionManufacturingOutlined from '@mui/icons-material/PrecisionManufacturingOutlined'
+import { Box, Link, Typography } from '@mui/material'
 import { ReactNode } from 'react'
 import { Navigate, NavLink, Outlet, RouteObject, useParams } from 'react-router'
 import { SynapseErrorBoundary } from '../error/ErrorBanner'
@@ -20,6 +30,24 @@ import {
   NEW_FORM_TEMPLATE_ROUTE,
 } from './FormTemplateTable'
 import SubmissionPage from './SubmissionPage/SubmissionPage'
+import { TaskExecutorEditorRoute } from './TaskExecutorEditor'
+import { TaskExecutorExchangePolicyRoute } from './TaskExecutorExchangePolicy'
+import {
+  NEW_TASK_EXECUTOR_ROUTE,
+  TASK_EXECUTOR_EXCHANGE_POLICY_ROUTE,
+  TASK_EXECUTOR_ROUTE,
+  TASK_EXECUTORS_PATH,
+  TASK_EXECUTORS_ROUTE,
+  TaskExecutorTable,
+} from './TaskExecutorTable'
+
+/**
+ * The RAPID intake's governance gates, on Confluence, so a gate's status changes with no release. The
+ * page is a draft in a personal space; this changes when it moves to the RAPID space.
+ */
+export const RAPID_GOVERNANCE_GATES_URL =
+  'https://sagebionetworks.jira.com/wiki/spaces/~712020ec4d61f122c147c3b72c467af4beb2b8/pages/5008687499'
+export const GOVERNANCE_GATES_LINK_LABEL = 'Governance gates'
 
 function LinkTab(props: {
   href: string
@@ -40,15 +68,19 @@ function LinkTab(props: {
   )
 }
 
-type DashboardAccess = 'act' | 'reviewer'
+type DashboardAccess = 'act' | 'reviewer' | 'taskExecutors'
 
 /** Which of the dashboard's pages the current user may see. */
 function useDashboardAccess() {
   const { data: userBundle, isLoading } = useGetCurrentUserBundle()
+  const showTaskExecutors = useGetFeatureFlag(
+    FeatureFlagEnum.CURATION_TASK_EXECUTORS,
+  )
   const act = Boolean(userBundle?.isACTMember)
   const access: Record<DashboardAccess, boolean> = {
     act,
     reviewer: act || Boolean(userBundle?.isARReviewer),
+    taskExecutors: act && showTaskExecutors,
   }
   return { isLoading, access }
 }
@@ -90,6 +122,19 @@ function ReviewerDashboardLayout() {
             Form Templates
           </LinkTab>
         )}
+        {access.taskExecutors && (
+          <LinkTab
+            href={TASK_EXECUTORS_PATH}
+            icon={<PrecisionManufacturingOutlined />}
+          >
+            Task Executors
+          </LinkTab>
+        )}
+        {access.taskExecutors && (
+          <LinkTab href={TASK_RUN_QUEUE_PATH} icon={<PendingActionsOutlined />}>
+            Task Runs
+          </LinkTab>
+        )}
         {access.reviewer && (
           <LinkTab href="/Submissions" icon={<IconSvg icon="discussion" />}>
             Submissions
@@ -102,6 +147,17 @@ function ReviewerDashboardLayout() {
         )}
       </div>
       <div className="TabContentContainer">
+        {access.taskExecutors && (
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+            <Link
+              href={RAPID_GOVERNANCE_GATES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {GOVERNANCE_GATES_LINK_LABEL}
+            </Link>
+          </Box>
+        )}
         <SynapseErrorBoundary>
           <Outlet />
         </SynapseErrorBoundary>
@@ -175,6 +231,54 @@ export const reviewerDashboardRoutes: RouteObject[] = [
             <FormTemplateEditorRoute />
           </RequireAccess>
         ),
+      },
+      {
+        path: TASK_EXECUTORS_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorTable />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: NEW_TASK_EXECUTOR_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorEditorRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: TASK_EXECUTOR_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorEditorRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: TASK_EXECUTOR_EXCHANGE_POLICY_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskExecutorExchangePolicyRoute />
+          </RequireAccess>
+        ),
+      },
+      {
+        path: TASK_RUN_QUEUE_ROUTE,
+        element: (
+          <RequireAccess access="taskExecutors">
+            <TaskRunQueue />
+          </RequireAccess>
+        ),
+      },
+      {
+        element: (
+          <RequireAccess access="taskExecutors">
+            <Outlet />
+          </RequireAccess>
+        ),
+        children: getTaskRunRoutes(TASK_RUN_QUEUE_PATH),
       },
       {
         path: 'Submissions',

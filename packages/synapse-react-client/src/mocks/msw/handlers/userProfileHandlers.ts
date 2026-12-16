@@ -234,3 +234,13 @@ export function getCurrentUserCertifiedValidatedHandler(
     return HttpResponse.json(response, { status })
   })
 }
+
+/** A handler for the current user's bundle, as a member of the Access and Compliance Team or not. */
+export function getCurrentUserACTMemberHandler(
+  backendOrigin: string,
+  isACTMember: boolean,
+) {
+  return http.get(`${backendOrigin}${USER_BUNDLE}`, () =>
+    HttpResponse.json<UserBundle>({ ...mockUserBundle, isACTMember }),
+  )
+}

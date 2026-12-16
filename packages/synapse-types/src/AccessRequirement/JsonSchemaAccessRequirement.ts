@@ -38,6 +38,8 @@ export type JsonSchemaAccessRequirement = {
   eDucTemplateId?: string
   /* If not empty, then accessor must have authenticated through one of the listed identity providers. If null or empty, then there is no requirement on how the accessor authenticated. */
   identityProviders?: IdentityProviderName[]
+  /* If not empty, then the data may be downloaded only through one of the listed OAuth clients, acting for the accessor with a TaskRun's access token. If null or empty, then there is no requirement on how the data is downloaded. */
+  delegatedClientIds?: string[]
   /* The FormTemplate version that describes the form shown to requesters. The template's pinned schema is the data contract. */
   formTemplateRef: FormTemplateReference
   /* If true, approved submissions are listed publicly, each with the answers its FormTemplate version marks isPublic. Default is false. */

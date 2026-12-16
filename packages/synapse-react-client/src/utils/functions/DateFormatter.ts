@@ -24,3 +24,8 @@ export function formatDate(time: Dayjs, pattern?: string): string {
     return dayjs(time).tz(dayjs.tz.guess()).format(pattern)
   }
 }
+
+/** {@link formatDate} for an optional ISO date, or '' when there is none. */
+export function formatOptionalDate(date: string | undefined): string {
+  return date ? formatDate(dayjs(date)) : ''
+}

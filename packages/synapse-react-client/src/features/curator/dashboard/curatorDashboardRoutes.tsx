@@ -1,4 +1,5 @@
 import EditCurationTaskPage from '@/features/entity/metadata-task/create-task/EditCurationTaskPage'
+import { getTaskRunRoutes } from '@/features/entity/metadata-task/runs/taskRunRoutes'
 import SWCPageLayout from '@/components/layout/SWCPageLayout'
 import { Outlet, RouteObject } from 'react-router'
 import CuratorDashboardContent from './CuratorDashboard'
@@ -16,6 +17,7 @@ export const curatorDashboardRoutes: RouteObject[] = [
     children: [
       { index: true, element: <CuratorDashboardContent /> },
       { path: 'edit/:taskId', element: <EditCurationTaskPage /> },
+      ...getTaskRunRoutes(),
     ],
   },
 ]

@@ -5,6 +5,8 @@ import CurationTaskCardLayout, {
   deriveCardFields,
 } from './CurationTaskCardLayout'
 import ExecutableTaskCard from './ExecutableTaskCard'
+import { getTaskPropertiesTypeLabel } from '@/components/dataaccess/TaskExecutorTable'
+import ExecutorTaskCard from './ExecutorTaskCard'
 import GridTaskCard from './GridTaskCard'
 import NextStepButton from './NextStepButton'
 import styles from './CurationTaskCard.module.scss'
@@ -16,7 +18,8 @@ export type CurationTaskCardProps = {
 /**
  * Card component for displaying a curation task on the curator dashboard. Dispatches to the card
  * variant appropriate for the task's type: an executable (Compute Data) task, a grid-supported
- * (Curate Data) task, or a fallback for unrecognized types.
+ * (Curate Data) task, a task a registered executor runs (Upload or External Execution), or a
+ * fallback for unrecognized types.
  */
 export default function CurationTaskCard(props: CurationTaskCardProps) {
   const { taskBundle } = props
@@ -35,6 +38,14 @@ export default function CurationTaskCard(props: CurationTaskCardProps) {
     case 'org.sagebionetworks.repo.model.curation.metadata.FileBasedMetadataTaskProperties':
     case 'org.sagebionetworks.repo.model.curation.metadata.RecordBasedMetadataTaskProperties':
       return <GridTaskCard taskBundle={taskBundle} />
+    case 'org.sagebionetworks.repo.model.curation.execution.UploadTaskProperties':
+    case 'org.sagebionetworks.repo.model.curation.execution.ExternalExecutionTaskProperties':
+      return (
+        <ExecutorTaskCard
+          taskBundle={taskBundle}
+          taskType={getTaskPropertiesTypeLabel(concreteType)}
+        />
+      )
     default:
       console.error('No UI implemented for task type: ' + concreteType)
       return (

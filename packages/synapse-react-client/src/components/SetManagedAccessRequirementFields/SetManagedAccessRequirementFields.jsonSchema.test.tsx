@@ -1,5 +1,6 @@
 import { mockEditableJsonSchemaAR } from '@/mocks/accessRequirement/mockJsonSchemaAccessRequirements'
 import { MOCK_ACCESS_TOKEN } from '@/mocks/MockSynapseContext'
+import { getCurationTaskExecutorsFlagOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
 import SynapseClient from '@/synapse-client'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
@@ -12,7 +13,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createRef } from 'react'
-import { IDENTITY_PROVIDERS_FIELD_LABEL } from '../SetBasicAccessRequirementFields/AccessorRequirements'
+import {
+  DELEGATED_CLIENT_IDS_FIELD_LABEL,
+  IDENTITY_PROVIDERS_FIELD_LABEL,
+} from '../SetBasicAccessRequirementFields/AccessorRequirements'
 import {
   APPROVED_SUBMISSIONS_PUBLIC_LABEL,
   SetManagedAccessRequirementFields,
@@ -182,6 +186,28 @@ describe('SetManagedAccessRequirementFields for a JsonSchemaAccessRequirement', 
           ...mockEditableJsonSchemaAR,
           identityProviders: [IdentityProviderName.NIH_RESEARCHER_AUTH_SERVICE],
         },
+      )
+      expect(onSave).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  test('saves the delegated OAuth clients', async () => {
+    server.use(getCurationTaskExecutorsFlagOverride(true))
+    const user = userEvent.setup()
+    const { ref } = await renderForJsonSchemaAccessRequirement()
+
+    await user.type(
+      await screen.findByRole('combobox', {
+        name: DELEGATED_CLIENT_IDS_FIELD_LABEL,
+      }),
+      '1001{Enter}',
+    )
+    ref.current?.save()
+
+    await waitFor(() => {
+      expect(updateAccessRequirementSpy).toHaveBeenCalledWith(
+        MOCK_ACCESS_TOKEN,
+        { ...mockEditableJsonSchemaAR, delegatedClientIds: ['1001'] },
       )
       expect(onSave).toHaveBeenCalledTimes(1)
     })

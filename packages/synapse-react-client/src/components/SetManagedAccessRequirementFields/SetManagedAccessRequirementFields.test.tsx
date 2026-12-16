@@ -8,6 +8,7 @@ import {
   mockFileHandle,
 } from '@/mocks/mock_file_handle'
 import { MOCK_ACCESS_TOKEN } from '@/mocks/MockSynapseContext'
+import { getCurationTaskExecutorsFlagOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { mockManagedACTAccessRequirementWikiPage } from '@/mocks/mockWiki'
 import { server } from '@/mocks/msw/server'
 import SynapseClient from '@/synapse-client'
@@ -34,7 +35,10 @@ import { noop } from 'lodash-es'
 import { http, HttpResponse } from 'msw'
 import { createRef } from 'react'
 import { NO_WIKI_CONTENT } from '../Markdown/MarkdownSynapse'
-import { IDENTITY_PROVIDERS_FIELD_LABEL } from '../SetBasicAccessRequirementFields/AccessorRequirements'
+import {
+  DELEGATED_CLIENT_IDS_FIELD_LABEL,
+  IDENTITY_PROVIDERS_FIELD_LABEL,
+} from '../SetBasicAccessRequirementFields/AccessorRequirements'
 import { DUC_TEMPLATE_UPLOAD_ERROR } from './DataUseCertificateFields'
 import { getValidExpirationPeriodOrErrorMessage } from './ExpirationPeriodField'
 import {
@@ -322,6 +326,110 @@ describe('SetManagedAccessRequirementFields', () => {
         MOCK_ACCESS_TOKEN,
         { ...mockManagedACTAccessRequirement, identityProviders: [] },
       )
+    })
+  })
+
+  describe('delegated OAuth clients', () => {
+    function showTaskExecutorsFeatures(show: boolean) {
+      server.use(getCurationTaskExecutorsFlagOverride(show))
+    }
+
+    test('saves the delegated OAuth client IDs trimmed and without duplicates', async () => {
+      showTaskExecutorsFeatures(true)
+      overrideGetAccessRequirementHandler({
+        ...mockManagedACTAccessRequirement,
+        delegatedClientIds: ['1001'],
+      })
+      const { user, ref } = await setUp()
+      const field = await screen.findByRole('combobox', {
+        name: DELEGATED_CLIENT_IDS_FIELD_LABEL,
+      })
+      screen.getByText('1001')
+
+      await user.type(field, ' 1002 {Enter}')
+      await user.type(field, '1001{Enter}')
+
+      ref.current?.save()
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(1)
+        expect(updateAccessRequirementSpy).toHaveBeenLastCalledWith(
+          MOCK_ACCESS_TOKEN,
+          {
+            ...mockManagedACTAccessRequirement,
+            delegatedClientIds: ['1001', '1002'],
+          },
+        )
+      })
+    })
+
+    test('saves a client ID typed but not entered once the field loses focus', async () => {
+      showTaskExecutorsFeatures(true)
+      overrideGetAccessRequirementHandler({
+        ...mockManagedACTAccessRequirement,
+        delegatedClientIds: ['1001'],
+      })
+      const { user, ref } = await setUp()
+      await user.type(
+        await screen.findByRole('combobox', {
+          name: DELEGATED_CLIENT_IDS_FIELD_LABEL,
+        }),
+        '1003',
+      )
+
+      // call under test
+      await user.tab()
+
+      ref.current?.save()
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(1)
+        expect(updateAccessRequirementSpy).toHaveBeenLastCalledWith(
+          MOCK_ACCESS_TOKEN,
+          {
+            ...mockManagedACTAccessRequirement,
+            delegatedClientIds: ['1001', '1003'],
+          },
+        )
+      })
+    })
+
+    test('clearing the delegated OAuth clients removes the constraint', async () => {
+      showTaskExecutorsFeatures(true)
+      overrideGetAccessRequirementHandler({
+        ...mockManagedACTAccessRequirement,
+        delegatedClientIds: ['1001'],
+      })
+      const { user, ref } = await setUp()
+
+      await user.click(
+        await screen.findByRole('combobox', {
+          name: DELEGATED_CLIENT_IDS_FIELD_LABEL,
+        }),
+      )
+      await user.keyboard('{Backspace}')
+
+      ref.current?.save()
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(1)
+        expect(updateAccessRequirementSpy).toHaveBeenLastCalledWith(
+          MOCK_ACCESS_TOKEN,
+          { ...mockManagedACTAccessRequirement, delegatedClientIds: [] },
+        )
+      })
+    })
+
+    test('hides the delegated OAuth clients while CURATION_TASK_EXECUTORS is off', async () => {
+      showTaskExecutorsFeatures(false)
+
+      await setUp()
+
+      screen.getByRole('combobox', { name: IDENTITY_PROVIDERS_FIELD_LABEL })
+      expect(
+        screen.queryByRole('combobox', {
+          name: DELEGATED_CLIENT_IDS_FIELD_LABEL,
+        }),
+      ).not.toBeInTheDocument()
     })
   })
 

@@ -1,7 +1,16 @@
 import {
+  createMockExternalExecutionTaskBundle,
+  createMockUploadTaskBundle,
   MOCK_CURATION_TASK_ASSIGNEE_PRINCIPAL_ID,
   MOCK_CURATION_TASK_ID,
 } from '@/mocks/curation/mockCurationTask'
+import {
+  getCurationTaskHandlers,
+  getOAuthClientExchangePolicyHandlers,
+  getTaskExecutorHandlers,
+} from '@/mocks/msw/handlers/curationTaskHandlers'
+import { server } from '@/mocks/msw/server'
+import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
   useGetCurationTask,
   useGetCurationTaskStatus,
@@ -10,11 +19,17 @@ import { useGetEntityPermissions } from '@/synapse-queries/entity/useEntity'
 import {
   CurationTask,
   FileBasedMetadataTaskPropertiesConcreteTypeEnum,
+  TaskBundle,
   SampleSheetGenerationExecutionPropertiesConcreteTypeEnum,
 } from '@sage-bionetworks/synapse-client'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
+import { TASK_RUNS_ROUTE } from '../runs/taskRunPaths'
+import {
+  EXTERNAL_EXECUTION_TASK_READ_ONLY_MESSAGE,
+  VIEW_RUNS_LABEL,
+} from '../utils/constants'
 import EditCurationTaskPage from './EditCurationTaskPage'
 
 vi.mock('@/synapse-queries/curation/task/useCurationTask', () => ({
@@ -87,6 +102,15 @@ beforeEach(() => {
   } as any)
   mockUseGetEntityPermissions.mockReturnValue({ data: undefined } as any)
 })
+
+/** Serves `bundle` to the real `useGetCurationTask`, in place of the module's mock. */
+async function serveCurationTask(bundle: TaskBundle) {
+  const { useGetCurationTask: realUseGetCurationTask } = await vi.importActual<
+    typeof import('@/synapse-queries/curation/task/useCurationTask')
+  >('@/synapse-queries/curation/task/useCurationTask')
+  mockUseGetCurationTask.mockImplementation(realUseGetCurationTask)
+  server.use(...getCurationTaskHandlers({ bundle }))
+}
 
 function renderPage(taskId: number = MOCK_CURATION_TASK_ID) {
   return render(
@@ -165,6 +189,110 @@ describe('EditCurationTaskPage', () => {
     expect(
       screen.getByRole('combobox', { name: /curate task type/i }),
     ).toBeInTheDocument()
+  })
+
+  it('renders the upload form prefilled once an Upload Data task loads', async () => {
+    await serveCurationTask(createMockUploadTaskBundle())
+    server.use(
+      ...getTaskExecutorHandlers(),
+      ...getOAuthClientExchangePolicyHandlers(),
+    )
+
+    // call under test
+    render(
+      <MemoryRouter initialEntries={[`/edit/${MOCK_CURATION_TASK_ID}`]}>
+        <Routes>
+          <Route path="edit/:taskId" element={<EditCurationTaskPage />} />
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createWrapper() },
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: /edit task/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(/source id/i)).toHaveValue('site-a')
+    expect(await screen.findByText('RAPID Intake')).toBeInTheDocument()
+  })
+
+  it('shows an External Execution task read-only, since saving it would record consent unseen', async () => {
+    const bundle = createMockExternalExecutionTaskBundle()
+    await serveCurationTask(bundle)
+
+    // call under test
+    render(
+      <MemoryRouter initialEntries={[`/edit/${MOCK_CURATION_TASK_ID}`]}>
+        <Routes>
+          <Route path="edit/:taskId" element={<EditCurationTaskPage />} />
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createWrapper() },
+    )
+
+    expect(
+      await screen.findByText(EXTERNAL_EXECUTION_TASK_READ_ONLY_MESSAGE),
+    ).toBeInTheDocument()
+    screen.getByRole('heading', { name: bundle.task!.dataType })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /save/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it.each<[string, TaskBundle, boolean]>([
+    ['an Upload Task', createMockUploadTaskBundle(), true],
+    [
+      'an External Execution task',
+      createMockExternalExecutionTaskBundle(),
+      true,
+    ],
+    ['a Compute Data task', { task: editTask }, false],
+    ['a Curate Data task', { task: editCurateTask }, false],
+  ])('offers View Runs for %s: %s', async (_, bundle, offersRuns) => {
+    await serveCurationTask(bundle)
+    server.use(
+      ...getTaskExecutorHandlers(),
+      ...getOAuthClientExchangePolicyHandlers(),
+    )
+
+    // call under test
+    render(
+      <MemoryRouter initialEntries={[`/edit/${MOCK_CURATION_TASK_ID}`]}>
+        <Routes>
+          <Route path="edit/:taskId" element={<EditCurationTaskPage />} />
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createWrapper() },
+    )
+
+    await screen.findByRole('heading', { name: /edit task|qc:/i })
+    expect(
+      screen.queryByRole('button', { name: VIEW_RUNS_LABEL }) != null,
+    ).toBe(offersRuns)
+  })
+
+  it("opens an executor task's runs", async () => {
+    await serveCurationTask(createMockUploadTaskBundle())
+    server.use(
+      ...getTaskExecutorHandlers(),
+      ...getOAuthClientExchangePolicyHandlers(),
+    )
+    render(
+      <MemoryRouter initialEntries={[`/edit/${MOCK_CURATION_TASK_ID}`]}>
+        <Routes>
+          <Route path="edit/:taskId" element={<EditCurationTaskPage />} />
+          <Route path={TASK_RUNS_ROUTE} element={<div>Runs page</div>} />
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createWrapper() },
+    )
+
+    // call under test
+    await userEvent.click(
+      await screen.findByRole('button', { name: VIEW_RUNS_LABEL }),
+    )
+
+    await screen.findByText('Runs page')
   })
 
   it('shows an error banner if the task fails to load', () => {

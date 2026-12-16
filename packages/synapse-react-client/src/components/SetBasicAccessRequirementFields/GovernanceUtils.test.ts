@@ -10,9 +10,11 @@ import { AccessRequirement } from '@sage-bionetworks/synapse-types'
 import {
   getOldAccessRequirementInstructions,
   hasAccessorRequirement,
+  hasDelegatedClientRequirement,
   hasIdentityProviderRequirement,
   hasTwoFactorAuthRequirement,
   LOCK_ACCESS_REQUIREMENT_TEXT,
+  normalizeDelegatedClientIds,
 } from './GovernanceUtils'
 
 const jsonSchemaAccessRequirement =
@@ -33,11 +35,12 @@ describe('GovernanceUtils', () => {
     })
   })
 
-  // Mirrors the backend interfaces HasTwoFactorAuthRequirement and HasIdentityProviderRequirement, which are
-  // implemented by ManagedACTAccessRequirement and JsonSchemaAccessRequirement
+  // Mirrors the backend interfaces HasTwoFactorAuthRequirement, HasIdentityProviderRequirement and
+  // HasDelegatedClientRequirement, which are implemented by ManagedACTAccessRequirement and JsonSchemaAccessRequirement
   describe.each([
     ['hasTwoFactorAuthRequirement', hasTwoFactorAuthRequirement],
     ['hasIdentityProviderRequirement', hasIdentityProviderRequirement],
+    ['hasDelegatedClientRequirement', hasDelegatedClientRequirement],
   ])('%s', (_name, guard) => {
     test.each([
       { ar: mockManagedACTAccessRequirement, expected: true },
@@ -81,6 +84,26 @@ describe('GovernanceUtils', () => {
       expect(
         getOldAccessRequirementInstructions(mockLockAccessRequirement),
       ).toBe(LOCK_ACCESS_REQUIREMENT_TEXT)
+    })
+  })
+
+  describe('normalizeDelegatedClientIds', () => {
+    test.each<[string, string[], string[]]>([
+      ['trims each ID', [' 1002 ', '1001'], ['1002', '1001']],
+      ['keeps each ID once', ['1001', '1002', '1001'], ['1001', '1002']],
+      [
+        'splits IDs pasted together',
+        ['1001, 1002', '1003 1004'],
+        ['1001', '1002', '1003', '1004'],
+      ],
+      ['drops blank entries', ['  ', '', '1001'], ['1001']],
+      [
+        'drops an ID that is not numeric',
+        ['client-x', '10a1', '1001'],
+        ['1001'],
+      ],
+    ])('%s', (_, entries, ids) => {
+      expect(normalizeDelegatedClientIds(entries)).toEqual(ids)
     })
   })
 })

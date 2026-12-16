@@ -1,3 +1,4 @@
+import { getWholeNumberBoundsMessage } from '@/utils/functions/wholeNumber'
 import {
   FileBasedMetadataTaskPropertiesConcreteTypeEnum,
   RecordBasedMetadataTaskPropertiesConcreteTypeEnum,
@@ -6,6 +7,11 @@ import {
   SampleSheetGenerationExecutionDetailsConcreteTypeEnum,
   SampleSheetGenerationExecutionPropertiesConcreteTypeEnum,
   TaskExecutionDetails,
+  TaskRun,
+  TaskRunEventType,
+  TaskRunOutcome,
+  TaskRunState,
+  TaskRunTrigger,
   TaskStatusStateEnum,
 } from '@sage-bionetworks/synapse-client'
 import { ComputeTaskConcreteType } from './types'
@@ -41,6 +47,11 @@ export const FILL_IN_COMPUTE_TASK_DETAILS_DESCRIPTION =
 export const CREATE_CURATE_TASK_PAGE_TITLE = 'Create New Curate Task'
 export const FILL_IN_CURATE_TASK_DETAILS_DESCRIPTION =
   'Fill in New Curate Data Task Details'
+
+export const UPLOAD_TASK_CATEGORY_TITLE = 'Upload Data'
+export const CREATE_UPLOAD_TASK_PAGE_TITLE = 'Create New Upload Task'
+export const FILL_IN_UPLOAD_TASK_DETAILS_DESCRIPTION =
+  'Fill in New Upload Data Task Details'
 
 export const COMPUTE_TASK_TYPE_INPUT_LABEL = 'Compute Task Type'
 
@@ -215,8 +226,184 @@ export const RECORD_SET_DESTINATION_TASK_ID_LABEL = 'Destination Task ID'
 export const RECORD_SET_DESTINATION_TASK_ID_DESCRIPTION =
   'The ID of the record-based task whose RecordSet will receive the generated CSV.'
 
+export const INVALID_TASK_ID_MESSAGE = 'Invalid task ID'
+
 export const TASK_ID_FIELD_INVALID_ERROR_MESSAGE =
   'Must be a positive whole number'
+
+export const UPLOAD_SOURCE_ID_LABEL = 'Source ID'
+export const UPLOAD_SOURCE_ID_DESCRIPTION =
+  'The identifier of the data source whose batches this task receives.'
+export const UPLOAD_DATA_STORAGE_LOCATION_ID_LABEL = 'Data Storage Location ID'
+export const UPLOAD_DATA_STORAGE_LOCATION_ID_DESCRIPTION =
+  "The ID of the storage location in which the executor registers each batch's files."
+export const UPLOAD_DATA_FOLDER_LABEL = 'Data Folder'
+export const UPLOAD_DATA_FOLDER_DESCRIPTION =
+  "Select the folder that receives each batch's registered files."
+export const UPLOAD_SUBMISSIONS_FOLDER_LABEL = 'Submissions Folder'
+export const UPLOAD_SUBMISSIONS_FOLDER_DESCRIPTION =
+  'Select the folder in which each submitted sidecar is stored.'
+export const UPLOAD_REPORT_FOLDER_LABEL = 'Report Folder'
+export const UPLOAD_REPORT_FOLDER_DESCRIPTION =
+  "Select the folder that receives each batch's report."
+export const UPLOAD_SIDECAR_SCHEMA_LABEL = 'Sidecar Schema'
+export const UPLOAD_SIDECAR_SCHEMA_DESCRIPTION =
+  'The JSON schema every submitted sidecar must validate against.'
+export const UPLOAD_REPORT_SCHEMA_LABEL = 'Report Schema'
+export const UPLOAD_REPORT_SCHEMA_DESCRIPTION =
+  "Optional. The JSON schema bound to each batch's report."
+export const UPLOAD_EXECUTOR_ID_LABEL = 'Executor ID'
+export const UPLOAD_EXECUTOR_ID_DESCRIPTION =
+  'The ID of the registered executor that processes each submitted batch.'
+
+/** The bounds the server enforces on a task's heartbeat, in seconds; its default is the minimum. */
+export const HEARTBEAT_SECONDS_BOUNDS = { min: 600, max: 86400 }
+export const UPLOAD_HEARTBEAT_SECONDS_LABEL = 'Heartbeat Timeout'
+export const UPLOAD_HEARTBEAT_SECONDS_DESCRIPTION = `Optional. How long a running batch may go without word from its executor before it needs attention, from ${HEARTBEAT_SECONDS_BOUNDS.min} to ${HEARTBEAT_SECONDS_BOUNDS.max} seconds; ${HEARTBEAT_SECONDS_BOUNDS.min} when blank.`
+export const UPLOAD_HEARTBEAT_SECONDS_INVALID_MESSAGE =
+  getWholeNumberBoundsMessage(HEARTBEAT_SECONDS_BOUNDS)
+export const UPLOAD_ERROR_CONTACT_LABEL = 'Error Contact'
+export const UPLOAD_ERROR_CONTACT_DESCRIPTION =
+  'Optional. The person or team that Synapse messages, as well as you, when a run of this task or of a next task it creates needs attention.'
+
+export function getTaskExecutorNotFoundMessage(executorId: string) {
+  return `No executor is registered with the ID '${executorId}'.`
+}
+export const TASK_EXECUTOR_SCOPES_LABEL = 'Scopes:'
+export const TASK_EXECUTOR_NO_EXCHANGE_POLICY_MESSAGE =
+  "This executor can't run until the Access and Compliance Team sets its OAuth client's exchange policy."
+
+/** The placeholder a next task's dataType must contain; the server replaces it with each run's batchId. */
+export const BATCH_ID_VARIABLE = '${batchId}'
+export const SOURCE_ID_VARIABLE = '${sourceId}'
+export const NEXT_TASK_TOGGLE_LABEL =
+  'Create a next task each time a run succeeds'
+export const NEXT_TASK_DATA_TYPE_LABEL = 'Next Task Name'
+export const NEXT_TASK_DATA_TYPE_DESCRIPTION = `The name of the task created for each batch. ${BATCH_ID_VARIABLE} is replaced with the batch's ID and ${SOURCE_ID_VARIABLE} with this task's Source ID.`
+export const NEXT_TASK_DATA_TYPE_INVALID_MESSAGE = `Must contain ${BATCH_ID_VARIABLE}`
+export const NEXT_TASK_EXECUTOR_ID_LABEL = 'Next Task Executor ID'
+export const NEXT_TASK_EXECUTOR_ID_DESCRIPTION =
+  'The ID of the registered executor that runs each next task.'
+export const NEXT_TASK_ASSIGNEE_LABEL = 'Next Task Assignee'
+export const NEXT_TASK_ASSIGNEE_DESCRIPTION =
+  'Optional. The person or team assigned to each next task.'
+
+export const RUN_AS_LABEL = 'Runs As'
+export const RUN_AS_DESCRIPTION =
+  "The executor acts as you for this task's runs. Saving the task records your consent."
+export const RUN_AS_CONSENT_UNAVAILABLE_LABEL =
+  "I consent to this task's executors acting as me for its runs"
+/**
+ * The consent a data manager gives on saving an Upload Task, given each executor's
+ * "<executor> acting as me with <scopes>" phrase.
+ */
+export function getRunAsConsentLabel(
+  executorConsent: string,
+  nextTaskExecutorConsent?: string,
+) {
+  const consent = `I consent to ${executorConsent} for this task's runs`
+  return nextTaskExecutorConsent
+    ? `${consent}, and to ${nextTaskExecutorConsent} for the runs of the next tasks it creates`
+    : consent
+}
+export const RUN_AS_REPLACED_WARNING =
+  'This task runs as another user. Saving it makes you the run-as user in their place.'
+
+export const EXTERNAL_EXECUTION_TASK_READ_ONLY_MESSAGE =
+  "External Execution tasks are created by their input task's runs and can't be edited here."
+
+// Task runs
+
+export const TASK_RUN_STATE_CONFIG: Record<
+  TaskRunState,
+  { label: string; color: 'default' | 'info' | 'success' | 'warning' }
+> = {
+  PENDING: { label: 'Pending', color: 'default' },
+  RUNNING: { label: 'Running', color: 'info' },
+  COMPLETED: { label: 'Completed', color: 'success' },
+  NEEDS_ATTENTION: { label: 'Needs Attention', color: 'warning' },
+}
+
+export const TASK_RUN_OUTCOME_CONFIG: Record<
+  TaskRunOutcome,
+  { label: string; color: 'default' | 'success' | 'warning' | 'error' }
+> = {
+  SUCCEEDED: { label: 'Succeeded', color: 'success' },
+  SUCCEEDED_WITH_FINDINGS: {
+    label: 'Succeeded with Findings',
+    color: 'warning',
+  },
+  FAILED: { label: 'Failed', color: 'error' },
+  CANCELLED: { label: 'Cancelled', color: 'default' },
+}
+
+export const TASK_RUN_TRIGGER_LABELS: Record<TaskRunTrigger, string> = {
+  SUBMISSION: 'Submission',
+  ON_COMPLETED: 'Input run completed',
+  MANUAL: 'Started manually',
+}
+
+/** Labels of the run fields that the lists of runs and a run's detail show. */
+export const TASK_RUN_FIELD_LABELS = {
+  taskId: 'Task',
+  trigger: 'Trigger',
+  submittedBy: 'Submitted By',
+  executorId: 'Executor',
+  batchId: 'Batch ID',
+  attestationTextVersion: 'Attestation',
+  createdOn: 'Created',
+  modifiedOn: 'Modified',
+  traceparent: 'Trace',
+} satisfies Partial<Record<keyof TaskRun, string>>
+
+export const TASK_RUN_EVENT_TYPE_LABELS: Record<TaskRunEventType, string> = {
+  SUBMITTED: 'Submitted',
+  STARTED: 'Started',
+  INVOCATION_ATTEMPTED: 'Executor invoked',
+  TOKEN_EXCHANGED: 'Token exchanged',
+  STATUS_REPORTED: 'Status reported',
+  NEEDS_ATTENTION: 'Needs attention',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  NEXT_TASK_FAILED: 'Next task failed',
+  TOKENS_REVOKED: 'Tokens revoked',
+}
+export const TASK_RUN_EVENTS_TITLE = 'Events'
+export const NO_TASK_RUN_EVENTS_MESSAGE = 'This run has no events yet.'
+export const TASK_RUN_EVENTS_LOAD_ERROR_TITLE =
+  "Sorry, we couldn't load the run's events."
+export const CANCEL_RUN_LABEL = 'Cancel Run'
+export const KEEP_RUN_LABEL = 'Keep Run'
+export const CANCEL_RUN_DIALOG_TITLE = 'Cancel run'
+
+export const TASK_RUN_QUEUE_STATE_LABEL = 'State'
+export const ALL_TASK_RUN_STATES_LABEL = 'All states'
+export const NO_QUEUED_TASK_RUNS_MESSAGE = 'No run is in this state.'
+export const TASK_RUN_QUEUE_LOAD_ERROR_TITLE =
+  "Sorry, we couldn't load the runs."
+
+export const TASK_RUNS_PAGE_TITLE = 'Runs'
+export const NO_TASK_RUNS_MESSAGE = 'This task has no runs yet.'
+export const TASK_RUNS_LOAD_ERROR_TITLE =
+  "Sorry, we couldn't load the task's runs."
+export const VIEW_RUNS_LABEL = 'View Runs'
+export const START_RUN_LABEL = 'Start Run'
+export const BACK_TO_RUNS_LABEL = 'Back to Runs'
+
+export const SUBMIT_BATCH_LABEL = 'Submit a Batch'
+export const SUBMIT_BATCH_PAGE_DESCRIPTION =
+  "Upload the batch's sidecar, a JSON file that names the batch and its files, then submit it."
+/** The largest sidecar the server accepts, in bytes (1 GiB). */
+export const MAX_SIDECAR_BYTES = 1_073_741_824
+export const SIDECAR_CONTENT_TYPES = ['application/json']
+/**
+ * The attestation a contributor gives with each submission. The run stores `textVersion`, so any
+ * change to `text` needs a new version.
+ */
+export const UPLOAD_ATTESTATION = {
+  textVersion: 'rapid-attestation-v1',
+  text: 'I attest that this sidecar and the names of the files in this batch contain no Safe Harbor identifiers, such as names, addresses, dates more specific than a year, or record numbers.',
+}
 
 export const CREATE_TASK_CONFIRMATION_TITLE = 'Task Created'
 export const CREATE_TASK_CONFIRMATION_DESCRIPTION =

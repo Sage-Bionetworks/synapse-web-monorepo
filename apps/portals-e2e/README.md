@@ -36,3 +36,18 @@ The GitHub UI or CLI can be used to view the reports:
   - Install [jq](https://jqlang.github.io/jq/download/), if necessary.
   - [Authenticate](https://cli.github.com/manual/gh_auth_login) with a GitHub host, if necessary.
   - Run `e2e/view_github_report.sh` with the following arguments: GitHub repo owner name and the GitHub run ID of the report to view. The HTML report will open in the browser.
+
+## The RAPID executor recording
+
+`playwright.rapid.config.ts` records the RAPID executor flow through the synapse-react-client stories of its screens, against a local Synapse that runs rapid-infra's executors (`rapid/executorFlow.spec.ts`).
+It needs:
+
+- Synapse-Repository-Services' local stack, with the executors on LocalStack Lambda: `SYNAPSE_LOCAL_LAMBDA=1 ./local/synapse up`.
+- rapid-infra's `local` stack: `python tools/local_stack.py up`, which registers the executors and writes the state file the recording reads.
+- rapid-infra's Python environment (or `RAPID_PYTHON` naming its Python), which writes each batch, and the AWS CLI, which uploads it.
+
+```bash
+RAPID_DEMO_STATE=<rapid-infra checkout>/.local/state.json pnpm exec playwright test -c playwright.rapid.config.ts
+```
+
+Each test leaves a video and screenshots in `test-results/rapid` (`RAPID_DEMO_OUTPUT_DIR` names another directory), and no trace, since a trace records the users' bearer tokens.
