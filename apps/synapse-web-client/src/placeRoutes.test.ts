@@ -47,6 +47,7 @@ const REDIRECTING_PLACES: Partial<Record<PlacePrefix, true>> = {
   PersonalAccessTokens: true,
   TwoFactorAuth: true,
   Search: true,
+  PasswordResetSignedToken: true,
 }
 
 /** The places SynapseWebClient showed without asking the user to sign in (AppActivityMapper.openAccessPlaces). */
@@ -180,6 +181,12 @@ describe('getPlaceRedirect', () => {
       queryTerm: ['syn123 data'],
     })
     expect(searchedTerms('/Search:100%')).toEqual({ queryTerm: ['100%'] })
+  })
+
+  it("carries a password reset email's token over to OneSage", () => {
+    expect(redirectFrom('/PasswordResetSignedToken:7b7d')).toBe(
+      oneSageUrl(ONE_SAGE_RESET_PASSWORD_PATH, { passwordResetToken: '7b7d' }),
+    )
   })
 
   it('sends account pages to OneSage', () => {

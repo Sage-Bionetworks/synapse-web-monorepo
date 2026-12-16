@@ -201,7 +201,15 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   ACTDataAccessSubmissionDashboard: {},
   ACTAccessApprovals: {},
   EmailInvitation: {},
-  PasswordResetSignedToken: {},
+  // The token is hex, which needs no decoding
+  PasswordResetSignedToken: {
+    redirect: (token, request) =>
+      getOneSageRedirect(
+        request,
+        ONE_SAGE_RESET_PASSWORD_PATH,
+        new URLSearchParams({ passwordResetToken: token }),
+      ),
+  },
   DataAccessApprovalToken: {},
   PersonalAccessTokens: {
     redirect: toOneSage(ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH),
