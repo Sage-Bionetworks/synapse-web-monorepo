@@ -14,6 +14,7 @@ import {
 import {
   AccessRequestListRequest,
   AddToDownloadListStatsRequest,
+  DiscussionFilter as DiscussionFilterGenerated,
   DiscussionSearchRequest,
   DiscussionThreadOrder as DiscussionThreadOrderGenerated,
   EDucTemplateListRequest,
@@ -909,6 +910,20 @@ export class KeyFactory {
       sort,
       ascending,
     })
+  }
+
+  public getForumThreadCountQueryKey(
+    forumId: string,
+    filter: DiscussionFilterGenerated,
+  ) {
+    return this.getKey('forumthread', forumId, 'count', filter)
+  }
+
+  public getThreadReplyCountQueryKey(
+    threadId: string,
+    filter: DiscussionFilterGenerated,
+  ) {
+    return this.getKey('reply', threadId, 'count', filter)
   }
 
   public getEntityThreadsQueryKey(
