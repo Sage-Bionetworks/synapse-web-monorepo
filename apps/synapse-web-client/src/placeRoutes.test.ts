@@ -39,11 +39,14 @@ function oneSageUrl(
   return url.toString()
 }
 
-/** The places SynapseWebClient only forwarded, whatever their token. */
+/** The places that only forward, whatever their token: SynapseWebClient did, or their pages moved to OneSage or were dropped. */
 const REDIRECTING_PLACES: Partial<Record<PlacePrefix, true>> = {
   PasswordReset: true,
   RegisterAccount: true,
+  ComingSoon: true,
   Governance: true,
+  Account: true,
+  ChangeUsername: true,
   PersonalAccessTokens: true,
   TwoFactorAuth: true,
   Search: true,
@@ -152,9 +155,49 @@ describe('getPlaceRedirect', () => {
     expect(redirectFrom('/Portal.html?utm_source=x')).toBe('/?utm_source=x')
   })
 
-  it('sends any Governance place to the default place', () => {
-    expect(redirectFrom('/Governance:anything')).toBe('/Home:0')
+  it.each(['/Governance:anything', '/ComingSoon:anything'])(
+    'sends %s to the default place',
+    path => {
+      expect(redirectFrom(path)).toBe('/Home:0')
+    },
+  )
+
+  it.each(['username', 'USERNAME', 'OpenIDUnknownUser', 'openidunknownuser'])(
+    'sends the LoginPlace:%s place to the OneSage page it named',
+    token => {
+      expect(redirectFrom(`/LoginPlace:${token}`)).toBe(
+        oneSageUrl(
+          token.toLowerCase() === 'username'
+            ? ONE_SAGE_ACCOUNT_SETTINGS_PATH
+            : ONE_SAGE_REGISTER_PATH,
+        ),
+      )
+    },
+  )
+
+  it.each(['0', 'default', 'logout', 'RedirectToLastPlace', 'ORCiDNotLinked'])(
+    'shows the LoginPlace:%s place, whose answer depends on the session',
+    token => {
+      expect(redirectFrom(`/LoginPlace:${token}`)).toBeNull()
+    },
+  )
+
+  it("carries an email validation email's token over to OneSage", () => {
+    expect(redirectFrom('/Account:7b7d')).toBe(
+      oneSageUrl(ONE_SAGE_ACCOUNT_SETTINGS_PATH, {
+        emailValidationSignedToken: '7b7d',
+      }),
+    )
   })
+
+  it.each(['/Account:', '/Account:0', '/Account:default'])(
+    'sends %s, which carries no token, to the OneSage account settings',
+    path => {
+      expect(redirectFrom(path)).toBe(
+        oneSageUrl(ONE_SAGE_ACCOUNT_SETTINGS_PATH),
+      )
+    },
+  )
 
   it("forwards the server's path aliases", () => {
     expect(redirectFrom('/register')).toBe('/RegisterAccount:0')
@@ -202,6 +245,9 @@ describe('getPlaceRedirect', () => {
       oneSageUrl(ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH),
     )
     expect(redirectFrom('/TwoFactorAuth:Enroll')).toBe(
+      oneSageUrl(ONE_SAGE_ACCOUNT_SETTINGS_PATH),
+    )
+    expect(redirectFrom('/ChangeUsername:0')).toBe(
       oneSageUrl(ONE_SAGE_ACCOUNT_SETTINGS_PATH),
     )
     expect(redirectFrom('/Profile:v/settings')).toBe(
