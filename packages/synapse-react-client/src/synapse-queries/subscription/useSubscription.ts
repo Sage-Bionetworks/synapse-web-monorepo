@@ -1,4 +1,7 @@
-import { SubscriberPagedResults as SubscriberPagedResultsGenerated } from '@sage-bionetworks/synapse-client'
+import {
+  Subscription as SubscriptionGenerated,
+  SubscriberPagedResults as SubscriberPagedResultsGenerated,
+} from '@sage-bionetworks/synapse-client'
 import SynapseClient from '@/synapse-client'
 import { SynapseClientError, useSynapseContext } from '@/utils'
 import {
@@ -24,6 +27,37 @@ import {
 } from '@tanstack/react-query'
 import { isEmpty } from 'lodash-es'
 import { useCallback } from 'react'
+
+/**
+ * The subscription with the ID; only its subscriber may read it. Its topic's subscription (`useGetSubscription`) is
+ * cached too, since the subscriber follows that topic.
+ */
+export function useGetSubscriptionById(
+  subscriptionId: string,
+  options?: Partial<UseQueryOptions<SubscriptionGenerated, SynapseClientError>>,
+) {
+  const queryClient = useQueryClient()
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getSubscriptionByIdQueryKey(subscriptionId),
+    queryFn: async () => {
+      const subscription =
+        await synapseClient.subscriptionServicesClient.getRepoV1SubscriptionId({
+          id: subscriptionId,
+        })
+      const topicSubscription = subscription as Subscription
+      queryClient.setQueryData<Subscription | null>(
+        keyFactory.getSubscriptionQueryKey(
+          topicSubscription.objectId,
+          topicSubscription.objectType,
+        ),
+        topicSubscription,
+      )
+      return subscription
+    },
+  })
+}
 
 /** The user's subscription to the topic, or null if they don't follow it; not fetched for anonymous users */
 export function useGetSubscription(
@@ -184,7 +218,11 @@ export function usePostSubscription(
     ...options,
     mutationFn: (topic: Topic) =>
       SynapseClient.postSubscription(accessToken, topic),
-    onSuccess: async (updatedSubscription, variables, ctx, ...rest) => {
+    onSuccess: async (newSubscription, variables, ctx, ...rest) => {
+      queryClient.setQueryData<SubscriptionGenerated>(
+        keyFactory.getSubscriptionByIdQueryKey(newSubscription.subscriptionId),
+        newSubscription,
+      )
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: keyFactory.getAllSubscriptionsQueryKey(),
@@ -204,7 +242,7 @@ export function usePostSubscription(
       ])
 
       if (options?.onSuccess) {
-        await options.onSuccess(updatedSubscription, variables, ctx, ...rest)
+        await options.onSuccess(newSubscription, variables, ctx, ...rest)
       }
     },
   })
@@ -249,18 +287,36 @@ export function useDeleteSubscription(
   })
 }
 
+export type UseSubscriptionOptions = {
+  /** Called with the new subscription once the user follows the topic */
+  onSubscribed?: (subscription: Subscription) => void
+  /** Called with the deleted subscription once the user no longer follows the topic */
+  onUnsubscribed?: (subscription: Subscription) => void
+}
+
 export const useSubscription = (
   objectId: string,
   objectType: SubscriptionObjectType,
+  { onSubscribed, onUnsubscribed }: UseSubscriptionOptions = {},
 ) => {
-  const { data: subscription, isLoading: isLoadingGet } = useGetSubscription(
-    objectId,
-    objectType,
-  )
-  const { mutate: postSubscription, isPending: isPendingCreate } =
-    usePostSubscription()
-  const { mutate: deleteSubscription, isPending: isPendingDelete } =
-    useDeleteSubscription()
+  const {
+    data: subscription,
+    isLoading: isLoadingGet,
+    error: getError,
+  } = useGetSubscription(objectId, objectType)
+  const {
+    mutate: postSubscription,
+    isPending: isPendingCreate,
+    error: createError,
+  } = usePostSubscription({ onSuccess: onSubscribed })
+  const {
+    mutate: deleteSubscription,
+    isPending: isPendingDelete,
+    error: deleteError,
+  } = useDeleteSubscription({
+    onSuccess: (_, deletedSubscription) =>
+      onUnsubscribed?.(deletedSubscription),
+  })
 
   const isLoading: boolean = isLoadingGet || isPendingCreate || isPendingDelete
   const toggleSubscribed = useCallback(() => {
@@ -276,5 +332,6 @@ export const useSubscription = (
     subscription,
     toggleSubscribed,
     isSubscribed: Boolean(subscription),
+    error: getError ?? createError ?? deleteError,
   }
 }
