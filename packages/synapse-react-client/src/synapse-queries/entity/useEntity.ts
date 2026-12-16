@@ -475,7 +475,7 @@ export function useGetEntityEvaluations(
   const { accessToken, keyFactory } = useSynapseContext()
   return useQuery({
     ...options,
-    queryKey: keyFactory.getEntityEvaluationsQueryKey(entityId),
+    queryKey: keyFactory.getEntityEvaluationsQueryKey(entityId, params),
     queryFn: () =>
       SynapseClient.getAllEntityEvaluations(entityId, params, accessToken),
   })

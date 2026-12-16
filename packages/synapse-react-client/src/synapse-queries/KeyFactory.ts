@@ -364,8 +364,12 @@ export class KeyFactory {
     return this.getKey(entityQueryKeyObjects.all, 'alias', alias)
   }
 
-  public getEntityEvaluationsQueryKey(id: string) {
-    return this.getKey(entityQueryKeyObjects.entity(id), 'evaluations')
+  /** Without parameters, the prefix of the entity's evaluation lists for every set of parameters */
+  public getEntityEvaluationsQueryKey(
+    id: string,
+    params?: GetEvaluationParameters,
+  ) {
+    return this.getKey(entityQueryKeyObjects.entity(id), 'evaluations', params)
   }
 
   public getEntityPermissionsQueryKey(id: string) {
@@ -1467,11 +1471,23 @@ export class KeyFactory {
     )
   }
 
-  /** Evaluations whose content source is the entity and whose permissions the user can change */
+  /**
+   * Evaluations whose content source is the entity and whose permissions the user can change.
+   * Also the prefix of {@link getAllEntityShareableEvaluationsQueryKey}.
+   */
   public getEntityShareableEvaluationsQueryKey(entityId: string) {
     return this.getKey(
       entityQueryKeyObjects.entity(entityId),
       'shareableEvaluations',
+    )
+  }
+
+  /** Every page of the evaluations of {@link getEntityShareableEvaluationsQueryKey} */
+  public getAllEntityShareableEvaluationsQueryKey(entityId: string) {
+    return this.getKey(
+      entityQueryKeyObjects.entity(entityId),
+      'shareableEvaluations',
+      'all',
     )
   }
 }
