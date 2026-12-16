@@ -1,12 +1,14 @@
+import {
+  getGeoDataHandlers,
+  mockAllUsersGeoData,
+  mockTeamGeoData,
+} from '@/mocks/msw/handlers/geoDataHandlers'
 import { server } from '@/mocks/msw/server'
 import { MOCK_TEAM_ID } from '@/mocks/team/mockTeam'
 import {
-  MOCK_USER_ID,
-  MOCK_USER_ID_2,
   MOCK_USER_NAME,
   MOCK_USER_NAME_2,
 } from '@/mocks/user/mock_user_profile'
-import { GeoData } from '@/synapse-client'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { initialize } from '@googlemaps/jest-mocks'
 import {
@@ -17,7 +19,6 @@ import {
 } from '@react-google-maps/api'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
 import { ComponentProps, MouseEventHandler } from 'react'
 import GoogleMap, { MapProps } from './GoogleMap'
 
@@ -42,53 +43,19 @@ vi.mock('@react-google-maps/api', () => ({
   ),
 }))
 
-const mockGeoData: GeoData[] = [
-  {
-    location: 'Seattle, WA',
-    latLng: [47.6062, -122.3321],
-    userIds: [MOCK_USER_ID.toString()],
-  },
-  {
-    location: 'Columbus, OH',
-    latLng: [39.9612, -82.9988],
-    userIds: [MOCK_USER_ID_2.toString()],
-  },
-]
-
-const geoDataHandlers = [
-  http.get('https://s3.amazonaws.com/geoloc.sagebase.org/googlemap.txt', () => {
-    return new Response('mockApiKey', {
-      status: 200,
-      headers: { 'Content-Type': 'text/plain' },
-    })
-  }),
-  http.get(
-    'https://s3.amazonaws.com/geoloc.sagebase.org/allPoints.json',
-    () => {
-      return HttpResponse.json(mockGeoData, { status: 200 })
-    },
-  ),
-  http.get(
-    `https://s3.amazonaws.com/geoloc.sagebase.org/${MOCK_TEAM_ID}.json`,
-    () => {
-      return HttpResponse.json([mockGeoData[0]], { status: 200 })
-    },
-  ),
-]
-
 function renderComponent(props: MapProps) {
   return render(<GoogleMap {...props} />, { wrapper: createWrapper() })
 }
 
 describe('GoogleMap tests', () => {
   beforeEach(() => {
-    server.use(...geoDataHandlers)
+    server.use(...getGeoDataHandlers())
     initialize()
   })
 
   it('Fetches all data if no team ID is specified', async () => {
     const props: MapProps = {}
-    const expectedNumberOfMarkers = mockGeoData.length
+    const expectedNumberOfMarkers = mockAllUsersGeoData.length
 
     renderComponent(props)
 
@@ -118,7 +85,7 @@ describe('GoogleMap tests', () => {
     const props: MapProps = {
       teamId: MOCK_TEAM_ID.toString(),
     }
-    const expectedNumberOfMarkers = 1
+    const expectedNumberOfMarkers = mockTeamGeoData.length
 
     renderComponent(props)
 
