@@ -13,11 +13,6 @@ export const CERTIFICATION_QUIZ_PATH = getPlacePath('Quiz', 'Certification')
 
 export const DOWNLOAD_CART_PATH = getPlacePath('DownloadCart', '0')
 
-/** The page where ACT members manage the access requirements of an entity */
-export function getAccessRequirementsPath(entityId: string): string {
-  return getPlacePath('AccessRequirements', `ID=${entityId}&TYPE=ENTITY`)
-}
-
 export type DeleteRedirectPathInput = {
   entityType: EntityType
   parentId: string | undefined
