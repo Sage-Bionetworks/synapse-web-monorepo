@@ -122,6 +122,30 @@ describe('useAddMemberToTeam', () => {
       expect.anything(),
     )
   })
+
+  it("invalidates the team's member count and open requests, since adding a user accepts their request", async () => {
+    const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+    const queryKeys = [
+      keyFactory.getTeamMemberCountQueryKey(mockTeamData.id),
+      keyFactory.getTeamOpenRequestsQueryKey(mockTeamData.id),
+      keyFactory.getTeamOpenRequestCountQueryKey(mockTeamData.id),
+      keyFactory.getOpenMembershipRequestCountQueryKey(),
+    ]
+    markQueriesValid(queryClient, queryKeys)
+
+    const { result } = renderHook(() => useAddMemberToTeam(), {
+      wrapper: wrapperFn,
+    })
+    result.current.mutate({
+      teamId: mockTeamData.id,
+      userId: String(MOCK_USER_ID_2),
+    })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    queryKeys.forEach(queryKey =>
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true),
+    )
+  })
 })
 
 describe('useDeleteTeamMembership', () => {
