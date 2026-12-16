@@ -18,7 +18,9 @@ import {
   DiscussionReply,
   DiscussionReplyProps,
   REPLY_DELETED_TOAST,
+  REPLY_LINK_COPIED_TEXT,
 } from './DiscussionReply'
+import styles from './DiscussionReply.module.scss'
 
 vi.mock(import('../ToastMessage/ToastMessage'), async importOriginal => ({
   ...(await importOriginal()),
@@ -26,6 +28,7 @@ vi.mock(import('../ToastMessage/ToastMessage'), async importOriginal => ({
 }))
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const REPLY_URL = 'https://www.synapse.org/Synapse:syn1/discussion/threadId=1'
 // mockDiscussionReplyBundle2 was written by the current user, mockDiscussionReplyBundle by someone else
 const AUTHORED_REPLY = mockDiscussionReplyBundle2
 const OTHERS_REPLY = mockDiscussionReplyBundle
@@ -35,7 +38,7 @@ function renderReply(
   props: Partial<DiscussionReplyProps> = {},
 ) {
   const user = userEvent.setup()
-  render(<DiscussionReply reply={reply} {...props} />, {
+  render(<DiscussionReply reply={reply} replyUrl={REPLY_URL} {...props} />, {
     wrapper: createWrapper(),
   })
   return { user }
@@ -50,6 +53,19 @@ async function findMessage(reply: DiscussionReplyBundle) {
 describe('DiscussionReply', () => {
   afterEach(() => {
     resetDiscussionMockData()
+  })
+
+  it('copies the link to the reply', async () => {
+    const { user } = renderReply(OTHERS_REPLY)
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy link to this reply' }),
+    )
+
+    await waitFor(() =>
+      expect(displayToast).toHaveBeenCalledWith(REPLY_LINK_COPIED_TEXT, 'info'),
+    )
+    expect(await navigator.clipboard.readText()).toBe(REPLY_URL)
   })
 
   it('lets the author edit the reply, starting from its text', async () => {
@@ -118,5 +134,19 @@ describe('DiscussionReply', () => {
 
     await findMessage(AUTHORED_REPLY)
     expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('highlights the reply when asked to', async () => {
+    renderReply(AUTHORED_REPLY, { isHighlighted: true })
+
+    await findMessage(AUTHORED_REPLY)
+    expect(screen.getByRole('article')).toHaveClass(styles.highlighted)
+  })
+
+  it('does not highlight the reply by default', async () => {
+    renderReply(AUTHORED_REPLY)
+
+    await findMessage(AUTHORED_REPLY)
+    expect(screen.getByRole('article')).not.toHaveClass(styles.highlighted)
   })
 })

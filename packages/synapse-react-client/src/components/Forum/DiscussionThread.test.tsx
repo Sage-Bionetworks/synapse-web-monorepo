@@ -24,8 +24,10 @@ import {
   DELETED_THREAD_TEXT,
   DiscussionThread,
   DiscussionThreadProps,
+  SHOW_ALL_REPLIES_TEXT,
   THREAD_TOAST,
 } from './DiscussionThread'
+import { REPLY_LINK_COPIED_TEXT } from './DiscussionReply'
 
 vi.mock(import('../ToastMessage/ToastMessage'), async importOriginal => ({
   ...(await importOriginal()),
@@ -360,6 +362,92 @@ describe('DiscussionThread', () => {
       )
       await waitFor(() =>
         expect(screen.queryByText(DELETED_THREAD_TEXT)).not.toBeInTheDocument(),
+      )
+    })
+  })
+
+  describe('with a replyId', () => {
+    it('shows only that reply, highlighted', async () => {
+      renderComponent({ replyId: mockDiscussionReplyBundle2.id })
+
+      await screen.findByText(REPLY_2_MESSAGE)
+      const replies = screen
+        .getAllByRole('article')
+        .filter(article => article.id.startsWith('reply'))
+      expect(replies).toHaveLength(1)
+      expect(replies[0].id).toBe(`reply._${mockDiscussionReplyBundle2.id}`)
+      expect(replies[0].className).toMatch(/highlighted/)
+      expect(
+        screen.queryByRole('button', { name: 'Show more results' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows a reply that is not on the first page of replies', async () => {
+      renderComponent({ replyId: mockDiscussionReplyBundle2.id, limit: 1 })
+      expect(await screen.findByText(REPLY_2_MESSAGE)).toBeVisible()
+    })
+
+    it('calls onShowAllReplies from "Show all replies" and when the sort changes', async () => {
+      const onShowAllReplies = vi.fn()
+      const { user } = renderComponent({
+        replyId: mockDiscussionReplyBundle2.id,
+        onShowAllReplies,
+      })
+
+      await user.click(
+        await screen.findByRole('button', { name: SHOW_ALL_REPLIES_TEXT }),
+      )
+      expect(onShowAllReplies).toHaveBeenCalledTimes(1)
+
+      await user.click(screen.getByRole('button', { name: 'Most Recent' }))
+      expect(onShowAllReplies).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not call onShowAllReplies when the sort changes without a replyId', async () => {
+      const onShowAllReplies = vi.fn()
+      const { user } = renderComponent({ onShowAllReplies })
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Most Recent' }),
+      )
+      expect(onShowAllReplies).not.toHaveBeenCalled()
+      expect(
+        screen.queryByRole('button', { name: SHOW_ALL_REPLIES_TEXT }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('copying a link to a reply', () => {
+    it('has no copy-link command without getReplyUrl', async () => {
+      renderComponent()
+
+      // Edit shows the commands of the user's own reply have rendered; Copy link would be among them
+      await screen.findByRole('button', { name: 'Edit reply' })
+      expect(
+        screen.queryByRole('button', { name: 'Copy link to this reply' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('copies the URL from getReplyUrl', async () => {
+      const getReplyUrl = (replyId: string) =>
+        `https://example.org/forum/${replyId}`
+      const { user } = renderComponent({
+        replyId: mockDiscussionReplyBundle2.id,
+        getReplyUrl,
+      })
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Copy link to this reply' }),
+      )
+
+      await waitFor(() =>
+        expect(displayToast).toHaveBeenCalledWith(
+          REPLY_LINK_COPIED_TEXT,
+          'info',
+        ),
+      )
+      expect(await navigator.clipboard.readText()).toBe(
+        getReplyUrl(mockDiscussionReplyBundle2.id),
       )
     })
   })
