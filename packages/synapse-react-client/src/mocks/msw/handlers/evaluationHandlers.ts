@@ -1,12 +1,20 @@
 import { EVALUATION, EVALUATION_BY_ID } from '@/utils/APIConstants'
 import {
   ACCESS_TYPE,
+  AccessControlList,
+  AccessControlListFromJSON,
+  AccessControlListToJSON,
   type ModelSubmission,
   type TeamSubmissionEligibility,
+  type UserEvaluationPermissions,
 } from '@sage-bionetworks/synapse-client'
 import { Evaluation, PaginatedResults } from '@sage-bionetworks/synapse-types'
 import { http, HttpResponse } from 'msw'
-import { mockEvaluations } from '../../entity/mockEvaluationQueue'
+import {
+  getMockEvaluationAcl,
+  mockAdministratorEvaluationPermissions,
+  mockEvaluations,
+} from '../../entity/mockEvaluationQueue'
 import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
 
@@ -146,12 +154,55 @@ export function getEntityEvaluationsHandler(
   )
 }
 
+export function getUserEvaluationPermissionsHandler(
+  backendOrigin: string,
+  permissions: UserEvaluationPermissions = mockAdministratorEvaluationPermissions,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/evaluation/:evalId/permissions`,
+    () => HttpResponse.json(permissions, { status: 200 }),
+  )
+}
+
+export function getEvaluationAclHandler(
+  backendOrigin: string,
+  getAcl: (evaluationId: string) => AccessControlList = getMockEvaluationAcl,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/evaluation/:evalId/acl`,
+    ({ params }) =>
+      HttpResponse.json(
+        AccessControlListToJSON(getAcl(params.evalId as string)),
+        {
+          status: 200,
+        },
+      ),
+  )
+}
+
+/** Saves the ACL as sent, with a new etag */
+export function getUpdateEvaluationAclHandler(backendOrigin: string) {
+  return http.put(
+    `${backendOrigin}/repo/v1/evaluation/acl`,
+    async ({ request }) => {
+      const acl = AccessControlListFromJSON(await request.json())
+      return HttpResponse.json(
+        AccessControlListToJSON({ ...acl, etag: `${acl.etag}-updated` }),
+        { status: 200 },
+      )
+    },
+  )
+}
+
 export function getEvaluationHandlers(backendOrigin: string) {
   return [
     // Before "Get by ID", which would otherwise match "available" as an ID
     getAvailableEvaluationsHandler(backendOrigin),
     getTeamSubmissionEligibilityHandler(backendOrigin),
     getCreateSubmissionHandler(backendOrigin),
+    getUserEvaluationPermissionsHandler(backendOrigin),
+    getEvaluationAclHandler(backendOrigin),
+    getUpdateEvaluationAclHandler(backendOrigin),
     getEvaluationByIdHandler(backendOrigin),
     getEntityEvaluationsHandler(backendOrigin),
     getEvaluationsHandler(backendOrigin),
