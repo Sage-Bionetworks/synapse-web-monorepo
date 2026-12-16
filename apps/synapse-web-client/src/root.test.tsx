@@ -66,6 +66,7 @@ import {
   MOCK_FORUM_ID,
   mockDiscussionThreadBundle,
 } from 'synapse-react-client/mocks/discussion/mock_discussion'
+import { ERROR_PLACE_BACK_TEXT } from 'synapse-react-client/components/error/ErrorPlacePage'
 import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
   AGENT_SESSION,
@@ -217,6 +218,8 @@ type PageExpectation = {
   content?: string
   /** The name of a button the page shows, for pages whose title and text don't show what the token named */
   button?: string
+  /** The name of a link the page shows, for pages that show little else */
+  link?: string
   handlers: HttpHandler[]
 }
 
@@ -483,6 +486,13 @@ const PLACE_PAGES = {
       ),
     ],
   },
+  Error: {
+    // SynapseWebClient's servlets form-encoded the message
+    token: 'Page+not+found',
+    content: 'Page not found',
+    link: ERROR_PLACE_BACK_TEXT,
+    handlers: [],
+  },
 } satisfies Partial<Record<PlacePrefix, PageExpectation>>
 
 describe('the app shell', () => {
@@ -580,6 +590,11 @@ describe('the app shell', () => {
             { name: page.button },
             PAGE_LOAD_WAIT,
           ),
+        ).toBeVisible()
+      }
+      if (page.link) {
+        expect(
+          await screen.findByRole('link', { name: page.link }, PAGE_LOAD_WAIT),
         ).toBeVisible()
       }
     },
