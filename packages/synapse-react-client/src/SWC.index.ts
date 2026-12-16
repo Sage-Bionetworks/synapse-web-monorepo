@@ -94,7 +94,7 @@ const SynapseComponents = {
   DatasetItemsEditor: lazy(
     () => import('./components/SynapseTable/datasets/DatasetItemsEditor'),
   ),
-  DiscussionThread: lazy(() => import('./components/Forum/DiscussionThread')),
+  DiscussionThread: lazy(() => import('./swc/features/DiscussionThread')),
   DownloadCartPage: lazy(
     () => import('./components/DownloadCart/DownloadCartPage'),
   ),
