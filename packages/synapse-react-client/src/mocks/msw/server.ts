@@ -2,6 +2,7 @@ import { http } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { handlers } from './handlers'
+import { resetDiscussionMockData } from './handlers/discussionHandlers'
 import { resetMockTeamData } from './handlers/teamHandlers'
 import { resetMockWikiData } from './handlers/wikiHandlers'
 
@@ -16,6 +17,7 @@ const server = setupServer(...handlers)
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => {
   server.resetHandlers()
+  resetDiscussionMockData()
   resetMockTeamData()
   resetMockWikiData()
 })
