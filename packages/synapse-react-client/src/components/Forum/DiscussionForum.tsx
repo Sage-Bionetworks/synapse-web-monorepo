@@ -1,17 +1,29 @@
 import ForumSearch from '@/components/ForumSearch/ForumSearch'
+import MarkdownSynapse from '@/components/Markdown/MarkdownSynapse'
 import { SignInRequiredModal } from '@/components/SignInRequiredModal/SignInRequiredModal'
+import { UserBadge } from '@/components/UserCard/UserBadge'
 import { useGetForumThreadCount } from '@/synapse-queries/forum/useForum'
+import {
+  useGetThreadBody,
+  useGetThreadBundle,
+} from '@/synapse-queries/forum/useThread'
 import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
-import { DiscussionLocation } from '@/utils/places/DiscussionPlaceToken'
+import {
+  DEFAULT_FORUM_THREAD_ID,
+  DiscussionLocation,
+} from '@/utils/places/DiscussionPlaceToken'
 import ArrowBack from '@mui/icons-material/ArrowBack'
-import { Box, Button, Stack, Typography } from '@mui/material'
+import { Box, Button, Paper, Stack, Typography } from '@mui/material'
 import {
   DiscussionFilter,
+  ObjectType,
   SubscriptionObjectType,
 } from '@sage-bionetworks/synapse-types'
 import { DiscussionFilter as DiscussionFilterGenerated } from '@sage-bionetworks/synapse-client'
 import { useQueryClient } from '@tanstack/react-query'
+import dayjs from 'dayjs'
+import relativeTime from 'dayjs/plugin/relativeTime'
 import { useCallback, useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 import { DiscussionThread } from './DiscussionThread'
@@ -20,12 +32,15 @@ import { ForumTable } from './ForumTable'
 import { ForumThreadEditor } from './ForumThreadEditor'
 import { SubscribersModal } from './SubscribersModal'
 
+dayjs.extend(relativeTime)
+
 export const DISCUSSION_HEADING = 'Discussion'
 export const SHOW_ALL_THREADS_TEXT = 'Show All Threads'
 export const FOLLOW_TEXT = 'Follow'
 export const UNFOLLOW_TEXT = 'Unfollow'
 export const NEW_THREAD_TEXT = 'New Thread'
 export const DELETED_THREADS_TITLE = 'Deleted Threads'
+export const EMPTY_FORUM_TEXT = 'There are no threads in this forum yet.'
 export const THREAD_PAGE_SIZE = 20
 export const REPLY_PAGE_SIZE = 30
 
@@ -220,6 +235,7 @@ type ThreadListProps = {
 
 function ThreadList(props: ThreadListProps) {
   const { forumId, showDeletedThreads, onClickThread } = props
+  const [isEmpty, setIsEmpty] = useState(false)
 
   return (
     <>
@@ -237,13 +253,50 @@ function ThreadList(props: ThreadListProps) {
           />
         </Box>
       )}
-      <ForumTable
-        forumId={forumId}
-        filter={DiscussionFilter.EXCLUDE_DELETED}
-        limit={THREAD_PAGE_SIZE}
-        maxHeight="none"
-        onClickLink={onClickThread}
-      />
+      {/* Stays mounted while the forum is empty, so it reports the first new thread */}
+      <Box sx={{ display: isEmpty ? 'none' : undefined }}>
+        <ForumTable
+          forumId={forumId}
+          filter={DiscussionFilter.EXCLUDE_DELETED}
+          limit={THREAD_PAGE_SIZE}
+          maxHeight="none"
+          onClickLink={onClickThread}
+          onIsEmptyChange={setIsEmpty}
+        />
+      </Box>
+      {isEmpty && <DefaultThread />}
     </>
+  )
+}
+
+/** What an empty forum shows: the Synapse forum's introductory thread, read-only, or a plain note if it can't load */
+function DefaultThread() {
+  const { data: thread, error } = useGetThreadBundle(DEFAULT_FORUM_THREAD_ID)
+  const { data: body } = useGetThreadBody(thread, { enabled: !!thread })
+
+  if (error) {
+    return (
+      <Typography variant="body1" sx={{ textAlign: 'center', py: 4 }}>
+        {EMPTY_FORUM_TEXT}
+      </Typography>
+    )
+  }
+  if (!thread) {
+    return null
+  }
+  return (
+    <Paper variant="outlined" component="article" sx={{ p: 2 }}>
+      <Stack spacing={1}>
+        <UserBadge userId={thread.createdBy} />
+        <Typography variant="headline2" component="h4">
+          {thread.title}
+        </Typography>
+        {body != null && (
+          <MarkdownSynapse markdown={body} objectType={ObjectType.THREAD} />
+        )}
+        {/* A welcome note, so it reads as just posted whatever its real age, as in the web client */}
+        <Typography variant="smallText1">posted {dayjs().fromNow()}</Typography>
+      </Stack>
+    </Paper>
   )
 }
