@@ -1,231 +1,190 @@
 import {
+  getMockDiscussionMessage,
   mockDiscussionReplyBundle,
+  mockDiscussionReplyBundle2,
   mockDiscussionThreadBundle,
+  mockDiscussionThreadBundle2,
 } from '@/mocks/discussion/mock_discussion'
-import { MOCK_ACCESS_TOKEN } from '@/mocks/MockSynapseContext'
-import { server } from '@/mocks/msw/server'
-import {
-  mockUserProfileData,
-  mockUserProfileData2,
-} from '@/mocks/user/mock_user_profile'
-import SynapseClient from '@/synapse-client'
+import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
+import '@/mocks/msw/server'
+import { mockUserProfileData2 } from '@/mocks/user/mock_user_profile'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { THREAD, THREAD_ID, THREAD_REPLIES } from '@/utils/APIConstants'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from '@/utils/functions/getEndpoint'
-import {
-  DiscussionReplyBundle,
-  MessageURL,
-  PaginatedResults,
-  SubscriptionObjectType,
-  SubscriptionPagedResults,
-  Topic,
-} from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
 import { DiscussionThread, DiscussionThreadProps } from './DiscussionThread'
 
-const MOCK_THREAD_ID = '123'
-const MOCK_SUBSCRIPTION_ID = '999'
+const THREAD_MESSAGE = getMockDiscussionMessage(
+  mockDiscussionThreadBundle.messageKey,
+)
+const REPLY_2_MESSAGE = getMockDiscussionMessage(
+  mockDiscussionReplyBundle2.messageKey,
+)
+const REPLY_PLACEHOLDER = 'Write a reply...'
 
-vi.mock('../../synapse-client/SynapseClient', () => ({
-  postSubscription: vi.fn(),
-  deleteSubscription: vi.fn(),
-}))
-
-const mockDeleteSubscription = vi.mocked(SynapseClient.deleteSubscription)
-
-mockDeleteSubscription.mockImplementation(() => {
-  // When the subscription is deleted, update the server to return nothing.
-  server.use(
-    http.post(
-      `${getEndpoint(
-        BackendDestinationEnum.REPO_ENDPOINT,
-      )}/repo/v1/subscription/list`,
-      () => {
-        return HttpResponse.json(
-          { results: [], totalNumberOfResults: 0 },
-          { status: 200 },
-        )
-      },
-    ),
-  )
-
-  return Promise.resolve()
-})
-
-const mockThread: PaginatedResults<DiscussionReplyBundle>[] = [
-  {
-    totalNumberOfResults: 2,
-    results: [mockDiscussionReplyBundle],
-  },
-  {
-    totalNumberOfResults: 2,
-    results: [
-      {
-        ...mockDiscussionReplyBundle,
-        id: '789',
-      },
-    ],
-  },
-]
-
-const mockSubscriptionPagedResult: SubscriptionPagedResults = {
-  results: [
+function renderComponent(
+  props: Partial<DiscussionThreadProps> = {},
+  isAuthenticated = true,
+) {
+  const user = userEvent.setup()
+  render(
+    <DiscussionThread
+      threadId={mockDiscussionThreadBundle.id}
+      limit={10}
+      {...props}
+    />,
     {
-      subscriptionId: MOCK_SUBSCRIPTION_ID,
-      subscriberId: 'syn123',
-      objectId: MOCK_THREAD_ID,
-      objectType: SubscriptionObjectType.THREAD,
-      createdOn: '2022-09-29',
+      wrapper: createWrapper(
+        isAuthenticated
+          ? undefined
+          : { accessToken: undefined, isAuthenticated: false },
+      ),
     },
-  ],
-  totalNumberOfResults: 1,
+  )
+  return { user }
 }
 
-const mockMessageUrl: MessageURL = {
-  messageUrl: 'syn456',
+async function findThreadCommands() {
+  await screen.findByText(mockDiscussionThreadBundle.title)
+  return screen.findByRole('button', { name: /follow thread/i })
 }
 
-const followRequest: Topic = {
-  objectId: MOCK_THREAD_ID,
-  objectType: SubscriptionObjectType.THREAD,
-}
-
-const defaultProps: DiscussionThreadProps = {
-  threadId: MOCK_THREAD_ID,
-  limit: 1,
-}
-
-function renderComponent() {
-  render(<DiscussionThread {...defaultProps} />, {
-    wrapper: createWrapper(),
-  })
-}
-
-// TODO: Fix flakiness
-// oxlint-disable-next-line vitest/no-disabled-tests -- all 4 tests fail when enabled (author/replies never render)
-describe.skip('Discussion Thread test', () => {
-  beforeEach(() => {
-    server.use(
-      http.get(
-        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${THREAD_ID(
-          MOCK_THREAD_ID,
-        )}`,
-        () => {
-          return HttpResponse.json(mockDiscussionThreadBundle, { status: 200 })
-        },
-      ),
-      http.get(
-        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${THREAD_REPLIES(
-          MOCK_THREAD_ID,
-        )}`,
-        ({ request }) => {
-          const offset = new URL(request.url).searchParams.get('offset') ?? '0'
-          return HttpResponse.json(mockThread[Number.parseInt(offset)], {
-            status: 200,
-          })
-        },
-      ),
-      http.get(
-        `${getEndpoint(
-          BackendDestinationEnum.REPO_ENDPOINT,
-        )}${THREAD}/messageUrl`,
-        () => {
-          return HttpResponse.json(mockMessageUrl, { status: 200 })
-        },
-      ),
-      http.get(
-        `${getEndpoint(
-          BackendDestinationEnum.REPO_ENDPOINT,
-        )}/repo/v1/reply/messageUrl`,
-        () => {
-          return HttpResponse.json(mockMessageUrl, { status: 200 })
-        },
-      ),
-      http.get(`http://localhost/${mockMessageUrl.messageUrl}`, () => {
-        return HttpResponse.json('message', { status: 200 })
-      }),
-      http.post(
-        `${getEndpoint(
-          BackendDestinationEnum.REPO_ENDPOINT,
-        )}/repo/v1/subscription/list`,
-        () => {
-          return HttpResponse.json(mockSubscriptionPagedResult, { status: 200 })
-        },
-      ),
-    )
-  })
+describe('DiscussionThread', () => {
   afterEach(() => {
-    vi.clearAllMocks()
+    resetDiscussionMockData()
+    sessionStorage.clear()
   })
 
-  it('Renders the author and thread', async () => {
+  it('renders the author, title, message and the replies that are not deleted', async () => {
     renderComponent()
 
-    await screen.findByText(`@${mockUserProfileData.userName}`)
     await screen.findByText(mockDiscussionThreadBundle.title)
-  })
-
-  it('Has a follow button', async () => {
-    renderComponent()
-
-    let unfollowButton: HTMLButtonElement | undefined
-    await waitFor(() => {
-      unfollowButton = screen.getByRole<HTMLButtonElement>('button', {
-        name: /Unfollow thread/i,
-      })
-      expect(unfollowButton).not.toBeDisabled()
-    })
-    await userEvent.click(unfollowButton!)
-    await waitFor(() => {
-      expect(SynapseClient.deleteSubscription).toHaveBeenCalledWith(
-        MOCK_ACCESS_TOKEN,
-        MOCK_SUBSCRIPTION_ID,
-      )
-    })
-
-    let followButton: HTMLButtonElement | undefined
-    await waitFor(() => {
-      followButton = screen.getByRole<HTMLButtonElement>('button', {
-        name: /Follow thread/i,
-      })
-      expect(followButton).not.toBeDisabled()
-    })
-
-    await userEvent.click(followButton!)
-    await waitFor(() => {
-      expect(SynapseClient.postSubscription).toHaveBeenCalledWith(
-        MOCK_ACCESS_TOKEN,
-        followRequest,
-      )
-    })
-  })
-
-  it('Renders replies', async () => {
-    renderComponent()
+    await screen.findByText(REPLY_2_MESSAGE)
+    const replies = screen
+      .getAllByRole('article')
+      .filter(article => article.id.startsWith('reply'))
+    expect(replies.map(reply => reply.id)).toEqual([
+      `reply._${mockDiscussionReplyBundle.id}`,
+      `reply._${mockDiscussionReplyBundle2.id}`,
+    ])
+    expect(screen.getAllByText(THREAD_MESSAGE).length).toBeGreaterThan(0)
     expect(
       await screen.findAllByText(`@${mockUserProfileData2.userName}`),
-    ).toHaveLength(mockThread[0].results.length)
+    ).not.toHaveLength(0)
   })
 
-  it('Loads more when there is more data', async () => {
-    renderComponent()
+  it('shows an error when the thread cannot be loaded', async () => {
+    renderComponent({ threadId: 'does-not-exist' })
 
-    const loadMoreButton = await screen.findByRole('button', {
-      name: 'Show more results',
-    })
-    await userEvent.click(loadMoreButton)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /could not find/i,
+    )
+  })
 
-    await waitFor(() => {
+  it('loads more replies when there are more', async () => {
+    const { user } = renderComponent({ limit: 1 })
+
+    await screen.findByText(mockDiscussionThreadBundle.title)
+    await waitFor(() =>
       expect(
-        screen.getAllByText(`@${mockUserProfileData2.userName}`),
-      ).toHaveLength(
-        mockThread[0].results.length + mockThread[1].results.length,
-      )
+        document.getElementById(`reply._${mockDiscussionReplyBundle.id}`),
+      ).toBeInTheDocument(),
+    )
+    expect(screen.queryByText(REPLY_2_MESSAGE)).not.toBeInTheDocument()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Show more results' }),
+    )
+
+    await screen.findByText(REPLY_2_MESSAGE)
+  })
+
+  it('follows and unfollows the thread', async () => {
+    const { user } = renderComponent()
+
+    const unfollow = await screen.findByRole('button', {
+      name: 'Unfollow thread',
     })
+    await waitFor(() => expect(unfollow).toBeEnabled())
+    await user.click(unfollow)
+
+    const follow = await screen.findByRole('button', { name: 'Follow thread' })
+    await waitFor(() => expect(follow).toBeEnabled())
+    await user.click(follow)
+
+    await screen.findByRole('button', { name: 'Unfollow thread' })
+  })
+
+  it.each([
+    [
+      'follow',
+      async () => screen.findByRole('button', { name: /follow thread/i }),
+    ],
+    [
+      'reply',
+      async () => (await screen.findAllByPlaceholderText(REPLY_PLACEHOLDER))[0],
+    ],
+  ])(
+    'asks an anonymous user to sign in to %s',
+    async (_action, findControl) => {
+      const { user } = renderComponent({}, false)
+
+      await user.click(await findControl())
+
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog).toHaveTextContent(/sign in/i)
+      expect(
+        screen.queryByRole('button', { name: 'Post' }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  it('posts a reply from the reply box', async () => {
+    const { user } = renderComponent()
+    await screen.findByText(REPLY_2_MESSAGE)
+
+    await user.click(screen.getAllByPlaceholderText(REPLY_PLACEHOLDER)[0])
+    await user.type(
+      screen.getAllByPlaceholderText(REPLY_PLACEHOLDER)[0],
+      'A new reply',
+    )
+    await user.click(screen.getByRole('button', { name: 'Post' }))
+
+    expect(await screen.findByText('A new reply')).toBeVisible()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Post' }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
+  it("shows Edit to the thread's author", async () => {
+    renderComponent()
+    await findThreadCommands()
+    expect(
+      screen.getByRole('button', { name: 'Edit thread' }),
+    ).toBeInTheDocument()
+  })
+
+  it('edits the thread', async () => {
+    const { user } = renderComponent()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit thread' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Thread' })
+    const title = within(dialog).getByRole('textbox', { name: 'Title' })
+    expect(title).toHaveValue(mockDiscussionThreadBundle.title)
+    await user.clear(title)
+    await user.type(title, 'An edited title')
+    await user.click(within(dialog).getByRole('button', { name: 'Post' }))
+
+    expect(await screen.findByText('An edited title')).toBeVisible()
+  })
+
+  it('hides edit from users who did not write the thread', async () => {
+    renderComponent({ threadId: mockDiscussionThreadBundle2.id })
+    await screen.findByText(mockDiscussionThreadBundle2.title)
+    await screen.findByRole('button', { name: /follow thread/i })
+    expect(
+      screen.queryByRole('button', { name: 'Edit thread' }),
+    ).not.toBeInTheDocument()
   })
 })
