@@ -1,11 +1,10 @@
 import { ReactNode } from 'react'
-import SWCHeader, {
-  SWCHeaderProps,
-} from 'synapse-react-client/components/layout/SWCHeader'
+import SWCHeader, { SWCHeaderProps } from './SWCHeader'
 import styles from './PlacePageLayout.module.scss'
 
 export type PlacePageLayoutProps = {
-  header: SWCHeaderProps
+  /** A place with no header shows only its content, as far below the global header as any place's content */
+  header?: SWCHeaderProps
   /** Shown between the header and the content */
   banner?: ReactNode
   /** Following's content sat 30px below what came before it in SynapseWebClient, not 60px */
@@ -22,9 +21,11 @@ export default function PlacePageLayout({
 }: PlacePageLayoutProps) {
   return (
     <>
-      <SWCHeader {...header} />
+      {header && <SWCHeader {...header} />}
       {banner}
-      <div className={hasCloseContent ? styles.closeContent : styles.content}>
+      <div
+        className={`pageContent ${hasCloseContent ? styles.closeContent : styles.content}`}
+      >
         {children}
       </div>
     </>

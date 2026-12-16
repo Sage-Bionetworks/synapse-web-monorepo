@@ -11,7 +11,7 @@ import {
   withLegacyReplyId,
 } from 'synapse-react-client/utils/places/DiscussionPlaceToken'
 import type { PlaceViewProps } from '../placeRoutes'
-import PlacePageLayout from './PlacePageLayout'
+import PlacePageLayout from 'synapse-react-client/components/layout/PlacePageLayout'
 
 export const SYNAPSE_FORUM_TITLE = 'Help Forum'
 

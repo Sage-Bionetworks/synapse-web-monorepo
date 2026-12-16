@@ -1,6 +1,6 @@
 import OrientationBanner from 'synapse-react-client/components/OrientationBanner/OrientationBanner'
 import SubscriptionPage from 'synapse-react-client/components/SubscriptionPage/SubscriptionPage'
-import PlacePageLayout from './PlacePageLayout'
+import PlacePageLayout from 'synapse-react-client/components/layout/PlacePageLayout'
 
 export default function FollowingPage() {
   return (

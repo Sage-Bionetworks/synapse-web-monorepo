@@ -1,6 +1,6 @@
 import OrientationBanner from 'synapse-react-client/components/OrientationBanner/OrientationBanner'
 import TrashCanList from 'synapse-react-client/components/trash/TrashCanList'
-import PlacePageLayout from './PlacePageLayout'
+import PlacePageLayout from 'synapse-react-client/components/layout/PlacePageLayout'
 
 export default function TrashPage() {
   return (
