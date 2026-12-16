@@ -3,6 +3,7 @@ import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { MOCK_AUTHENTICATED_PRINCIPAL_ID } from '@/mocks/realm/mockRealmPrincipal'
 import { server } from '@/mocks/msw/server'
 import { mockTeamData } from '@/mocks/team/mockTeam'
+import { uploadFile } from '@/synapse-client/SynapseClient'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { createIsEditingStore } from '@/utils/context/GlobalIsEditingContext'
 import {
@@ -15,12 +16,19 @@ import { http, HttpResponse } from 'msw'
 import EditTeamDialog, {
   EDIT_TEAM_TITLE,
   PUBLIC_MESSAGING_TEXT,
+  REMOVE_ICON_LABEL,
   TEAM_ACCESS_TEXT,
   TEAM_NAME_REQUIRED_TEXT,
   TEAM_UPDATED_TEXT,
+  UPLOAD_ICON_TEXT,
 } from './EditTeamDialog'
 
 vi.mock('@/components/ToastMessage/ToastMessage')
+// Uploading reads the chosen file in the browser, so the upload itself is replaced
+vi.mock(import('@/synapse-client/SynapseClient'), async importOriginal => ({
+  ...(await importOriginal()),
+  uploadFile: vi.fn(),
+}))
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 const TEAM_ID = mockTeamData.id
@@ -84,6 +92,8 @@ async function findNameField() {
 describe('EditTeamDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    URL.createObjectURL = vi.fn(() => 'blob:icon')
+    URL.revokeObjectURL = vi.fn()
   })
 
   it('shows the team as it is', async () => {
@@ -206,6 +216,34 @@ describe('EditTeamDialog', () => {
 
     await waitFor(() => expect(onPutTeam).toHaveBeenCalled())
     expect(onPutAcl.mock.calls[0][0].resourceAccess).toEqual([adminAccess])
+  })
+
+  it('saves an uploaded icon, or none once it is removed', async () => {
+    vi.mocked(uploadFile).mockResolvedValue({
+      fileHandleId: '777',
+      fileName: 'icon.png',
+    })
+    const { user } = renderDialog()
+    await findNameField()
+    const file = new File(['icon'], 'icon.png', { type: 'image/png' })
+
+    await user.upload(screen.getByLabelText(UPLOAD_ICON_TEXT), file)
+    const remove = await screen.findByRole('button', {
+      name: REMOVE_ICON_LABEL,
+    })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(onPutTeam).toHaveBeenCalledWith(
+        expect.objectContaining({ icon: '777' }),
+      ),
+    )
+
+    onPutTeam.mockClear()
+    await user.click(remove)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onPutTeam).toHaveBeenCalled())
+    expect(onPutTeam.mock.calls[0][0]).not.toHaveProperty('icon')
   })
 
   it('reports unsaved changes while the form differs from the team', async () => {
