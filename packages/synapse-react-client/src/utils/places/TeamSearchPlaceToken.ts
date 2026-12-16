@@ -1,5 +1,9 @@
 import { parseSynId } from '@/utils/functions/RegularExpressions'
-import { getPlacePath, splitPlaceToken } from './PlaceUrl'
+import {
+  decodePlaceTokenValue,
+  getPlacePath,
+  splitPlaceToken,
+} from './PlaceUrl'
 import { getSynapsePlacePath } from './SynapsePlaceToken'
 
 /** Separates the search text of a `TeamSearch:` token from the offset of the first result shown */
@@ -16,14 +20,6 @@ export function getTeamSearchPath(searchText: string): string {
   return getPlacePath('TeamSearch', encodeURIComponent(searchText))
 }
 
-function decodeTokenComponent(value: string): string {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
-}
-
 /**
  * Parses a `TeamSearch:` token, `<term>[/start/<n>]`, still URL-encoded. The term is decoded; a missing or invalid
  * start is 0. As in SynapseWebClient, the token only has a start when it has exactly one delimiter.
@@ -31,11 +27,11 @@ function decodeTokenComponent(value: string): string {
 export function parseTeamSearchPlaceToken(token: string): TeamSearchPlace {
   const parts = splitPlaceToken(token, TEAM_SEARCH_START_DELIMITER)
   if (parts.length !== 2) {
-    return { searchTerm: decodeTokenComponent(token), start: 0 }
+    return { searchTerm: decodePlaceTokenValue(token), start: 0 }
   }
   const [term, startText] = parts
   const start = /^\d+$/.test(startText) ? Number(startText) : 0
-  return { searchTerm: decodeTokenComponent(term), start }
+  return { searchTerm: decodePlaceTokenValue(term), start }
 }
 
 /**

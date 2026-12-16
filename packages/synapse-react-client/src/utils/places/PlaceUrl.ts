@@ -1,3 +1,8 @@
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
+
 /**
  * The prefixes of SynapseWebClient's places, in a URL's first path segment before the first `:` (`/Synapse:syn123`,
  * `/Profile:v/projects`). Kept in step with the tokenizers GWT's `AppPlaceHistoryMapper` registers.
@@ -107,8 +112,13 @@ export function findIgnoringCase<T extends string>(
   value: string | undefined,
 ): T | undefined {
   const lowerCaseValue = value?.toLowerCase()
-  return values.find(candidate => candidate === lowerCaseValue)
+  return values.find(candidate => candidate.toLowerCase() === lowerCaseValue)
 }
+
+/** The token of a place shown with no parameters */
+export const DEFAULT_PLACE_TOKEN = 'default'
+
+const NUMERIC_ID_REGEX = /^\d+$/
 
 /**
  * The parameters of a parameterized place token (`key1=value1&key2=value2`). The token `default` has none, and a
@@ -125,4 +135,56 @@ export function parseParameterizedPlaceToken(
     }
   }
   return parameters
+}
+
+/** Decodes a token value, keeping it as written when it is not valid URL encoding */
+export function decodePlaceTokenValue(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+/** The decoded parameters of a parameterized place token */
+export function parseDecodedPlaceTokenParameters(
+  token: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(parseParameterizedPlaceToken(token)).map(([key, value]) => [
+      key,
+      decodePlaceTokenValue(value),
+    ]),
+  )
+}
+
+/** Whether the value is a Synapse numeric ID (digits only) */
+export function isNumericId(value: unknown): value is string {
+  return typeof value === 'string' && NUMERIC_ID_REGEX.test(value)
+}
+
+/** The value as a Synapse numeric ID, or undefined when it is missing or not digits only */
+export function parseNumericIdParameter(
+  value: string | undefined,
+): string | undefined {
+  return isNumericId(value) ? value : undefined
+}
+
+/** A parameterized token from pairs in the given order, values URL-encoded; `default` when no value is set */
+export function buildParameterizedToken(
+  pairs: [string, string | number | undefined][],
+): string {
+  const token = pairs
+    .filter(([, value]) => value !== undefined && value !== '')
+    .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
+    .join('&')
+  return token || DEFAULT_PLACE_TOKEN
+}
+
+/**
+ * A place path as a URL on the current stack's portal, for links that open SynapseWebClient from outside it (such as
+ * from a portal). The same as the path on synapse.org.
+ */
+export function getPortalPlaceUrl(placePath: string): string {
+  return `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}${placePath.replace(/^\//, '')}`
 }
