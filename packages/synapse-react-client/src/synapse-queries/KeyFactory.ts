@@ -14,6 +14,7 @@ import {
 import {
   AccessRequestListRequest,
   AddToDownloadListStatsRequest,
+  type RestrictableObjectType,
   DiscussionFilter as DiscussionFilterGenerated,
   DiscussionSearchRequest,
   DiscussionThreadOrder as DiscussionThreadOrderGenerated,
@@ -581,6 +582,23 @@ export class KeyFactory {
 
   public getAccessRequirementWikiPageKey(id: string) {
     return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'wikiPageKey')
+  }
+
+  /** One access requirement as the generated client types it; under the AR's key so its invalidations refresh it */
+  public getGeneratedAccessRequirementQueryKey(id: string) {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'generated')
+  }
+
+  public getSubjectAccessRequirementsQueryKey(subject: {
+    id: string
+    type: RestrictableObjectType
+  }) {
+    return this.getKey(
+      ACCESS_REQUIREMENT_QUERY_KEY,
+      'subject',
+      subject.type,
+      subject.id,
+    )
   }
 
   public getRestrictionInformationQueryKey(
