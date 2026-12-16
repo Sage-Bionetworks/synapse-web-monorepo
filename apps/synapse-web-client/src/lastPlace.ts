@@ -57,3 +57,12 @@ export function getLastPlacePath(): string | null {
     return null
   }
 }
+
+/** Forgets the last place, so a signed-out user isn't returned to a page of the previous session. */
+export function clearLastPlace(): void {
+  try {
+    sessionStorage.removeItem(LAST_PLACE_STORAGE_KEY)
+  } catch {
+    // Nothing to forget when storage is unavailable
+  }
+}

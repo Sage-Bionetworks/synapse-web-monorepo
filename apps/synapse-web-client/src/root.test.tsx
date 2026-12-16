@@ -14,6 +14,7 @@ import {
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
 import { HOMEPAGE_LINK } from 'synapse-react-client/components/SynapseHomepageV2/SynapseHomepageNavBar'
 import { PROFILE_AREA_TITLES } from 'synapse-react-client/components/profile/ProfilePage'
+import { displayToast } from 'synapse-react-client/components/ToastMessage/ToastMessage'
 import { mockListedProjects } from 'synapse-react-client/mocks/entity/mockListedProjects'
 import { mockAgentSession } from 'synapse-react-client/mocks/chat/mockChat'
 import {
@@ -109,6 +110,7 @@ import Root, {
   SYNAPSE_DESCRIPTION,
 } from './root'
 import { PLACE_ROUTES } from './placeRoutes'
+import { setSignedOutNotice, SIGNED_OUT_TEXT } from './signOutNotice'
 import { CHALLENGES_TITLE } from './places/ChallengesPage'
 import { CURATOR_DASHBOARD_TITLE } from './places/CuratorDashboardPage'
 import { GRID_TITLE } from './places/GridPage'
@@ -117,6 +119,15 @@ import {
   DATA_CATALOG_DESCRIPTION,
   DATA_CATALOG_TITLE,
 } from './places/DataCatalogPage'
+
+// jsdom has no matchMedia, which the toast container needs to show a toast
+vi.mock(
+  import('synapse-react-client/components/ToastMessage/ToastMessage'),
+  async importOriginal => ({
+    ...(await importOriginal()),
+    displayToast: vi.fn(),
+  }),
+)
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -498,6 +509,11 @@ const PLACE_PAGES = {
       ),
     ],
   },
+  // With no last place, a signed-in user goes to their projects, as SynapseWebClient did
+  LoginPlace: {
+    title: PROFILE_AREA_TITLES.projects,
+    handlers: [],
+  },
   Error: {
     // SynapseWebClient's servlets form-encoded the message
     token: 'Page+not+found',
@@ -631,6 +647,43 @@ describe('the app shell', () => {
     },
     2 * PAGE_LOAD_WAIT.timeout,
   )
+
+  it(
+    'returns a signed-in user from LoginPlace to the last place they visited',
+    async () => {
+      mockSignedIn()
+      const lastPlacePath = getPlacePath('Team', String(MOCK_TEAM_ID))
+      const { unmount } = render(<App initialEntries={[lastPlacePath]} />)
+      expect(
+        await screen.findByText(MANAGERS_TITLE, undefined, PAGE_LOAD_WAIT),
+      ).toBeVisible()
+      unmount()
+
+      // A later page load in the same tab
+      render(<App initialEntries={[getPlacePath('LoginPlace', '0')]} />)
+
+      expect(
+        await screen.findByText(MANAGERS_TITLE, undefined, PAGE_LOAD_WAIT),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('heading', { name: PROFILE_AREA_TITLES.projects }),
+      ).not.toBeInTheDocument()
+    },
+    3 * PAGE_LOAD_WAIT.timeout,
+  )
+
+  it('tells the user they signed out on the page load after signing out', async () => {
+    mockSignedOut()
+    setSignedOutNotice()
+
+    render(<App initialEntries={['/no/such/place']} />)
+
+    expect(await screen.findByText(NOT_FOUND_TITLE)).toBeVisible()
+    expect(displayToast).toHaveBeenCalledExactlyOnceWith(
+      SIGNED_OUT_TEXT,
+      'info',
+    )
+  })
 
   it.each([
     ['a%7Cb', 'a|b'],
