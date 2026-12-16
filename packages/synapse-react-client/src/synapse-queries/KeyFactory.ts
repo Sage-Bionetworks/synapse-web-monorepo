@@ -589,6 +589,10 @@ export class KeyFactory {
     return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'generated')
   }
 
+  public getAccessRequirementPermissionsQueryKey(id: string) {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'permissions')
+  }
+
   public getSubjectAccessRequirementsQueryKey(subject: {
     id: string
     type: RestrictableObjectType
@@ -598,6 +602,24 @@ export class KeyFactory {
       'subject',
       subject.type,
       subject.id,
+    )
+  }
+
+  /** Under the statuses' key, so refreshing every AR status refreshes it too */
+  public getAllAccessApprovalInfoQueryKey() {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, 'status', 'approvalInfo')
+  }
+
+  public getAccessApprovalInfoQueryKey(
+    userId: string,
+    accessRequirementIds: string[],
+  ) {
+    return this.getKey(
+      ACCESS_REQUIREMENT_QUERY_KEY,
+      'status',
+      'approvalInfo',
+      userId,
+      accessRequirementIds,
     )
   }
 
