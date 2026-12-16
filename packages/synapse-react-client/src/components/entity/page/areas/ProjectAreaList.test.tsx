@@ -3,7 +3,6 @@ import { DATASETS_HELP_URL } from '@/components/entity/actions/dialogs/CreateDat
 import {
   ENTITY_AREA_TITLES,
   getProjectListTypes,
-  ProjectListArea,
 } from '@/components/entity/page/entityPageAreas'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,6 +11,7 @@ import ProjectAreaList, {
   DATASETS_DESCRIPTION,
   LEARN_MORE_TEXT,
   PROJECT_LIST_DISPLAY,
+  ProjectAreaListArea,
 } from './ProjectAreaList'
 import * as ProjectAreaMenuModule from './ProjectAreaMenu'
 
@@ -32,7 +32,7 @@ const entityTreeTable = vi
     </div>
   ))
 
-function renderList(area: ProjectListArea) {
+function renderList(area: ProjectAreaListArea) {
   const router = createMemoryRouter(
     [
       {
@@ -102,31 +102,23 @@ describe('ProjectAreaList', () => {
     )
   })
 
-  it.each(['files', 'docker'] as const)(
-    'keeps the file columns, order and empty message in the %s list',
-    area => {
-      renderList(area)
+  it('keeps the file columns, order and empty message in the files list', () => {
+    renderList('files')
 
-      expect(entityTreeTable).toHaveBeenRenderedWithProps(
-        expect.objectContaining({
-          columnSet: 'files',
-          emptyContent: undefined,
-        }),
-      )
-      expect(
-        screen.queryByText(DATASETS_DESCRIPTION, { exact: false }),
-      ).not.toBeInTheDocument()
-    },
-  )
+    expect(entityTreeTable).toHaveBeenRenderedWithProps(
+      expect.objectContaining({
+        columnSet: 'files',
+        emptyContent: undefined,
+      }),
+    )
+    expect(
+      screen.queryByText(DATASETS_DESCRIPTION, { exact: false }),
+    ).not.toBeInTheDocument()
+  })
 
   it('heads the Files list with its title', () => {
     renderList('files')
     expect(screen.getByRole('heading', { name: 'Files' })).toBeVisible()
-  })
-
-  it('does not head the Docker list', () => {
-    renderList('docker')
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   })
 
   it('opens a child in the tab', async () => {
