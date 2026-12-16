@@ -19,6 +19,12 @@ export type DeleteChallengeInput = {
   projectId: string
 }
 
+export type UpdateChallengeTeamInput = {
+  challenge: Challenge
+  /** The team that replaces the challenge's participant team */
+  participantTeamId: string
+}
+
 /**
  * Associates a challenge with a project.
  */
@@ -66,6 +72,36 @@ export function useDeleteChallenge(
       await queryClient.resetQueries({
         queryKey: keyFactory.getEntityChallengeQueryKey(input.projectId),
       })
+      await options?.onSuccess?.(data, input, ...rest)
+    },
+  })
+}
+
+/**
+ * Replaces a challenge's participant team.
+ */
+export function useUpdateChallenge(
+  options?: UseMutationOptions<
+    Challenge,
+    SynapseClientError,
+    UpdateChallengeTeamInput
+  >,
+) {
+  const queryClient = useQueryClient()
+  const { synapseClient, keyFactory } = useSynapseContext()
+
+  return useMutation<Challenge, SynapseClientError, UpdateChallengeTeamInput>({
+    ...options,
+    mutationFn: ({ challenge, participantTeamId }) =>
+      synapseClient.challengeServicesClient.putRepoV1ChallengeChallengeId({
+        challengeId: Number(challenge.id),
+        challenge: { ...challenge, participantTeamId },
+      }),
+    onSuccess: async (data, input, ...rest) => {
+      queryClient.setQueryData(
+        keyFactory.getEntityChallengeQueryKey(input.challenge.projectId!),
+        data,
+      )
       await options?.onSuccess?.(data, input, ...rest)
     },
   })

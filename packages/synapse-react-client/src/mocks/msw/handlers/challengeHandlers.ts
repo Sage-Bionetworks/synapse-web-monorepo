@@ -115,6 +115,21 @@ export function getDeleteChallengeHandler(backendOrigin: string) {
   )
 }
 
+/** Saves the challenge as sent, with a new etag */
+export function getUpdateChallengeHandler(backendOrigin: string) {
+  return http.put<never, Challenge>(
+    `${backendOrigin}/repo/v1/challenge/:challengeId`,
+    async ({ request }) => {
+      const requestBody = await request.json()
+      const response: SynapseApiResponse<Challenge> = {
+        ...requestBody,
+        etag: `${requestBody.etag}-updated`,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
 export function getRegistratableTeamsHandler(backendOrigin: string) {
   return http.get(
     `${backendOrigin}/repo/v1/challenge/:challengeId/registratableTeam`,
@@ -136,6 +151,7 @@ export default function getAllChallengeHandlers(backendOrigin: string) {
     getRegisteredChallengeTeamsHandler(backendOrigin),
     getCreateChallengeHandler(backendOrigin),
     getDeleteChallengeHandler(backendOrigin),
+    getUpdateChallengeHandler(backendOrigin),
     getRegistratableTeamsHandler(backendOrigin),
   ]
 }
