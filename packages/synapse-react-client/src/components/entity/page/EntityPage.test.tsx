@@ -4,7 +4,11 @@ import * as EntityCitationModule from '@/components/EntityCitation/EntityCitatio
 import * as EntitySidebarModule from '@/components/EntitySidebar/EntitySidebar'
 import * as EntityTreeTableModule from '@/components/EntityTreeTable/EntityTreeTable'
 import * as DiscussionThreadModule from '@/components/Forum/DiscussionThread'
-import * as ForumPageModule from '@/components/Forum/ForumPage'
+import { SYNAPSE_FORUM_PROJECT_ID } from '@/utils/places/DiscussionPlaceToken'
+import {
+  HIDE_DELETED_THREADS_TEXT,
+  SHOW_DELETED_THREADS_TEXT,
+} from './areas/DiscussionArea'
 import * as ForumTableModule from '@/components/Forum/ForumTable'
 import {
   NOT_FOUND_TITLE,
@@ -43,7 +47,7 @@ import {
 } from '@/utils/functions/getEndpoint'
 import { parsePlaceUrl } from '@/utils/places/PlaceUrl'
 import { parseSynapsePlaceToken } from '@/utils/places/SynapsePlaceToken'
-import { EntityType } from '@sage-bionetworks/synapse-client'
+import { DiscussionFilter, EntityType } from '@sage-bionetworks/synapse-client'
 import {
   Entity,
   EntityBundle,
@@ -205,9 +209,17 @@ const datasetVersion3Bundle = childBundle(
 )
 
 function mockBackend(
-  options: { canEditProject?: boolean; hasRootWiki?: boolean } = {},
+  options: {
+    canEditProject?: boolean
+    hasRootWiki?: boolean
+    canModerate?: boolean
+  } = {},
 ) {
-  const { canEditProject = true, hasRootWiki = true } = options
+  const {
+    canEditProject = true,
+    hasRootWiki = true,
+    canModerate = true,
+  } = options
   const entities: Record<string, MockEntityById> = {
     [PROJECT_ID]: {
       bundle: {
@@ -215,10 +227,29 @@ function mockBackend(
         permissions: {
           ...projectBundle.permissions,
           canEdit: canEditProject,
+          canModerate,
         },
       },
     },
     [OTHER_PROJECT_ID]: { bundle: otherProjectBundle },
+    [SYNAPSE_FORUM_PROJECT_ID]: {
+      bundle: {
+        ...otherProjectBundle,
+        entity: {
+          ...otherProjectBundle.entity,
+          id: SYNAPSE_FORUM_PROJECT_ID,
+        } as Entity,
+        path: {
+          path: [
+            otherProjectBundle.path.path[0],
+            {
+              ...otherProjectBundle.path.path[1],
+              id: SYNAPSE_FORUM_PROJECT_ID,
+            },
+          ],
+        },
+      },
+    },
     [FOLDER_ID]: { bundle: folderBundle },
     [FILE_ID]: {
       bundle: fileBundle,
@@ -284,12 +315,29 @@ vi.mock('@/components/FilePreview/FileEntityPreview', () => ({
 vi.mock('@/components/EntityUpload/EntityUploadModal', () => ({
   EntityUploadModal: () => null,
 }))
-vi.spyOn(ForumTableModule, 'default').mockImplementation(() => (
-  <p>Threads about the file</p>
-))
+const mockForumTable: typeof ForumTableModule.ForumTable = props =>
+  'forumId' in props ? (
+    <button onClick={() => props.onClickLink('9')}>
+      {`Threads of forum ${props.forumId} (${props.filter})`}
+    </button>
+  ) : (
+    <p>Threads about the file</p>
+  )
+vi.spyOn(ForumTableModule, 'default').mockImplementation(mockForumTable)
+vi.spyOn(ForumTableModule, 'ForumTable').mockImplementation(mockForumTable)
 
+// Renders the host actions the tab supplies, so tests can run them
 vi.spyOn(EntityPageActionMenuModule, 'default').mockImplementation(props => (
-  <button>{`Menu of ${props.entityId} ${props.area ?? ''}`}</button>
+  <div>
+    <button>{`Menu of ${props.entityId} ${props.area ?? ''}`}</button>
+    {Object.entries(props.hostActions ?? {})
+      .filter(([, action]) => action.visible)
+      .map(([name, action]) => (
+        <button key={name} onClick={() => action.onClick?.()}>
+          {action.text}
+        </button>
+      ))}
+  </div>
 ))
 vi.spyOn(EntityCitationModule, 'default').mockImplementation(() => <div />)
 vi.spyOn(ProjectInfoModule, 'default').mockImplementation(() => <div />)
@@ -334,14 +382,26 @@ vi.spyOn(UserOrTeamBadgeModule, 'default').mockImplementation(props => (
 vi.spyOn(WikiPageModule, 'default').mockImplementation(props => (
   <p>{`Wiki page ${props.wikiPage.wikiPageId ?? 'root'}`}</p>
 ))
-vi.spyOn(DiscussionThreadModule, 'default').mockImplementation(props => (
-  <p>{`Thread ${props.threadId}`}</p>
-))
-vi.spyOn(ForumPageModule, 'ForumPage').mockImplementation(props => (
-  <button onClick={() => props.onClickLink('9')}>
-    {`Threads of forum ${props.forumId}`}
-  </button>
-))
+const mockDiscussionThread: typeof DiscussionThreadModule.DiscussionThread =
+  props => (
+    <div>
+      <p>
+        {`Thread ${props.threadId}`}
+        {props.replyId && ` reply ${props.replyId}`}
+      </p>
+      {props.onShowAllReplies && (
+        <button onClick={props.onShowAllReplies}>
+          {DiscussionThreadModule.SHOW_ALL_REPLIES_TEXT}
+        </button>
+      )}
+    </div>
+  )
+vi.spyOn(DiscussionThreadModule, 'default').mockImplementation(
+  mockDiscussionThread,
+)
+vi.spyOn(DiscussionThreadModule, 'DiscussionThread').mockImplementation(
+  mockDiscussionThread,
+)
 const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 
 const METADATA_CONTENT = 'Tasks of the project'
@@ -349,7 +409,11 @@ const renderMetadataArea = vi.fn(() => <p>{METADATA_CONTENT}</p>)
 
 function SynapsePlaceRoute() {
   const { pathname } = useLocation()
-  const place = parseSynapsePlaceToken(parsePlaceUrl(pathname)!.token)
+  const placeUrl = parsePlaceUrl(pathname)!
+  if (placeUrl.prefix !== 'Synapse') {
+    return null
+  }
+  const place = parseSynapsePlaceToken(placeUrl.token)
   return <EntityPage place={place} renderMetadataArea={renderMetadataArea} />
 }
 
@@ -508,28 +572,111 @@ describe('EntityPage', () => {
     )
   })
 
-  it('shows the thread its URL names, and takes the open Discussion tab back to the threads', async () => {
+  it('shows the thread and reply its URL names, and takes the open Discussion tab back to the threads', async () => {
     mockBackend()
-    renderPage(`/Synapse:${PROJECT_ID}/discussion/threadId=7`)
-    expect(await screen.findByText('Thread 7')).toBeVisible()
+    renderPage(`/Synapse:${PROJECT_ID}/discussion/replyId=3&threadId=7`)
+    expect(await screen.findByText('Thread 7 reply 3')).toBeVisible()
     expect(
       screen.getByRole('tab', { name: 'Discussion', selected: true }),
     ).toHaveAttribute('href', `/Synapse:${PROJECT_ID}/discussion/`)
   })
 
-  it("lists the project forum's threads and opens the one chosen", async () => {
+  it("lists the project forum's threads, opens the one chosen and shows all of a thread's replies", async () => {
     mockBackend()
     const router = renderPage(`/Synapse:${PROJECT_ID}/discussion/`)
 
     await userEvent.click(
       await screen.findByRole('button', {
-        name: `Threads of forum ${FORUM_ID}`,
+        name: `Threads of forum ${FORUM_ID} (${DiscussionFilter.EXCLUDE_DELETED})`,
       }),
     )
 
     await waitForPath(router, `/Synapse:${PROJECT_ID}/discussion/threadId=9`)
+    expect(router.state.historyAction).toBe('PUSH')
     expect(await screen.findByText('Thread 9')).toBeVisible()
+
+    await router.navigate(
+      `/Synapse:${PROJECT_ID}/discussion/threadId=9&replyId=4`,
+    )
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: DiscussionThreadModule.SHOW_ALL_REPLIES_TEXT,
+      }),
+    )
+    await waitForPath(router, `/Synapse:${PROJECT_ID}/discussion/threadId=9`)
   })
+
+  it("toggles the forum's deleted threads from the Tools menu of a moderator's thread list", async () => {
+    mockBackend()
+    const router = renderPage(`/Synapse:${PROJECT_ID}/discussion/`)
+    const deletedList = `Threads of forum ${FORUM_ID} (${DiscussionFilter.DELETED_ONLY})`
+    await screen.findByRole('button', {
+      name: `Threads of forum ${FORUM_ID} (${DiscussionFilter.EXCLUDE_DELETED})`,
+    })
+    expect(
+      screen.queryByRole('button', { name: deletedList }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: SHOW_DELETED_THREADS_TEXT }),
+    )
+    expect(
+      await screen.findByRole('button', { name: deletedList }),
+    ).toBeVisible()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: HIDE_DELETED_THREADS_TEXT }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: deletedList }),
+      ).not.toBeInTheDocument(),
+    )
+
+    // Not in a thread
+    await router.navigate(`/Synapse:${PROJECT_ID}/discussion/threadId=9`)
+    expect(await screen.findByText('Thread 9')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: SHOW_DELETED_THREADS_TEXT }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers no deleted threads to a user who cannot moderate the project', async () => {
+    mockBackend({ canModerate: false })
+    renderPage(`/Synapse:${PROJECT_ID}/discussion/`)
+    await screen.findByRole('button', {
+      name: `Threads of forum ${FORUM_ID} (${DiscussionFilter.EXCLUDE_DELETED})`,
+    })
+    expect(
+      screen.queryByRole('button', { name: SHOW_DELETED_THREADS_TEXT }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("replaces the help forum project's Discussion tab with the help forum", async () => {
+    mockBackend()
+    const router = renderPage(
+      `/Synapse:${SYNAPSE_FORUM_PROJECT_ID}/discussion/threadId=5`,
+    )
+    await waitForPath(router, '/SynapseForum:threadId=5')
+    expect(router.state.historyAction).toBe('REPLACE')
+  })
+
+  it.each(['replyid', 'replyId'])(
+    'moves the reply a legacy ?%s= names into the URL',
+    async parameter => {
+      mockBackend()
+      const router = renderPage(
+        `/Synapse:${PROJECT_ID}/discussion/threadId=7?${parameter}=3`,
+      )
+      await waitForPath(
+        router,
+        `/Synapse:${PROJECT_ID}/discussion/threadId=7&replyId=3`,
+      )
+      expect(router.state.historyAction).toBe('REPLACE')
+      expect(router.state.location.search).toBe('')
+      expect(await screen.findByText('Thread 7 reply 3')).toBeVisible()
+    },
+  )
 
   it('says why the project forum could not be loaded', async () => {
     mockBackend()
