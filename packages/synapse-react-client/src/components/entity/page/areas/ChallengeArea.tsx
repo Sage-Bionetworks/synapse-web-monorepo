@@ -1,11 +1,13 @@
-import AvailableEvaluationQueueList from '@/components/ChallengeSubmission/AvailableEvaluationQueueList'
 import { EntityActionConfigurationMap } from '@/components/entity/actions/entityActionNames'
+import SubmitToChallengeDialog from '@/components/entity/actions/challenge/SubmitToChallengeDialog'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
+import EvaluationCard, {
+  ExistingEvaluation,
+} from '@/components/Evaluation/EvaluationCard'
+import { EvaluationAclEditorDialog } from '@/components/Evaluation/EvaluationAclEditorDialog'
 import EvaluationEditorPage from '@/components/Evaluation/EvaluationEditorPage'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
-import UserOrTeamBadge from '@/components/UserOrTeamBadge/UserOrTeamBadge'
-import { useGetEntityEvaluations } from '@/synapse-queries/entity/useEntity'
-import { useGetEntityChallenge } from '@/synapse-queries/entity/useGetEntityChallenge'
+import { useGetShareableEvaluations } from '@/synapse-queries/entity/useGetShareableEvaluations'
 import { useGlobalIsEditingContext } from '@/utils/context/GlobalIsEditingContext'
 import {
   ChallengeAreaLocation,
@@ -13,22 +15,23 @@ import {
   parseChallengeToken,
 } from '@/utils/places/ChallengePlaceToken'
 import ArrowBack from '@mui/icons-material/ArrowBack'
-import { Box, Link, Typography } from '@mui/material'
+import { Box, Link } from '@mui/material'
+import { Evaluation } from '@sage-bionetworks/synapse-client'
+import noop from 'lodash-es/noop'
 import { useMemo, useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 import styles from './ChallengeArea.module.scss'
+import ChallengePanel from './ChallengePanel'
 import { EntityAreaProps } from './EntityAreaProps'
 import areaStyles from './EntityAreas.module.scss'
 import ProjectAreaMenu from './ProjectAreaMenu'
 
 export const BACK_TO_CHALLENGE_TEXT = 'Back to Challenge'
-export const CHALLENGE_PARTICIPANTS_TITLE = 'Challenge Participants'
-export const EVALUATION_QUEUES_TITLE = 'Evaluation Queues'
 const NEW_EVALUATION_EDITOR_KEY = 'newEvaluation'
 
 /**
- * The Challenge tab: the team of the project's challenge, if it has one, and its evaluation queues, or, as the URL
- * names, the editor of one of those queues or of a new one
+ * The Challenge tab: the project's challenge and the evaluation queues the user administers, or, as the URL names,
+ * the editor of one of those queues or of a new one
  */
 export default function ChallengeArea({ target }: EntityAreaProps) {
   const projectId = target.project.id
@@ -40,11 +43,9 @@ export default function ChallengeArea({ target }: EntityAreaProps) {
 }
 
 function ChallengeOverview({ target }: EntityAreaProps) {
-  const projectId = target.project.id
+  const { project } = target
+  const projectId = project.id
   const navigate = useNavigate()
-  // A project without a challenge answers 404: the tab then shows only its evaluation queues
-  const { data: challenge } = useGetEntityChallenge(projectId)
-  const evaluations = useGetEntityEvaluations(projectId)
   const hostActions = useMemo<EntityActionConfigurationMap>(
     () => ({
       ADD_EVALUATION_QUEUE: {
@@ -57,20 +58,6 @@ function ChallengeOverview({ target }: EntityAreaProps) {
     [navigate, projectId],
   )
 
-  let evaluationQueues
-  if (evaluations.error) {
-    evaluationQueues = <ErrorBanner error={evaluations.error} />
-  } else if (evaluations.isLoading) {
-    evaluationQueues = <SynapseSpinner />
-  } else {
-    evaluationQueues = (
-      <AvailableEvaluationQueueList
-        evaluations={evaluations.data ?? []}
-        isSelectable={false}
-      />
-    )
-  }
-
   return (
     <Box className={areaStyles.area}>
       <ProjectAreaMenu
@@ -78,21 +65,71 @@ function ChallengeOverview({ target }: EntityAreaProps) {
         area="challenge"
         hostActions={hostActions}
       />
-      {challenge?.participantTeamId && (
-        <section className={areaStyles.section}>
-          <Typography variant="headline3" component="h4">
-            {CHALLENGE_PARTICIPANTS_TITLE}
-          </Typography>
-          <UserOrTeamBadge principalId={challenge.participantTeamId} />
-        </section>
-      )}
-      <section className={areaStyles.section}>
-        <Typography variant="headline3" component="h4">
-          {EVALUATION_QUEUES_TITLE}
-        </Typography>
-        {evaluationQueues}
-      </section>
+      <ChallengePanel
+        projectId={projectId}
+        projectName={project.name}
+        canEditProject={project.bundle?.permissions.canEdit ?? false}
+      />
+      <ShareableEvaluationList projectId={projectId} />
     </Box>
+  )
+}
+
+/** The evaluation queues of the project whose permissions the user may change, each with what the user may do to it */
+function ShareableEvaluationList({ projectId }: { projectId: string }) {
+  const navigate = useNavigate()
+  // The editor saves through its own requests, so the queues are reloaded each time the list is shown again
+  const {
+    data: evaluations,
+    isLoading,
+    error,
+  } = useGetShareableEvaluations(projectId, { refetchOnMount: 'always' })
+  const [sharedEvaluation, setSharedEvaluation] = useState<Evaluation>()
+  const [submittedEvaluationId, setSubmittedEvaluationId] = useState<string>()
+
+  if (error) {
+    return <ErrorBanner error={error} />
+  }
+  if (isLoading || !evaluations) {
+    return <SynapseSpinner />
+  }
+
+  return (
+    <>
+      {evaluations.map(evaluation => (
+        <EvaluationCard
+          key={evaluation.id}
+          // A stored queue always has these
+          evaluation={evaluation as ExistingEvaluation}
+          onEdit={() =>
+            void navigate(
+              getChallengeAreaPath(projectId, {
+                view: 'editEvaluation',
+                evaluationId: evaluation.id!,
+              }),
+            )
+          }
+          onModifyAccess={() => setSharedEvaluation(evaluation)}
+          onSubmit={() => setSubmittedEvaluationId(evaluation.id)}
+          // Deleting a queue refreshes the project's queue lists, this one included
+          onDeleteSuccess={noop}
+        />
+      ))}
+      {sharedEvaluation && (
+        <EvaluationAclEditorDialog
+          open
+          evaluation={sharedEvaluation}
+          onClose={() => setSharedEvaluation(undefined)}
+        />
+      )}
+      {submittedEvaluationId && (
+        <SubmitToChallengeDialog
+          open
+          onClose={() => setSubmittedEvaluationId(undefined)}
+          evaluationIds={[submittedEvaluationId]}
+        />
+      )}
+    </>
   )
 }
 
