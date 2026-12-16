@@ -32,7 +32,9 @@ import {
   mockUserBundle,
 } from 'synapse-react-client/mocks/user/mock_user_profile'
 import { mockPaginatedEntityHeaders } from 'synapse-react-client/mocks/entity/mockEntity'
+import { MOCK_TEAM_ID } from 'synapse-react-client/mocks/team/mockTeam'
 import { encodeSignedToken } from 'synapse-react-client/mocks/team/mockSignedToken'
+import { MANAGERS_TITLE } from 'synapse-react-client/components/team/TeamPage'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
 import { FILE_PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/FilesArea'
 import {
@@ -201,6 +203,11 @@ type PageExpectation = {
 
 /** What each place's page shows, and the requests it makes that the default handlers don't answer. */
 const PLACE_PAGES = {
+  Team: {
+    token: String(MOCK_TEAM_ID),
+    content: MANAGERS_TITLE,
+    handlers: [],
+  },
   TeamSearch: {
     token: 'Team',
     title: 'Team Search',
@@ -785,7 +792,7 @@ describe('the app shell', () => {
   })
 
   it('answers a path the app has no view for with HTTP 404', () => {
-    expect(loadPlace('/Team:3379097')).toMatchObject({
+    expect(loadPlace('/Map:0')).toMatchObject({
       init: { status: 404 },
     })
   })
@@ -820,7 +827,7 @@ describe('the app shell', () => {
         revalidates('/SearchV2:default', '/Trash:0', defaultShouldRevalidate),
       ).toBe(defaultShouldRevalidate)
       // A place with no view yet answers each token on its own
-      expect(revalidates('/Team:1', '/Team:2', defaultShouldRevalidate)).toBe(
+      expect(revalidates('/Map:1', '/Map:2', defaultShouldRevalidate)).toBe(
         defaultShouldRevalidate,
       )
     }
