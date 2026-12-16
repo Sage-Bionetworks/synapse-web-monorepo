@@ -18,6 +18,7 @@ import {
   RestrictableObjectType as LegacyRestrictableObjectType,
 } from '@sage-bionetworks/synapse-types'
 import { useState } from 'react'
+import AccessRequirementSubjectsCovered from './AccessRequirementSubjectsCovered'
 
 /** The ACT service desk, where legacy ACT access requirements take requests */
 export const ACT_SERVICE_DESK_URL =
@@ -76,7 +77,8 @@ function getFirstSubject(
 }
 
 /**
- * One access requirement: what the viewer must do to meet it and, for the Access and Compliance Team, its ID.
+ * One access requirement: what the viewer must do to meet it and, for the Access and Compliance Team, its ID and what
+ * it covers.
  */
 export default function AccessRequirementCard({
   accessRequirement,
@@ -127,6 +129,11 @@ export default function AccessRequirementCard({
             subjectId={subject?.id}
             subjectType={subjectType}
             onRequestAccess={() => setIsRequesting(true)}
+          />
+        )}
+        {isACT && (
+          <AccessRequirementSubjectsCovered
+            accessRequirement={accessRequirement}
           />
         )}
       </Stack>
