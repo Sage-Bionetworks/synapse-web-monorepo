@@ -18,6 +18,9 @@ import {
   RestrictableObjectType as LegacyRestrictableObjectType,
 } from '@sage-bionetworks/synapse-types'
 import { useState } from 'react'
+import AccessRequirementCardActions, {
+  AccessRequirementCardAction,
+} from './AccessRequirementCardActions'
 import AccessRequirementSubjectsCovered from './AccessRequirementSubjectsCovered'
 
 /** The ACT service desk, where legacy ACT access requirements take requests */
@@ -30,13 +33,17 @@ export const CLICK_WRAP_AR_ID_LABEL = 'Click Wrap Access Requirement ID:'
 
 type CardLayout = {
   idLabel: string
+  /** The ACT actions, in the order they are shown */
+  actions: AccessRequirementCardAction[]
 }
 
 const CLICK_WRAP_LAYOUT: CardLayout = {
   idLabel: CLICK_WRAP_AR_ID_LABEL,
+  actions: ['reviewDataRequestors'],
 }
 const REVIEWED_IN_SYNAPSE_LAYOUT: CardLayout = {
   idLabel: AR_ID_LABEL,
+  actions: ['reviewRequests', 'reviewDataRequestors', 'iduReport'],
 }
 
 // null for a type the card can't show
@@ -50,20 +57,41 @@ const CARD_LAYOUTS: Record<
     REVIEWED_IN_SYNAPSE_LAYOUT,
   'org.sagebionetworks.repo.model.ACTAccessRequirement': {
     idLabel: AR_ID_LABEL,
+    actions: ['reviewDataRequestors'],
   },
   'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement':
     CLICK_WRAP_LAYOUT,
   'org.sagebionetworks.repo.model.SelfSignAccessRequirement': CLICK_WRAP_LAYOUT,
   'org.sagebionetworks.repo.model.LockAccessRequirement': {
     idLabel: AR_ID_LABEL,
+    actions: [],
   },
   'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
+}
+
+/**
+ * The ACT actions a card offers for an access requirement type, in order; null when the card can't show the type.
+ * `hideReviewRequests` drops Review Requests, for a page that already shows the requirement's requests.
+ */
+export function getAccessRequirementCardActions(
+  concreteType: AccessRequirement['concreteType'],
+  { hideReviewRequests = false }: { hideReviewRequests?: boolean } = {},
+): AccessRequirementCardAction[] | null {
+  const actions = CARD_LAYOUTS[concreteType]?.actions
+  if (!actions) {
+    return null
+  }
+  return hideReviewRequests
+    ? actions.filter(action => action !== 'reviewRequests')
+    : actions
 }
 
 export type AccessRequirementCardProps = {
   accessRequirement: AccessRequirement
   /** The subject the user came from; GWT's ID/TYPE, else the AR's first subject (SWC-6700) */
   subject?: AccessRequirementSubject
+  /** Hides Review Requests (ACTDataAccessSubmissions shows the card for its own AR) */
+  hideReviewRequests?: boolean
 }
 
 function getFirstSubject(
@@ -77,12 +105,13 @@ function getFirstSubject(
 }
 
 /**
- * One access requirement: what the viewer must do to meet it and, for the Access and Compliance Team, its ID and what
- * it covers.
+ * One access requirement: what the viewer must do to meet it and, for the Access and Compliance Team, its ID, what it
+ * covers and the actions that manage it.
  */
 export default function AccessRequirementCard({
   accessRequirement,
   subject = getFirstSubject(accessRequirement),
+  hideReviewRequests = false,
 }: AccessRequirementCardProps) {
   const { isAuthenticated } = useSynapseContext()
   const { data: isACT = false } = useIsCurrentUserACTMember({
@@ -90,8 +119,12 @@ export default function AccessRequirementCard({
   })
   const [isRequesting, setIsRequesting] = useState(false)
   const layout = CARD_LAYOUTS[accessRequirement.concreteType]
+  const actions = getAccessRequirementCardActions(
+    accessRequirement.concreteType,
+    { hideReviewRequests },
+  )
 
-  if (!layout) {
+  if (!layout || !actions) {
     return (
       <Alert severity="error">
         {UNSUPPORTED_AR_TYPE_TEXT}
@@ -132,9 +165,15 @@ export default function AccessRequirementCard({
           />
         )}
         {isACT && (
-          <AccessRequirementSubjectsCovered
-            accessRequirement={accessRequirement}
-          />
+          <>
+            <AccessRequirementSubjectsCovered
+              accessRequirement={accessRequirement}
+            />
+            <AccessRequirementCardActions
+              accessRequirement={accessRequirement}
+              actions={actions}
+            />
+          </>
         )}
       </Stack>
       {isRequesting && (
