@@ -2,11 +2,16 @@ import AvailableEvaluationQueueList from '@/components/ChallengeSubmission/Avail
 import SubmissionCommitList from '@/components/ChallengeSubmission/SubmissionCommitList'
 import { ConfirmationButtons } from '@/components/ConfirmationDialog/ConfirmationDialog'
 import { DialogBase } from '@/components/DialogBase'
+import { EntityFinderModal } from '@/components/EntityFinder/EntityFinderModal'
+import { FinderScope } from '@/components/EntityFinder/tree/EntityTree'
+import { VersionSelectionType } from '@/components/EntityFinder/VersionSelectionType'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import { createEntityVersionString } from '@/components/WikiMarkdownEditor/widgets/dialogs/entityVersionString'
 import { useGetChallengeSubmissionTeams } from '@/synapse-queries/challenge/useChallengeTeams'
 import { useGetEvaluationChallenge } from '@/synapse-queries/challenge/useGetEvaluationChallenge'
 import { useGetDockerTags } from '@/synapse-queries/docker/useGetDockerTag'
+import { useGetEntity } from '@/synapse-queries/entity/useEntity'
 import {
   useGetAvailableEvaluations,
   useGetTeamSubmissionEligibility,
@@ -15,6 +20,7 @@ import {
 import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
 import { isVersionableEntity } from '@/utils/functions/EntityTypeUtils'
 import { isDockerRepository } from '@/utils/types/IsType'
+import SearchIcon from '@mui/icons-material/Search'
 import {
   Alert,
   Button,
@@ -28,7 +34,11 @@ import {
   SynapseClientError,
   TeamSubmissionEligibility,
 } from '@sage-bionetworks/synapse-client'
-import { DockerCommit, Entity } from '@sage-bionetworks/synapse-types'
+import {
+  DockerCommit,
+  Entity,
+  Reference,
+} from '@sage-bionetworks/synapse-types'
 import { ReactNode, useState } from 'react'
 import RegisterChallengeTeamDialog from './RegisterChallengeTeamDialog'
 import TeamSubmissionFields, {
@@ -36,6 +46,17 @@ import TeamSubmissionFields, {
 } from './TeamSubmissionFields'
 
 export const SUBMIT_TO_CHALLENGE_TITLE = 'Submit to Challenge'
+export const SELECT_ENTITY_LABEL =
+  'Select the Entity that you would like to submit:'
+export const FIND_ENTITY_BUTTON_TEXT = 'Find Entity'
+export const ENTITY_FINDER_TITLE = 'Find in Synapse'
+export const ENTITY_FINDER_PROMPT = 'Find items to Submit to this Challenge'
+export const ENTITY_FINDER_HELP =
+  'Search or Browse Synapse to find items to submit to this Challenge'
+export const ENTITY_FINDER_CONFIRM_TEXT = 'Select'
+export const PLEASE_MAKE_SELECTION_MESSAGE = 'Please make a selection'
+export const NO_ENTITY_SELECTED_MESSAGE =
+  'Please select an entity and try again.'
 export const SELECT_COMMIT_PROMPT =
   'Select the commit below that you would like to submit:'
 export const NO_COMMITS_SELECTED_MESSAGE = 'Please select a commit to submit.'
@@ -61,7 +82,9 @@ export const NEXT_BUTTON_TEXT = 'Next'
 export const SUBMIT_BUTTON_TEXT = 'Submit'
 export const OK_BUTTON_TEXT = 'OK'
 
-type SubmitStep =
+export type SubmitStep =
+  /** No entity was given, so the user finds the one to submit */
+  | { id: 'pick' }
   | { id: 'commit' }
   | { id: 'evaluation' }
   /** The evaluation queue belongs to a challenge, so the user may submit as a team */
@@ -84,25 +107,37 @@ function getReceiptMessage(evaluation: Evaluation): string {
 export type SubmitToChallengeDialogProps = {
   open: boolean
   onClose: () => void
-  /** The file, record set or Docker repository to submit, at the version being shown */
-  entity: Entity
+  /**
+   * The file, record set or Docker repository to submit, at the version being shown. Without it the user
+   * first finds the entity to submit.
+   */
+  entity?: Entity
+  /** The queues the user may submit to; by default every queue available to them */
+  evaluationIds?: string[]
+}
+
+/** The step that opens the submission of an entity: finding one when there is none */
+export function getSubmitStep(entity: Entity | undefined): SubmitStep {
+  if (!entity) {
+    return { id: 'pick' }
+  }
+  return isDockerRepository(entity) ? { id: 'commit' } : { id: 'evaluation' }
 }
 
 /**
- * Submits an entity to one of the evaluation queues the user may submit to. A Docker repository
- * submission first picks a commit; a queue that belongs to a challenge lets the user submit with
- * one of their registered teams.
+ * Submits an entity to one of the evaluation queues the user may submit to. Without an entity the user
+ * first finds one. A Docker repository submission picks a commit; a queue that belongs to a challenge
+ * lets the user submit with one of their registered teams. The user must be signed in.
  */
 export default function SubmitToChallengeDialog(
   props: SubmitToChallengeDialogProps,
 ) {
-  const { open, onClose, entity } = props
-  const dockerRepository = isDockerRepository(entity) ? entity : undefined
-  const initialStep: SubmitStep = dockerRepository
-    ? { id: 'commit' }
-    : { id: 'evaluation' }
+  const { open, onClose, entity: givenEntity, evaluationIds } = props
+  const initialStep = getSubmitStep(givenEntity)
 
   const [step, setStep] = useState<SubmitStep>(initialStep)
+  const [isFinderOpen, setIsFinderOpen] = useState(false)
+  const [pickedReference, setPickedReference] = useState<Reference>()
   const [selectedCommit, setSelectedCommit] = useState<DockerCommit>()
   const [selectedEvaluation, setSelectedEvaluation] =
     useState<Evaluation | null>(null)
@@ -120,8 +155,21 @@ export default function SubmitToChallengeDialog(
     error: profileError,
   } = useGetCurrentUserProfile()
 
+  const {
+    data: pickedEntity,
+    isLoading: isPickedEntityLoading,
+    error: pickedEntityError,
+  } = useGetEntity(
+    pickedReference?.targetId,
+    pickedReference?.targetVersionNumber,
+    { enabled: open && !givenEntity && !!pickedReference },
+  )
+  const entity = givenEntity ?? pickedEntity
+  const dockerRepository =
+    entity && isDockerRepository(entity) ? entity : undefined
+
   const { data: firstCommitPage, error: commitsError } = useGetDockerTags(
-    { entityId: entity.id ?? '', limit: 1 },
+    { entityId: dockerRepository?.id ?? '', limit: 1 },
     { enabled: open && !!dockerRepository },
   )
   const hasNoCommits = firstCommitPage?.results?.length === 0
@@ -130,7 +178,7 @@ export default function SubmitToChallengeDialog(
     data: evaluations,
     isLoading: isEvaluationsLoading,
     error: evaluationsError,
-  } = useGetAvailableEvaluations(undefined, {
+  } = useGetAvailableEvaluations(evaluationIds, {
     enabled: open && step.id === 'evaluation',
   })
 
@@ -184,6 +232,8 @@ export default function SubmitToChallengeDialog(
       return
     }
     setStep(initialStep)
+    setIsFinderOpen(false)
+    setPickedReference(undefined)
     setSelectedCommit(undefined)
     setSelectedEvaluation(null)
     setSubmissionName('')
@@ -195,6 +245,10 @@ export default function SubmitToChallengeDialog(
   }
 
   function submit(evaluation: Evaluation, teamSubmission?: TeamSubmission) {
+    // The evaluation step is reached only once there is an entity to submit
+    if (!entity) {
+      return
+    }
     submitToEvaluation(
       {
         submission: {
@@ -226,6 +280,25 @@ export default function SubmitToChallengeDialog(
           }),
       },
     )
+  }
+
+  function onFinderConfirm([reference]: Reference[]) {
+    setIsFinderOpen(false)
+    if (!reference) {
+      setValidationMessage(PLEASE_MAKE_SELECTION_MESSAGE)
+      return
+    }
+    setValidationMessage(undefined)
+    setPickedReference(reference)
+  }
+
+  function onPickNext() {
+    if (!pickedEntity) {
+      setValidationMessage(NO_ENTITY_SELECTED_MESSAGE)
+      return
+    }
+    setValidationMessage(undefined)
+    setStep(getSubmitStep(pickedEntity))
   }
 
   function onCommitNext() {
@@ -283,6 +356,57 @@ export default function SubmitToChallengeDialog(
   let content: ReactNode
   let actions: ReactNode
   switch (step.id) {
+    case 'pick':
+      content = (
+        <>
+          <Stack spacing={1}>
+            <FormLabel>{SELECT_ENTITY_LABEL}</FormLabel>
+            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+              <Button
+                variant="outlined"
+                startIcon={<SearchIcon />}
+                onClick={() => setIsFinderOpen(true)}
+              >
+                {FIND_ENTITY_BUTTON_TEXT}
+              </Button>
+              {pickedReference && (
+                <Typography variant="body1">
+                  {createEntityVersionString(pickedReference)}
+                </Typography>
+              )}
+            </Stack>
+          </Stack>
+          {pickedEntityError && <ErrorBanner error={pickedEntityError} />}
+          {isFinderOpen && (
+            <EntityFinderModal
+              show
+              title={ENTITY_FINDER_TITLE}
+              titleHelpPopoverProps={{ markdownText: ENTITY_FINDER_HELP }}
+              promptCopy={ENTITY_FINDER_PROMPT}
+              confirmButtonCopy={ENTITY_FINDER_CONFIRM_TEXT}
+              configuration={{
+                selectMultiple: false,
+                initialScope: FinderScope.ALL_PROJECTS,
+                initialContainer: null,
+                versionSelection: VersionSelectionType.UNTRACKED,
+              }}
+              onConfirm={onFinderConfirm}
+              onCancel={() => setIsFinderOpen(false)}
+            />
+          )}
+        </>
+      )
+      actions = (
+        <ConfirmationButtons
+          onCancel={close}
+          onConfirm={onPickNext}
+          confirmButtonProps={{
+            children: NEXT_BUTTON_TEXT,
+            loading: !!pickedReference && isPickedEntityLoading,
+          }}
+        />
+      )
+      break
     case 'commit':
       content = (
         <>
