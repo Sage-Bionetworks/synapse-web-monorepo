@@ -3,7 +3,11 @@ import {
   useGetAccessRequirementWikiPageKey,
 } from '@/synapse-queries'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import {
+  getAccessRequirementPath,
+  isAccessRequirementSubjectType,
+} from '@/utils/places/AccessRequirementPlaceToken'
+import { getPortalPlaceUrl } from '@/utils/places/PlaceUrl'
 import { Box, ButtonProps, Link, Typography } from '@mui/material'
 import {
   ACTAccessRequirement,
@@ -56,10 +60,16 @@ export default function UnmanagedACTAccessRequirementItem(
     : 'Request access via Synapse.org'
 
   const gotoSynapseAccessRequirementPage = () => {
-    const subjectTypeFilter = subjectType ? `&TYPE=${subjectType}` : ''
-    const subjectIdFilter = subjectId ? `&ID=${subjectId}` : ''
+    const subject =
+      subjectId && isAccessRequirementSubjectType(subjectType)
+        ? { id: subjectId, type: subjectType }
+        : undefined
     window.open(
-      `${PRODUCTION_ENDPOINT_CONFIG.PORTAL}AccessRequirement:AR_ID=${accessRequirement.id}${subjectTypeFilter}${subjectIdFilter}`,
+      getPortalPlaceUrl(
+        getAccessRequirementPath(accessRequirement.id, subject),
+      ),
+      '_blank',
+      'noopener,noreferrer',
     )
   }
   const onAcceptClicked = () => {
