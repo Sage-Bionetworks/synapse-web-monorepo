@@ -14,9 +14,11 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import {
+  REPLY_COUNT_POLL_INTERVAL_MS,
   useDeleteReply,
   useGetRepliesInfinite,
   useGetReply,
+  useGetThreadReplyCount,
   usePostReply,
 } from './useReply'
 
@@ -58,6 +60,39 @@ describe('useGetRepliesInfinite', () => {
       mockDiscussionReplyBundle2.id,
       mockDiscussionReplyBundle.id,
     ])
+  })
+})
+
+describe('useGetThreadReplyCount', () => {
+  it.each([
+    [DiscussionFilter.NO_FILTER, 3],
+    [DiscussionFilter.EXCLUDE_DELETED, 2],
+    [DiscussionFilter.DELETED_ONLY, 1],
+  ])('counts the replies matching %s', async (filter, expected) => {
+    const { result } = renderHook(
+      () => useGetThreadReplyCount(THREAD_ID, filter),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.data).toBe(expected))
+  })
+
+  it('checks the count again after the poll interval', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const { result } = renderHook(
+      () => useGetThreadReplyCount(THREAD_ID, DiscussionFilter.NO_FILTER),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.data).toBe(3))
+    const firstUpdate = result.current.dataUpdatedAt
+
+    await vi.advanceTimersByTimeAsync(REPLY_COUNT_POLL_INTERVAL_MS)
+
+    await waitFor(() =>
+      expect(result.current.dataUpdatedAt).toBeGreaterThan(firstUpdate),
+    )
   })
 })
 
