@@ -1,6 +1,14 @@
 import { server } from '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
 import { THREAD } from '@/utils/APIConstants'
+import {
+  createIsEditingStore,
+  NAVIGATE_AWAY_CONFIRMATION_MESSAGE,
+} from '@/utils/context/GlobalIsEditingContext'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import {
   CreateDiscussionReply,
@@ -9,16 +17,19 @@ import {
   UpdateThreadMessageRequest,
   UpdateThreadTitleRequest,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { useState } from 'react'
 import type { Mock } from 'vitest'
 import * as ToastMessage from '../ToastMessage/ToastMessage'
+import { UNSAVED_CHANGES } from '../WikiMarkdownEditor/WikiMarkdownEditor'
 import {
   ForumThreadEditor,
   ForumThreadEditorProps,
+  getForumDraftKeys,
   MESSAGE_REQUIRED,
+  RESTORE_DRAFT_TITLE,
   SUCCESS_TOAST,
   TITLE_REQUIRED,
 } from './ForumThreadEditor'
@@ -27,6 +38,7 @@ const BACKEND = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const FORUM_ID = '4567'
 const THREAD_ID = '1234'
 const REPLY_ID = '890'
+const USER_ID = String(MOCK_USER_ID)
 const MESSAGE_PLACEHOLDER = 'Write a reply...'
 
 const mockDisplayToast = vi
@@ -61,6 +73,11 @@ function renderEditor(
 ) {
   const onClose = vi.fn()
   const onSaved = vi.fn()
+  const isEditingStore = createIsEditingStore()
+  const { wrapperFn, queryClient } = createWrapperAndQueryClient(
+    undefined,
+    isEditingStore,
+  )
   const result = render(
     <ForumThreadEditor
       id={FORUM_ID}
@@ -70,9 +87,12 @@ function renderEditor(
       onSaved={onSaved}
       {...props}
     />,
-    { wrapper: createWrapper() },
+    { wrapper: wrapperFn },
   )
-  return { ...result, onClose, onSaved }
+  // Drafts are keyed by the current user, so a test of drafts waits until the profile has loaded
+  const waitForCurrentUser = () =>
+    waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  return { ...result, onClose, onSaved, isEditingStore, waitForCurrentUser }
 }
 
 function expectSavedOnceBeforeClose(onSaved: Mock, onClose: Mock) {
@@ -104,6 +124,7 @@ function mockNewThreadHandler(
 
 describe('ForumThreadEditor', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     mockDisplayToast.mockClear()
   })
 
@@ -150,10 +171,11 @@ describe('ForumThreadEditor', () => {
   })
 
   describe('saving', () => {
-    it('creates a thread, shows a toast and closes', async () => {
+    it('creates a thread, shows a toast, clears the draft and closes', async () => {
       const onRequest = vi.fn()
       mockNewThreadHandler(onRequest)
-      const { onClose, onSaved } = renderEditor()
+      const { onClose, onSaved, waitForCurrentUser } = renderEditor()
+      await waitForCurrentUser()
       const user = userEvent.setup()
 
       await user.type(getTitleInput(), 'My title')
@@ -172,6 +194,9 @@ describe('ForumThreadEditor', () => {
         'success',
         { title: SUCCESS_TOAST.newThread.title },
       )
+      const keys = getForumDraftKeys(false, FORUM_ID, USER_ID)
+      expect(sessionStorage.getItem(keys.title!)).toBeNull()
+      expect(sessionStorage.getItem(keys.message)).toBeNull()
     })
 
     it('edits a thread with one save and closes once', async () => {
@@ -288,14 +313,15 @@ describe('ForumThreadEditor', () => {
       )
     })
 
-    it('shows a failed save in the editor', async () => {
+    it('shows a failed save in the editor and keeps the draft', async () => {
       const reason = 'The forum is read-only'
       server.use(
         http.post(`${BACKEND}${THREAD}`, () =>
           HttpResponse.json({ reason }, { status: 400 }),
         ),
       )
-      const { onClose, onSaved } = renderEditor()
+      const { onClose, onSaved, waitForCurrentUser } = renderEditor()
+      await waitForCurrentUser()
       const user = userEvent.setup()
 
       await user.type(getTitleInput(), 'My title')
@@ -306,6 +332,200 @@ describe('ForumThreadEditor', () => {
       expect(onClose).not.toHaveBeenCalled()
       expect(onSaved).not.toHaveBeenCalled()
       expect(mockDisplayToast).not.toHaveBeenCalled()
+      const keys = getForumDraftKeys(false, FORUM_ID, USER_ID)
+      expect(sessionStorage.getItem(keys.title!)).toBe('My title')
+      expect(sessionStorage.getItem(keys.message)).toBe('My message')
+    })
+  })
+
+  describe('drafts', () => {
+    const threadKeys = getForumDraftKeys(false, FORUM_ID, USER_ID)
+
+    it('uses the SWC sessionStorage keys', () => {
+      expect(threadKeys).toEqual({
+        title: `${FORUM_ID}_${USER_ID}_title`,
+        message: `${FORUM_ID}_${USER_ID}_message`,
+      })
+      expect(getForumDraftKeys(true, THREAD_ID, USER_ID)).toEqual({
+        message: `${THREAD_ID}_${USER_ID}_reply`,
+      })
+    })
+
+    it('restores a thread draft when the user answers Yes', async () => {
+      sessionStorage.setItem(threadKeys.title!, 'Draft title')
+      sessionStorage.setItem(threadKeys.message, 'Draft message')
+      renderEditor()
+      const user = userEvent.setup()
+
+      const prompt = await screen.findByRole('dialog', {
+        name: RESTORE_DRAFT_TITLE,
+      })
+      await user.click(within(prompt).getByRole('button', { name: 'Yes' }))
+      await waitFor(() => expect(prompt).not.toBeInTheDocument())
+
+      expect(getTitleInput()).toHaveValue('Draft title')
+      expect(getMessageInput()).toHaveValue('Draft message')
+      expect(sessionStorage.getItem(threadKeys.title!)).toBeNull()
+      expect(sessionStorage.getItem(threadKeys.message)).toBeNull()
+    })
+
+    it('discards a thread draft when the user answers No', async () => {
+      sessionStorage.setItem(threadKeys.title!, 'Draft title')
+      sessionStorage.setItem(threadKeys.message, 'Draft message')
+      renderEditor()
+      const user = userEvent.setup()
+
+      const prompt = await screen.findByRole('dialog', {
+        name: RESTORE_DRAFT_TITLE,
+      })
+      await user.click(within(prompt).getByRole('button', { name: 'No' }))
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: RESTORE_DRAFT_TITLE }),
+        ).not.toBeInTheDocument(),
+      )
+      expect(getTitleInput()).toHaveValue('')
+      expect(getMessageInput()).toHaveValue('')
+      expect(sessionStorage.getItem(threadKeys.title!)).toBeNull()
+      expect(sessionStorage.getItem(threadKeys.message)).toBeNull()
+    })
+
+    it('restores a reply draft', async () => {
+      const replyKeys = getForumDraftKeys(true, THREAD_ID, USER_ID)
+      sessionStorage.setItem(replyKeys.message, 'Draft reply')
+      renderEditor({ id: THREAD_ID, isReply: true })
+      const user = userEvent.setup()
+
+      const prompt = await screen.findByRole('dialog', {
+        name: RESTORE_DRAFT_TITLE,
+      })
+      await user.click(within(prompt).getByRole('button', { name: 'Yes' }))
+      await waitFor(() => expect(prompt).not.toBeInTheDocument())
+
+      expect(getMessageInput()).toHaveValue('Draft reply')
+      expect(sessionStorage.getItem(replyKeys.message)).toBeNull()
+    })
+
+    it('does not offer a draft when editing an existing thread', async () => {
+      sessionStorage.setItem(`${THREAD_ID}_${USER_ID}_title`, 'Draft title')
+      sessionStorage.setItem(`${THREAD_ID}_${USER_ID}_message`, 'Draft')
+      const { waitForCurrentUser } = renderEditor({
+        id: THREAD_ID,
+        initialTitle: 'Old title',
+        initialText: 'Old message',
+      })
+      await waitForCurrentUser()
+
+      expect(
+        screen.queryByRole('dialog', { name: RESTORE_DRAFT_TITLE }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('cancel', () => {
+    it('closes at once without changes', async () => {
+      const { onClose, onSaved } = renderEditor()
+      const user = userEvent.setup()
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(onSaved).not.toHaveBeenCalled()
+      expect(
+        screen.queryByRole('dialog', { name: UNSAVED_CHANGES }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('asks before discarding unsaved changes', async () => {
+      const { onClose, onSaved } = renderEditor()
+      const user = userEvent.setup()
+
+      await user.type(getMessageInput(), 'unsaved')
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      const confirm = screen.getByRole('dialog', { name: UNSAVED_CHANGES })
+      expect(confirm).toHaveTextContent(NAVIGATE_AWAY_CONFIRMATION_MESSAGE)
+      expect(onClose).not.toHaveBeenCalled()
+
+      await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+      expect(onClose).not.toHaveBeenCalled()
+      expect(getMessageInput()).toHaveValue('unsaved')
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await user.click(
+        within(screen.getByRole('dialog', { name: UNSAVED_CHANGES })).getByRole(
+          'button',
+          { name: 'OK' },
+        ),
+      )
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('editing state', () => {
+    it('reports editing only while there are unsaved changes', async () => {
+      const { isEditingStore, unmount } = renderEditor()
+      const user = userEvent.setup()
+      expect(isEditingStore.getSnapshot()).toBe(false)
+
+      await user.type(getMessageInput(), 'x')
+      expect(isEditingStore.getSnapshot()).toBe(true)
+
+      await user.clear(getMessageInput())
+      expect(isEditingStore.getSnapshot()).toBe(false)
+
+      await user.type(getMessageInput(), 'x')
+      expect(isEditingStore.getSnapshot()).toBe(true)
+      unmount()
+      expect(isEditingStore.getSnapshot()).toBe(false)
+    })
+
+    it('stops reporting editing after a successful save', async () => {
+      mockNewThreadHandler()
+      const { isEditingStore, onClose } = renderEditor()
+      const user = userEvent.setup()
+
+      await user.type(getTitleInput(), 'My title')
+      await user.type(getMessageInput(), 'My message')
+      expect(isEditingStore.getSnapshot()).toBe(true)
+      await user.click(screen.getByRole('button', { name: 'Post' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(isEditingStore.getSnapshot()).toBe(false)
+    })
+
+    it('stops reporting editing when a dialog closes', async () => {
+      const isEditingStore = createIsEditingStore()
+      function DialogHost() {
+        const [open, setOpen] = useState(true)
+        return (
+          <ForumThreadEditor
+            id={FORUM_ID}
+            isReply={false}
+            isDialog={true}
+            openDialog={open}
+            onClose={() => setOpen(false)}
+          />
+        )
+      }
+      render(<DialogHost />, {
+        wrapper: createWrapper(undefined, isEditingStore),
+      })
+      const user = userEvent.setup()
+
+      await user.type(getMessageInput(), 'unsaved')
+      expect(isEditingStore.getSnapshot()).toBe(true)
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await user.click(
+        within(screen.getByRole('dialog', { name: UNSAVED_CHANGES })).getByRole(
+          'button',
+          { name: 'OK' },
+        ),
+      )
+
+      expect(isEditingStore.getSnapshot()).toBe(false)
     })
   })
 
@@ -331,6 +551,12 @@ describe('ForumThreadEditor', () => {
 
     await user.type(getMessageInput(), ' unsaved')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: UNSAVED_CHANGES })).getByRole(
+        'button',
+        { name: 'OK' },
+      ),
+    )
     await waitFor(() =>
       expect(
         screen.queryByRole('dialog', { name: 'Edit Reply' }),
