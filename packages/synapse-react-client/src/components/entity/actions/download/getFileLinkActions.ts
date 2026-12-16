@@ -12,7 +12,9 @@ import {
   RestrictionInformationResponse,
 } from '@sage-bionetworks/synapse-types'
 import { EntityActionName } from '../entityActionNames'
-import { getAccessRequirementsPath, LOGIN_PATH } from '../entityActionPaths'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { RestrictableObjectType } from '@sage-bionetworks/synapse-client'
+import { LOGIN_PATH } from '../entityActionPaths'
 
 export const SFTP_DOWNLOAD_ERROR_TITLE = 'SFTP Download Error'
 export const SFTP_DOWNLOAD_ERROR_MESSAGE =
@@ -78,7 +80,12 @@ export function getFileLinkActions(
     // Unmet requirements block downloading the file itself; a file Synapse stores can still go to the Download List.
     return {
       DOWNLOAD_FILE: { disabled: true },
-      OPEN_EXTERNAL_FILE: linkTo(getAccessRequirementsPath(fileEntityId)),
+      OPEN_EXTERNAL_FILE: linkTo(
+        getAccessRequirementsPath({
+          id: fileEntityId,
+          type: RestrictableObjectType.ENTITY,
+        }),
+      ),
     }
   }
   if (dataFileHandle) {

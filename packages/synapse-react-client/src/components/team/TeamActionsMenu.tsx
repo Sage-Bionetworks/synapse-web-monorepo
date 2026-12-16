@@ -1,6 +1,6 @@
 import { DropdownMenu, DropdownMenuItem } from '@/components/menu/DropdownMenu'
-import { getPlacePath } from '@/utils/places/PlaceUrl'
-import { Team } from '@sage-bionetworks/synapse-client'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { RestrictableObjectType, Team } from '@sage-bionetworks/synapse-client'
 import { useNavigate } from 'react-router'
 
 export const TEAM_ACTIONS_TEXT = 'Team Actions'
@@ -22,10 +22,6 @@ export type TeamActionsMenuProps = {
   onDelete: () => void
   onLeave: () => void
   onShowProjects: () => void
-}
-
-export function getTeamAccessRequirementsPath(teamId: string) {
-  return getPlacePath('AccessRequirements', `ID=${teamId}&TYPE=TEAM`)
 }
 
 /** The "Team Actions" menu of the Team page; renders nothing for a viewer with no actions */
@@ -56,7 +52,12 @@ export default function TeamActionsMenu({
     items.push({
       text: MANAGE_ACCESS_REQUIREMENTS_TEXT,
       onClick: () => {
-        void navigate(getTeamAccessRequirementsPath(team.id!))
+        void navigate(
+          getAccessRequirementsPath({
+            id: team.id!,
+            type: RestrictableObjectType.TEAM,
+          }),
+        )
       },
     })
   }

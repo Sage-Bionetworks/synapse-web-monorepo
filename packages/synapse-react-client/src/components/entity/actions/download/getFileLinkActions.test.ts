@@ -13,7 +13,9 @@ import {
   RestrictionInformationResponse,
   RestrictionLevel,
 } from '@sage-bionetworks/synapse-types'
-import { getAccessRequirementsPath, LOGIN_PATH } from '../entityActionPaths'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { RestrictableObjectType } from '@sage-bionetworks/synapse-client'
+import { LOGIN_PATH } from '../entityActionPaths'
 import {
   FileLinkActionCallbacks,
   FileLinkActionsInput,
@@ -98,7 +100,12 @@ describe('getFileLinkActions', () => {
     })
     expect(actions).toEqual({
       DOWNLOAD_FILE: { disabled: true },
-      OPEN_EXTERNAL_FILE: { href: getAccessRequirementsPath(FILE_ID) },
+      OPEN_EXTERNAL_FILE: {
+        href: getAccessRequirementsPath({
+          id: FILE_ID,
+          type: RestrictableObjectType.ENTITY,
+        }),
+      },
     })
   })
 
