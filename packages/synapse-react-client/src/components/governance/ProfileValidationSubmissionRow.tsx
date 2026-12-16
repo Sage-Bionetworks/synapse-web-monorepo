@@ -1,9 +1,13 @@
+import { RejectProfileValidationRequestModal } from '@/components/dataaccess/RejectProfileValidationRequestModal'
 import { getProfilePlacePath } from '@/utils/places/ProfilePlaceToken'
 import { Button, Link, Stack, TableCell, TableRow } from '@mui/material'
 import { VerificationSubmission } from '@sage-bionetworks/synapse-client'
+import { VerificationStateEnum as LegacyVerificationStateEnum } from '@sage-bionetworks/synapse-types'
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 import OrcidLink from './OrcidLink'
+import ProfileValidationApproveDialog from './ProfileValidationApproveDialog'
+import ProfileValidationReviewActions from './ProfileValidationReviewActions'
 import ProfileValidationSubmissionDialog, {
   getCurrentVerificationState,
   isTurnedDown,
@@ -17,9 +21,9 @@ export type ProfileValidationSubmissionRowProps = {
   submission: VerificationSubmission
 }
 
-type RowDialog = 'moreInfo'
+type RowDialog = 'approve' | 'reject' | 'moreInfo'
 
-/** One profile validation submission in the ACT list */
+/** One profile validation submission in the ACT list, with the review actions its state allows */
 export default function ProfileValidationSubmissionRow({
   submission,
 }: ProfileValidationSubmissionRowProps) {
@@ -27,6 +31,7 @@ export default function ProfileValidationSubmissionRow({
   const closeDialog = () => setOpenDialog(null)
   const currentState = getCurrentVerificationState(submission)
   const state = currentState?.state
+  const submissionId = submission.id!
   const userId = submission.createdBy!
 
   return (
@@ -59,6 +64,12 @@ export default function ProfileValidationSubmissionRow({
       <TableCell>{isTurnedDown(state) && currentState?.reason}</TableCell>
       <TableCell>
         <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+          <ProfileValidationReviewActions
+            state={state}
+            size="small"
+            onApprove={() => setOpenDialog('approve')}
+            onReject={() => setOpenDialog('reject')}
+          />
           <Button
             size="small"
             variant="contained"
@@ -71,7 +82,22 @@ export default function ProfileValidationSubmissionRow({
           submission={submission}
           open={openDialog === 'moreInfo'}
           onClose={closeDialog}
+          onApprove={() => setOpenDialog('approve')}
+          onReject={() => setOpenDialog('reject')}
         />
+        <ProfileValidationApproveDialog
+          verificationSubmissionId={submissionId}
+          open={openDialog === 'approve'}
+          onClose={closeDialog}
+        />
+        {state && openDialog === 'reject' && (
+          <RejectProfileValidationRequestModal
+            verificationSubmissionId={submissionId}
+            currentState={LegacyVerificationStateEnum[state]}
+            open
+            onClose={closeDialog}
+          />
+        )}
       </TableCell>
     </TableRow>
   )
