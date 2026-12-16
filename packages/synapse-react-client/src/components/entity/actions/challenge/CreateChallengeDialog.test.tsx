@@ -2,6 +2,7 @@ import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { server } from '@/mocks/msw/server'
 import { mockActTeam } from '@/mocks/team/mockTeam'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { getChallengeAreaPath } from '@/utils/places/ChallengePlaceToken'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -10,7 +11,6 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent, { UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { getChallengePath } from '../entityActionPaths'
 import CreateChallengeDialog, {
   CHALLENGE_CREATED_MESSAGE,
   CREATE_CHALLENGE_BUTTON_TEXT,
@@ -91,7 +91,7 @@ describe('CreateChallengeDialog', () => {
     await waitFor(() => expect(createButton).toBeEnabled())
     await user.click(createButton)
 
-    await screen.findByText(`Location: ${getChallengePath(PROJECT_ID)}`)
+    await screen.findByText(`Location: ${getChallengeAreaPath(PROJECT_ID)}`)
     expect(createRequest).toHaveBeenCalledWith({
       projectId: PROJECT_ID,
       participantTeamId: mockActTeam.id,
@@ -162,7 +162,7 @@ describe('CreateChallengeDialog', () => {
 
     releaseCreate()
 
-    await screen.findByText(`Location: ${getChallengePath(PROJECT_ID)}`)
+    await screen.findByText(`Location: ${getChallengeAreaPath(PROJECT_ID)}`)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

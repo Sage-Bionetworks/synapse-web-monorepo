@@ -3,11 +3,11 @@ import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { PrincipalSearchField } from '@/components/WikiMarkdownEditor/widgets/dialogs/PrincipalSearchField'
 import { useCreateChallenge } from '@/synapse-queries/challenge/useChallengeMutations'
+import { getChallengeAreaPath } from '@/utils/places/ChallengePlaceToken'
 import { Stack } from '@mui/material'
 import { TYPE_FILTER } from '@sage-bionetworks/synapse-types'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { getChallengePath } from '../entityActionPaths'
 
 export const SELECT_PARTICIPANT_TEAM_TITLE = 'Select Participant Team'
 export const PARTICIPANT_TEAM_LABEL = 'Participant team'
@@ -69,7 +69,7 @@ export default function CreateChallengeDialog(
               onSuccess: () => {
                 resetAndClose()
                 displayToast(CHALLENGE_CREATED_MESSAGE, 'success')
-                void navigate(getChallengePath(projectId))
+                void navigate(getChallengeAreaPath(projectId))
               },
             },
           )
