@@ -12,15 +12,20 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { AccessRequirementSubject } from '@/utils/places/AccessRequirementPlaceToken'
+import {
+  AccessRequirementSubject,
+  getAccessRequirementPath,
+} from '@/utils/places/AccessRequirementPlaceToken'
 import { INVALID_AR_ID_TEXT } from './governanceTexts'
 import { RestrictableObjectType } from '@sage-bionetworks/synapse-client'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { CLICK_WRAP_AR_ID_LABEL, AR_ID_LABEL } from './AccessRequirementCard'
 import {
   ALL_CONDITIONS_FOR_TEXT,
+  CREATE_AR_BUTTON_TEXT,
   NO_ACCESS_REQUIREMENTS_TEXT,
   sortUnmetBeforeMet,
 } from './AccessRequirementsForAct'
@@ -43,6 +48,28 @@ const SUBJECT_ARS = [
   mockSelfSignAccessRequirement,
   mockLockAccessRequirement,
 ]
+const WIZARD_COMPLETE_TEXT = 'Complete wizard'
+const WIZARD_CANCEL_TEXT = 'Cancel wizard'
+
+vi.mock(
+  import('@/components/CreateOrUpdateAccessRequirementWizard/CreateOrUpdateAccessRequirementWizard'),
+  () => ({
+    CreateOrUpdateAccessRequirementWizard: ({
+      onComplete,
+      onCancel,
+    }: {
+      onComplete: (id?: string) => void
+      onCancel: () => void
+    }) => (
+      <div>
+        <button onClick={() => onComplete('1000')}>
+          {WIZARD_COMPLETE_TEXT}
+        </button>
+        <button onClick={onCancel}>{WIZARD_CANCEL_TEXT}</button>
+      </div>
+    ),
+  }),
+)
 
 function serveSubjectAccessRequirements(
   accessRequirements: object[],
@@ -70,6 +97,24 @@ function serveSubjectAccessRequirements(
     }),
   )
 }
+
+// The page shows the subject's list, so a refreshed list is fetched again
+function recordSubjectListRequests() {
+  const onRequest = vi.fn()
+  server.events.on('request:start', ({ request }) => {
+    if (
+      request.method === 'GET' &&
+      /\/entity\/[^/]+\/accessRequirement$/.test(new URL(request.url).pathname)
+    ) {
+      onRequest()
+    }
+  })
+  return onRequest
+}
+
+afterEach(() => {
+  server.events.removeAllListeners()
+})
 
 function renderPage(
   subject: AccessRequirementSubject | null,
@@ -130,9 +175,7 @@ describe('AccessRequirementsPage', () => {
     renderPage(ENTITY_SUBJECT, options)
     expect(await screen.findByText(USER_LIST_TEXT)).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', {
-        name: new RegExp(`^${ALL_CONDITIONS_FOR_TEXT}`),
-      }),
+      screen.queryByRole('button', { name: CREATE_AR_BUTTON_TEXT }),
     ).not.toBeInTheDocument()
   })
 
@@ -150,9 +193,7 @@ describe('AccessRequirementsPage', () => {
     expect(screen.queryByText(USER_LIST_TEXT)).not.toBeInTheDocument()
     bundle.resolve()
     expect(
-      await screen.findByRole('heading', {
-        name: new RegExp(`^${ALL_CONDITIONS_FOR_TEXT}`),
-      }),
+      await screen.findByRole('button', { name: CREATE_AR_BUTTON_TEXT }),
     ).toBeInTheDocument()
     expect(screen.queryByText(USER_LIST_TEXT)).not.toBeInTheDocument()
   })
@@ -168,7 +209,10 @@ describe('AccessRequirementsPage', () => {
       ])
       renderPage(ENTITY_SUBJECT)
       expect(
-        await screen.findByRole('heading', {
+        await screen.findByRole('button', { name: CREATE_AR_BUTTON_TEXT }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', {
           name: new RegExp(`^${ALL_CONDITIONS_FOR_TEXT}`),
         }),
       ).toBeInTheDocument()
@@ -226,6 +270,51 @@ describe('AccessRequirementsPage', () => {
       expect(within(heading).getByRole('link')).toHaveAttribute(
         'href',
         `/Team:${MOCK_TEAM_ID}`,
+      )
+    })
+
+    it('opens a created requirement and refreshes the lists', async () => {
+      serveSubjectAccessRequirements([])
+      const onSubjectListRequest = recordSubjectListRequests()
+      const { router } = renderPage(ENTITY_SUBJECT)
+      await userEvent.click(
+        await screen.findByRole('button', { name: CREATE_AR_BUTTON_TEXT }),
+      )
+      const requestsBefore = onSubjectListRequest.mock.calls.length
+      await userEvent.click(
+        await screen.findByRole('button', { name: WIZARD_COMPLETE_TEXT }),
+      )
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe(
+          getAccessRequirementPath('1000'),
+        ),
+      )
+      await waitFor(() =>
+        expect(onSubjectListRequest.mock.calls.length).toBeGreaterThan(
+          requestsBefore,
+        ),
+      )
+    })
+
+    it('refreshes the list when the wizard is cancelled, as it may have saved', async () => {
+      serveSubjectAccessRequirements([])
+      const onSubjectListRequest = recordSubjectListRequests()
+      const { router } = renderPage(ENTITY_SUBJECT)
+      await userEvent.click(
+        await screen.findByRole('button', { name: CREATE_AR_BUTTON_TEXT }),
+      )
+      const requestsBefore = onSubjectListRequest.mock.calls.length
+      await userEvent.click(
+        await screen.findByRole('button', { name: WIZARD_CANCEL_TEXT }),
+      )
+      expect(
+        screen.queryByRole('button', { name: WIZARD_CANCEL_TEXT }),
+      ).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/AccessRequirements:token')
+      await waitFor(() =>
+        expect(onSubjectListRequest.mock.calls.length).toBeGreaterThan(
+          requestsBefore,
+        ),
       )
     })
   })
