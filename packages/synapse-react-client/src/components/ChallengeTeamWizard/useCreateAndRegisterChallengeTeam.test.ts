@@ -1,18 +1,23 @@
 import { MOCK_ACCESS_TOKEN } from '@/mocks/MockSynapseContext'
+import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
 import SynapseClient from '@/synapse-client'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
+import { MembershipInvitation } from '@sage-bionetworks/synapse-client'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import {
   ChallengeTeam,
   CreateChallengeTeamRequest,
-  CreateMembershipInvitationRequest,
   CreateTeamRequest,
-  MembershipInvitation,
   Team,
 } from '@sage-bionetworks/synapse-types'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { uniqueId } from 'lodash-es'
+import { http, HttpResponse } from 'msw'
 import useCreateAndRegisterChallengeTeam from './useCreateAndRegisterChallengeTeam'
 
 function render() {
@@ -27,7 +32,6 @@ function render() {
   return renderedHook
 }
 const mockCreateTeam = vi.spyOn(SynapseClient, 'createTeam')
-const mockInviteUser = vi.spyOn(SynapseClient, 'createMembershipInvitation')
 const mockRegisterForChallenge = vi.spyOn(
   SynapseClient,
   'registerChallengeTeam',
@@ -51,15 +55,35 @@ function createTeamSuccessMock(teamRequest: CreateTeamRequest): Promise<Team> {
   })
 }
 
-function inviteUserSuccessMock(
-  invitationRequest: CreateMembershipInvitationRequest,
-): Promise<MembershipInvitation> {
-  return Promise.resolve({
-    ...invitationRequest,
-    id: uniqueId(),
-    createdOn: new Date().toISOString(),
-    createdBy: String(MOCK_USER_ID),
-  })
+const backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const mockInviteUser = vi.fn<(invitation: MembershipInvitation) => void>()
+
+/** Records each invitation the hook sends; each one fails when `fails` */
+function serveInvitations(fails = false) {
+  server.use(
+    http.post<never, MembershipInvitation>(
+      `${backendOrigin}/repo/v1/membershipInvitation`,
+      async ({ request }) => {
+        const invitation = await request.json()
+        mockInviteUser(invitation)
+        if (fails) {
+          return HttpResponse.json(
+            { reason: apiError.message },
+            { status: apiError.status },
+          )
+        }
+        return HttpResponse.json(
+          {
+            ...invitation,
+            id: uniqueId(),
+            createdOn: new Date().toISOString(),
+            createdBy: String(MOCK_USER_ID),
+          },
+          { status: 201 },
+        )
+      },
+    ),
+  )
 }
 
 function registerForChallengeSuccessMock(
@@ -84,7 +108,7 @@ describe('useCreateAndRegisterChallengeTeam', () => {
 
   it('creates a team, registers it for a challenge, and sends invitations to join the team', async () => {
     mockCreateTeam.mockImplementation(createTeamSuccessMock)
-    mockInviteUser.mockImplementation(inviteUserSuccessMock)
+    serveInvitations()
     mockRegisterForChallenge.mockImplementation(registerForChallengeSuccessMock)
 
     const { result } = render()
@@ -129,21 +153,18 @@ describe('useCreateAndRegisterChallengeTeam', () => {
     // Check invitations
     expect(mockInviteUser).toHaveBeenCalledTimes(inviteeEmails.length)
     for (const inviteeEmail of inviteeEmails) {
-      expect(mockInviteUser).toHaveBeenCalledWith(
-        {
-          teamId: createdTeam.id,
-          inviteeEmail,
-          message,
-        },
-        MOCK_ACCESS_TOKEN,
-      )
+      expect(mockInviteUser).toHaveBeenCalledWith({
+        teamId: createdTeam.id,
+        inviteeEmail,
+        message,
+      })
     }
     expect(responses![2].length).toBe(inviteeEmails.length)
   })
   it('does not send invitations if no emails are specified', async () => {
     const emptyInviteeEmails: string[] = []
     mockCreateTeam.mockImplementation(createTeamSuccessMock)
-    mockInviteUser.mockImplementation(inviteUserSuccessMock)
+    serveInvitations()
     mockRegisterForChallenge.mockImplementation(registerForChallengeSuccessMock)
 
     const { result } = render()
@@ -223,7 +244,7 @@ describe('useCreateAndRegisterChallengeTeam', () => {
 
   it('returns an error if the challenge registration fails, invitations are still sent', async () => {
     mockCreateTeam.mockImplementation(createTeamSuccessMock)
-    mockInviteUser.mockImplementation(inviteUserSuccessMock)
+    serveInvitations()
     mockRegisterForChallenge.mockRejectedValue(apiError)
 
     const { result } = render()
@@ -259,7 +280,7 @@ describe('useCreateAndRegisterChallengeTeam', () => {
 
   it('returns an error if invitations fail, challenge registration is still attempted', async () => {
     mockCreateTeam.mockImplementation(createTeamSuccessMock)
-    mockInviteUser.mockRejectedValue(apiError)
+    serveInvitations(true)
     mockRegisterForChallenge.mockImplementation(registerForChallengeSuccessMock)
 
     const { result } = render()
@@ -272,7 +293,7 @@ describe('useCreateAndRegisterChallengeTeam', () => {
           inviteeEmails,
           message,
         ),
-      ).rejects.toThrow(apiError)
+      ).rejects.toThrow(apiError.message)
     })
 
     // Check team creation
