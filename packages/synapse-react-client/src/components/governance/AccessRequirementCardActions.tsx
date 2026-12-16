@@ -8,12 +8,14 @@ import {
 import { Box, Button, Stack } from '@mui/material'
 import {
   AccessRequirement,
+  instanceOfACTAccessRequirement,
   instanceOfJsonSchemaAccessRequirement,
 } from '@sage-bionetworks/synapse-client'
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 import AccessRequirementIduReportDialog from './AccessRequirementIduReportDialog'
 import DeleteAccessRequirementButton from './DeleteAccessRequirementButton'
+import MigrateAccessRequirementButton from './MigrateAccessRequirementButton'
 
 export const REVIEW_REQUESTS_TEXT = 'Review Requests'
 export const REVIEW_DATA_REQUESTORS_TEXT = 'Review Data Requestors'
@@ -24,6 +26,7 @@ export const GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT =
 export const AR_ACTIONS_LABEL = 'Access requirement actions'
 
 export type AccessRequirementCardAction =
+  | 'migrate'
   | 'reviewRequests'
   | 'reviewDataRequestors'
   | 'edit'
@@ -55,6 +58,14 @@ export default function AccessRequirementCardActions({
 
   const renderAction = (action: AccessRequirementCardAction) => {
     switch (action) {
+      case 'migrate':
+        return (
+          instanceOfACTAccessRequirement(accessRequirement) && (
+            <MigrateAccessRequirementButton
+              accessRequirement={accessRequirement}
+            />
+          )
+        )
       case 'reviewRequests':
         return (
           <Button
