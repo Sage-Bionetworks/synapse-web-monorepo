@@ -37,6 +37,7 @@ import {
   getProjectSearchPath,
 } from '@/utils/searchDefaults'
 import { useGetCurationTasksInfinite } from '@/synapse-queries/curation/task/useCurationTask'
+import { getDataAccessManagementSubmissionsPath } from '../dataaccess/ReviewerDashboardPaths'
 
 export type SynapseNavDrawerProps = {
   initIsOpen?: boolean
@@ -303,7 +304,7 @@ export function SynapseNavDrawer({
                     tooltip="Data Access Management"
                     iconName="accessManagement"
                     onClickGoToPlace={() =>
-                      gotoPlace('/DataAccessManagement:default/Submissions')
+                      gotoPlace(getDataAccessManagementSubmissionsPath())
                     }
                     badgeContent={countOfOpenSubmissionsForReview}
                     handleDrawerClose={handleDrawerClose}

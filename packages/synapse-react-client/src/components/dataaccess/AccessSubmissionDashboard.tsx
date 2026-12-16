@@ -23,6 +23,7 @@ import {
   AccessRequestSubmissionTableProps,
 } from './AccessRequestSubmissionTable'
 import AccessRequirementSearchBox from './AccessRequirementSearchBox/AccessRequirementSearchBox'
+import { ACCESS_REQUIREMENT_ID_SEARCH_PARAM } from './ReviewerDashboardPaths'
 
 export const getReviewerFilterID = (selected: string | null) => {
   if (selected && selected !== ACT_TEAM_ID.toString()) {
@@ -60,7 +61,7 @@ export const DataAccessSubmissionDashboard = (): React.ReactNode => {
     const initializeFromSearchParam = () => {
       const initialParams = new URLSearchParams(location.search)
       setAccessRequirementId(
-        initialParams.get('accessRequirementId') ?? undefined,
+        initialParams.get(ACCESS_REQUIREMENT_ID_SEARCH_PARAM) ?? undefined,
       )
       setAccessorId(initialParams.get('accessorId') ?? undefined)
       setReviewerId(initialParams.get('reviewerId') ?? undefined)
