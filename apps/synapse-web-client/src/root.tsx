@@ -27,6 +27,7 @@ import { useConstant } from 'synapse-react-client/utils/hooks/useConstant'
 import { getSynapseWebClientOneSageAppId } from 'synapse-react-client/utils/hooks/useOneSageURL'
 import { getPathFromLegacyHashUrl } from 'synapse-react-client/utils/places/LegacyHashUrl'
 import { createAppQueryClient } from './createAppQueryClient'
+import { useTrackLastPlace } from './lastPlace'
 import { useShowsNavDrawer } from './layouts/useShowsNavDrawer'
 import { useNonce } from './nonce'
 import { SYNAPSE_STACK } from './synapseStack'
@@ -124,6 +125,7 @@ export default function Root() {
   const { oneSageAppId } = useLoaderData<typeof loader>()
   useGoogleAnalytics()
   useLegacyHashLinks()
+  useTrackLastPlace()
   const queryClient = useConstant(() =>
     createAppQueryClient(environmentManager.isServer()),
   )
