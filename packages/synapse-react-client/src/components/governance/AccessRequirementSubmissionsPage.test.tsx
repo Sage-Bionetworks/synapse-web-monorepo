@@ -1,6 +1,9 @@
 import { getDataAccessManagementSubmissionPath } from '@/components/dataaccess/ReviewerDashboardPaths'
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
+import { registerTableQueryResult } from '@/mocks/msw/handlers/tableQueryService'
 import { server } from '@/mocks/msw/server'
+import mockRejectionReasonsTableQueryResultBundle from '@/mocks/query/mockRejectionReasonsTableQueryResultBundle'
+import { REJECT_SUBMISSION_CANNED_RESPONSES_TABLE } from '@/utils/SynapseConstants'
 import {
   MOCK_USER_ID,
   MOCK_USER_ID_3,
@@ -32,7 +35,7 @@ import {
   TermsOfUseAccessRequirement,
 } from '@sage-bionetworks/synapse-client'
 import { TYPE_FILTER } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
@@ -43,9 +46,11 @@ import { SHOW_TEXT } from './AccessRequirementSubmissionRow'
 import {
   ACCESSOR_FILTER_LABEL,
   ACT_DASHBOARD_LINK_TEXT,
+  APPROVE_TEXT,
   getWrongTypeText,
   INVALID_AR_ID_TEXT,
   LOAD_MORE_TEXT,
+  REJECT_TEXT,
   STATE_FILTER_LABEL,
   STATE_FILTER_PLACEHOLDER,
 } from './governanceTexts'
@@ -98,6 +103,25 @@ function mockSubmissionsResponses(pages: SubmissionPage[]) {
   return requests
 }
 
+/** Records each submission state change the page sends */
+function recordSubmissionStateChanges() {
+  const stateChanges: unknown[] = []
+  server.use(
+    http.put(
+      `${REPO}/repo/v1/dataAccessSubmission/:id`,
+      async ({ request }) => {
+        const change = (await request.json()) as { newState: string }
+        stateChanges.push(change)
+        return HttpResponse.json({
+          ...submittedSubmission,
+          state: change.newState,
+        })
+      },
+    ),
+  )
+  return stateChanges
+}
+
 /** Renders the page with the filters of the current place, as the app's place wrapper does */
 function PlacePage() {
   const { pathname } = useLocation()
@@ -119,6 +143,13 @@ function renderPage(filters: AccessRequirementSubmissionsFilters) {
 }
 
 describe('AccessRequirementSubmissionsPage', () => {
+  beforeAll(() => {
+    registerTableQueryResult(
+      { sql: `SELECT * FROM ${REJECT_SUBMISSION_CANNED_RESPONSES_TABLE}` },
+      mockRejectionReasonsTableQueryResultBundle,
+    )
+  })
+
   it('shows the invalid ID text without an AR_ID', () => {
     renderPage({})
     expect(screen.getByText(INVALID_AR_ID_TEXT)).toBeInTheDocument()
@@ -183,6 +214,11 @@ describe('AccessRequirementSubmissionsPage', () => {
     })
     expect(screen.getByText('Sage Bionetworks')).toBeInTheDocument()
     expect(screen.getByText('Missing IRB')).toBeInTheDocument()
+    // Only a submitted request can be approved or rejected
+    expect(screen.getAllByRole('button', { name: APPROVE_TEXT })).toHaveLength(
+      1,
+    )
+    expect(screen.getAllByRole('button', { name: REJECT_TEXT })).toHaveLength(1)
   })
 
   it('opens each submission’s reviewer page in the app', async () => {
@@ -275,6 +311,51 @@ describe('AccessRequirementSubmissionsPage', () => {
       ),
     )
     expect(router.state.historyAction).toBe('REPLACE')
+  })
+
+  it('approves a submission and refreshes the list', async () => {
+    const requests = mockSubmissionsResponses([
+      { results: [submittedSubmission] },
+    ])
+    const stateChanges = recordSubmissionStateChanges()
+    const { user } = renderPage({ accessRequirementId: AR_ID })
+
+    await user.click(await screen.findByRole('button', { name: APPROVE_TEXT }))
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(stateChanges).toEqual([
+      expect.objectContaining({
+        submissionId: submittedSubmission.id,
+        newState: SubmissionState.APPROVED,
+      }),
+    ])
+  })
+
+  it('rejects a submission with a message and refreshes the list', async () => {
+    const requests = mockSubmissionsResponses([
+      { results: [submittedSubmission] },
+    ])
+    const stateChanges = recordSubmissionStateChanges()
+    const { user } = renderPage({ accessRequirementId: AR_ID })
+
+    await user.click(await screen.findByRole('button', { name: REJECT_TEXT }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Reject Request?')).toBeInTheDocument()
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Generate Email' }),
+    )
+    await user.click(
+      await within(dialog).findByRole('button', {
+        name: 'Reject and Notify Requester',
+      }),
+    )
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(stateChanges).toEqual([
+      expect.objectContaining({
+        submissionId: submittedSubmission.id,
+        newState: SubmissionState.REJECTED,
+      }),
+    ])
   })
 
   it('loads more submissions', async () => {
@@ -386,6 +467,28 @@ describe('AccessRequirementSubmissionsPage', () => {
     expect(screen.getByText('syn2')).toBeVisible()
   })
 
+  it('loads the canned rejection reasons only once Reject is clicked', async () => {
+    mockSubmissionsResponses([{ results: [submittedSubmission] }])
+    const tableQueries: string[] = []
+    const recordTableQuery = ({ request }: { request: Request }) => {
+      if (request.url.includes('/table/query/async/start')) {
+        tableQueries.push(request.url)
+      }
+    }
+    server.events.on('request:start', recordTableQuery)
+    try {
+      const { user } = renderPage({ accessRequirementId: AR_ID })
+      await screen.findByRole('button', { name: REJECT_TEXT })
+      await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2))
+      expect(tableQueries).toEqual([])
+
+      await user.click(screen.getByRole('button', { name: REJECT_TEXT }))
+      await waitFor(() => expect(tableQueries).not.toEqual([]))
+    } finally {
+      server.events.removeListener('request:start', recordTableQuery)
+    }
+  })
+
   it('filters by a user only, writing the accessor to the URL', async () => {
     mockSubmissionsResponses([{ results: [] }])
     const searchTypeFilters: (string | null)[] = []
@@ -442,5 +545,23 @@ describe('AccessRequirementSubmissionsPage', () => {
     expect(
       await screen.findByText(new RegExp(`@${MOCK_USER_NAME_2}`)),
     ).toBeVisible()
+  })
+
+  it('shows why an approval failed', async () => {
+    mockSubmissionsResponses([{ results: [submittedSubmission] }])
+    server.use(
+      http.put(`${REPO}/repo/v1/dataAccessSubmission/:id`, () =>
+        HttpResponse.json(
+          { reason: 'Submission was modified' },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { user } = renderPage({ accessRequirementId: AR_ID })
+
+    await user.click(await screen.findByRole('button', { name: APPROVE_TEXT }))
+    expect(
+      await screen.findByText('Submission was modified'),
+    ).toBeInTheDocument()
   })
 })
