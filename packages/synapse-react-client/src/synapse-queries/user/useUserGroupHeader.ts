@@ -7,6 +7,7 @@ import {
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query'
+import { chunk } from 'lodash-es'
 import { SynapseQueriesContext } from '../types'
 
 export function getUserGroupHeaderQuery(
@@ -51,6 +52,35 @@ export function useGetUserGroupHeader(
   })
 }
 
+/** The most principal IDs sent in one `userGroupHeaders/batch` request, which takes its IDs in the URL */
+export const USER_GROUP_HEADERS_BATCH_SIZE = 45
+
+/** The UserGroupHeaders of the principals; also caches each header under its single-principal key */
+export function getUserGroupHeadersQuery(
+  principalIds: string[],
+  context: SynapseQueriesContext,
+) {
+  const { accessToken, keyFactory, queryClient } = context
+  return {
+    queryKey: keyFactory.getUserGroupHeaderBatchQueryKey(principalIds),
+    queryFn: async () => {
+      const responses = await Promise.all(
+        chunk(principalIds, USER_GROUP_HEADERS_BATCH_SIZE).map(ids =>
+          SynapseClient.getGroupHeadersBatch(ids, accessToken),
+        ),
+      )
+      const userGroupHeaders = responses.flatMap(response => response.children)
+      userGroupHeaders.forEach(userGroupHeader => {
+        queryClient.setQueryData(
+          keyFactory.getUserGroupHeaderQueryKey(userGroupHeader.ownerId),
+          userGroupHeader,
+        )
+      })
+      return userGroupHeaders
+    },
+  }
+}
+
 /**
  * Get an array of UserGroupHeaders, utilizing a react-query cache.  This is always an unauthenticated call
  * (the users current email addresses will never be returned in the result).
@@ -62,30 +92,15 @@ export function useGetUserGroupHeaders(
   principalIds: string[],
   options?: Partial<UseQueryOptions<UserGroupHeader[], SynapseClientError>>,
 ) {
-  const { keyFactory, accessToken } = useSynapseContext()
+  const synapseContext = useSynapseContext()
   const queryClient = useQueryClient()
-  const queryKey = keyFactory.getUserGroupHeaderBatchQueryKey(principalIds)
-  const queryFn = async () => {
-    const response = await SynapseClient.getGroupHeadersBatch(
-      principalIds,
-      accessToken,
-    )
-
-    // Update the cache with each individual header
-    response.children.forEach(userGroupHeader => {
-      queryClient.setQueryData(
-        keyFactory.getUserGroupHeaderQueryKey(userGroupHeader.ownerId),
-        userGroupHeader,
-      )
-    })
-
-    return response.children
-  }
 
   return useQuery<UserGroupHeader[], SynapseClientError>({
     ...options,
-    queryKey,
-    queryFn,
+    ...getUserGroupHeadersQuery(principalIds, {
+      ...synapseContext,
+      queryClient,
+    }),
   })
 }
 
