@@ -15,6 +15,7 @@ import { getDiscussionHandlers } from './handlers/discussionHandlers'
 import { getDoiHandler } from './handlers/doiHandlers'
 import { getDockerHandlers } from './handlers/dockerHandlers'
 import { getEDucTemplateHandlers } from './handlers/eDucTemplateHandlers'
+import { getDataAccessSubmissionReviewHandlers } from './handlers/dataAccessSubmissionHandlers'
 import { getEntityHandlers } from './handlers/entityHandlers'
 import { getEvaluationHandlers } from './handlers/evaluationHandlers'
 import { getFeatureFlagsOverride } from './handlers/featureFlagHandlers'
@@ -78,6 +79,7 @@ export function getHandlersForStorybook(
       getCurrentUserCertifiedValidatedHandler(backendOrigin, true, true),
     ],
     wiki: getAllWikiHandlers(backendOrigin),
+    dataAccessSubmission: getDataAccessSubmissionReviewHandlers(backendOrigin),
     accessRequirement: getAllAccessRequirementHandlers(backendOrigin),
     accessRequirementAcl: getAllAccessRequirementAclHandlers(backendOrigin),
     dataAccessRequest: getDataAccessRequestHandlers(backendOrigin),
