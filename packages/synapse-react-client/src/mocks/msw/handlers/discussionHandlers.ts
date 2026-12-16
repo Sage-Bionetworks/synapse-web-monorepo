@@ -1,5 +1,8 @@
 import { ENTITY_ID, FORUM, FORUM_THREAD, THREAD } from '@/utils/APIConstants'
 import {
+  DiscussionSearchRequest,
+  DiscussionSearchResponse,
+  Match,
   MessageURL,
   ReplyCount,
   ThreadCount,
@@ -34,6 +37,9 @@ const REPLY = '/repo/v1/reply'
 /** Host of the presigned URLs the mocked repository gives for thread and reply messages */
 export const MOCK_DISCUSSION_MESSAGE_ORIGIN =
   'https://mock-discussion-bucket.s3.amazonaws.com'
+
+/** Page size of the mocked search results */
+export const MOCK_DISCUSSION_SEARCH_PAGE_SIZE = 10
 
 const forumService = new BasicMockedCrudService<Forum, 'id'>({
   initialData: mockForums,
@@ -420,6 +426,27 @@ export function getDiscussionHandlers(backendOrigin: string) {
             params.forumId,
             getFilter(new URL(request.url)),
           ).length,
+        }
+        return HttpResponse.json(resp, { status: 200 })
+      },
+    ),
+
+    http.post<{ forumId: string }, DiscussionSearchRequest>(
+      `${backendOrigin}${FORUM}/:forumId/search`,
+      async ({ params, request }) => {
+        const { searchString = '', nextPageToken } = await request.json()
+        const searchTerm = searchString.toLowerCase()
+        const threadMatches: Match[] = getAllThreadsMatchingForum(
+          params.forumId,
+          DiscussionFilter.EXCLUDE_DELETED,
+        )
+          .filter(thread => thread.title.toLowerCase().includes(searchTerm))
+          .map(thread => ({ forumId: thread.forumId, threadId: thread.id }))
+        const offset = nextPageToken ? Number.parseInt(nextPageToken) : 0
+        const end = offset + MOCK_DISCUSSION_SEARCH_PAGE_SIZE
+        const resp: DiscussionSearchResponse = {
+          matches: threadMatches.slice(offset, end),
+          nextPageToken: end < threadMatches.length ? String(end) : undefined,
         }
         return HttpResponse.json(resp, { status: 200 })
       },

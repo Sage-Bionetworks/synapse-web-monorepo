@@ -16,6 +16,7 @@ import {
   THREAD_COUNT_POLL_INTERVAL_MS,
   useGetForumThreadCount,
   useGetForumThreadsInfinite,
+  useSearchForumInfinite,
 } from './useForum'
 
 afterEach(() => {
@@ -85,5 +86,21 @@ describe('useGetForumThreadCount', () => {
     await waitFor(() =>
       expect(result.current.dataUpdatedAt).toBeGreaterThan(firstUpdate),
     )
+  })
+})
+
+describe('useSearchForumInfinite', () => {
+  it('finds the threads whose title matches', async () => {
+    const { result } = renderHook(
+      () =>
+        useSearchForumInfinite(MOCK_FORUM_ID, {
+          searchString: mockDiscussionThreadBundle2.title,
+        }),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data!.pages[0].matches).toEqual([
+      { forumId: MOCK_FORUM_ID, threadId: mockDiscussionThreadBundle2.id },
+    ])
   })
 })
