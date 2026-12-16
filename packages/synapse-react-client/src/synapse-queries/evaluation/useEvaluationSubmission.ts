@@ -1,9 +1,7 @@
 import { getAllOfPaginatedService } from '@/synapse-client/SynapseClient'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from '@/utils/functions/getEndpoint'
+import { getAbsolutePortalEndpoint } from '@/utils/functions/getEndpoint'
+import { getSignedTokenEndpoint } from '@/utils/places/SignedTokenPlaceToken'
 import {
   Evaluation,
   ModelSubmission,
@@ -110,7 +108,6 @@ export function useSubmitToEvaluation(
       )
       const currentVersion =
         'versionNumber' in entity ? entity.versionNumber : undefined
-      const portalEndpoint = getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)
       return synapseClient.evaluationServicesClient.postRepoV1EvaluationSubmission(
         {
           modelSubmission: {
@@ -120,8 +117,8 @@ export function useSubmitToEvaluation(
           },
           etag: entity.etag,
           submissionEligibilityHash: submissionEligibilityHash?.toString(),
-          challengeEndpoint: `${portalEndpoint}Synapse:`,
-          notificationUnsubscribeEndpoint: `${portalEndpoint}SignedToken:`,
+          challengeEndpoint: `${getAbsolutePortalEndpoint()}Synapse:`,
+          notificationUnsubscribeEndpoint: getSignedTokenEndpoint(),
         },
       )
     },
