@@ -1,6 +1,10 @@
 import * as DiscussionThreadModule from '@/components/Forum/DiscussionThread'
 import * as ForumThreadEditorModule from '@/components/Forum/ForumThreadEditor'
 import * as ForumSearchModule from '@/components/ForumSearch/ForumSearch'
+import {
+  OUT_OF_DATE_TEXT,
+  REFRESH_TEXT,
+} from '@/components/entity/page/EntityRefreshAlert'
 import { TITLE as SIGN_IN_REQUIRED_TITLE } from '@/components/SignInRequiredModal/SignInRequiredModal'
 import {
   mockDeletedDiscussionThreadBundle,
@@ -21,7 +25,7 @@ import {
   DiscussionThreadBundle,
   PaginatedResults,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import {
@@ -88,6 +92,7 @@ vi.spyOn(ForumSearchModule, 'default').mockImplementation(props =>
 
 const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const FORUM_THREADS_URL = `${REPO_ORIGIN}/repo/v1/forum/:forumId/threads`
+const THREAD_COUNT_URL = `${REPO_ORIGIN}/repo/v1/forum/:forumId/threadcount`
 const SUBSCRIBER_COUNT_URL = `${REPO_ORIGIN}/repo/v1/subscription/subscribers/count`
 
 const getPath = ({ threadId, replyId }: DiscussionLocation) => {
@@ -119,6 +124,12 @@ function serveThreads(
     }),
   )
   return () => requestCount
+}
+
+function serveThreadCount(count: () => number) {
+  server.use(
+    http.get(THREAD_COUNT_URL, () => HttpResponse.json({ count: count() })),
+  )
 }
 
 /** The forum at the location the router's path names, as a host renders it */
@@ -179,6 +190,18 @@ async function expectPath(path: string) {
   await waitFor(() => expect(currentPath().textContent).toBe(path))
 }
 
+/** Renders the list, then has another user add a thread, so the list says it is out of date */
+async function renderOutOfDateList() {
+  let count = 1
+  serveThreadCount(() => count)
+  const rendered = renderForum()
+  await screen.findByText(mockDiscussionThreadBundle.title)
+  count = 2
+  await rendered.queryClient.refetchQueries({ type: 'active' })
+  await screen.findByText(OUT_OF_DATE_TEXT)
+  return rendered
+}
+
 describe('DiscussionForum', () => {
   beforeEach(() => {
     rendersRealChildren = false
@@ -186,6 +209,7 @@ describe('DiscussionForum', () => {
       [DiscussionFilter.EXCLUDE_DELETED]: [mockDiscussionThreadBundle],
       [DiscussionFilter.DELETED_ONLY]: [mockDeletedDiscussionThreadBundle],
     })
+    serveThreadCount(() => 1)
     server.use(
       http.post(SUBSCRIBER_COUNT_URL, () => HttpResponse.json({ count: 1 })),
     )
@@ -374,4 +398,66 @@ describe('DiscussionForum', () => {
       ).not.toBeInTheDocument()
     },
   )
+
+  it('creating a thread clears the out-of-date note without loading the list again', async () => {
+    const threadListRequests = serveThreads({
+      [DiscussionFilter.EXCLUDE_DELETED]: [mockDiscussionThreadBundle],
+    })
+    const { user } = await renderOutOfDateList()
+    const requestsBeforeSaving = threadListRequests()
+
+    await user.click(screen.getByRole('button', { name: NEW_THREAD_TEXT }))
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'thread editor' }),
+      ).getByText('save thread'),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByText(OUT_OF_DATE_TEXT)).not.toBeInTheDocument(),
+    )
+    expect(screen.queryByRole('dialog', { name: 'thread editor' })).toBeNull()
+    expect(threadListRequests()).toBe(requestsBeforeSaving)
+  })
+
+  it('cancelling the new thread editor leaves the list as it is', async () => {
+    const threadListRequests = serveThreads({
+      [DiscussionFilter.EXCLUDE_DELETED]: [mockDiscussionThreadBundle],
+    })
+    const { user } = await renderOutOfDateList()
+    const requestsBeforeCancelling = threadListRequests()
+
+    await user.click(screen.getByRole('button', { name: NEW_THREAD_TEXT }))
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'thread editor' }),
+      ).getByText('cancel editor'),
+    )
+
+    expect(screen.queryByRole('dialog', { name: 'thread editor' })).toBeNull()
+    screen.getByText(OUT_OF_DATE_TEXT)
+    expect(threadListRequests()).toBe(requestsBeforeCancelling)
+  })
+
+  it('says when the thread count changes, and refreshes the list', async () => {
+    const { user } = await renderOutOfDateList()
+
+    const newThread = {
+      ...mockDiscussionThreadBundle,
+      id: '1000',
+      title: 'A new thread',
+    }
+    serveThreads({
+      [DiscussionFilter.EXCLUDE_DELETED]: [
+        newThread,
+        mockDiscussionThreadBundle,
+      ],
+    })
+    await user.click(screen.getByRole('button', { name: REFRESH_TEXT }))
+
+    await screen.findByText(newThread.title)
+    await waitFor(() =>
+      expect(screen.queryByText(OUT_OF_DATE_TEXT)).not.toBeInTheDocument(),
+    )
+  })
 })

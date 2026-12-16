@@ -1,9 +1,14 @@
 import type { Mock } from 'vitest'
 import {
+  OUT_OF_DATE_TEXT,
+  REFRESH_TEXT,
+} from '@/components/entity/page/EntityRefreshAlert'
+import {
   getMockDiscussionMessage,
   mockDeletedDiscussionThreadBundle,
   mockDiscussionReplyBundle,
   mockDiscussionReplyBundle2,
+  mockDiscussionReplyBundles,
   mockDiscussionThreadBundle,
   mockDiscussionThreadBundle2,
 } from '@/mocks/discussion/mock_discussion'
@@ -12,13 +17,20 @@ import { getEntityPermissionsHandler } from '@/mocks/msw/handlers/entityHandlers
 import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
 import { server } from '@/mocks/msw/server'
 import { mockUserProfileData2 } from '@/mocks/user/mock_user_profile'
+import { REPLY_COUNT_POLL_INTERVAL_MS } from '@/synapse-queries/forum/useReply'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { THREAD_ID, THREAD_REPLIES } from '@/utils/APIConstants'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  DiscussionReplyBundle,
+  PaginatedResults,
+} from '@sage-bionetworks/synapse-types'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { displayToast } from '../ToastMessage/ToastMessage'
 import {
   DELETED_THREAD_TEXT,
@@ -27,7 +39,7 @@ import {
   SHOW_ALL_REPLIES_TEXT,
   THREAD_TOAST,
 } from './DiscussionThread'
-import { REPLY_LINK_COPIED_TEXT } from './DiscussionReply'
+import { REPLY_DELETED_TOAST, REPLY_LINK_COPIED_TEXT } from './DiscussionReply'
 
 vi.mock(import('../ToastMessage/ToastMessage'), async importOriginal => ({
   ...(await importOriginal()),
@@ -91,6 +103,7 @@ describe('DiscussionThread', () => {
     server.events.removeAllListeners()
     resetDiscussionMockData()
     sessionStorage.clear()
+    vi.useRealTimers()
   })
 
   it('renders the author, title, message and the replies that are not deleted', async () => {
@@ -178,7 +191,7 @@ describe('DiscussionThread', () => {
     },
   )
 
-  it('posts a reply from the reply box', async () => {
+  it('posts a reply from the reply box, without saying the view is out of date', async () => {
     const { user } = renderComponent()
     await screen.findByText(REPLY_2_MESSAGE)
 
@@ -195,6 +208,40 @@ describe('DiscussionThread', () => {
         screen.queryByRole('button', { name: 'Post' }),
       ).not.toBeInTheDocument(),
     )
+    expect(screen.queryByText(OUT_OF_DATE_TEXT)).not.toBeInTheDocument()
+  })
+
+  it('deletes a reply without saying the view is out of date', async () => {
+    let deletedReplies = 0
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'DELETE' && request.url.includes('/reply/')) {
+        deletedReplies++
+      }
+    })
+    server.use(
+      http.get(`${REPO}${THREAD_ID(':threadId')}/replycount`, () =>
+        HttpResponse.json({
+          count: mockDiscussionReplyBundles.length - deletedReplies,
+        }),
+      ),
+    )
+    const { user } = renderComponent({ canModerate: true })
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Delete reply' }))[0],
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(displayToast).toHaveBeenCalledWith(
+        REPLY_DELETED_TOAST.message,
+        'info',
+        { title: REPLY_DELETED_TOAST.title },
+      ),
+    )
+    expect(deletedReplies).toBe(1)
+    expect(screen.queryByText(OUT_OF_DATE_TEXT)).not.toBeInTheDocument()
   })
 
   it("shows Edit to the thread's author", async () => {
@@ -450,5 +497,60 @@ describe('DiscussionThread', () => {
         getReplyUrl(mockDiscussionReplyBundle2.id),
       )
     })
+  })
+
+  it('says when the reply count changes, and Refresh loads the thread and replies again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime.bind(vi),
+    })
+    render(
+      <DiscussionThread threadId={mockDiscussionThreadBundle.id} limit={10} />,
+      { wrapper: createWrapper() },
+    )
+    await screen.findByText(REPLY_2_MESSAGE)
+
+    const newReply: DiscussionReplyBundle = {
+      ...mockDiscussionReplyBundle2,
+      id: '126',
+      createdOn: '2022-10-01',
+      messageKey: 'reply-126-message',
+    }
+    const replies = [
+      ...mockDiscussionReplyBundles.filter(reply => !reply.isDeleted),
+      newReply,
+    ]
+    let threadRequests = 0
+    server.use(
+      http.get(`${REPO}${THREAD_ID(':threadId')}/replycount`, () =>
+        HttpResponse.json({ count: mockDiscussionReplyBundles.length + 1 }),
+      ),
+      http.get(`${REPO}${THREAD_REPLIES(':threadId')}`, () =>
+        HttpResponse.json({
+          results: replies,
+          totalNumberOfResults: replies.length,
+        } satisfies PaginatedResults<DiscussionReplyBundle>),
+      ),
+      http.get(`${REPO}${THREAD_ID(':threadId')}`, () => {
+        threadRequests++
+        return HttpResponse.json(mockDiscussionThreadBundle)
+      }),
+    )
+    expect(screen.queryByText(OUT_OF_DATE_TEXT)).not.toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(REPLY_COUNT_POLL_INTERVAL_MS))
+
+    await screen.findByText(OUT_OF_DATE_TEXT)
+    expect(
+      screen.queryByText(getMockDiscussionMessage(newReply.messageKey)),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: REFRESH_TEXT }))
+
+    await screen.findByText(getMockDiscussionMessage(newReply.messageKey))
+    expect(threadRequests).toBeGreaterThan(0)
+    await waitFor(() =>
+      expect(screen.queryByText(OUT_OF_DATE_TEXT)).not.toBeInTheDocument(),
+    )
   })
 })
