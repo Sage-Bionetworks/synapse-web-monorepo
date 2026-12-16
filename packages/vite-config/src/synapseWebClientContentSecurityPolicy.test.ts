@@ -127,6 +127,21 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
   })
 
   it.each(stacks)(
+    'submits data access approval tokens to the NRGR glue service on $stack, but connects to no other API Gateway over HTTPS',
+    endpoints => {
+      const apiGateways = getPolicy(endpoints)
+        .policy.get('connect-src')!
+        .filter(
+          source =>
+            source.startsWith('https://') && source.includes('execute-api'),
+        )
+      expect(apiGateways).toEqual([
+        'https://3vka2lc467.execute-api.us-east-1.amazonaws.com',
+      ])
+    },
+  )
+
+  it.each(stacks)(
     "opens the Grid's websocket on $stack, but no other socket",
     endpoints => {
       const sockets = getPolicy(endpoints)
