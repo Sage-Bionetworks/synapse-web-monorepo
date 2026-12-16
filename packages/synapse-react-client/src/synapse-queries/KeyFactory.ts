@@ -62,6 +62,7 @@ import {
   ViewColumnModelRequest,
   WikiPageKey,
 } from '@sage-bionetworks/synapse-types'
+import type { GetDockerTagsParams } from './docker/useGetDockerTag'
 import type { WikiOwnerType, WikiPageReference } from './wiki/WikiPageReference'
 import { SearchIndexQuery } from '@sage-bionetworks/synapse-client'
 import { QueryKey } from '@tanstack/react-query'
@@ -1291,12 +1292,9 @@ export class KeyFactory {
   }
   public getPaginatedDockerTagQueryKey(
     id: string,
-    offset: string,
-    limit: string,
-    sort: string,
-    sortDirection: string,
+    params: Required<Omit<GetDockerTagsParams, 'entityId'>>,
   ) {
-    return this.getKey('dockerTag', id, offset, limit, sort, sortDirection)
+    return this.getKey('dockerTag', id, params)
   }
 
   public getDefaultColumnModelsQueryKey(
