@@ -269,7 +269,11 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  Subscription: {},
+  Subscription: {
+    view: {
+      Component: lazy(() => import('./places/SubscriptionSettingsPage')),
+    },
+  },
   AccessRequirements: {
     view: {
       Component: lazy(() => import('./places/AccessRequirementsPage')),
