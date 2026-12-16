@@ -216,8 +216,18 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
     },
   },
   Subscription: {},
-  AccessRequirements: {},
-  AccessRequirement: {},
+  AccessRequirements: {
+    view: {
+      Component: lazy(() => import('./places/AccessRequirementsPage')),
+      isOpenToAnyone: true,
+    },
+  },
+  AccessRequirement: {
+    view: {
+      Component: lazy(() => import('./places/AccessRequirementPage')),
+      isOpenToAnyone: true,
+    },
+  },
   ACTDataAccessSubmissions: {},
   ACTDataAccessSubmissionDashboard: {},
   ACTAccessApprovals: {},
