@@ -179,7 +179,6 @@ import {
   CreateChallengeTeamRequest,
   CreateDiscussionReply,
   CreateDiscussionThread,
-  CreateMembershipInvitationRequest,
   CreateMembershipRequestRequest,
   CreateSubmissionRequest,
   CreateTeamRequest,
@@ -1760,22 +1759,6 @@ export function getAllOpenMembershipInvitationsForUser(
 ) {
   return getAllOfPaginatedService(() =>
     getOpenMembershipInvitationsForUser(userId, accessToken),
-  )
-}
-
-/**
- * Create a membership invitation and send an email notification to the invitee.
- * https://rest-docs.synapse.org/rest/POST/membershipInvitation.html
- */
-export function createMembershipInvitation(
-  membershipInvitation: CreateMembershipInvitationRequest,
-  accessToken: string | undefined,
-): Promise<MembershipInvitation> {
-  return doPost(
-    `${REPO}/membershipInvitation`,
-    membershipInvitation,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
   )
 }
 
