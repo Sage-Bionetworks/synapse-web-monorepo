@@ -53,6 +53,15 @@ export function getWikiPlacePath({
   return getPlacePath('Wiki', token)
 }
 
+/** The project whose root wiki the `Challenges:` place shows, as SynapseWebClient configured it. */
+export const CHALLENGES_WIKI_OWNER_ID = 'syn1929437'
+
+/** The root wiki the `Challenges:` place shows. */
+export const CHALLENGES_WIKI: WikiPageOrRootReference = {
+  ownerObjectType: ObjectType.ENTITY,
+  ownerObjectId: CHALLENGES_WIKI_OWNER_ID,
+}
+
 /**
  * The entity wikis that `Help:` and `StandaloneWiki:` places name by alias, as SynapseWebClient configured them
  * (`org.sagebionetworks.portal.wikis.*`).
