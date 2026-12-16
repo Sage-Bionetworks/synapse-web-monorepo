@@ -1,9 +1,16 @@
 import { getDataAccessManagementSubmissionPath } from '@/components/dataaccess/ReviewerDashboardPaths'
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
 import { server } from '@/mocks/msw/server'
-import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
+import {
+  MOCK_USER_ID,
+  MOCK_USER_ID_3,
+  MOCK_USER_ID_2,
+  MOCK_USER_NAME,
+  MOCK_USER_NAME_2,
+  MOCK_USER_NAME_3,
+} from '@/mocks/user/mock_user_profile'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { ENTITY_HEADERS } from '@/utils/APIConstants'
+import { ENTITY_HEADERS, USER_GROUP_HEADERS } from '@/utils/APIConstants'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -24,6 +31,7 @@ import {
   SubmissionState,
   TermsOfUseAccessRequirement,
 } from '@sage-bionetworks/synapse-client'
+import { TYPE_FILTER } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -33,10 +41,13 @@ import AccessRequirementSubmissionsPage, {
 } from './AccessRequirementSubmissionsPage'
 import { SHOW_TEXT } from './AccessRequirementSubmissionRow'
 import {
+  ACCESSOR_FILTER_LABEL,
   ACT_DASHBOARD_LINK_TEXT,
   getWrongTypeText,
   INVALID_AR_ID_TEXT,
   LOAD_MORE_TEXT,
+  STATE_FILTER_LABEL,
+  STATE_FILTER_PLACEHOLDER,
 } from './governanceTexts'
 import { EXPIRES_ON_IF_APPROVED_TEXT } from './ProjectedExpirationDate'
 
@@ -146,6 +157,9 @@ describe('AccessRequirementSubmissionsPage', () => {
       await screen.findByText('Only ACT may review submissions'),
     ).toBeInTheDocument()
     // None of the review controls can be used without access to the submissions
+    expect(
+      screen.queryByRole('combobox', { name: STATE_FILTER_LABEL }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
@@ -207,6 +221,62 @@ describe('AccessRequirementSubmissionsPage', () => {
     )
   })
 
+  it('replaces the URL when the state filter changes', async () => {
+    mockSubmissionsResponses([{ results: [] }])
+    const { user, router } = renderPage({ accessRequirementId: AR_ID })
+
+    await user.click(
+      await screen.findByRole('combobox', { name: STATE_FILTER_LABEL }),
+    )
+    await user.click(
+      screen.getByRole('option', { name: SubmissionState.APPROVED }),
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        getActDataAccessSubmissionsPath({
+          accessRequirementId: AR_ID,
+          state: SubmissionState.APPROVED,
+        }),
+      ),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+  })
+
+  it('removes the state and accessor filters from the URL when they are cleared', async () => {
+    mockSubmissionsResponses([{ results: [] }])
+    const { user, router } = renderPage({
+      accessRequirementId: AR_ID,
+      state: SubmissionState.APPROVED,
+      accessorId: String(MOCK_USER_ID),
+    })
+
+    await user.click(
+      await screen.findByRole('combobox', { name: STATE_FILTER_LABEL }),
+    )
+    await user.click(
+      screen.getByRole('option', { name: STATE_FILTER_PLACEHOLDER }),
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        getActDataAccessSubmissionsPath({
+          accessRequirementId: AR_ID,
+          accessorId: String(MOCK_USER_ID),
+        }),
+      ),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+
+    await screen.findByText(new RegExp(`@${MOCK_USER_NAME}`))
+    // MUI shows the Autocomplete's clear button only on hover, so it has no accessible role until then
+    await user.click(screen.getByTitle('Clear'))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        getActDataAccessSubmissionsPath({ accessRequirementId: AR_ID }),
+      ),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+  })
+
   it('loads more submissions', async () => {
     mockSubmissionsResponses([
       { results: [submittedSubmission], nextPageToken: '1' },
@@ -243,6 +313,9 @@ describe('AccessRequirementSubmissionsPage', () => {
     )
     expect(await screen.findByText('Network trouble')).toBeVisible()
     expect(screen.getAllByRole('row')).toHaveLength(2)
+    expect(
+      screen.getByRole('combobox', { name: STATE_FILTER_LABEL }),
+    ).toBeVisible()
   })
 
   it('shows when access would expire', async () => {
@@ -311,5 +384,63 @@ describe('AccessRequirementSubmissionsPage', () => {
 
     expect(await screen.findByText('File syn1')).toBeVisible()
     expect(screen.getByText('syn2')).toBeVisible()
+  })
+
+  it('filters by a user only, writing the accessor to the URL', async () => {
+    mockSubmissionsResponses([{ results: [] }])
+    const searchTypeFilters: (string | null)[] = []
+    server.use(
+      http.get(`${REPO}${USER_GROUP_HEADERS}`, ({ request }) => {
+        searchTypeFilters.push(
+          new URL(request.url).searchParams.get('typeFilter'),
+        )
+        return HttpResponse.json({
+          prefix: MOCK_USER_NAME_3,
+          children: [
+            {
+              ownerId: String(MOCK_USER_ID_3),
+              userName: MOCK_USER_NAME_3,
+              isIndividual: true,
+            },
+          ],
+        })
+      }),
+    )
+    const { user, router } = renderPage({ accessRequirementId: AR_ID })
+
+    await user.type(
+      await screen.findByLabelText(ACCESSOR_FILTER_LABEL),
+      MOCK_USER_NAME_3,
+    )
+    await user.click(
+      await screen.findByRole('option', {
+        name: new RegExp(MOCK_USER_NAME_3),
+      }),
+    )
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        getActDataAccessSubmissionsPath({
+          accessRequirementId: AR_ID,
+          accessorId: String(MOCK_USER_ID_3),
+        }),
+      ),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(searchTypeFilters).not.toEqual([])
+    expect(new Set(searchTypeFilters)).toEqual(
+      new Set([TYPE_FILTER.USERS_ONLY]),
+    )
+  })
+
+  it('shows the accessor the URL filters by', async () => {
+    mockSubmissionsResponses([{ results: [] }])
+    renderPage({
+      accessRequirementId: AR_ID,
+      accessorId: String(MOCK_USER_ID_2),
+    })
+    expect(
+      await screen.findByText(new RegExp(`@${MOCK_USER_NAME_2}`)),
+    ).toBeVisible()
   })
 })
