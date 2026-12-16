@@ -596,6 +596,11 @@ export class KeyFactory {
     return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'permissions')
   }
 
+  /** A team's access requirements; under the AR namespace so its invalidations refresh it */
+  public getTeamAccessRequirementsQueryKey(teamId: string) {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, 'team', teamId)
+  }
+
   public getSubjectAccessRequirementsQueryKey(subject: {
     id: string
     type: RestrictableObjectType
@@ -1232,10 +1237,6 @@ export class KeyFactory {
 
   public getAllOpenMembershipInvitationsForUserQueryKey(userId: string) {
     return this.getKey('openMembershipInvitations', userId)
-  }
-
-  public getTeamAccessRequirementsQueryKey(teamId: string) {
-    return this.getKey('team', teamId, 'accessRequirements')
   }
 
   public getFavoritesQueryKey() {
