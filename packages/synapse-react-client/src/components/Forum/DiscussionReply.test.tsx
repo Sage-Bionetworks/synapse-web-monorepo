@@ -88,8 +88,9 @@ describe('DiscussionReply', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('lets a moderator delete the reply after confirming', async () => {
+  it('lets a moderator delete the reply after confirming, then calls onDeleted', async () => {
     const onDelete = vi.fn()
+    const onDeleted = vi.fn()
     server.events.on('request:start', ({ request }) => {
       if (
         request.method === 'DELETE' &&
@@ -98,7 +99,10 @@ describe('DiscussionReply', () => {
         onDelete()
       }
     })
-    const { user } = renderReply(OTHERS_REPLY, { canModerate: true })
+    const { user } = renderReply(OTHERS_REPLY, {
+      canModerate: true,
+      onDeleted,
+    })
 
     await user.click(
       await screen.findByRole('button', { name: 'Delete reply' }),
@@ -117,7 +121,27 @@ describe('DiscussionReply', () => {
       ),
     )
     expect(onDelete).toHaveBeenCalledTimes(1)
+    expect(onDeleted).toHaveBeenCalledTimes(1)
     server.events.removeAllListeners()
+  })
+
+  it('does not call onDeleted when the deletion is cancelled', async () => {
+    const onDeleted = vi.fn()
+    const { user } = renderReply(OTHERS_REPLY, {
+      canModerate: true,
+      onDeleted,
+    })
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete reply' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(onDeleted).not.toHaveBeenCalled()
   })
 
   it('hides delete from users who cannot moderate', async () => {
