@@ -1,9 +1,10 @@
+import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
 import {
   Subscription,
   SubscriptionObjectType,
 } from '@sage-bionetworks/synapse-types'
-import ForumTopic from './ForumTopic'
-import ThreadTopic from './ThreadTopic'
+import Topic from './Topic'
+import { useSubscriptionTopic } from './useSubscriptionTopic'
 
 export type SubscriptionItemProps = {
   subscription: Subscription
@@ -20,13 +21,32 @@ export default function SubscriptionItem(props: SubscriptionItemProps) {
 
   switch (subscription.objectType) {
     case SubscriptionObjectType.FORUM:
-      return <ForumTopic subscription={subscription} />
     case SubscriptionObjectType.THREAD:
-      return <ThreadTopic subscription={subscription} />
+      return <FollowedTopic subscription={subscription} />
     default:
       console.warn(
         `Subscription type ${props.subscription.objectType} not supported in UI`,
       )
       return <></>
   }
+}
+
+function FollowedTopic({ subscription }: SubscriptionItemProps) {
+  const { objectId, objectType } = subscription
+  const { icon, name, href } = useSubscriptionTopic(objectId, objectType)
+  const { isSubscribed, isLoading, toggleSubscribed } = useSubscription(
+    objectId,
+    objectType,
+  )
+
+  return (
+    <Topic
+      isLoading={isLoading}
+      isSubscribed={isSubscribed}
+      icon={icon}
+      name={name}
+      nameHref={href}
+      onToggleSubscribe={toggleSubscribed}
+    />
+  )
 }
