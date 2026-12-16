@@ -4,7 +4,11 @@ import {
   PLACE_PREFIXES,
   PlacePrefix,
 } from 'synapse-react-client/utils/places/PlaceUrl'
-import { getLastPlacePath, useTrackLastPlace } from './lastPlace'
+import {
+  clearLastPlace,
+  getLastPlacePath,
+  useTrackLastPlace,
+} from './lastPlace'
 
 /** The places SynapseWebClient's AppActivityMapper never records as the last place */
 const GWT_EXCLUDED_PREFIXES: ReadonlySet<PlacePrefix> = new Set<PlacePrefix>([
@@ -65,5 +69,13 @@ describe('useTrackLastPlace', () => {
     await act(() => router.navigate('/not-a-place'))
 
     expect(getLastPlacePath()).toBe('/Synapse:syn123')
+  })
+
+  it('knows no last place once it is cleared', () => {
+    renderAt('/Synapse:syn123')
+
+    clearLastPlace()
+
+    expect(getLastPlacePath()).toBeNull()
   })
 })
