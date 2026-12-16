@@ -280,6 +280,11 @@ export function getUpdateTeamMembershipStatusHandler(
       if (invitation?.id) {
         invitations.service.delete(invitation.id)
       }
+      // Adding a user accepts their request to join
+      mockTeamState.openRequests = mockTeamState.openRequests.filter(
+        openRequest =>
+          !(openRequest.teamId === teamId && openRequest.userId === memberId),
+      )
       return HttpResponse.json('', { status: 201 })
     },
   )
@@ -654,6 +659,23 @@ export function getTeamAclHandlers(backendOrigin: string) {
   ]
 }
 
+/** Serves `DELETE /membershipRequest/:id`: removes the request from the mock team state */
+export function getDeleteMembershipRequestHandler(backendOrigin: string) {
+  return http.delete(
+    `${backendOrigin}/repo/v1/membershipRequest/:requestId`,
+    ({ params }) => {
+      const { openRequests } = mockTeamState
+      if (!openRequests.some(request => request.id === params.requestId)) {
+        return notFound(`Membership request ${params.requestId} not found`)
+      }
+      mockTeamState.openRequests = openRequests.filter(
+        openRequest => openRequest.id !== params.requestId,
+      )
+      return new HttpResponse(null, { status: 204 })
+    },
+  )
+}
+
 /**
  * The mock team services. They share the mock team state; the invitations are `initialInvitations` when given,
  * otherwise the default mock invitations. {@link resetMockTeamData} restores both.
@@ -682,6 +704,7 @@ export default function getAllTeamHandlers(
     getTeamMembersHandler(backendOrigin),
     getTeamMemberCountHandler(backendOrigin),
     getCreateTeamMembershipRequestHandler(backendOrigin),
+    getDeleteMembershipRequestHandler(backendOrigin),
     getOpenInvitationsForUserHandler(backendOrigin, invitations),
     getDeleteMembershipInvitationHandler(backendOrigin, invitations),
     getUserTeamIdsHandler(backendOrigin),
