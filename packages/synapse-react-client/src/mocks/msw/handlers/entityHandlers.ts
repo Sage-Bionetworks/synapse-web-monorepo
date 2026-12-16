@@ -34,7 +34,12 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import { uniqueId } from 'lodash-es'
 import { http, HttpResponse } from 'msw'
-import mockEntities, { mockProjectsEntityData } from '../../entity'
+import mockEntities from '../../entity'
+import {
+  getMockProjectsPage,
+  MockListedProject,
+  mockListedProjects,
+} from '../../entity/mockListedProjects'
 import { MOCK_INVALID_PROJECT_NAME } from '../../entity/mockEntity'
 import { MockEntityData } from '../../entity/MockEntityData'
 import {
@@ -46,6 +51,7 @@ import {
   mockSchemaBinding,
   mockSchemaValidationResults,
 } from '../../mockSchema'
+import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
 
 function getMatchingMockEntities(entityIds: string[]): MockEntityData[] {
@@ -177,6 +183,42 @@ export function getVersionedEntityBundleHandler(
         }
       }
       return HttpResponse.json(response, { status })
+    },
+  )
+}
+
+/**
+ * Serves `GET /projects` for {@link MOCK_USER_ID}: `projects`, honouring the `filter`, `teamId`, `sort`,
+ * `sortDirection`, `limit` and `nextPageToken` parameters
+ */
+export function getProjectsHandler(
+  backendOrigin: string,
+  projects: MockListedProject[] = mockListedProjects,
+) {
+  return http.get(`${backendOrigin}/repo/v1/projects`, ({ request }) => {
+    const response: ProjectHeaderList = getMockProjectsPage(
+      projects,
+      String(MOCK_USER_ID),
+      new URL(request.url).searchParams,
+    )
+    return HttpResponse.json(response, { status: 200 })
+  })
+}
+
+/** Serves `GET /projects/user/:id` as {@link getProjectsHandler} does, for the given user */
+export function getUserProjectsHandler(
+  backendOrigin: string,
+  projects: MockListedProject[] = mockListedProjects,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/projects/user/:userId`,
+    ({ params, request }) => {
+      const response: ProjectHeaderList = getMockProjectsPage(
+        projects,
+        params.userId as string,
+        new URL(request.url).searchParams,
+      )
+      return HttpResponse.json(response, { status: 200 })
     },
   )
 }
@@ -362,18 +404,8 @@ export const getEntityHandlers = (backendOrigin: string) => [
     },
   ),
 
-  http.get(`${backendOrigin}/repo/v1/projects`, () => {
-    const response: ProjectHeaderList = {
-      results: mockProjectsEntityData.map(p => ({
-        name: p.name,
-        id: p.id,
-        lastActivity: '2024-01-04T21:11:59.000Z',
-        modifiedBy: Number.parseInt(p.entity.modifiedBy!),
-        modifiedOn: p.entity.modifiedOn!,
-      })),
-    }
-    return HttpResponse.json(response, { status: 200 })
-  }),
+  getProjectsHandler(backendOrigin),
+  getUserProjectsHandler(backendOrigin),
 
   http.post<{ entityId: string }, AccessControlList>(
     `${backendOrigin}${ENTITY_ID(':entityId')}/acl`,
