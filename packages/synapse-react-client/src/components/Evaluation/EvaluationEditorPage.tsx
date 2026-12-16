@@ -10,6 +10,8 @@ export type EvaluationEditorPageProps = {
   readonly entityId?: string
   /** Callback after successful deletion of the Evaluation */
   readonly onDeleteSuccess: () => void
+  /** Callback after each successful save of the Evaluation, with its id (new once a created Evaluation is saved) */
+  readonly onSaveSuccess?: (evaluationId: string) => void
 }
 
 /**
@@ -19,6 +21,7 @@ export function EvaluationEditorPage({
   evaluationId,
   entityId,
   onDeleteSuccess,
+  onSaveSuccess,
 }: EvaluationEditorPageProps) {
   const [savedEvaluationId, setSavedEvaluationId] = useState<
     string | undefined
@@ -30,7 +33,10 @@ export function EvaluationEditorPage({
         //do not use entityId if we already have the evaluation Id
         entityId={savedEvaluationId ? undefined : entityId}
         onDeleteSuccess={onDeleteSuccess}
-        onSaveSuccess={setSavedEvaluationId}
+        onSaveSuccess={savedId => {
+          setSavedEvaluationId(savedId)
+          onSaveSuccess?.(savedId)
+        }}
       />
 
       <Box sx={{ my: 4 }}>

@@ -66,6 +66,7 @@ import {
   useLocation,
 } from 'react-router'
 import {
+  BACK_TO_CHALLENGE_TEXT,
   CHALLENGE_PARTICIPANTS_TITLE,
   EVALUATION_QUEUES_TITLE,
 } from './areas/ChallengeArea'
@@ -952,7 +953,7 @@ describe('EntityPage', () => {
     await waitForPath(router, `/Synapse:${DOCKER_ID}`)
   })
 
-  it("shows the challenge's participant team and evaluation queues in the Challenge tab", async () => {
+  it("shows the challenge's participant team, evaluation queues and the tab's queue actions in the Challenge tab", async () => {
     mockBackend()
     server.use(getChallengeHandler(REPO_ORIGIN))
     renderPage(`/Synapse:${PROJECT_ID}/challenge/`)
@@ -971,6 +972,32 @@ describe('EntityPage', () => {
     expect(
       screen.getByRole('tab', { name: 'Challenge', selected: true }),
     ).toBeVisible()
+    expect(EntityPageActionMenuModule.default).toHaveBeenRenderedWithProps(
+      expect.objectContaining({
+        entityId: PROJECT_ID,
+        area: 'challenge',
+        hostActions: {
+          ADD_EVALUATION_QUEUE: { onClick: expect.any(Function) },
+        },
+      }),
+    )
+  })
+
+  it('opens the evaluation queue editor the Challenge tab URL names, in the Challenge tab', async () => {
+    mockBackend()
+    server.use(getChallengeHandler(REPO_ORIGIN))
+    renderPage(`/Synapse:${PROJECT_ID}/challenge/newEvaluation`)
+
+    expect(await screen.findByText('Create Evaluation Queue')).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: BACK_TO_CHALLENGE_TEXT }),
+    ).toHaveAttribute('href', `/Synapse:${PROJECT_ID}/challenge/`)
+    expect(
+      await screen.findByRole('tab', { name: 'Challenge', selected: true }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('heading', { name: EVALUATION_QUEUES_TITLE }),
+    ).not.toBeInTheDocument()
   })
 
   it('switches from a tab the user cannot see to the first they can', async () => {
