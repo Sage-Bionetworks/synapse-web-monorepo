@@ -1186,6 +1186,11 @@ export class KeyFactory {
     return this.getKey('personalAccessTokens')
   }
 
+  /** Prefix matching every page of the signed-in user's projects, whatever the parameters */
+  public getAllMyProjectsQueryKey() {
+    return this.getKey('myProjects')
+  }
+
   public getMyProjectsQueryKey(params?: GetProjectsParameters) {
     return this.getKey('myProjects', params)
   }

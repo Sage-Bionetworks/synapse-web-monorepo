@@ -199,6 +199,10 @@ export function useDeleteEntity(
       await queryClient.invalidateQueries({
         queryKey: keyFactory.getTrashCanItemsQueryKey(),
       })
+      // A deleted project leaves the user's project lists
+      await queryClient.invalidateQueries({
+        queryKey: keyFactory.getAllMyProjectsQueryKey(),
+      })
       if (options?.onSuccess) {
         await options.onSuccess(parentId, entityId, ctx, ...rest)
       }
