@@ -70,6 +70,14 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
       "Path-style presigned URLs for Synapse-managed S3 buckets, e.g. the Grid's CSV export",
     owner: 'Amazon Web Services (Sage-owned buckets)',
   },
+  {
+    // The origin of synapse-react-client's NRGR_SYNAPSE_GLUE_ENDPOINT; synapse-web-client's tests check that they match
+    source: 'https://3vka2lc467.execute-api.us-east-1.amazonaws.com',
+    directives: ['connect-src'],
+    purpose:
+      'NRGR Synapse glue service: the Data Access Token page submits data access approval tokens to it',
+    owner: 'Amazon Web Services (Sage-owned API Gateway)',
+  },
   ...EXTERNAL_STORAGE_SOURCES,
   ...GOOGLE_ANALYTICS_SOURCES,
   // The Tag Manager container loads these tags only on synapse.org
