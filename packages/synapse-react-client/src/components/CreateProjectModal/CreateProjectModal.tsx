@@ -5,7 +5,7 @@ import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { Alert, Stack } from '@mui/material'
 import { ACCESS_TYPE } from '@sage-bionetworks/synapse-types'
 import { KeyboardEvent, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ConfirmationDialog } from '../ConfirmationDialog/ConfirmationDialog'
 import { displayToast } from '../ToastMessage/ToastMessage'
 import TextField from '../TextField/TextField'
@@ -25,7 +25,8 @@ export function CreateProjectModal({
   onClose,
   gotoPlace,
 }: CreateProjectModalProps) {
-  const { accessToken } = useSynapseContext()
+  const { accessToken, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
   const [projectName, setProjectName] = useState<string>('')
   const [description, setDescription] = useState<string>('')
   const [visibility, setVisibility] =
@@ -132,6 +133,10 @@ export function CreateProjectModal({
       displayToast(synapseError.reason ?? error.message, 'danger')
     },
     onSuccess: ({ newProject, aclError }) => {
+      // The new project joins the user's project lists; they refetch while the new project opens
+      void queryClient.invalidateQueries({
+        queryKey: keyFactory.getAllMyProjectsQueryKey(),
+      })
       // Note - Do NOT call createProjectMutation.reset() here — in TanStack Query v5,
       // reset() inside onSuccess interrupts the rest of this callback.
       // Note 2 - displayToast is not shown in Storybook (with the window.location.href change), but works when

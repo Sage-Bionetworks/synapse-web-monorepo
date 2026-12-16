@@ -10,6 +10,7 @@ import {
 import {
   Entity,
   FOLDER_CONCRETE_TYPE_VALUE,
+  PROJECT_CONCRETE_TYPE_VALUE,
 } from '@sage-bionetworks/synapse-types'
 import { renderHook, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
@@ -21,6 +22,12 @@ const folder: Entity = {
   name: 'Folder',
   parentId: 'syn2',
   concreteType: FOLDER_CONCRETE_TYPE_VALUE,
+}
+const project: Entity = {
+  id: 'syn3',
+  name: 'Project',
+  parentId: 'syn4',
+  concreteType: PROJECT_CONCRETE_TYPE_VALUE,
 }
 
 describe('useDeleteEntity', () => {
@@ -46,6 +53,35 @@ describe('useDeleteEntity', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(queryClient.getQueryState(trashCanQueryKey)?.isInvalidated).toBe(
+      true,
+    )
+  })
+
+  it("invalidates every list of the user's projects, which a deleted project leaves", async () => {
+    server.use(
+      http.get(`${REPO_ENDPOINT}${ENTITY_ID(':id')}`, () =>
+        HttpResponse.json(project),
+      ),
+      http.delete(
+        `${REPO_ENDPOINT}${ENTITY_ID(':id')}`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    )
+    const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+    const projectsQueryKey =
+      MOCK_CONTEXT_VALUE.keyFactory.getMyProjectsQueryKey({
+        filter: 'CREATED',
+        sort: 'PROJECT_NAME',
+      })
+    queryClient.setQueryData(projectsQueryKey, { pages: [], pageParams: [] })
+
+    const { result } = renderHook(() => useDeleteEntity(), {
+      wrapper: wrapperFn,
+    })
+    result.current.mutate(project.id!)
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(queryClient.getQueryState(projectsQueryKey)?.isInvalidated).toBe(
       true,
     )
   })
