@@ -20,7 +20,9 @@ import OpenInvitationsToUserCard from './OpenInvitationsToUserCard'
 
 vi.mock('@/components/ToastMessage/ToastMessage')
 vi.mock('@/components/UserOrTeamBadge/UserOrTeamBadge', () => ({
-  default: () => <span data-testid="UserOrTeamBadge" />,
+  default: ({ principalId }: { principalId: string }) => (
+    <span>{`Badge of ${principalId}`}</span>
+  ),
 }))
 vi.mock('@/components/UserCard/UserBadge', () => ({
   UserBadge: () => <span data-testid="UserBadge" />,
@@ -32,6 +34,7 @@ const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
 const OPEN_INVITATIONS_URL = `${REPO_ORIGIN}/repo/v1/user/:userId/openInvitation`
 const ADD_MEMBER_URL = `${REPO_ORIGIN}/repo/v1/team/:teamId/member/:memberId`
+const MEMBERSHIP_STATUS_URL = `${REPO_ORIGIN}/repo/v1/team/:teamId/member/:memberId/membershipStatus`
 const DELETE_INVITATION_URL = `${REPO_ORIGIN}/repo/v1/membershipInvitation/:invitationId`
 
 const MOCK_INVITATION_WITH_MESSAGE: MembershipInvitation = {
@@ -175,6 +178,18 @@ describe('OpenInvitationsToUserCard', () => {
         screen.queryByText(/please join|would love/i),
       ).not.toBeInTheDocument()
     })
+
+    it('links each invited team to its team page on the same site', async () => {
+      currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
+
+      renderComponent()
+
+      expect(
+        await screen.findByRole('link', {
+          name: `Badge of ${MOCK_INVITATION_WITH_MESSAGE.teamId}`,
+        }),
+      ).toHaveAttribute('href', `/Team:${MOCK_INVITATION_WITH_MESSAGE.teamId}`)
+    })
   })
 
   describe('accepting an invitation', () => {
@@ -199,6 +214,36 @@ describe('OpenInvitationsToUserCard', () => {
           MOCK_INVITATION_WITH_MESSAGE.inviteeId,
         ),
       )
+    })
+
+    it('links Join to the team page instead of joining when the user has unmet access requirements', async () => {
+      currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
+      server.use(
+        http.get(MEMBERSHIP_STATUS_URL, ({ params }) =>
+          HttpResponse.json({
+            teamId: params.teamId,
+            userId: params.memberId,
+            isMember: false,
+            hasOpenInvitation: true,
+            hasOpenRequest: false,
+            canJoin: true,
+            membershipApprovalRequired: false,
+            hasUnmetAccessRequirement: true,
+            canSendEmail: false,
+          }),
+        ),
+      )
+
+      const { queryClient } = renderComponent()
+      await waitForInvitationsToLoad(queryClient)
+
+      expect(screen.getByRole('link', { name: /join/i })).toHaveAttribute(
+        'href',
+        `/Team:${MOCK_INVITATION_WITH_MESSAGE.teamId}`,
+      )
+      expect(
+        screen.queryByRole('button', { name: /join/i }),
+      ).not.toBeInTheDocument()
     })
 
     it('shows a success toast after accepting an invitation', async () => {
