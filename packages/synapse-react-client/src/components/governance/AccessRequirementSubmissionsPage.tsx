@@ -4,14 +4,19 @@ import { getSubjectIds } from '@/components/governance/AccessRequirementSubjects
 import AccessRequirementSubmissionRow from '@/components/governance/AccessRequirementSubmissionRow'
 import AccessRequirementTeamSubjectsList from '@/components/governance/AccessRequirementTeamSubjectsList'
 import {
+  ACCESSOR_FILTER_LABEL,
   ACT_DASHBOARD_LINK_TEXT,
   getWrongTypeText,
   INVALID_AR_ID_TEXT,
   LOAD_MORE_TEXT,
+  STATE_FILTER_LABEL,
+  STATE_FILTER_PLACEHOLDER,
+  USER_FILTER_PLACEHOLDER,
 } from '@/components/governance/governanceTexts'
 import ProjectedExpirationDate from '@/components/governance/ProjectedExpirationDate'
 import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import UserSearchBox from '@/components/UserSearchBox/UserSearchBox'
 import { useGetGeneratedAccessRequirement } from '@/synapse-queries/dataaccess/useAccessRequirementManagement'
 import { useGetAccessRequirementSubmissionsInfinite } from '@/synapse-queries/dataaccess/useActReview'
 import { useGetEntityHeaders } from '@/synapse-queries/entity/useGetEntityHeaders'
@@ -19,11 +24,16 @@ import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import {
   ACT_DATA_ACCESS_SUBMISSION_DASHBOARD_PATH,
   AccessRequirementSubmissionsFilters,
+  getActDataAccessSubmissionsPath,
 } from '@/utils/places/ActPlaceToken'
 import {
   Box,
   Button,
+  FormControl,
+  InputLabel,
   Link,
+  MenuItem,
+  Select,
   Stack,
   Table,
   TableBody,
@@ -37,11 +47,13 @@ import {
   ManagedACTAccessRequirement,
   RestrictableObjectType,
   SubmissionPageRequest,
+  SubmissionState,
   SubmissionPageRequestOrderByEnum,
   instanceOfManagedACTAccessRequirement,
 } from '@sage-bionetworks/synapse-client'
+import { TYPE_FILTER } from '@sage-bionetworks/synapse-types'
 import { useMemo, useState } from 'react'
-import { Link as RouterLink } from 'react-router'
+import { Link as RouterLink, useNavigate } from 'react-router'
 
 export type AccessRequirementSubmissionsPageProps = {
   filters: AccessRequirementSubmissionsFilters
@@ -49,6 +61,9 @@ export type AccessRequirementSubmissionsPageProps = {
 
 export const REVIEW_REQUESTS_TITLE = 'Review Requests For Access'
 export const SUBMITTED_ON_TEXT = 'Submitted On'
+
+const STATE_FILTER_LABEL_ID = 'accessRequirementSubmissionsStateFilterLabel'
+const ACCESSOR_FILTER_INPUT_ID = 'accessRequirementSubmissionsAccessorFilter'
 
 function AccessRequirementSubjects({
   accessRequirement,
@@ -103,6 +118,7 @@ function AccessRequirementSubmissions({
   accessRequirement,
   filters,
 }: SubmissionsProps) {
+  const navigate = useNavigate()
   const [isAscending, setIsAscending] = useState(false)
   const request = useMemo<Omit<SubmissionPageRequest, 'nextPageToken'>>(
     () => ({
@@ -123,12 +139,61 @@ function AccessRequirementSubmissions({
     return <ErrorBanner error={error} />
   }
 
+  const setFilters = (changed: Partial<AccessRequirementSubmissionsFilters>) =>
+    void navigate(getActDataAccessSubmissionsPath({ ...filters, ...changed }), {
+      replace: true,
+    })
+
   return (
     <Stack sx={{ gap: 2 }}>
       <ProjectedExpirationDate
         expirationPeriod={accessRequirement.expirationPeriod}
       />
       <AccessRequirementSubjects accessRequirement={accessRequirement} />
+      <Stack direction="row" sx={{ gap: 2, flexWrap: 'wrap' }}>
+        <FormControl sx={{ minWidth: 250 }}>
+          <InputLabel id={STATE_FILTER_LABEL_ID}>
+            {STATE_FILTER_LABEL}
+          </InputLabel>
+          <Select
+            labelId={STATE_FILTER_LABEL_ID}
+            label={STATE_FILTER_LABEL}
+            value={filters.state ?? ''}
+            displayEmpty
+            renderValue={value => value || STATE_FILTER_PLACEHOLDER}
+            onChange={event =>
+              setFilters({
+                state: (event.target.value as SubmissionState) || undefined,
+              })
+            }
+          >
+            <MenuItem value="">{STATE_FILTER_PLACEHOLDER}</MenuItem>
+            {Object.values(SubmissionState).map(state => (
+              <MenuItem key={state} value={state}>
+                {state}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <Box sx={{ minWidth: 300 }}>
+          <Typography
+            component="label"
+            htmlFor={ACCESSOR_FILTER_INPUT_ID}
+            variant="body1"
+          >
+            {ACCESSOR_FILTER_LABEL}
+          </Typography>
+          <UserSearchBox
+            inputId={ACCESSOR_FILTER_INPUT_ID}
+            placeholder={USER_FILTER_PLACEHOLDER}
+            typeFilter={TYPE_FILTER.USERS_ONLY}
+            value={filters.accessorId ?? null}
+            onChange={principalId =>
+              setFilters({ accessorId: principalId ?? undefined })
+            }
+          />
+        </Box>
+      </Stack>
       <Table>
         <TableHead>
           <TableRow>
