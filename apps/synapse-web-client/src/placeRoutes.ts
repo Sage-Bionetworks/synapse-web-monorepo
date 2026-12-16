@@ -13,6 +13,10 @@ import {
 } from 'synapse-react-client/utils/places/PlaceUrl'
 import { parseProfilePlaceToken } from 'synapse-react-client/utils/places/ProfilePlaceToken'
 import {
+  getTeamSearchRedirectPath,
+  parseTeamSearchPlaceToken,
+} from 'synapse-react-client/utils/places/TeamSearchPlaceToken'
+import {
   ONE_SAGE_ACCOUNT_SETTINGS_PATH,
   ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH,
   ONE_SAGE_REGISTER_PATH,
@@ -173,7 +177,14 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   Governance: { redirect: () => DEFAULT_PLACE_PATH },
   Team: {},
   Map: {},
-  TeamSearch: {},
+  TeamSearch: {
+    redirect: token =>
+      getTeamSearchRedirectPath(parseTeamSearchPlaceToken(token).searchTerm),
+    view: {
+      Component: lazy(() => import('./places/TeamSearchPage')),
+      isOpenToAnyone: true,
+    },
+  },
   PeopleSearch: {},
   Quiz: { view: { Component: lazy(() => import('./places/QuizPage')) } },
   Account: {},
