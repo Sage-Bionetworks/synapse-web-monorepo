@@ -24,6 +24,7 @@ import {
 import dayjs from 'dayjs'
 import { ReactNode } from 'react'
 import OrcidLink from './OrcidLink'
+import ProfileValidationReviewActions from './ProfileValidationReviewActions'
 import VerificationSubmissionFiles from './VerificationSubmissionFiles'
 
 export const PROFILE_VALIDATION_DIALOG_TITLES: Record<
@@ -86,13 +87,18 @@ export type ProfileValidationSubmissionDialogProps = {
   submission: VerificationSubmission
   open: boolean
   onClose: () => void
+  onApprove: () => void
+  /** Rejects a submitted submission or suspends an approved one */
+  onReject: () => void
 }
 
-/** Everything a profile validation submission holds, for an ACT reviewer */
+/** Everything a profile validation submission holds, for an ACT reviewer, with the actions its state allows */
 export default function ProfileValidationSubmissionDialog({
   submission,
   open,
   onClose,
+  onApprove,
+  onReject,
 }: ProfileValidationSubmissionDialogProps) {
   const currentState = getCurrentVerificationState(submission)
   const state = currentState?.state
@@ -195,9 +201,16 @@ export default function ProfileValidationSubmissionDialog({
         </Stack>
       }
       actions={
-        <Button variant="outlined" onClick={onClose}>
-          Close
-        </Button>
+        <>
+          <Button variant="outlined" onClick={onClose}>
+            Close
+          </Button>
+          <ProfileValidationReviewActions
+            state={state}
+            onApprove={onApprove}
+            onReject={onReject}
+          />
+        </>
       }
     />
   )
