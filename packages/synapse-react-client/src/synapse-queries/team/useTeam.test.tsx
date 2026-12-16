@@ -181,7 +181,10 @@ describe('useUpdateTeam', () => {
   it("refetches only the team itself, not the queries under the team's key", async () => {
     const { wrapperFn, queryClient } = createWrapperAndQueryClient()
     const teamQueryKey = keyFactory.getTeamQueryKey(mockTeamData2.id)
-    const membersQueryKey = keyFactory.getTeamMembersQueryKey(mockTeamData2.id)
+    const membersQueryKey = keyFactory.getTeamMembersInfiniteQueryKey(
+      mockTeamData2.id,
+      { memberType: 'MEMBER' },
+    )
     queryClient.setQueryData(teamQueryKey, mockTeamData2)
     queryClient.setQueryData(membersQueryKey, { pages: [], pageParams: [] })
 
