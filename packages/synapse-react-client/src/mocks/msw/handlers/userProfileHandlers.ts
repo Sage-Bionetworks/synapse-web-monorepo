@@ -10,7 +10,7 @@ import {
   USER_PROFILE,
   USER_PROFILE_ID,
 } from '@/utils/APIConstants'
-import { IdList } from '@sage-bionetworks/synapse-client'
+import { IdList, ResponseMessage } from '@sage-bionetworks/synapse-client'
 import {
   AliasType,
   PrincipalAliasRequest,
@@ -247,6 +247,13 @@ export const getUserProfileHandlers = (backendOrigin: string) => [
       return HttpResponse.json(response, { status: 200 })
     },
   ),
+  /** Unsubscribes the user a NotificationSettingsSignedToken names from Synapse emails */
+  http.put(`${backendOrigin}/repo/v1/notificationSettings`, () => {
+    const response: ResponseMessage = {
+      message: 'You have been unsubscribed from Synapse emails.',
+    }
+    return HttpResponse.json(response, { status: 200 })
+  }),
 ]
 
 export function getCurrentUserCertifiedValidatedHandler(
