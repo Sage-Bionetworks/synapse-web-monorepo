@@ -3,7 +3,6 @@ import { SignedTokenInterface } from '@sage-bionetworks/synapse-client'
 import { splitPlaceToken } from './PlaceUrl'
 
 const HEX_REGEX = /^(?:[0-9a-f]{2})+$/i
-const NUMERIC_ID_REGEX = /^\d+$/
 
 /**
  * The hex-encoded signed token of a `SignedToken:` place, `[<type>/]<hex>`. As in SynapseWebClient, a token with more
@@ -34,11 +33,6 @@ export function decodeSignedToken<T = SignedTokenInterface>(hex: string): T {
     throw new Error('The signed token is not an object')
   }
   return token as T
-}
-
-/** Whether a principal or team ID from an untrusted source, such as a signed token, is a Synapse ID (digits only) */
-export function isNumericId(id: unknown): id is string {
-  return typeof id === 'string' && NUMERIC_ID_REGEX.test(id)
 }
 
 /** The endpoint Synapse emails append a signed token to, e.g. to unsubscribe or to accept an invitation or request */
