@@ -1,18 +1,22 @@
 import { ENTITY_ID, FORUM, FORUM_THREAD, THREAD } from '@/utils/APIConstants'
 import { MessageURL } from '@sage-bionetworks/synapse-client'
 import {
+  CreateDiscussionReply,
   CreateDiscussionThread,
   DiscussionFilter,
+  DiscussionReplyBundle,
   DiscussionThreadBundle,
   Forum,
   PaginatedIds,
   PaginatedResults,
+  UpdateDiscussionReply,
   UpdateThreadMessageRequest,
   UpdateThreadTitleRequest,
 } from '@sage-bionetworks/synapse-types'
 import { http, HttpResponse } from 'msw'
 import {
   getMockDiscussionMessage,
+  mockDiscussionReplyBundles,
   mockDiscussionThreadBundles,
   mockForums,
 } from '../../discussion/mock_discussion'
@@ -21,7 +25,9 @@ import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
 import BasicMockedCrudService from '../util/BasicMockedCrudService'
 
-/** Host of the presigned URLs the mocked repository gives for thread messages */
+const REPLY = '/repo/v1/reply'
+
+/** Host of the presigned URLs the mocked repository gives for thread and reply messages */
 export const MOCK_DISCUSSION_MESSAGE_ORIGIN =
   'https://mock-discussion-bucket.s3.amazonaws.com'
 
@@ -39,16 +45,26 @@ function createThreadService() {
   })
 }
 
+function createReplyService() {
+  return new BasicMockedCrudService<DiscussionReplyBundle, 'id'>({
+    initialData: mockDiscussionReplyBundles,
+    idField: 'id',
+    autoGenerateId: true,
+  })
+}
+
 let threadService = createThreadService()
+let replyService = createReplyService()
 /** Message markdown by message key; keys without an entry serve getMockDiscussionMessage */
 let messageBodies = new Map<string, string>()
 
 /**
- * Restores the mocked threads and messages to the fixtures, undoing what earlier requests changed.
- * Call it in `afterEach` of tests that create, edit, delete, restore or pin threads.
+ * Restores the mocked threads, replies and messages to the fixtures, undoing what earlier requests changed.
+ * Call it in `afterEach` of tests that create, edit, delete, restore or pin threads or replies.
  */
 export function resetDiscussionMockData() {
   threadService = createThreadService()
+  replyService = createReplyService()
   messageBodies = new Map()
 }
 
@@ -82,6 +98,28 @@ function getPage<T>(url: URL, items: T[]): PaginatedResults<T> {
 function getAllThreadsMatchingForum(forumId: string, filter: DiscussionFilter) {
   return threadService.getMany(
     thread => thread.forumId === forumId && matchesFilter(thread, filter),
+  )
+}
+
+function getAllRepliesMatchingThread(
+  threadId: string,
+  filter: DiscussionFilter,
+) {
+  return replyService.getMany(
+    reply => reply.threadId === threadId && matchesFilter(reply, filter),
+  )
+}
+
+// Replies can only be ordered by CREATED_ON, the one DiscussionReplyOrder value
+function sortRepliesByCreatedOn(
+  replies: DiscussionReplyBundle[],
+  ascending: boolean,
+) {
+  const direction = ascending ? 1 : -1
+  return replies.toSorted(
+    (a, b) =>
+      direction *
+      (new Date(a.createdOn).getTime() - new Date(b.createdOn).getTime()),
   )
 }
 
@@ -146,6 +184,10 @@ export function getDiscussionHandlers(backendOrigin: string) {
     }),
 
     http.get(`${backendOrigin}${THREAD}/messageUrl`, ({ request }) =>
+      HttpResponse.json(getMessageUrl(new URL(request.url)), { status: 200 }),
+    ),
+
+    http.get(`${backendOrigin}${REPLY}/messageUrl`, ({ request }) =>
       HttpResponse.json(getMessageUrl(new URL(request.url)), { status: 200 }),
     ),
 
@@ -246,6 +288,97 @@ export function getDiscussionHandlers(backendOrigin: string) {
     http.delete<{ threadId: string }>(
       `${backendOrigin}${THREAD}/:threadId`,
       ({ params }) => setThreadFlag(params.threadId, { isDeleted: true }),
+    ),
+
+    http.get<{ threadId: string }>(
+      `${backendOrigin}${THREAD}/:threadId/replies`,
+      ({ params, request }) => {
+        const url = new URL(request.url)
+        const ascending = url.searchParams.get('ascending') !== 'false'
+        const replies = sortRepliesByCreatedOn(
+          getAllRepliesMatchingThread(params.threadId, getFilter(url)),
+          ascending,
+        )
+        return HttpResponse.json(getPage(url, replies), { status: 200 })
+      },
+    ),
+
+    http.get<{ replyId: string }>(
+      `${backendOrigin}${REPLY}/:replyId`,
+      ({ params }) => {
+        const match = replyService.getOneById(params.replyId)
+        if (!match) {
+          return notFound(
+            `MSW could not find a mock reply with ID ${params.replyId}`,
+          )
+        }
+        return HttpResponse.json(match, { status: 200 })
+      },
+    ),
+
+    http.post<never, CreateDiscussionReply>(
+      `${backendOrigin}${REPLY}`,
+      async ({ request }) => {
+        const { threadId, messageMarkdown } = await request.json()
+        const thread = threadService.getOneById(threadId)
+        if (!thread) {
+          return notFound(
+            `MSW could not find a mock thread with ID ${threadId}`,
+          )
+        }
+        const now = new Date().toISOString()
+        const newReply = replyService.create({
+          threadId,
+          forumId: thread.forumId,
+          projectId: thread.projectId,
+          messageKey: storeMessage(threadId, messageMarkdown),
+          createdBy: String(MOCK_USER_ID),
+          createdOn: now,
+          modifiedOn: now,
+          etag: 'etag',
+          isEdited: false,
+          isDeleted: false,
+        })
+        updateThread(threadId, {
+          numberOfReplies: thread.numberOfReplies + 1,
+          lastActivity: now,
+        })
+        return HttpResponse.json(newReply, { status: 201 })
+      },
+    ),
+
+    http.put<{ replyId: string }, UpdateDiscussionReply>(
+      `${backendOrigin}${REPLY}/:replyId/message`,
+      async ({ params, request }) => {
+        const { messageMarkdown } = await request.json()
+        const reply = replyService.getOneById(params.replyId)
+        if (!reply) {
+          return notFound(
+            `MSW could not find a mock reply with ID ${params.replyId}`,
+          )
+        }
+        const updated = replyService.update(params.replyId, {
+          ...reply,
+          messageKey: storeMessage(params.replyId, messageMarkdown),
+          modifiedOn: new Date().toISOString(),
+          isEdited: true,
+        })
+        return HttpResponse.json(updated, { status: 200 })
+      },
+    ),
+
+    http.delete<{ replyId: string }>(
+      `${backendOrigin}${REPLY}/:replyId`,
+      ({ params }) => {
+        const reply = replyService.getOneById(params.replyId)
+        if (!reply) {
+          return notFound(
+            `MSW could not find a mock reply with ID ${params.replyId}`,
+          )
+        }
+        replyService.update(params.replyId, { ...reply, isDeleted: true })
+        return new HttpResponse(null, { status: 200 })
+      },
     ),
 
     http.get<{ forumId: string }>(
