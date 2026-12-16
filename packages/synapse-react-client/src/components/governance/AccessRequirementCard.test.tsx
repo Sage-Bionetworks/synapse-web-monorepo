@@ -7,6 +7,11 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
+import { getDataAccessManagementSubmissionsPath } from '@/components/dataaccess/ReviewerDashboardPaths'
+import {
+  getActAccessApprovalsPath,
+  getActDataAccessSubmissionsPath,
+} from '@/utils/places/ActPlaceToken'
 import { AccessRequirementSubject } from '@/utils/places/AccessRequirementPlaceToken'
 import {
   AccessRequirement,
@@ -20,17 +25,78 @@ import AccessRequirementCard, {
   ACT_SERVICE_DESK_URL,
   AR_ID_LABEL,
   CLICK_WRAP_AR_ID_LABEL,
+  getAccessRequirementCardActions,
   UNSUPPORTED_AR_TYPE_TEXT,
 } from './AccessRequirementCard'
+import {
+  AccessRequirementCardAction,
+  AR_ACTIONS_LABEL,
+  GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT,
+  GENERATE_IDU_REPORT_TEXT,
+  REVIEW_DATA_REQUESTORS_TEXT,
+  REVIEW_REQUESTS_TEXT,
+} from './AccessRequirementCardActions'
+import {
+  APPROVED_SUBMISSIONS_REPORT_TITLE,
+  IDU_REPORT_TITLE,
+} from './AccessRequirementIduReportDialog'
 import { ENTITIES_COVERED_TITLE } from './AccessRequirementSubjectsCovered'
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 
 type ConcreteType = AccessRequirement['concreteType']
 
-// The types SynapseWebClient's card showed an error for
-const UNSUPPORTED_TYPES: Partial<Record<ConcreteType, true>> = {
-  'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': true,
+// What SynapseWebClient's card for each type offered the ACT, in order; null where it showed an error
+const EXPECTED_ACT_ACTIONS: Record<ConcreteType, string[] | null> = {
+  'org.sagebionetworks.repo.model.ManagedACTAccessRequirement': [
+    REVIEW_REQUESTS_TEXT,
+    REVIEW_DATA_REQUESTORS_TEXT,
+    GENERATE_IDU_REPORT_TEXT,
+  ],
+  'org.sagebionetworks.repo.model.JsonSchemaAccessRequirement': [
+    REVIEW_REQUESTS_TEXT,
+    REVIEW_DATA_REQUESTORS_TEXT,
+    GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT,
+  ],
+  'org.sagebionetworks.repo.model.ACTAccessRequirement': [
+    REVIEW_DATA_REQUESTORS_TEXT,
+  ],
+  'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement': [
+    REVIEW_DATA_REQUESTORS_TEXT,
+  ],
+  'org.sagebionetworks.repo.model.SelfSignAccessRequirement': [
+    REVIEW_DATA_REQUESTORS_TEXT,
+  ],
+  'org.sagebionetworks.repo.model.LockAccessRequirement': [],
+  'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
+}
+
+// The same matrix as action IDs, in order
+const EXPECTED_ACTION_IDS: Record<
+  ConcreteType,
+  AccessRequirementCardAction[] | null
+> = {
+  'org.sagebionetworks.repo.model.ManagedACTAccessRequirement': [
+    'reviewRequests',
+    'reviewDataRequestors',
+    'iduReport',
+  ],
+  'org.sagebionetworks.repo.model.JsonSchemaAccessRequirement': [
+    'reviewRequests',
+    'reviewDataRequestors',
+    'iduReport',
+  ],
+  'org.sagebionetworks.repo.model.ACTAccessRequirement': [
+    'reviewDataRequestors',
+  ],
+  'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement': [
+    'reviewDataRequestors',
+  ],
+  'org.sagebionetworks.repo.model.SelfSignAccessRequirement': [
+    'reviewDataRequestors',
+  ],
+  'org.sagebionetworks.repo.model.LockAccessRequirement': [],
+  'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
 }
 
 const REJECT_TERMS_TEXT = 'I do not accept'
@@ -40,8 +106,10 @@ const CLICK_WRAP_TYPES: Partial<Record<ConcreteType, true>> = {
   'org.sagebionetworks.repo.model.SelfSignAccessRequirement': true,
 }
 
-const ALL_TYPES = Object.keys(mockAccessRequirementsByType) as ConcreteType[]
-const SUPPORTED_TYPES = ALL_TYPES.filter(type => !UNSUPPORTED_TYPES[type])
+const ALL_TYPES = Object.keys(EXPECTED_ACT_ACTIONS) as ConcreteType[]
+const SUPPORTED_TYPES = ALL_TYPES.filter(
+  type => EXPECTED_ACT_ACTIONS[type] !== null,
+)
 
 const MANAGED =
   mockAccessRequirementsByType[
@@ -82,9 +150,11 @@ function renderCard(
   accessRequirement: AccessRequirement,
   {
     signedIn = true,
+    hideReviewRequests,
     subject = SUBJECT,
   }: {
     signedIn?: boolean
+    hideReviewRequests?: boolean
     subject?: AccessRequirementSubject
   } = {},
 ) {
@@ -96,6 +166,7 @@ function renderCard(
           <AccessRequirementCard
             accessRequirement={accessRequirement}
             subject={subject}
+            hideReviewRequests={hideReviewRequests}
           />
         ),
       },
@@ -109,15 +180,40 @@ function renderCard(
   return { queryClient }
 }
 
+async function getActionNames() {
+  const actions = await screen.findByRole('group', { name: AR_ACTIONS_LABEL })
+  return Array.from(actions.children, action => action.textContent ?? '')
+}
+
+describe('getAccessRequirementCardActions', () => {
+  it.each(Object.keys(EXPECTED_ACTION_IDS) as ConcreteType[])(
+    'gives a %s the ACT actions in order',
+    concreteType => {
+      expect(getAccessRequirementCardActions(concreteType)).toEqual(
+        EXPECTED_ACTION_IDS[concreteType],
+      )
+    },
+  )
+
+  it('drops Review Requests when asked', () => {
+    expect(
+      getAccessRequirementCardActions(
+        'org.sagebionetworks.repo.model.ManagedACTAccessRequirement',
+        { hideReviewRequests: true },
+      ),
+    ).toEqual(['reviewDataRequestors', 'iduReport'])
+  })
+})
+
 describe('AccessRequirementCard', () => {
   describe.each(ALL_TYPES)('for a %s', concreteType => {
     const accessRequirement = mockAccessRequirementsByType[concreteType]
-    const isSupported = !UNSUPPORTED_TYPES[concreteType]
+    const expectedActions = EXPECTED_ACT_ACTIONS[concreteType]
 
-    it('shows the ACT its ID and what it covers', async () => {
+    it('shows the ACT its ID, what it covers and its actions in order', async () => {
       serveCardHandlers({ isACT: true })
       renderCard(accessRequirement)
-      if (!isSupported) {
+      if (expectedActions === null) {
         expect(
           await screen.findByText(`${UNSUPPORTED_AR_TYPE_TEXT}${concreteType}`),
         ).toBeInTheDocument()
@@ -132,12 +228,13 @@ describe('AccessRequirementCard', () => {
       expect(
         screen.getByRole('heading', { name: ENTITIES_COVERED_TITLE }),
       ).toBeInTheDocument()
+      expect(await getActionNames()).toEqual(expectedActions)
     })
 
     it('hides the ACT controls from a user who is not in the ACT', async () => {
       serveCardHandlers({ isACT: false })
       renderCard(accessRequirement)
-      if (!isSupported) {
+      if (expectedActions === null) {
         expect(
           await screen.findByText(`${UNSUPPORTED_AR_TYPE_TEXT}${concreteType}`),
         ).toBeInTheDocument()
@@ -147,6 +244,9 @@ describe('AccessRequirementCard', () => {
       await waitFor(() =>
         expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
       )
+      expect(
+        screen.queryByRole('group', { name: AR_ACTIONS_LABEL }),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(ENTITIES_COVERED_TITLE)).not.toBeInTheDocument()
       expect(
         screen.queryByText(
@@ -170,10 +270,76 @@ describe('AccessRequirementCard', () => {
         expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
       )
       expect(
-        screen.queryByText(
-          new RegExp(`${AR_ID_LABEL}|${CLICK_WRAP_AR_ID_LABEL}`),
-        ),
+        screen.queryByRole('group', { name: AR_ACTIONS_LABEL }),
       ).not.toBeInTheDocument()
+    },
+  )
+
+  it('hides Review Requests when asked', async () => {
+    serveCardHandlers({ isACT: true })
+    renderCard(MANAGED, { hideReviewRequests: true })
+    expect(await getActionNames()).toEqual([
+      REVIEW_DATA_REQUESTORS_TEXT,
+      GENERATE_IDU_REPORT_TEXT,
+    ])
+  })
+
+  it('links a managed requirement to its submissions and data requestors', async () => {
+    serveCardHandlers({ isACT: true })
+    renderCard(MANAGED)
+    const accessRequirementId = String(MANAGED.id)
+    expect(
+      await screen.findByRole('link', { name: REVIEW_REQUESTS_TEXT }),
+    ).toHaveAttribute(
+      'href',
+      getActDataAccessSubmissionsPath({ accessRequirementId }),
+    )
+    expect(
+      screen.getByRole('link', { name: REVIEW_DATA_REQUESTORS_TEXT }),
+    ).toHaveAttribute(
+      'href',
+      getActAccessApprovalsPath({ accessRequirementId }),
+    )
+  })
+
+  it('links a JSON schema requirement to the Data Access Management submissions', async () => {
+    serveCardHandlers({ isACT: true })
+    renderCard(JSON_SCHEMA)
+    expect(
+      await screen.findByRole('link', { name: REVIEW_REQUESTS_TEXT }),
+    ).toHaveAttribute(
+      'href',
+      getDataAccessManagementSubmissionsPath(String(JSON_SCHEMA.id)),
+    )
+  })
+
+  it.each([
+    [MANAGED, IDU_REPORT_TITLE, GENERATE_IDU_REPORT_TEXT],
+    [
+      JSON_SCHEMA,
+      APPROVED_SUBMISSIONS_REPORT_TITLE,
+      GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT,
+    ],
+  ])(
+    'opens the report snapshot of requirement %#',
+    async (accessRequirement, title, buttonText) => {
+      serveCardHandlers({ isACT: true })
+      server.use(
+        http.post(`${REPO}/accessRequirement/:id/publicSubmissionInfo`, () =>
+          HttpResponse.json({ results: [] }),
+        ),
+      )
+      renderCard(accessRequirement)
+      await userEvent.click(
+        await screen.findByRole('button', { name: buttonText }),
+      )
+      const dialog = await screen.findByRole('dialog', { name: title })
+      expect(
+        within(dialog).getByText(
+          `\${iduReport?accessRestrictionId=${accessRequirement.id}}`,
+          { exact: false },
+        ),
+      ).toBeInTheDocument()
     },
   )
 
