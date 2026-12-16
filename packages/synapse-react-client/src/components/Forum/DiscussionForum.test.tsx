@@ -19,7 +19,10 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { DiscussionLocation } from '@/utils/places/DiscussionPlaceToken'
+import {
+  DEFAULT_FORUM_THREAD_ID,
+  DiscussionLocation,
+} from '@/utils/places/DiscussionPlaceToken'
 import {
   DiscussionFilter,
   DiscussionThreadBundle,
@@ -37,6 +40,7 @@ import {
 import DiscussionForum, {
   DELETED_THREADS_TITLE,
   DISCUSSION_HEADING,
+  EMPTY_FORUM_TEXT,
   FOLLOW_TEXT,
   NEW_THREAD_TEXT,
   SHOW_ALL_THREADS_TEXT,
@@ -94,6 +98,7 @@ const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const FORUM_THREADS_URL = `${REPO_ORIGIN}/repo/v1/forum/:forumId/threads`
 const THREAD_COUNT_URL = `${REPO_ORIGIN}/repo/v1/forum/:forumId/threadcount`
 const SUBSCRIBER_COUNT_URL = `${REPO_ORIGIN}/repo/v1/subscription/subscribers/count`
+const THREAD_URL = `${REPO_ORIGIN}/repo/v1/thread/:id`
 
 const getPath = ({ threadId, replyId }: DiscussionLocation) => {
   const search = new URLSearchParams({
@@ -237,6 +242,44 @@ describe('DiscussionForum', () => {
     screen.getByRole('heading', { name: DELETED_THREADS_TITLE })
     await screen.findByText(mockDeletedDiscussionThreadBundle.title)
     await screen.findByText(mockDiscussionThreadBundle.title)
+  })
+
+  describe('in an empty forum', () => {
+    beforeEach(() => {
+      serveThreads({})
+    })
+
+    it('shows the default thread, as if just posted', async () => {
+      const defaultThread: DiscussionThreadBundle = {
+        ...mockDiscussionThreadBundle,
+        id: DEFAULT_FORUM_THREAD_ID,
+        title: 'Welcome to the forum',
+        createdOn: '2015-01-01T00:00:00.000Z',
+      }
+      server.use(
+        http.get(THREAD_URL, ({ params }) =>
+          params.id === DEFAULT_FORUM_THREAD_ID
+            ? HttpResponse.json(defaultThread)
+            : HttpResponse.json({ reason: 'not found' }, { status: 404 }),
+        ),
+      )
+      renderForum()
+
+      await screen.findByRole('heading', { name: defaultThread.title })
+      screen.getByText('posted a few seconds ago')
+      expect(screen.queryByText(EMPTY_FORUM_TEXT)).not.toBeInTheDocument()
+    })
+
+    it('says the forum is empty when the default thread cannot be loaded', async () => {
+      server.use(
+        http.get(THREAD_URL, () =>
+          HttpResponse.json({ reason: 'not found' }, { status: 404 }),
+        ),
+      )
+      renderForum()
+
+      await screen.findByText(EMPTY_FORUM_TEXT)
+    })
   })
 
   describe('in the thread view', () => {
