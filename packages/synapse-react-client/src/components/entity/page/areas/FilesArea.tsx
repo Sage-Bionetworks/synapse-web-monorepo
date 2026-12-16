@@ -10,7 +10,7 @@ import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
 import { Grid, Typography } from '@mui/material'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { useNavigate } from 'react-router'
-import { getDiscussionThreadPath } from './DiscussionArea'
+import { getDiscussionPath } from '@/utils/places/DiscussionPlaceToken'
 import EntityAreaLayout from './EntityAreaLayout'
 import { EntityAreaProps } from './EntityAreaProps'
 import styles from './EntityAreas.module.scss'
@@ -80,14 +80,10 @@ function FileContent({ target }: EntityAreaProps) {
           noBackgroundColor
           onClickLink={(threadId, threadProjectId) =>
             void navigate(
-              getDiscussionThreadPath(threadProjectId ?? projectId, threadId),
+              getDiscussionPath(threadProjectId ?? projectId, { threadId }),
             )
           }
-          onViewForumClicked={() =>
-            void navigate(
-              getSynapsePlacePath({ entityId: projectId, area: 'discussion' }),
-            )
-          }
+          onViewForumClicked={() => void navigate(getDiscussionPath(projectId))}
         />
       </section>
     </>
