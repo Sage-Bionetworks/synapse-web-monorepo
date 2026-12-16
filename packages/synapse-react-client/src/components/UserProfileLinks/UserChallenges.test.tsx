@@ -103,6 +103,10 @@ describe('UserChallenges tests', () => {
     renderComponent()
 
     await screen.findByText('The first')
+    expect(screen.getByRole('link', { name: 'The first' })).toHaveAttribute(
+      'href',
+      '/Synapse:syn100/challenge/',
+    )
     expect(screen.queryByText('The second')).not.toBeInTheDocument()
     expect(onChallengeRequest).toHaveBeenCalledTimes(1)
 
