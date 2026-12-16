@@ -118,6 +118,9 @@ export function findIgnoringCase<T extends string>(
 /** The token of a place shown with no parameters */
 export const DEFAULT_PLACE_TOKEN = 'default'
 
+/** The place SynapseWebClient opens when there is nowhere else to go */
+export const DEFAULT_PLACE_PATH = getPlacePath('Home', '0')
+
 const NUMERIC_ID_REGEX = /^\d+$/
 
 /**
