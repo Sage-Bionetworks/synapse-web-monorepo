@@ -12,7 +12,9 @@ import {
   USER_BUNDLE_MASK_VERIFICATION_SUBMISSION,
 } from '@/utils/SynapseConstants'
 import {
+  type AccessApprovalNotificationRequest,
   AccessRequestListRequest,
+  type AccessorGroupRequest,
   AddToDownloadListStatsRequest,
   type RestrictableObjectType,
   type SubmissionPageRequest,
@@ -622,6 +624,22 @@ export class KeyFactory {
       userId,
       accessRequirementIds,
     )
+  }
+
+  public getAllAccessorGroupsQueryKey() {
+    return this.getKey('accessorGroups')
+  }
+
+  public getAccessorGroupsQueryKey(
+    request: Omit<AccessorGroupRequest, 'nextPageToken'>,
+  ) {
+    return this.getKey('accessorGroups', request)
+  }
+
+  public getAccessApprovalNotificationsQueryKey(
+    request: AccessApprovalNotificationRequest,
+  ) {
+    return this.getKey('accessApprovalNotifications', request)
   }
 
   public getRestrictionInformationQueryKey(
