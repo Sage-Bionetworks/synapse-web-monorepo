@@ -24,12 +24,20 @@ export const getCookieDomain = () => {
   return undefined
 }
 
-export function storeRedirectURLForOneSageLoginAndGotoURL(href: string) {
-  // save current URL in a cookie that One Sage will use to send you back to the correct page
+/**
+ * Sends the user to a OneSage page, which returns them to `returnUrl` after they sign in.
+ * @param href the OneSage page
+ * @param returnUrl the absolute URL OneSage returns the user to; by default, the current page
+ */
+export function storeRedirectURLForOneSageLoginAndGotoURL(
+  href: string,
+  returnUrl: string = window.location.href,
+) {
+  // the cookie One Sage reads to send you back to the correct page
   const twoHoursFromNow = new Date()
   twoHoursFromNow.setTime(twoHoursFromNow.getTime() + 2 * 60 * 60 * 1000)
 
-  Cookies.set(ONE_SAGE_REDIRECT_COOKIE_KEY, window.location.href, {
+  Cookies.set(ONE_SAGE_REDIRECT_COOKIE_KEY, returnUrl, {
     path: '/',
     domain: getCookieDomain(),
     expires: twoHoursFromNow,
