@@ -199,6 +199,10 @@ describe('getPlaceRedirect', () => {
       oneSageUrl(ONE_SAGE_ACCOUNT_SETTINGS_PATH),
     )
     expect(redirectFrom('/Profile:v/projects')).toBeNull()
+    expect(findPlaceView('/Profile:v/projects')).toEqual({
+      place: { prefix: 'Profile', token: 'v/projects' },
+      view: PLACE_ROUTES.Profile.view,
+    })
   })
 
   it("sends account pages to the OneSage site of the app's stack, naming the app", () => {

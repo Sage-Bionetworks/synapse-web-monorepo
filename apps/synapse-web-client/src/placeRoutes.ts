@@ -138,7 +138,13 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   LoginPlace: {},
   PasswordReset: { redirect: toOneSage(ONE_SAGE_RESET_PASSWORD_PATH) },
   RegisterAccount: { redirect: getRegisterAccountRedirect },
-  Profile: { redirect: getProfileRedirect },
+  Profile: {
+    redirect: getProfileRedirect,
+    view: {
+      Component: lazy(() => import('./places/ProfilePage')),
+      isOpenToAnyone: true,
+    },
+  },
   ComingSoon: {},
   Synapse: {
     view: {
