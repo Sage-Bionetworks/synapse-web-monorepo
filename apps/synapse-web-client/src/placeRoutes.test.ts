@@ -93,6 +93,11 @@ const PLACES_WITHOUT_NAV_DRAWER: Partial<Record<PlacePrefix, true>> = {
 }
 
 describe('PLACE_ROUTES', () => {
+  it.each(PLACE_PREFIXES)('answers the %s place', prefix => {
+    const { redirect, view } = PLACE_ROUTES[prefix]
+    expect(redirect ?? view).toBeDefined()
+  })
+
   const placesWithViews = PLACE_PREFIXES.filter(
     prefix => PLACE_ROUTES[prefix].view,
   )
