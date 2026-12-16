@@ -22,7 +22,12 @@ export type UnmanagedACTAccessRequirementItemProps = {
   subjectId?: string
   subjectType?: RestrictableObjectType
   accessRequirement: ACTAccessRequirement
-  onHide: () => void
+  /** Hides the item, e.g. closing the dialog it is in; without it the item offers no "I do not accept" */
+  onHide?: () => void
+  /** Where "Request access" goes; by default, this access requirement's page on the portal */
+  requestAccessUrl?: string
+  /** When false, the item has no request actions (an ACT requirement that takes no requests) */
+  canRequestAccess?: boolean
 }
 
 /**
@@ -35,7 +40,14 @@ export type UnmanagedACTAccessRequirementItemProps = {
 export default function UnmanagedACTAccessRequirementItem(
   props: UnmanagedACTAccessRequirementItemProps,
 ) {
-  const { accessRequirement, subjectId, subjectType, onHide } = props
+  const {
+    accessRequirement,
+    subjectId,
+    subjectType,
+    onHide,
+    requestAccessUrl,
+    canRequestAccess = true,
+  } = props
   const { isAuthenticated } = useSynapseContext()
 
   const { data: accessRequirementStatus, isLoading: isLoadingStatus } =
@@ -55,9 +67,10 @@ export default function UnmanagedACTAccessRequirementItem(
     typeof window !== 'undefined' &&
     (window.location.hostname === 'www.synapse.org' ||
       window.location.hostname === 'staging.synapse.org')
-  const acceptButtonText = isOnSynapseOrg
-    ? 'Request access'
-    : 'Request access via Synapse.org'
+  const acceptButtonText =
+    isOnSynapseOrg || requestAccessUrl
+      ? 'Request access'
+      : 'Request access via Synapse.org'
 
   const gotoSynapseAccessRequirementPage = () => {
     const subject =
@@ -65,9 +78,10 @@ export default function UnmanagedACTAccessRequirementItem(
         ? { id: subjectId, type: subjectType }
         : undefined
     window.open(
-      getPortalPlaceUrl(
-        getAccessRequirementPath(accessRequirement.id, subject),
-      ),
+      requestAccessUrl ??
+        getPortalPlaceUrl(
+          getAccessRequirementPath(accessRequirement.id, subject),
+        ),
       '_blank',
       'noopener,noreferrer',
     )
@@ -75,28 +89,28 @@ export default function UnmanagedACTAccessRequirementItem(
   const onAcceptClicked = () => {
     gotoSynapseAccessRequirementPage()
     // PORTALS-1483: and close the dialog.
-    if (onHide) {
-      onHide()
-    }
+    onHide?.()
   }
 
   const actContactInfo = accessRequirement.actContactInfo
 
   let actions: ButtonProps[] | undefined = undefined
 
-  if (isAuthenticated && !isApproved) {
+  if (isAuthenticated && !isApproved && canRequestAccess) {
     actions = [
       {
         variant: 'outlined',
         onClick: onAcceptClicked,
         children: acceptButtonText,
       },
-      {
+    ]
+    if (onHide) {
+      actions.push({
         variant: 'text',
         onClick: onHide,
         children: 'I do not accept',
-      },
-    ]
+      })
+    }
   }
 
   let renderedTerms = <></>

@@ -37,9 +37,9 @@ export type RequestableAccessRequirementItemViewProps = {
    */
   restrictionInformation?: RestrictionInformationResponse
   /**
-   * Invoked when the user clicks the "I do not accept" button.
+   * Invoked when the user clicks the "I do not accept" button; without it the button is not shown.
    */
-  onRejectTerms: () => void
+  onRejectTerms?: () => void
   /**
    * Invoked when the user clicks the "Request access" button.
    */
@@ -110,7 +110,7 @@ function getActionButtonProps(
   cancelRequestIsPending: boolean,
   callbacks: {
     onRequestAccess: () => void
-    onRejectTerms: () => void
+    onRejectTerms?: () => void
     onCancelDataAccessRequest: () => void
   },
 ): ButtonProps[] {
@@ -129,7 +129,7 @@ function getActionButtonProps(
           ? 'Update Request'
           : 'Request access',
       })
-      if (!isExempt && !accessRequirementStatus.isApproved) {
+      if (onRejectTerms && !isExempt && !accessRequirementStatus.isApproved) {
         actions.push({
           variant: 'text',
           onClick: onRejectTerms,
