@@ -1087,6 +1087,15 @@ export class KeyFactory {
     return this.getKey('team', teamId, 'memberCount')
   }
 
+  public getTeamOpenRequestCountQueryKey(teamId: string) {
+    return this.getKey('team', teamId, 'openRequestCount')
+  }
+
+  /** The signed-in user's open requests to join the teams they administer */
+  public getOpenMembershipRequestCountQueryKey() {
+    return this.getKey('openMembershipRequestCount')
+  }
+
   public getIsUserMemberOfTeamQueryKey(teamId: string, userId: string) {
     return this.getKey('team', teamId, 'member', userId)
   }
