@@ -17,6 +17,7 @@ import {
   Chip,
   Grid,
   IconButton,
+  Link,
   Stack,
   Table,
   TableBody,
@@ -39,6 +40,7 @@ import {
   SHOW_AR_TEXT,
   USER_FILTER_PLACEHOLDER,
 } from './governanceTexts'
+import { useAccessorGroupsCsvExport } from './useAccessorGroupsCsvExport'
 
 export type AccessorGroupsPageProps = { filters: AccessorGroupFilters }
 
@@ -48,6 +50,9 @@ export const SUBMITTER_FILTER_LABEL = 'Submitter Filter'
 export const EXPIRES_FILTER_LABEL = 'Expires...'
 export const EXPIRES_BEFORE_LABEL = 'before'
 export const CLEAR_EXPIRES_BEFORE_LABEL = 'Clear expiration filter'
+export const EXPORT_CSV_TEXT = 'Export CSV'
+export const DOWNLOAD_CSV_TEXT = 'Download CSV'
+export const ACCESSOR_GROUPS_CSV_FILE_NAME = 'accessors.csv'
 const SUBMITTER_FILTER_INPUT_ID = 'submitter-filter'
 const ACCESSOR_FILTER_INPUT_ID = 'accessor-filter'
 
@@ -78,7 +83,7 @@ function AccessRequirementFilter({
 
 /**
  * The ACT's review of current access at an `ACTAccessApprovals:` place: accessor groups filtered by access requirement,
- * submitter, accessor and expiration, with revoke and notifications.
+ * submitter, accessor and expiration, with revoke, notifications and CSV export.
  */
 export default function AccessorGroupsPage({
   filters,
@@ -110,8 +115,10 @@ export default function AccessorGroupsPage({
     () => data?.pages.flatMap(page => page.results ?? []) ?? [],
     [data],
   )
+  const csvExport = useAccessorGroupsCsvExport(request, groupsQuery)
 
   const setFilters = (changes: Partial<AccessorGroupFilters>) => {
+    csvExport.clear()
     void navigate(getActAccessApprovalsPath({ ...filters, ...changes }), {
       replace: true,
     })
@@ -140,7 +147,7 @@ export default function AccessorGroupsPage({
     </PlacePageLayout>
   )
 
-  // A user who may not review access (Synapse's 403) gets nothing to filter
+  // A user who may not review access (Synapse's 403) gets nothing to filter or export
   if (error && !data) {
     return renderPage(<ErrorBanner error={error} />)
   }
@@ -203,6 +210,28 @@ export default function AccessorGroupsPage({
           </Stack>
         </Grid>
       </Grid>
+      {csvExport.error && <ErrorBanner error={csvExport.error} />}
+      <Box>
+        {csvExport.csvUrl ? (
+          <Button
+            component={Link}
+            href={csvExport.csvUrl}
+            download={ACCESSOR_GROUPS_CSV_FILE_NAME}
+            variant="outlined"
+          >
+            {DOWNLOAD_CSV_TEXT}
+          </Button>
+        ) : (
+          <Button
+            variant="outlined"
+            loading={csvExport.isExporting}
+            disabled={!data}
+            onClick={csvExport.exportCsv}
+          >
+            {EXPORT_CSV_TEXT}
+          </Button>
+        )}
+      </Box>
       <Table>
         <TableHead>
           <TableRow>
@@ -224,7 +253,8 @@ export default function AccessorGroupsPage({
         </TableBody>
       </Table>
       {isLoading && <SynapseSpinner />}
-      {error && <ErrorBanner error={error} />}
+      {/* A failed export page is the export's error, shown with Export CSV */}
+      {error && error !== csvExport.error && <ErrorBanner error={error} />}
       {hasNextPage && (
         <Box>
           <Button
