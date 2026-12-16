@@ -39,11 +39,11 @@ type CardLayout = {
 
 const CLICK_WRAP_LAYOUT: CardLayout = {
   idLabel: CLICK_WRAP_AR_ID_LABEL,
-  actions: ['reviewDataRequestors'],
+  actions: ['reviewDataRequestors', 'edit'],
 }
 const REVIEWED_IN_SYNAPSE_LAYOUT: CardLayout = {
   idLabel: AR_ID_LABEL,
-  actions: ['reviewRequests', 'reviewDataRequestors', 'iduReport'],
+  actions: ['reviewRequests', 'reviewDataRequestors', 'edit', 'iduReport'],
 }
 
 // null for a type the card can't show
@@ -57,7 +57,7 @@ const CARD_LAYOUTS: Record<
     REVIEWED_IN_SYNAPSE_LAYOUT,
   'org.sagebionetworks.repo.model.ACTAccessRequirement': {
     idLabel: AR_ID_LABEL,
-    actions: ['reviewDataRequestors'],
+    actions: ['reviewDataRequestors', 'edit'],
   },
   'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement':
     CLICK_WRAP_LAYOUT,
