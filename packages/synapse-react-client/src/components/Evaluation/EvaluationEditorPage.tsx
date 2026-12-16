@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { EvaluationEditor } from './EvaluationEditor'
 import { EvaluationRoundEditorList } from './EvaluationRoundEditorList'
-import { Alert, Button } from '@mui/material'
+import { Alert, Box, Button } from '@mui/material'
 
 export type EvaluationEditorPageProps = {
   /** Use if UPDATING an existing Evaluation. Id of the evaluation to edit */
@@ -33,7 +33,7 @@ export function EvaluationEditorPage({
         onSaveSuccess={setSavedEvaluationId}
       />
 
-      <div className="my-4">
+      <Box sx={{ my: 4 }}>
         {savedEvaluationId ? (
           <EvaluationRoundEditorList evaluationId={savedEvaluationId} />
         ) : (
@@ -41,7 +41,7 @@ export function EvaluationEditorPage({
           // click the "Add Round" button
           <FakeEvaluationRoundEditorList />
         )}
-      </div>
+      </Box>
     </div>
   )
 }
