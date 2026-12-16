@@ -1,27 +1,32 @@
-import { SynapseTestContext } from '@/mocks/MockSynapseContext'
 import { server } from '@/mocks/msw/server'
+import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
+import { USER_CHALLENGES_PAGE_SIZE } from '@/synapse-queries/user/useGetUserChallenges'
 import { ChallengeWithProjectHeader } from '@sage-bionetworks/synapse-types'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import UserChallenges from './UserChallenges'
 
 const userId = '10000'
-const page1: ChallengeWithProjectHeader[] = [
-  {
+
+function mockChallengeWithProject(
+  id: number,
+  name: string,
+): ChallengeWithProjectHeader {
+  return {
     challenge: {
-      id: '100',
-      projectId: 'syn100',
+      id: String(id),
+      projectId: `syn${id}`,
       etag: '123456',
       participantTeamId: '1000',
     },
     projectHeader: {
-      id: '100',
-      name: 'The first',
+      id: `syn${id}`,
+      name,
       benefactorId: 1,
       createdBy: 'x',
       createdOn: 'today',
@@ -30,75 +35,76 @@ const page1: ChallengeWithProjectHeader[] = [
       type: 'org.sagebionetworks.repo.model.Project',
       isLatestVersion: true,
     },
-  } as ChallengeWithProjectHeader,
-]
+  } as ChallengeWithProjectHeader
+}
+
+// A full first page, so that another is requested
+const page1: ChallengeWithProjectHeader[] = Array.from(
+  { length: USER_CHALLENGES_PAGE_SIZE },
+  (_, index) =>
+    mockChallengeWithProject(
+      100 + index,
+      index === 0 ? 'The first' : `Challenge project ${index}`,
+    ),
+)
 
 const page2: ChallengeWithProjectHeader[] = [
-  {
-    challenge: {
-      id: '101',
-      projectId: 'syn101',
-      etag: '123456',
-      participantTeamId: '1000',
-    },
-    projectHeader: {
-      id: '101',
-      name: 'The second',
-      benefactorId: 1,
-      createdBy: 'x',
-      createdOn: 'today',
-      modifiedBy: 'y',
-      modifiedOn: 'today',
-      type: 'org.sagebionetworks.repo.model.Project',
-      isLatestVersion: true,
-    },
-  } as ChallengeWithProjectHeader,
+  mockChallengeWithProject(200, 'The second'),
 ]
 
 function renderComponent() {
-  return render(
-    <SynapseTestContext>
-      <UserChallenges userId={userId} />
-    </SynapseTestContext>,
+  return render(<UserChallenges userId={userId} />, {
+    wrapper: createWrapper(),
+  })
+}
+
+/**
+ * Serves `pages` of challenges and the project headers of the challenges `hasHeader` accepts. Returns a mock called
+ * with the offset of each challenge request.
+ */
+function serveChallengePages(
+  pages: ChallengeWithProjectHeader[][],
+  hasHeader: (item: ChallengeWithProjectHeader) => boolean = () => true,
+) {
+  const onChallengeRequest = vi.fn()
+  const allItems = pages.flat()
+  server.use(
+    http.get(
+      `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/challenge`,
+      ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get('offset'))
+        onChallengeRequest(offset)
+        const pageItems = pages[offset / USER_CHALLENGES_PAGE_SIZE] ?? []
+        return HttpResponse.json({
+          results: pageItems.map(item => item.challenge),
+          totalNumberOfResults: allItems.length,
+        })
+      },
+    ),
+    http.post<never, { references: { targetId: string }[] }>(
+      `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/entity/header`,
+      async ({ request }) => {
+        const { references } = await request.json()
+        return HttpResponse.json({
+          results: allItems
+            .filter(
+              item =>
+                hasHeader(item) &&
+                references.some(
+                  ref => ref.targetId === item.challenge.projectId,
+                ),
+            )
+            .map(item => item.projectHeader),
+        })
+      },
+    ),
   )
+  return onChallengeRequest
 }
 
 describe('UserChallenges tests', () => {
   it('loads more challenges when inView', async () => {
-    const onChallengeRequest = vi.fn()
-    const challengePages = [page1, page2]
-    server.use(
-      http.get(
-        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/challenge`,
-        ({ request }) => {
-          const offset = Number(new URL(request.url).searchParams.get('offset'))
-          onChallengeRequest(offset)
-          // Past the last page, the server returns no results
-          const pageItems = challengePages[offset / 10] ?? []
-          return HttpResponse.json({
-            results: pageItems.map(item => item.challenge),
-            totalNumberOfResults: 2,
-          })
-        },
-      ),
-      http.post(
-        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/entity/header`,
-        async ({ request }) => {
-          const body = (
-            (await request.json()) as { references: { targetId: string }[] }
-          ).references
-          const allItems = [...page1, ...page2]
-          return HttpResponse.json({
-            results: body.map(
-              ref =>
-                allItems.find(
-                  item => item.challenge.projectId === ref.targetId,
-                )!.projectHeader,
-            ),
-          })
-        },
-      ),
-    )
+    const onChallengeRequest = serveChallengePages([page1, page2])
 
     renderComponent()
 
@@ -115,6 +121,32 @@ describe('UserChallenges tests', () => {
     })
 
     await screen.findByText('The second')
-    expect(onChallengeRequest).toHaveBeenLastCalledWith(10)
+    expect(onChallengeRequest).toHaveBeenLastCalledWith(
+      USER_CHALLENGES_PAGE_SIZE,
+    )
+  })
+
+  it('keeps loading after a page whose challenges are all left out', async () => {
+    const onChallengeRequest = serveChallengePages(
+      [page1, page2],
+      item => !page1.includes(item),
+    )
+
+    renderComponent()
+
+    // The trigger only exists once the first page says another follows, so keep scrolling it into view until then
+    await waitFor(() => {
+      act(() => {
+        mockAllIsIntersecting(true)
+      })
+      expect(onChallengeRequest).toHaveBeenCalledTimes(2)
+    })
+
+    await screen.findByText('The second')
+    expect(onChallengeRequest).toHaveBeenLastCalledWith(
+      USER_CHALLENGES_PAGE_SIZE,
+    )
+    expect(screen.queryByText('The first')).not.toBeInTheDocument()
+    expect(screen.queryByText('Empty')).not.toBeInTheDocument()
   })
 })

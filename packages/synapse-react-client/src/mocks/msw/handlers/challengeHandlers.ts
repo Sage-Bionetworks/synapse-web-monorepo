@@ -1,5 +1,6 @@
 import {
   Challenge,
+  ChallengePagedResults,
   ChallengeTeam,
   ChallengeTeamPagedResults,
   CreateChallengeTeamRequest,
@@ -10,6 +11,7 @@ import {
   MOCK_CHALLENGE_ID,
   mockRegisteredChallengeTeams,
 } from '../../challenge/mockChallenge'
+import { mockUserChallenges } from '../../challenge/mockUserChallenges'
 import {
   MOCK_CHALLENGE_PARTICIPANT_TEAM_ID,
   MOCK_TEAM_ID,
@@ -143,6 +145,23 @@ export function getRegistratableTeamsHandler(backendOrigin: string) {
   )
 }
 
+/** Serves a page of `challenges` (by default {@link mockUserChallenges}) for any participant's `GET /challenge` */
+export function getUserChallengesHandler(
+  backendOrigin: string,
+  challenges: Challenge[] = mockUserChallenges,
+) {
+  return http.get(`${backendOrigin}/repo/v1/challenge`, ({ request }) => {
+    const searchParams = new URL(request.url).searchParams
+    const offset = Number(searchParams.get('offset') ?? 0)
+    const limit = Number(searchParams.get('limit') ?? 10)
+    const response: SynapseApiResponse<ChallengePagedResults> = {
+      results: challenges.slice(offset, offset + limit),
+      totalNumberOfResults: challenges.length,
+    }
+    return HttpResponse.json(response, { status: 200 })
+  })
+}
+
 export default function getAllChallengeHandlers(backendOrigin: string) {
   return [
     getChallengeHandler(backendOrigin),
@@ -153,5 +172,6 @@ export default function getAllChallengeHandlers(backendOrigin: string) {
     getDeleteChallengeHandler(backendOrigin),
     getUpdateChallengeHandler(backendOrigin),
     getRegistratableTeamsHandler(backendOrigin),
+    getUserChallengesHandler(backendOrigin),
   ]
 }
