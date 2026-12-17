@@ -1,6 +1,8 @@
 import {
+  type DiscussionThreadBundle,
   type EntityBundle,
   EntityType,
+  type MessageURL,
   type SynapseClient,
 } from '@sage-bionetworks/synapse-client'
 import {
@@ -11,6 +13,7 @@ import {
   convertToEntityType,
   entityTypeToFriendlyName,
 } from 'synapse-react-client/utils/functions/EntityTypeUtils'
+import { parseDiscussionToken } from 'synapse-react-client/utils/places/DiscussionPlaceToken'
 import {
   type EntityArea,
   parseSynapsePlaceToken,
@@ -20,6 +23,7 @@ import {
   type PlaceMetadata,
   SYNAPSE_PLATFORM_DESCRIPTION,
 } from '../../placeMetadata'
+import { mapWithinBudget, withinBudget } from './crawlerBudget.server'
 import {
   BUNDLE_REQUEST,
   getEntityCrawlerContent,
@@ -30,6 +34,12 @@ import type {
   PlaceMetadataContext,
   PlaceMetadataLoader,
 } from './PlaceMetadataLoader.server'
+import { getCreatorLinks } from './profileMetadata.server'
+
+// SynapseWebClient gave crawlers a thread's first 100 replies
+export const CRAWLER_REPLY_COUNT = 100
+/** The most text a crawler gets of each reply */
+export const MAX_REPLY_TEXT_LENGTH = 2_000
 
 /** The entity's type, or `undefined` for a type the app doesn't know yet */
 function findEntityType(concreteType: string): EntityType | undefined {
@@ -151,8 +161,117 @@ async function getEntityMetadata(
     : metadata
 }
 
-/** A `Synapse:` place names an entity, titled as its view is and described by its wiki. */
+/** A forum message as plain text of at most `maxLength` characters, or undefined when it can't be read */
+async function readMessage(
+  getMessageUrl: () => Promise<MessageURL>,
+  signal: AbortSignal,
+  maxLength: number | undefined,
+): Promise<string | undefined> {
+  try {
+    const { messageUrl } = await getMessageUrl()
+    if (!messageUrl) {
+      return undefined
+    }
+    // The message is stored gzipped with its Content-Encoding, which fetch decodes
+    const response = await fetch(messageUrl, { signal })
+    return response.ok
+      ? markdownToPlainText(await response.text(), { maxLength }) || undefined
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** What a crawler gets about a thread: a link to its author and its newest replies' text */
+async function getThreadCrawlerContent(
+  thread: DiscussionThreadBundle,
+  { synapse, crawlerSignal: signal }: PlaceMetadataContext,
+) {
+  const [authorLinks, replies] = await Promise.all([
+    getCreatorLinks(thread.createdBy, synapse, signal),
+    withinBudget(
+      signal,
+      async () =>
+        (
+          await synapse.discussionServicesClient.getRepoV1ThreadThreadIdReplies(
+            {
+              threadId: thread.id ?? '',
+              limit: CRAWLER_REPLY_COUNT,
+              offset: 0,
+              sort: 'CREATED_ON',
+              // Newest first, as SynapseWebClient listed them
+              ascending: false,
+              filter: 'EXCLUDE_DELETED',
+            },
+            { signal },
+          )
+        ).results ?? [],
+      [],
+    ),
+  ])
+  const replyTexts = await mapWithinBudget(signal, replies, ({ messageKey }) =>
+    messageKey
+      ? readMessage(
+          () =>
+            synapse.discussionServicesClient.getRepoV1ReplyMessageUrl(
+              { messageKey },
+              { signal },
+            ),
+          signal,
+          MAX_REPLY_TEXT_LENGTH,
+        )
+      : Promise.resolve(undefined),
+  )
+  return { details: replyTexts, links: authorLinks }
+}
+
+/** A thread of a project's forum, titled by the thread as its view titles it and described by its message */
+async function getThreadMetadata(
+  threadId: string,
+  context: PlaceMetadataContext,
+): Promise<PlaceMetadata | null> {
+  const { synapse, signal, isBot } = context
+  const thread = await synapse.discussionServicesClient.getRepoV1ThreadThreadId(
+    { threadId },
+    { signal },
+  )
+  if (!thread.title) {
+    return null
+  }
+  const messageKey = thread.messageKey
+  const [description, crawlerContent] = await Promise.all([
+    messageKey
+      ? readMessage(
+          () =>
+            synapse.discussionServicesClient.getRepoV1ThreadMessageUrl(
+              { messageKey },
+              { signal },
+            ),
+          signal,
+          getTextOptions(isBot).maxLength,
+        )
+      : undefined,
+    isBot ? getThreadCrawlerContent(thread, context) : undefined,
+  ])
+  const metadata = { title: thread.title, description }
+  return crawlerContent
+    ? {
+        ...metadata,
+        summary: {
+          heading: thread.title,
+          text: description,
+          ...crawlerContent,
+        },
+      }
+    : metadata
+}
+
+/** A `Synapse:` place names an entity, titled as its view is and described by its wiki, or a thread of its forum. */
 export const getSynapseMetadata: PlaceMetadataLoader = (token, context) => {
   const place = parseSynapsePlaceToken(token)
-  return getEntityMetadata(place.entityId, place.area, context)
+  const { threadId } =
+    place.area === 'discussion' ? parseDiscussionToken(place.areaToken) : {}
+  return threadId
+    ? getThreadMetadata(threadId, context)
+    : getEntityMetadata(place.entityId, place.area, context)
 }
