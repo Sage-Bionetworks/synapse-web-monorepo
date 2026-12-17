@@ -7,6 +7,10 @@ import {
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
+import {
+  PREVIEW_RETRY_DELAY_MS,
+  PREVIEW_UNAVAILABLE_PATH,
+} from '../../server/fileHandleUrls.server'
 import { GET_ALLOWED_METHODS } from '../../server/cors.server'
 import { NO_CACHE_CONTROL } from '../../server/securityHeaders.server'
 import { action, loader } from './filehandle'
@@ -85,7 +89,76 @@ describe('/Portal/filehandle', () => {
   })
 
   it.each([
+    ['ENTITY', 'entity'],
+    ['EVALUATION', 'evaluation'],
+    ['ACCESS_REQUIREMENT', 'access_requirement'],
+  ])(
+    'redirects to a version of a wiki attachment of an %s',
+    async (ownerType, pathSegment) => {
+      const requests = serveUrl(
+        `/repo/v1/${pathSegment}/:ownerId/wiki2/:wikiId/attachment`,
+      )
+
+      const response = await get({
+        ownerId: '123',
+        ownerType,
+        wikiId: '9',
+        fileName: 'figure 1.png',
+        wikiVersion: '2',
+        preview: 'false',
+      })
+
+      expect(redirectLocation(response)).toBe(PRESIGNED_URL)
+      const url = new URL(requests[0].url)
+      expect(url.pathname).toBe(
+        `/repo/v1/${pathSegment}/123/wiki2/9/attachment`,
+      )
+      expect(url.searchParams.get('fileName')).toBe('figure 1.png')
+      expect(url.searchParams.get('wikiVersion')).toBe('2')
+    },
+  )
+
+  it("redirects to the preview of the root wiki's attachment when no wikiId is given", async () => {
+    server.use(
+      http.get(`${REPO}/repo/v1/entity/:ownerId/wikikey`, () =>
+        HttpResponse.json({ wikiPageId: '77', ownerObjectId: 'syn123' }),
+      ),
+    )
+    const requests = serveUrl(
+      '/repo/v1/entity/:ownerId/wiki2/:wikiId/attachmentpreview',
+    )
+
+    const response = await get({
+      ownerId: 'syn123',
+      ownerType: 'ENTITY',
+      fileName: 'figure.png',
+      preview: 'true',
+    })
+
+    expect(redirectLocation(response)).toBe(PRESIGNED_URL)
+    expect(new URL(requests[0].url).pathname).toBe(
+      '/repo/v1/entity/syn123/wiki2/77/attachmentpreview',
+    )
+  })
+
+  it('answers 400 for a wiki owner without attachments', async () => {
+    const response = await get({
+      ownerId: '1',
+      ownerType: 'TEAM',
+      wikiId: '2',
+      fileName: 'a.png',
+    })
+
+    expect(response.status).toBe(400)
+    expect(await response.text()).toBe('Unsupported wiki owner type: TEAM')
+  })
+
+  it.each([
     [{ entityId: 'syn123', version: 'abc' }, 'version must be a number: abc'],
+    [
+      { ownerId: '1', ownerType: 'ENTITY', wikiId: '2' },
+      'fileName is required for a wiki attachment',
+    ],
   ])('answers 400 for %o', async (params, message) => {
     const response = await get(params)
 
@@ -122,6 +195,40 @@ describe('/Portal/filehandle', () => {
       expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*')
     },
   )
+
+  it.each([
+    ['false', 'file'],
+    ['true', 'filepreview'],
+  ])(
+    'redirects to a table cell file (preview=%s)',
+    async (preview, operation) => {
+      const requests = serveUrl(
+        `/repo/v1/entity/:id/table/column/:columnId/row/:rowId/version/:version/${operation}`,
+      )
+
+      const response = await get({
+        entityId: 'syn123',
+        columnId: '45',
+        rowId: '6',
+        rowVersionNumber: '7',
+        preview,
+      })
+
+      expect(redirectLocation(response)).toBe(PRESIGNED_URL)
+      expect(new URL(requests[0].url).pathname).toBe(
+        `/repo/v1/entity/syn123/table/column/45/row/6/version/7/${operation}`,
+      )
+    },
+  )
+
+  it('answers 400 when only some table cell fields are given', async () => {
+    const response = await get({ entityId: 'syn123', columnId: '45' })
+
+    expect(response.status).toBe(400)
+    expect(await response.text()).toBe(
+      'All table fields must be defined, if any are defined: columnId, rowId, rowVersionNumber',
+    )
+  })
 
   it("redirects to the current version of a file entity through the entity's file handle", async () => {
     serveEntity('/repo/v1/entity/syn123', FILE_ENTITY)
@@ -204,6 +311,90 @@ describe('/Portal/filehandle', () => {
     })
 
     expect(redirectLocation(response)).toBe(PRESIGNED_URL)
+  })
+
+  describe('a preview that is missing at first', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    /** Lets the request run, on the real event loop, until the route waits on the fake clock */
+    async function untilRetryIsScheduled() {
+      for (let turn = 0; vi.getTimerCount() === 0; turn++) {
+        if (turn > 1000) {
+          throw new Error('The route never scheduled a retry')
+        }
+        // oxlint-disable-next-line no-await-in-loop -- each turn must finish before the timer count is read again
+        await new Promise(resolve => setImmediate(resolve))
+      }
+    }
+
+    it('is asked for again after the retry delay', async () => {
+      let calls = 0
+      server.use(
+        http.get(`${REPO}/repo/v1/entity/:id/filepreview`, () => {
+          calls++
+          return calls === 1
+            ? HttpResponse.json(
+                { reason: 'Preview not found' },
+                { status: 404 },
+              )
+            : HttpResponse.text(PRESIGNED_URL)
+        }),
+      )
+
+      const pending = get({ entityId: 'syn123', preview: 'true' })
+      await untilRetryIsScheduled()
+      await vi.advanceTimersByTimeAsync(PREVIEW_RETRY_DELAY_MS - 1)
+      expect(calls).toBe(1)
+      await vi.advanceTimersByTimeAsync(1)
+      const response = await pending
+
+      expect(redirectLocation(response)).toBe(PRESIGNED_URL)
+      expect(calls).toBe(2)
+    })
+
+    it('redirects to the blank image when it is still missing after the retry', async () => {
+      server.use(notFound('/repo/v1/entity/:id/filepreview'))
+
+      const pending = get({ entityId: 'syn123', preview: 'true' })
+      await untilRetryIsScheduled()
+      await vi.advanceTimersByTimeAsync(PREVIEW_RETRY_DELAY_MS)
+      const response = await pending
+
+      expect(redirectLocation(response)).toBe(PREVIEW_UNAVAILABLE_PATH)
+    })
+
+    it('stops waiting when the viewer leaves during the retry delay', async () => {
+      let calls = 0
+      server.use(
+        http.get(`${REPO}/repo/v1/entity/:id/filepreview`, () => {
+          calls++
+          return HttpResponse.json(
+            { reason: 'Preview not found' },
+            { status: 404 },
+          )
+        }),
+      )
+      const viewer = new AbortController()
+
+      const pending = loader({
+        request: new Request(`${SERVLET_URL}?entityId=syn123&preview=true`, {
+          signal: viewer.signal,
+        }),
+        params: {},
+        context: {},
+      } as unknown as LoaderFunctionArgs)
+      await untilRetryIsScheduled()
+      viewer.abort()
+
+      await expect(pending).rejects.toBeDefined()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(calls).toBe(1)
+    })
   })
 
   it('redirects to the Error place with the message for a file that is missing', async () => {
