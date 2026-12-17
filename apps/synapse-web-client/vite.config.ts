@@ -44,6 +44,8 @@ export default mergeConfig(
     },
     test: {
       setupFiles: ['src/vitest.setup.ts'],
+      // Tests pick the Synapse stack by host; an override exported in the shell would answer for every host
+      env: { SYNAPSE_REPO_ENDPOINT: '', SYNAPSE_PORTAL_ENDPOINT: '' },
     },
   }),
 )
