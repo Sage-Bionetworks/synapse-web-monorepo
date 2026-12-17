@@ -13,6 +13,7 @@ import {
 import { normalizeSynPrefix } from '@/utils/functions/EntityTypeUtils'
 import { normalizeNumericId } from '@/utils/functions/StringUtils'
 import {
+  EntityId,
   ErrorResponse,
   UploadDestination,
 } from '@sage-bionetworks/synapse-client'
@@ -269,6 +270,27 @@ export const getEntityHandlers = (backendOrigin: string) => [
     }
     return HttpResponse.json(response, { status })
   }),
+
+  /**
+   * Get the ID of the mock project with an alias
+   */
+  http.get<{ alias: string }>(
+    `${backendOrigin}${ENTITY}/alias/:alias`,
+    ({ params }) => {
+      const match = mockEntities.find(
+        ({ entity }) => 'alias' in entity && entity.alias === params.alias,
+      )
+      if (!match) {
+        const response: ErrorResponse = {
+          concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+          reason: `No entity has the alias '${params.alias}'`,
+        }
+        return HttpResponse.json(response, { status: 404 })
+      }
+      const response: EntityId = { id: match.id }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  ),
 
   http.get(
     `${backendOrigin}${ENTITY_ID_VERSIONS(':entityId')}`,

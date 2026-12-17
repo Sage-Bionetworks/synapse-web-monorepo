@@ -16,10 +16,14 @@ import {
 import { useIsHydrated } from 'synapse-react-client/utils/hooks/useIsHydrated'
 import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
 import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
+import { findProjectAliasRedirect } from '../server/placeRedirects.server'
 import NotFoundPage from './NotFoundPage'
 
-/** Every SynapseWebClient URL, answered as its place's route says. The page finds its view from the URL. */
-export function loader({ request }: LoaderFunctionArgs) {
+/**
+ * Every SynapseWebClient URL, answered as its place's route says. The page finds its view from the URL. A path that
+ * names a project's alias goes to the project.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url)
   const destination = getPlaceRedirect({
     url,
@@ -28,7 +32,11 @@ export function loader({ request }: LoaderFunctionArgs) {
   if (destination) {
     return redirect(destination)
   }
-  return findPlaceView(url.pathname) ? null : data(null, { status: 404 })
+  if (findPlaceView(url.pathname)) {
+    return null
+  }
+  const projectPath = await findProjectAliasRedirect(request)
+  return projectPath ? redirect(projectPath) : data(null, { status: 404 })
 }
 
 /** Whether a navigation stays in one place that only shows a view, to which every token gives the same answer. */
