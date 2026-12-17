@@ -21,6 +21,7 @@
     "@tanstack/react-query": "catalog:",
     "compression": "^1.8.2",
     "express": "^5.3.0",
+    "express-static-gzip": "^3.0.2",
     "isbot": "^5.1.42",
     "jsdom": "^31.0.1",
     "p-limit": "^6.2.0",
@@ -48,6 +49,7 @@
     "typescript": "6.0.3",
     "vite": "catalog:",
     "vite-config": "workspace:*",
+    "vite-plugin-compression2": "^2.5.4",
     "vite-plugin-node-polyfills": "^0.28.0",
     "vitest": "catalog:"
   },

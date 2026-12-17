@@ -5,6 +5,7 @@ import { createServer, get } from 'node:http'
 import type { AddressInfo, Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { brotliCompressSync, gzipSync } from 'node:zlib'
 import type { AppLoadContext, ServerBuild } from 'react-router'
 import {
   createApp,
@@ -17,6 +18,9 @@ import { getPublicOrigin } from './requestContext.server'
 // Above compression's default 1 KiB threshold
 const COMPRESSIBLE_TEXT = 'synapse '.repeat(512)
 const PLAIN_HTTP = 'http:'
+const ASSET_PATH = '/assets/app-abc123.js'
+// Not the asset's content, so a response that decodes to it came from the build's precompressed copy
+const PRECOMPRESSED_TEXT = 'precompressed '.repeat(256)
 // Synapse-Stack-Builder's ALB idle timeout
 const ALB_IDLE_TIMEOUT_MS = 60_000
 
@@ -61,6 +65,13 @@ let servers: Server[] = []
 beforeAll(async () => {
   clientBuildDirectory = await mkdtemp(path.join(tmpdir(), 'swc-client-'))
   await mkdir(path.join(clientBuildDirectory, 'assets'))
+  const assetFile = path.join(clientBuildDirectory, ASSET_PATH)
+  await writeFile(assetFile, COMPRESSIBLE_TEXT)
+  await writeFile(
+    `${assetFile}.br`,
+    brotliCompressSync(`${PRECOMPRESSED_TEXT} br`),
+  )
+  await writeFile(`${assetFile}.gz`, gzipSync(`${PRECOMPRESSED_TEXT} gzip`))
   await writeFile(path.join(clientBuildDirectory, 'big.txt'), COMPRESSIBLE_TEXT)
 })
 
@@ -179,6 +190,36 @@ describe('createApp', () => {
     })
 
     expect(response.headers.get('Content-Encoding')).toBe('gzip')
+    expect(await response.text()).toBe(COMPRESSIBLE_TEXT)
+  })
+
+  it.each([
+    ['br, gzip', 'br'],
+    ['gzip', 'gzip'],
+  ])(
+    'sends the build-time copy of an asset for Accept-Encoding: %s, cached for a year',
+    async (acceptEncoding, encoding) => {
+      const response = await fetch(`${await startApp(0)}${ASSET_PATH}`, {
+        headers: { 'Accept-Encoding': acceptEncoding },
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Content-Encoding')).toBe(encoding)
+      expect(response.headers.get('Vary')).toContain('Accept-Encoding')
+      expect(response.headers.get('Content-Type')).toContain('text/javascript')
+      expect(response.headers.get('Cache-Control')).toBe(
+        'public, max-age=31536000, immutable',
+      )
+      expect(await response.text()).toBe(`${PRECOMPRESSED_TEXT} ${encoding}`)
+    },
+  )
+
+  it('sends an asset as it is to a client that accepts no encoding', async () => {
+    const response = await fetch(`${await startApp(0)}${ASSET_PATH}`, {
+      headers: { 'Accept-Encoding': 'identity' },
+    })
+
+    expect(response.headers.get('Content-Encoding')).toBeNull()
     expect(await response.text()).toBe(COMPRESSIBLE_TEXT)
   })
 })

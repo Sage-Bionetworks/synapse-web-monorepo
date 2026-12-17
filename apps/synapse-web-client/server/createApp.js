@@ -3,6 +3,7 @@
 import { createRequestHandler } from '@react-router/express'
 import compression from 'compression'
 import express from 'express'
+import expressStaticGzip from 'express-static-gzip'
 import path from 'node:path'
 
 // The ALB keeps an idle connection to the task open for its idle timeout, 60 s, and reuses it for later requests. Node
@@ -34,10 +35,11 @@ function getClientAddress(req, trustedProxyCount) {
 }
 
 /**
- * The Express app that serves the production build. Static files are served from `clientBuildDirectory`;
- * everything else goes to the React Router `build`. `trustedProxyCount` hops in front of the app may set the
- * client address (passed to routes as `context.clientAddress`) and the scheme (`X-Forwarded-Proto`) of the
- * request URL; its host always comes from `Host`.
+ * The Express app that serves the production build. Static files are served from `clientBuildDirectory`, with the
+ * `.br` and `.gz` copies the build writes next to `/assets` files sent to browsers that accept them; everything else
+ * goes to the React Router `build`. `trustedProxyCount` hops in front of the app may set the client address (passed to
+ * routes as `context.clientAddress`) and the scheme (`X-Forwarded-Proto`) of the request URL; its host always comes
+ * from `Host`.
  * @param {{ build: import('react-router').ServerBuild, clientBuildDirectory: string, trustedProxyCount: number }} options
  * @returns {import('express').Express}
  */
@@ -51,18 +53,20 @@ export function createApp({ build, clientBuildDirectory, trustedProxyCount }) {
     delete req.headers['x-forwarded-host']
     next()
   })
-  app.use(compression())
 
-  // Hashed build output.
-  // A missing asset is a 404 here rather than an HTML page from the app.
+  // Hashed build output, compressed once by the build rather than on every request. A missing asset is a 404 here
+  // rather than an HTML page from the app.
   app.use(
     '/assets',
-    express.static(path.join(clientBuildDirectory, 'assets'), {
-      immutable: true,
-      maxAge: '1y',
-      fallthrough: false,
+    expressStaticGzip(path.join(clientBuildDirectory, 'assets'), {
+      enableBrotli: true,
+      orderPreference: ['br', 'gzip'],
+      index: false,
+      serveStatic: { immutable: true, maxAge: '1y', fallthrough: false },
     }),
   )
+  // Pages, /Portal/* responses and public/ files are compressed per response
+  app.use(compression())
   // Unhashed files from public/ (favicon, images) can change between releases
   app.use(express.static(clientBuildDirectory, { maxAge: '1h', index: false }))
 
