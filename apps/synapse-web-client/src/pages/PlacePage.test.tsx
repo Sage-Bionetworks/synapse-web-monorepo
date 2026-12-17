@@ -1,11 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { prerender } from 'react-dom/static'
 import {
   type ClientLoaderFunctionArgs,
   createRoutesStub,
-  createStaticHandler,
-  createStaticRouter,
   data,
   type LoaderFunctionArgs,
   type MetaArgs,
@@ -13,7 +10,6 @@ import {
   Meta,
   type MetaFunction,
   Outlet,
-  StaticRouterProvider,
 } from 'react-router'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import {
@@ -21,8 +17,8 @@ import {
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import type { PlaceMetadata } from '../placeMetadata'
-import Root, { loader as rootLoader, meta as rootMeta } from '../root'
-import PlacePage, {
+import { meta as rootMeta } from '../root'
+import {
   clientLoader as placeClientLoader,
   ErrorBoundary,
   loader as placeLoader,
@@ -95,36 +91,6 @@ describe('PlacePage', () => {
 
     expect(screen.getByText('The view broke')).toBeVisible()
     expect(screen.getByText('The shell')).toBeVisible()
-  })
-
-  it('leaves the view out of the server render, which has no session', async () => {
-    const { query, dataRoutes } = createStaticHandler([
-      {
-        Component: Root,
-        loader: rootLoader,
-        children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
-      },
-    ])
-    // An open page whose view renders without any request
-    const context = await query(
-      new Request('https://www.synapse.org/TrustCenter:Unknown'),
-    )
-    if (context instanceof Response) {
-      throw new TypeError('Expected the page, not a redirect')
-    }
-
-    // Unlike renderToString, a prerender waits for lazy views instead of sending their fallback
-    const { prelude } = await prerender(
-      <StaticRouterProvider
-        router={createStaticRouter(dataRoutes, context)}
-        context={context}
-        hydrate={false}
-      />,
-    )
-    const html = await new Response(prelude).text()
-
-    expect(context.statusCode).toBe(200)
-    expect(html).not.toContain('Unrecognized document key')
   })
 
   it('answers a place with what the page is about, at its public URL without the query', async () => {

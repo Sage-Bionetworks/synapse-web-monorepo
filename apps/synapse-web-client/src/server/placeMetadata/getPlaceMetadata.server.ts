@@ -66,7 +66,10 @@ async function loadWithinDeadline(
   }
 }
 
-/** The metadata as the page shows it, which carries only the part of the description its meta tags show. */
+/**
+ * The metadata as the page shows it: a summary from its title and description when the place gave none. The page
+ * carries only the part of the description its meta tags show.
+ */
 function toPageMetadata(metadata: PlaceMetadata | null): PlaceMetadata | null {
   if (!metadata) {
     return null
@@ -75,7 +78,11 @@ function toPageMetadata(metadata: PlaceMetadata | null): PlaceMetadata | null {
     metadata.description === undefined
       ? metadata.description
       : truncate(metadata.description, MAX_DESCRIPTION_LENGTH)
-  return { ...metadata, description }
+  const summary = metadata.summary ?? {
+    heading: metadata.title,
+    text: description,
+  }
+  return { ...metadata, description, summary }
 }
 
 /**
