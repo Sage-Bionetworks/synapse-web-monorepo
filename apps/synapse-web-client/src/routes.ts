@@ -12,6 +12,7 @@ export default [
   ),
   route('Portal/filehandle', 'routes/portal/filehandle.ts'),
   route('robots.txt', 'routes/robots.ts'),
+  route('healthz', 'routes/healthz.ts'),
   layout('layouts/AppShell.tsx', [
     route('Portal/aliasredirector', 'pages/AliasRedirectorPage.tsx'),
     route('*', 'pages/PlacePage.tsx'),

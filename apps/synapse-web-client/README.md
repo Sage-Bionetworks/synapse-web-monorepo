@@ -2,16 +2,52 @@
 
 The React Router (framework mode) Synapse web client, replacing the GWT SynapseWebClient. It server-renders every page and answers the `/Portal/*` endpoints that the GWT servlets used to serve.
 
+## Running
+
+```bash
+# Development server with HMR on port 3002 (builds workspace dependencies first)
+pnpm nx run synapse-web-client:dev
+
+# Production build, then the production server on PORT (default 3000)
+pnpm nx run synapse-web-client:build                 # .env.production (prod Synapse)
+pnpm nx run synapse-web-client:build --mode=staging  # .env.staging
+pnpm nx run synapse-web-client:build --mode=development
+cd apps/synapse-web-client && pnpm start
+```
+
+`pnpm start` runs `server.js`, which reads the environment and listens with the Express 5 app from `server/createApp.js`. The app compresses responses, serves `build/client` statically (`/assets/*` with a one-year immutable cache, other files for an hour) and hands every other request to the React Router build in `build/server`. Both are plain JavaScript so Node.js 22 runs them without a compile step; their JSDoc types are checked by `pnpm type-check` and they are linted with the rest of the app. On `SIGTERM` the server stops accepting connections, lets in-flight responses finish and exits, or exits after 25 seconds (ECS kills the task 30 seconds after `SIGTERM` by default).
+
 ## Environment variables (runtime)
 
-| Variable                 | Default | Purpose                                                                                                                                                                                                                                                                                             |
-| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SYNAPSE_STACK`          | unset   | Backend stack (e.g. `prod`, `dev`). With `SYNAPSE_STACK_INSTANCE`, names the AppConfig application the feature flags come from: `${SYNAPSE_STACK}-${SYNAPSE_STACK_INSTANCE}-portal-AppConfigApp`, environment `…-portal-environment`, profile `…-portal-configurations` (the same flags GWT reads). |
-| `SYNAPSE_STACK_INSTANCE` | unset   | Backend stack instance (e.g. `614`). It changes with every weekly backend release, so it is set at deploy. If either stack variable is unset, or AppConfig can't be read, every feature flag is off (`{}`).                                                                                         |
+| Variable                 | Default                      | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                   | `3000`                       | Port the server listens on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `NODE_ENV`               | `production` in `pnpm start` | React Router server mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `SYNAPSE_STACK`          | unset                        | Backend stack (e.g. `prod`, `dev`). With `SYNAPSE_STACK_INSTANCE`, names the AppConfig application the feature flags come from: `${SYNAPSE_STACK}-${SYNAPSE_STACK_INSTANCE}-portal-AppConfigApp`, environment `…-portal-environment`, profile `…-portal-configurations` (the same flags GWT reads).                                                                                                                                                                                                                                     |
+| `SYNAPSE_STACK_INSTANCE` | unset                        | Backend stack instance (e.g. `614`). It changes with every weekly backend release, so it is set at deploy. If either stack variable is unset, or AppConfig can't be read, every feature flag is off (`{}`).                                                                                                                                                                                                                                                                                                                             |
+| `TRUSTED_PROXY_COUNT`    | `2` (CloudFront + ALB)       | Number of proxies in front of the task. Express's `trust proxy` uses it to take the client IP logged by `/Portal/log` and `/Portal/csp-report` (the right-most `X-Forwarded-For` hop not added by these proxies; none is logged when the header has fewer hops than this count) and the request URL's scheme (`X-Forwarded-Proto`), which is the scheme the app uses everywhere. The host always comes from `Host`; `X-Forwarded-Host` is ignored. It must match the deployment, or the logged client IP is wrong or client-controlled. |
 
 AWS credentials come from the SDK's default provider chain (the ECS task role in production). Feature flags are read from AppConfig in `us-east-1`.
 
-## Logs
+## Hosting
+
+Production runs on **ECS Fargate** behind an **Application Load Balancer**, with **CloudFront** in front. CloudFront, the ALB, ECS, IAM and the log group are defined outside this repository.
+
+### CloudFront
+
+- **`/assets/*` → S3.** Upload `build/client` from the same build as the running image. The files are content-hashed, so cache them for a year (immutable). Upload a release's assets before its tasks take traffic, and keep the previous release's assets, because during a rolling deployment pages from either release are served.
+- **Everything else → the ALB**, with caching disabled. Pages carry a per-request CSP nonce and the session-dependent `Cache-Control: private, no-store`, and `/Portal/*` responses depend on cookies and `Origin`. Never cache HTML or `/Portal/*` at the edge.
+- **Forward to the origin** (origin request policy): the viewer `Host` header (the app uses it for the session cookie's `Domain` and for absolute URLs; the ALB certificate must cover the hostnames), all cookies (the HttpOnly session cookie `org.sagebionetworks.security.user.login.token`), all query strings, `Origin`, `Access-Control-Request-Method` and `Access-Control-Request-Headers` (CORS preflights), `User-Agent` (crawler detection and client logs), `Content-Type`, `Accept`, and `Accept-Encoding`.
+- **Viewer protocol policy: redirect HTTP to HTTPS.** The app doesn't redirect, and it marks the session cookie `Secure` only when `X-Forwarded-Proto` is `https`. The ALB sets that header from its listener, so CloudFront must reach the ALB over HTTPS.
+- CloudFront appends the viewer address to `X-Forwarded-For` and the ALB appends CloudFront's, which is why `TRUSTED_PROXY_COUNT` is 2. The app compresses responses itself (gzip/deflate per `Accept-Encoding`).
+
+### ALB and ECS
+
+- Target group health check: `GET /healthz` → `200 ok` (`Cache-Control: no-store`). It doesn't call Synapse or AWS, so an outage elsewhere doesn't take the tasks out of service.
+- Container port `PORT` (3000). Set `SYNAPSE_STACK` and `SYNAPSE_STACK_INSTANCE` per release.
+- Task role permissions: `appconfig:StartConfigurationSession` and `appconfig:GetLatestConfiguration` on the portal AppConfig application, environment and configuration profile above.
+
+### Logs
 
 The server writes to stdout; ship it to CloudWatch Logs with the `awslogs` log driver. Each browser error sent to `/Portal/log` and each CSP report sent to `/Portal/csp-report` is one line, `[org.sagebionetworks.web.ClientLog] - {json}`, the same prefix and JSON GWT wrote. The CloudWatch Logs Insights queries in GWT's `devdocs/ClientLogs.md` work unchanged once you select the ECS service's log group instead of the Beanstalk `SERVICE` group, e.g.:
 
@@ -39,6 +75,7 @@ Every `/Portal/*` endpoint except `aliasredirector` answers CORS preflights. All
 | `/Portal/aliasredirector?alias=` | GET       | `AliasRedirectorServlet`       | User alias → `/Profile:<id>`, team alias → `/Team:<id>`; an unknown or missing alias gets the app's not-found page (404). A page route, so no CORS or `OPTIONS`.                                                                                                                                                                                                                                                                                                         |
 | `/<projectAlias>`                | GET       | `ProjectAliasServlet`          | Project alias → `/Synapse:<id>`, otherwise 404. Handled by the page route.                                                                                                                                                                                                                                                                                                                                                                                               |
 | `/robots.txt`                    | GET       | `robots.txt`                   | Allows crawling on www.synapse.org; disallows everything on other hosts.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `/healthz`                       | GET       | —                              | Health check, see above.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Pages also get per-place `<title>`, description, Open Graph and Twitter metadata in the server-rendered HTML, replacing GWT's `HtmlInjectionFilter`. Titles follow GWT's per-place formats and match the browser tab's title the page sets: an entity is `<name> - <ID> - <tab>` (a project without a wiki names no tab), a thread is its title, a profile `<first> <last> (<username>)`, a team `Team - <name>`, a search `Searching for: <terms>` and a team search `Searching for Team: <term>`. Each page's metadata has a 2-second deadline, after which the page gets the defaults. Visitors get descriptions shortened to 300 characters; crawlers get the full text, plus the page content GWT rendered for them, such as discussion thread replies (newest first, each capped at 2,000 characters, read 8 at a time) and datasets' Croissant JSON-LD. The Croissant index is refreshed in the background every 5 minutes, and the last index is served while it refreshes or after a refresh fails; the index query has a 60-second deadline and each Croissant file read a 10-second one, shared by every crawler waiting for it.
 
