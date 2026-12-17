@@ -982,7 +982,7 @@ describe('the app shell', () => {
   }
 
   it('answers a place with a view with HTTP 200', async () => {
-    expect(await loadPlace('/Trash:0')).toBeNull()
+    expect(await loadPlace('/Trash:0')).toMatchObject({ metadata: null })
   })
 
   it('answers a path the app has no view for with HTTP 404', async () => {
@@ -1151,6 +1151,14 @@ describe('Layout', () => {
         children: [
           { path: '*', handle: shellHandle, Component: () => null },
           { path: '/bare', Component: () => null },
+          {
+            path: '/described',
+            Component: () => null,
+            meta: () => [
+              { title: 'A described page' },
+              { 'script:ld+json': { '@type': 'Dataset' } },
+            ],
+          },
         ],
       },
     ])
@@ -1184,6 +1192,21 @@ describe('Layout', () => {
     expect(renderDocument('/Plans:0')).not.toContain(
       'SynapseNavDrawerIsShowing',
     )
+  })
+
+  it("renders the page's meta descriptors in the document head", () => {
+    const { head } = new DOMParser().parseFromString(
+      renderDocument('/described'),
+      'text/html',
+    )
+
+    expect(head.querySelector('title')?.textContent).toBe('A described page')
+    expect(
+      JSON.parse(
+        head.querySelector('script[type="application/ld+json"]')?.textContent ??
+          'null',
+      ),
+    ).toEqual({ '@type': 'Dataset' })
   })
 
   function runDocumentScripts(hash: string) {
