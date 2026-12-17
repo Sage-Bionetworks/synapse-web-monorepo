@@ -11,6 +11,7 @@ import {
 import { createServerSynapseClient } from '../synapseClient.server'
 import { abortAfter } from './crawlerBudget.server'
 import { createCroissantJsonLdReader } from './croissantJsonLd.server'
+import { getDataCatalogMetadata } from './dataCatalogMetadata.server'
 import { warnDeadlineExceeded } from './deadlineWarning.server'
 import { ExpiringLruCache } from './ExpiringLruCache.server'
 import { getHomeMetadata } from './homeMetadata.server'
@@ -50,6 +51,7 @@ const PLACE_METADATA: Partial<Record<PlacePrefix, PlaceMetadataSource>> = {
   Profile: { load: getProfileMetadata },
   TeamSearch: { load: getTeamSearchMetadata },
   SearchV2: { load: getSearchMetadata, readsQuery: true },
+  DataCatalog: { load: getDataCatalogMetadata },
 }
 
 async function loadWithinDeadline(
