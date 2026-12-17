@@ -1,0 +1,8 @@
+{
+  "extends": "../../shared/tsconfig.base.json",
+  "compilerOptions": {
+    // import.meta.dirname in Node.js ESM
+    "target": "es2022"
+  },
+  "include": ["./**/*.ts"]
+}
