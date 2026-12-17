@@ -1856,6 +1856,9 @@ importers:
       '@react-router/node':
         specifier: 'catalog:'
         version: 7.18.7(react-router@7.18.7(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@6.0.3)
+      '@sage-bionetworks/synapse-client':
+        specifier: workspace:*
+        version: link:../../packages/synapse-client
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.105.2(@types/react@19.2.14)(react@19.2.7)
