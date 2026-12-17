@@ -224,6 +224,8 @@ function mockTableQuery(tableId: string, result: object) {
 
 // SageResourcesPopover's default table of Sage resources, in the navigation bar of the home and plans pages
 const SAGE_RESOURCES_TABLE_ID = 'syn45291362'
+/** Text the Synapse footer always shows, signed in or out */
+const FOOTER_TEXT = 'Powered by Sage Bionetworks'
 
 const PLACES_WITH_VIEWS = PLACE_PREFIXES.filter(
   prefix => PLACE_ROUTES[prefix].view,
@@ -734,6 +736,22 @@ describe('the app shell', () => {
     await screen.findByText('Explore Synapse plans')
     // A signed-out user's nav drawer offers sign-in
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  })
+
+  it('hides the footer on the grid page, which fills the viewport, and shows it again on the next page', async () => {
+    mockSignedIn()
+    server.use(...PLACE_PAGES.Trash.handlers)
+    render(<App initialEntries={['/Grid:0']} />)
+
+    await screen.findByText(PLACE_PAGES.Grid.content, undefined, PAGE_LOAD_WAIT)
+    expect(screen.queryByText(FOOTER_TEXT)).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Trash Can' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Trash Can' }, PAGE_LOAD_WAIT),
+    ).toBeVisible()
+    expect(screen.getByText(FOOTER_TEXT)).toBeVisible()
   })
 
   it.each([

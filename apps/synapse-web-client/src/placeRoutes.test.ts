@@ -92,6 +92,11 @@ const PLACES_WITHOUT_NAV_DRAWER: Partial<Record<PlacePrefix, true>> = {
   Plans: true,
 }
 
+/** The places whose page fills the viewport, so the app hides the footer (SynapseWebClient's grid page did too). */
+const PLACES_WITHOUT_FOOTER: Partial<Record<PlacePrefix, true>> = {
+  Grid: true,
+}
+
 describe('PLACE_ROUTES', () => {
   it.each(PLACE_PREFIXES)('answers the %s place', prefix => {
     const { redirect, view } = PLACE_ROUTES[prefix]
@@ -116,6 +121,15 @@ describe('PLACE_ROUTES', () => {
     prefix => {
       expect(PLACE_ROUTES[prefix].view?.hidesNavDrawer ?? false).toBe(
         PLACES_WITHOUT_NAV_DRAWER[prefix] ?? false,
+      )
+    },
+  )
+
+  it.each(placesWithViews)(
+    'shows the %s page with the footer unless it fills the viewport',
+    prefix => {
+      expect(PLACE_ROUTES[prefix].view?.hidesFooter ?? false).toBe(
+        PLACES_WITHOUT_FOOTER[prefix] ?? false,
       )
     },
   )
