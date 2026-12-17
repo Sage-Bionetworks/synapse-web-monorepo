@@ -88,6 +88,7 @@ import {
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import {
+  DEFAULT_PLACE_PATH,
   getPlacePath,
   parsePlaceUrl,
   PLACE_PREFIXES,
@@ -141,7 +142,11 @@ const App = createRoutesStub([
       {
         Component: AppShell,
         handle: shellHandle,
-        children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
+        // As routes.ts mounts the place page
+        children: [
+          { index: true, Component: PlacePage, loader: placeLoader },
+          { path: '*', Component: PlacePage, loader: placeLoader },
+        ],
       },
       {
         path: '/broken',
@@ -819,44 +824,53 @@ describe('the app shell', () => {
     )
   })
 
-  it('sends a signed-in user from the home page to their projects, as SynapseWebClient did', async () => {
-    mockSignedIn()
-    server.use(...PLACE_PAGES.Home.handlers)
-    render(<App initialEntries={['/Home:0']} />)
+  // SynapseWebClient showed the default place at the site root
+  it.each([DEFAULT_PLACE_PATH, '/'])(
+    'sends a signed-in user from the home page at %s to their projects, as SynapseWebClient did',
+    async path => {
+      mockSignedIn()
+      server.use(...PLACE_PAGES.Home.handlers)
+      render(<App initialEntries={[path]} />)
 
-    expect(
-      await screen.findByRole(
-        'heading',
-        { name: PROFILE_AREA_TITLES.projects },
+      expect(
+        await screen.findByRole(
+          'heading',
+          { name: PROFILE_AREA_TITLES.projects },
+          PAGE_LOAD_WAIT,
+        ),
+      ).toBeVisible()
+      const projectNames = new Set(
+        mockListedProjects.map(project => project.header.name),
+      )
+      const projectList = await screen.findByRole(
+        'table',
+        undefined,
         PAGE_LOAD_WAIT,
-      ),
-    ).toBeVisible()
-    const projectNames = new Set(
-      mockListedProjects.map(project => project.header.name),
-    )
-    const projectList = await screen.findByRole(
-      'table',
-      undefined,
-      PAGE_LOAD_WAIT,
-    )
-    expect(
-      await within(projectList).findAllByRole(
-        'link',
-        { name: name => projectNames.has(name) },
-        PAGE_LOAD_WAIT,
-      ),
-    ).not.toHaveLength(0)
-  })
+      )
+      expect(
+        await within(projectList).findAllByRole(
+          'link',
+          { name: name => projectNames.has(name) },
+          PAGE_LOAD_WAIT,
+        ),
+      ).not.toHaveLength(0)
+    },
+  )
 
-  it('keeps a signed-out user on the home page', async () => {
-    mockSignedOut()
-    server.use(...PLACE_PAGES.Home.handlers)
-    render(<App initialEntries={['/Home:0']} />)
+  it.each([DEFAULT_PLACE_PATH, '/'])(
+    'keeps a signed-out user on the home page at %s, without the nav drawer',
+    async path => {
+      mockSignedOut()
+      server.use(...PLACE_PAGES.Home.handlers)
+      render(<App initialEntries={[path]} />)
 
-    // The home page waits for the session before it shows
-    expect(await screen.findByText('About Sage Bionetworks')).toBeVisible()
-    expect(screen.queryByText('Your projects')).toBeNull()
-  })
+      // The home page waits for the session before it shows
+      expect(await screen.findByText('About Sage Bionetworks')).toBeVisible()
+      expect(screen.queryByText('Your projects')).toBeNull()
+      // A signed-out user's nav drawer offers sign-in
+      expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+    },
+  )
 
   it('shows a signed-in user the home page its own link names', async () => {
     mockSignedIn()
