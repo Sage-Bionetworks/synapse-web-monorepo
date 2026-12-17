@@ -10,5 +10,6 @@ export default [
     'Portal/filehandleassociation',
     'routes/portal/filehandleassociation.ts',
   ),
+  route('Portal/filehandle', 'routes/portal/filehandle.ts'),
   layout('layouts/AppShell.tsx', [route('*', 'pages/PlacePage.tsx')]),
 ] satisfies RouteConfig
