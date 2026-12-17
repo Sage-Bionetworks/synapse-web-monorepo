@@ -2,4 +2,6 @@
 /test-results/
 /playwright-report/
 /playwright/.cache/
+# test users' sessions, written by the storageStatePaths fixture
+/playwright/.auth/
 /.env
