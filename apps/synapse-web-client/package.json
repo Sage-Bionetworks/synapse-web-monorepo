@@ -13,6 +13,7 @@
     "lint": "oxlint src"
   },
   "dependencies": {
+    "@aws-sdk/client-appconfigdata": "^3.1189.0",
     "@mui/material": "catalog:",
     "@react-router/node": "catalog:",
     "@tanstack/react-query": "catalog:",
