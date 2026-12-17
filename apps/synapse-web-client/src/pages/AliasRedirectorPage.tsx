@@ -4,23 +4,21 @@ import { getPlacePath } from 'synapse-react-client/utils/places/PlaceUrl'
 import { getErrorPlacePath } from '../server/errorPlace.server'
 import { setNoCacheHeaders } from '../server/securityHeaders.server'
 import { createServerSynapseClient } from '../server/synapseClient.server'
-import { SYNAPSE_STACK } from '../synapseStack'
+import { getRequestSynapseStack } from '../server/synapseStack.server'
 import NotFoundPage from './NotFoundPage'
 
-async function findAliasPlacePath(
-  alias: string | null,
-  signal: AbortSignal,
-): Promise<string | null> {
+async function findAliasPlacePath(request: Request): Promise<string | null> {
+  const alias = new URL(request.url).searchParams.get('alias')
   if (!alias) {
     return null
   }
   try {
     // User and team names are public, so no session is sent
     const { list } = await createServerSynapseClient(
-      SYNAPSE_STACK,
+      getRequestSynapseStack(request),
     ).userProfileServicesClient.postRepoV1UserGroupHeadersAliases(
       { aliasList: { list: [alias] } },
-      { signal },
+      { signal: request.signal },
     )
     const header = list?.[0]
     if (!header?.ownerId) {
@@ -43,10 +41,7 @@ async function findAliasPlacePath(
  * user name or team name, never cached; 404 when no user or team has it.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const path = await findAliasPlacePath(
-    new URL(request.url).searchParams.get('alias'),
-    request.signal,
-  )
+  const path = await findAliasPlacePath(request)
   if (!path) {
     return data(null, { status: 404 })
   }

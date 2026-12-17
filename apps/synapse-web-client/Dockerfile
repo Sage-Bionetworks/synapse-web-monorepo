@@ -1,14 +1,13 @@
 # syntax=docker/dockerfile:1
-# Production image for the React Router server. The build context is the repository root, because the app
-# builds its workspace dependencies first:
-#   docker build -f apps/synapse-web-client/Dockerfile --build-arg VITE_MODE=staging .
+# Production image for the React Router server. One image serves every Synapse stack: the server picks each
+# request's stack from its host. The build context is the repository root, because the app builds its workspace
+# dependencies first:
+#   docker build -f apps/synapse-web-client/Dockerfile .
 # Dockerfile.dockerignore (next to this file) is the ignore file BuildKit uses for that context.
 
 ARG NODE_VERSION=22
 
 FROM node:${NODE_VERSION}-slim AS build
-# production | staging | development: picks the app's .env.<mode> file (the Synapse stack the build talks to)
-ARG VITE_MODE=production
 # Java runs the OpenAPI generator that the synapse-client build generates its sources with
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends openjdk-17-jre-headless \
@@ -30,7 +29,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lock
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline
 # The same command CI uses for the other apps; Nx builds the workspace dependencies first
-RUN pnpm nx run synapse-web-client:build --mode=${VITE_MODE}
+RUN pnpm nx run synapse-web-client:build
 # Production dependencies only, with the workspace packages (synapse-react-client, …) copied in rather than linked
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   pnpm --filter synapse-web-client deploy --prod --config.inject-workspace-packages=true /deploy

@@ -8,16 +8,14 @@ import {
 } from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
 import { server } from 'synapse-react-client/mocks/msw/server'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from 'synapse-react-client/utils/functions/getEndpoint'
+import { STACK_MAP } from 'synapse-react-client/utils/functions/getEndpoint'
 import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
 import { NO_CACHE_CONTROL } from '../server/securityHeaders.server'
 import AliasRedirectorPage, { loader } from './AliasRedirectorPage'
 
-const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
-const ALIAS_REDIRECTOR_URL = 'https://www.synapse.org/Portal/aliasredirector'
+const REPO = STACK_MAP.production.REPO
+const ALIAS_REDIRECTOR_PATH = '/Portal/aliasredirector'
+const PRODUCTION_ORIGIN = 'https://www.synapse.org'
 const USER: UserGroupHeader = {
   ownerId: '111',
   userName: 'jdoe',
@@ -29,10 +27,10 @@ const TEAM: UserGroupHeader = {
   isIndividual: false,
 }
 
-function serveUserGroupHeaders() {
+function serveUserGroupHeaders(repo = REPO) {
   server.use(
     http.post<never, { list: string[] }>(
-      `${REPO}/repo/v1/userGroupHeaders/aliases`,
+      `${repo}/repo/v1/userGroupHeaders/aliases`,
       async ({ request }) => {
         const [alias] = (await request.json()).list
         return HttpResponse.json({
@@ -43,16 +41,20 @@ function serveUserGroupHeaders() {
   )
 }
 
-function aliasRedirectorUrl(alias?: string) {
-  const url = new URL(ALIAS_REDIRECTOR_URL)
+function aliasRedirectorUrl(alias?: string, origin = PRODUCTION_ORIGIN) {
+  const url = new URL(ALIAS_REDIRECTOR_PATH, origin)
   if (alias !== undefined) {
     url.searchParams.set('alias', alias)
   }
   return url
 }
 
-function load(alias?: string, headers: HeadersInit = {}) {
-  const url = aliasRedirectorUrl(alias)
+function load(
+  alias?: string,
+  headers: HeadersInit = {},
+  origin = PRODUCTION_ORIGIN,
+) {
+  const url = aliasRedirectorUrl(alias, origin)
   return loader({
     request: new Request(url, { headers }),
     params: {},
@@ -61,8 +63,12 @@ function load(alias?: string, headers: HeadersInit = {}) {
 }
 
 /** The loader's redirect for an alias */
-async function get(alias?: string, headers: HeadersInit = {}) {
-  const result = await load(alias, headers)
+async function get(
+  alias?: string,
+  headers: HeadersInit = {},
+  origin = PRODUCTION_ORIGIN,
+) {
+  const result = await load(alias, headers, origin)
   expect(result).toBeInstanceOf(Response)
   return result as Response
 }
@@ -84,6 +90,14 @@ describe('/Portal/aliasredirector', () => {
     const response = await get(TEAM.userName)
 
     expect(response?.status).toBe(302)
+    expect(response?.headers.get('Location')).toBe('/Team:222')
+  })
+
+  it("looks the alias up on the request host's stack", async () => {
+    serveUserGroupHeaders(STACK_MAP.development.REPO)
+
+    const response = await get(TEAM.userName, {}, 'https://dev.synapse.org')
+
     expect(response?.headers.get('Location')).toBe('/Team:222')
   })
 
