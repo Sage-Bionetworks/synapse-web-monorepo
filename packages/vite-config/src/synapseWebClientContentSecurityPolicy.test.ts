@@ -34,10 +34,7 @@ const stacks = Object.entries(STACKS).map(([stack, endpoints]) => ({
 
 function getPolicy(endpoints: { repo: string; portal: string }) {
   const { allowedSources, reportUrl } =
-    getSynapseWebClientContentSecurityPolicy({
-      VITE_SYNAPSE_REPO_ENDPOINT: endpoints.repo,
-      VITE_SYNAPSE_PORTAL_ENDPOINT: endpoints.portal,
-    })
+    getSynapseWebClientContentSecurityPolicy(endpoints)
   return {
     policy: parse(serializeContentSecurityPolicy(allowedSources)),
     reportUrl,
@@ -221,13 +218,5 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
       expect(source).not.toMatch(/^(https?:|\*|data:)$|^http:/)
     }
     expect(frameSrc).not.toContain('https://s3.amazonaws.com')
-  })
-
-  it('refuses a build without the Synapse endpoints', () => {
-    expect(() =>
-      getSynapseWebClientContentSecurityPolicy({
-        VITE_SYNAPSE_PORTAL_ENDPOINT: STACKS.staging.portal,
-      }),
-    ).toThrow(/VITE_SYNAPSE_REPO_ENDPOINT/)
   })
 })

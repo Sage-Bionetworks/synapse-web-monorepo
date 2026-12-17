@@ -4,10 +4,6 @@ import {
   type SynapseClient,
 } from '@sage-bionetworks/synapse-client'
 import { redirect } from 'react-router'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from 'synapse-react-client/utils/functions/getEndpoint'
 import { getSynapseFileDownloadOrigin } from 'vite-config/contentSecurityPolicy'
 
 /** The image shown for a preview Synapse hasn't generated (GWT's `images/blank.png`) */
@@ -343,10 +339,10 @@ const FILE_STORE_HOST =
   /(^|\.)s3([.-]([a-z]{2}(-gov)?-[a-z]+-\d|accelerate|accesspoint|dualstack))*\.amazonaws\.com$|^storage\.googleapis\.com$/
 
 /**
- * Whether the server may fetch the URL: an https URL on a file store host, or on the CloudFront host the stack signs
- * its own buckets' downloads on
+ * Whether the server may fetch the URL: an https URL on a file store host, or on the CloudFront host the stack at
+ * `repoEndpoint` signs its own buckets' downloads on
  */
-function isFileStoreUrl(url: string): boolean {
+function isFileStoreUrl(url: string, repoEndpoint: string): boolean {
   if (!URL.canParse(url)) {
     return false
   }
@@ -354,25 +350,23 @@ function isFileStoreUrl(url: string): boolean {
   return (
     protocol === 'https:' &&
     (FILE_STORE_HOST.test(hostname) ||
-      origin ===
-        getSynapseFileDownloadOrigin(
-          getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
-        ))
+      origin === getSynapseFileDownloadOrigin(repoEndpoint))
   )
 }
 
 /**
- * Streams a file from its presigned file store URL without buffering it. The disposition follows the inline
- * allowlist and `nosniff` keeps the browser to the stated type, so a file served from our origin can't run script.
- * A URL that isn't a file store's is never fetched by the server: the browser is redirected to it. 502 when the file
- * store refuses or answers with a redirect, which is not followed.
+ * Streams a file from its presigned file store URL, which the stack at `repoEndpoint` returned, without buffering it.
+ * The disposition follows the inline allowlist and `nosniff` keeps the browser to the stated type, so a file served
+ * from our origin can't run script. A URL that isn't a file store's is never fetched by the server: the browser is
+ * redirected to it. 502 when the file store refuses or answers with a redirect, which is not followed.
  */
 export async function streamFile(
   url: string,
+  repoEndpoint: string,
   cacheControl: string,
   signal?: AbortSignal,
 ): Promise<Response> {
-  if (!isFileStoreUrl(url)) {
+  if (!isFileStoreUrl(url, repoEndpoint)) {
     return redirect(url)
   }
   let upstream: Response

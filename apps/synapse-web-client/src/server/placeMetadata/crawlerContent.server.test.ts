@@ -11,6 +11,7 @@ import { server } from 'synapse-react-client/mocks/msw/server'
 import {
   BackendDestinationEnum,
   getEndpoint,
+  STACK_MAP,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
 import { getTeamSearchPath } from 'synapse-react-client/utils/places/TeamSearchPlaceToken'
@@ -298,7 +299,7 @@ describe('getPlaceMetadata for crawlers', () => {
     time = 0
     // A source per test, so no test reads a page or Croissant index another test cached
     getPlaceMetadata = createPlaceMetadataSource({
-      synapse: createServerSynapseClient(),
+      synapse: createServerSynapseClient(STACK_MAP.production),
       now: () => time,
     })
     ;({ fileRequests: croissantFileRequests, indexQueries } =

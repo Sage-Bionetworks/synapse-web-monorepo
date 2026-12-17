@@ -21,8 +21,8 @@ import {
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
   getNbConvertSource,
-  getSynapseEndpointsFromEnv,
   getSynapseSources,
+  type SynapseEndpoints,
   WIKI_MARKDOWN_SOURCES,
 } from './contentSecurityPolicy.js'
 
@@ -176,15 +176,12 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
 ]
 
 /**
- * The web client's policy for the Synapse stack in the build's environment. Violations are reported to that stack's
+ * The web client's policy for a request to the Synapse stack at `endpoints`. Violations are reported to that stack's
  * web client.
- *
- * @throws if `VITE_SYNAPSE_REPO_ENDPOINT` or `VITE_SYNAPSE_PORTAL_ENDPOINT` is missing
  */
 export function getSynapseWebClientContentSecurityPolicy(
-  env: Record<string, string | undefined>,
+  endpoints: SynapseEndpoints,
 ): ContentSecurityPolicyConfig {
-  const endpoints = getSynapseEndpointsFromEnv(env)
   return {
     allowedSources: [
       ...SYNAPSE_WEB_CLIENT_SOURCES,
