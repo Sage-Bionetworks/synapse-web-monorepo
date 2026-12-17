@@ -20,23 +20,16 @@ import {
   type PlaceMetadata,
   SYNAPSE_PLATFORM_DESCRIPTION,
 } from '../../placeMetadata'
+import {
+  BUNDLE_REQUEST,
+  getEntityCrawlerContent,
+  hasNoindexAnnotation,
+} from './entityCrawlerContent.server'
 import { markdownToPlainText } from './markdownToPlainText.server'
 import type {
   PlaceMetadataContext,
   PlaceMetadataLoader,
 } from './PlaceMetadataLoader.server'
-
-/** The parts of an entity's bundle its page's metadata reads */
-export const BUNDLE_REQUEST = { includeEntity: true, includeAnnotations: true }
-// An annotation whose presence asks crawlers not to index the entity, whatever its value
-const NOINDEX_ANNOTATION = 'noindex'
-
-/** Whether the bundle's annotations ask crawlers not to index the entity */
-export function hasNoindexAnnotation({ annotations }: EntityBundle): boolean {
-  return Boolean(
-    annotations?.annotations && NOINDEX_ANNOTATION in annotations.annotations,
-  )
-}
 
 /** The entity's type, or `undefined` for a type the app doesn't know yet */
 function findEntityType(concreteType: string): EntityType | undefined {
@@ -113,10 +106,14 @@ async function getEntityMetadata(
   placeArea: EntityArea | undefined,
   context: PlaceMetadataContext,
 ): Promise<PlaceMetadata | null> {
-  const { synapse, signal } = context
-  const [bundle, rootWiki] = await Promise.all([
-    getBundle(entityId, synapse, signal),
+  const { synapse, signal, isBot } = context
+  const bundleRequest = getBundle(entityId, synapse, signal)
+  const [bundle, rootWiki, crawlerContent] = await Promise.all([
+    bundleRequest,
     getRootWiki(entityId, context),
+    isBot
+      ? getEntityCrawlerContent(entityId, bundleRequest, context)
+      : undefined,
   ])
   const { entity } = bundle
   if (!entity) {
@@ -129,7 +126,9 @@ async function getEntityMetadata(
   const description =
     rootWiki.text ||
     `'${name}' (Synapse ID: ${id}) is a ${getTypeNoun(entityType)} on Synapse. ${SYNAPSE_PLATFORM_DESCRIPTION}`
-  const noindex = hasNoindexAnnotation(bundle)
+  // A crawler indexes a dataset's latest stable version, so its heading and indexing rule are that version's; the
+  // page's title stays the draft's, as the view's is
+  const noindex = crawlerContent?.noindex ?? hasNoindexAnnotation(bundle)
   const metadata: PlaceMetadata = {
     title: getEntityPageTitle(
       name,
@@ -139,7 +138,17 @@ async function getEntityMetadata(
     description,
     robots: noindex ? 'noindex' : undefined,
   }
-  return metadata
+  return crawlerContent
+    ? {
+        ...metadata,
+        summary: {
+          heading: crawlerContent.heading ?? name,
+          text: description,
+          details: crawlerContent.details,
+          links: crawlerContent.links,
+        },
+      }
+    : metadata
 }
 
 /** A `Synapse:` place names an entity, titled as its view is and described by its wiki. */
