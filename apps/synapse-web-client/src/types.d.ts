@@ -7,3 +7,10 @@ declare global {
   /** The synapse-react-client package version, defined at build time */
   const __SRC_VERSION__: string
 }
+
+declare module 'react-router' {
+  interface AppLoadContext {
+    /** Client IP the Express server resolves from X-Forwarded-For through TRUSTED_PROXY_COUNT trusted proxies */
+    clientAddress?: string
+  }
+}

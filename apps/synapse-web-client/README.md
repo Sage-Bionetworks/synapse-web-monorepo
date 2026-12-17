@@ -1,0 +1,29 @@
+# synapse-web-client
+
+The React Router (framework mode) Synapse web client, replacing the GWT SynapseWebClient. It server-renders every page and answers the `/Portal/*` endpoints that the GWT servlets used to serve.
+
+## Logs
+
+The server writes to stdout; ship it to CloudWatch Logs with the `awslogs` log driver. Each browser error sent to `/Portal/log` is one line, `[org.sagebionetworks.web.ClientLog] - {json}`, the same prefix and JSON GWT wrote. The CloudWatch Logs Insights queries in GWT's `devdocs/ClientLogs.md` work unchanged once you select the ECS service's log group instead of the Beanstalk `SERVICE` group, e.g.:
+
+```
+fields @timestamp, @message
+| filter @message like /\[org.sagebionetworks.web.ClientLog\]/
+| parse @message /"eventName":"(?<eventName>[^"]*)"/
+| stats count(*) by eventName, bin(1d)
+```
+
+## Server endpoints
+
+Every `/Portal/*` endpoint answers CORS preflights. Allowlisted `*.synapse.org` origins (the CORS allowlist ported from GWT's `CORSFilter`) get their origin echoed, with credentials where the endpoint uses cookies; other origins get `*`.
+
+| Path          | Methods | Replaces     | Behaviour                                  |
+| ------------- | ------- | ------------ | ------------------------------------------ |
+| `/Portal/log` | POST    | `LogServlet` | Browser error log → stdout (64 KiB limit). |
+
+### Not ported
+
+- GWT-RPC services (`/Portal/synapseclient`, `challengeclient`, `dataaccessclient`, `userprofileclient`, `users`, `stackConfig`, `linkedin`, `discussionforumclient`) and `/Portal/xsrf`: only the GWT client called them.
+- `/Portal/oauth2callback` and `/Portal/oauth2AliasCallback`: sign-in is browser-side in synapse-react-client (the provider redirects to the app root with `?provider=…&code=…`) and in the accounts app. **Before removing the provider-console entries, the owners of the Google, ORCID and Arcus OAuth clients must confirm that no live client redirects to `/Portal/oauth2callback`.**
+- `/Portal/fileresolver` (only GWT's Biodalliance renderer used it), `/Portal/versions` (the footer reads `/repo/v1/version`), `/Portal/discussion/messageUrl` (the generated client gets message URLs directly), `/Portal/slack`, `/Portal/fileUploaderJnlp`, `/Portal/junithost/*` and `/Portal/remote_logging`.
+- Filters handled by infrastructure: the HTTPS redirect (`SSLFilter`, CloudFront's viewer protocol policy) and GWT's cache, content-type and timing filters. HSTS, `X-Frame-Options` and `X-Content-Type-Options` are set by the app.
