@@ -42,6 +42,7 @@ export type EntityCrawlerContent = {
   noindex?: boolean
   details: string[]
   links: PlaceSummaryLink[]
+  jsonLd?: Record<string, unknown>
 }
 
 /** A dataset's latest stable version, which a crawler indexes rather than its draft; other entities as they are */
@@ -198,24 +199,26 @@ async function getBundleContent(
 
 /**
  * What a crawler gets about an entity, as SynapseWebClient gave it: the indexed version's facts, links to its creator,
- * its project's threads and its children. Each part has until the crawler's time ends; the parts that don't need the
- * entity start before it arrives.
+ * its project's threads and its children, and a dataset's Croissant JSON-LD. Each part has until the crawler's time
+ * ends; the parts that don't need the entity start before it arrives.
  */
 export async function getEntityCrawlerContent(
   entityId: string,
   bundle: Promise<EntityBundle>,
-  { synapse, crawlerSignal }: PlaceMetadataContext,
+  { synapse, crawlerSignal, getCroissantJsonLd }: PlaceMetadataContext,
 ): Promise<EntityCrawlerContent> {
-  const [bundleContent, childLinks] = await Promise.all([
+  const [bundleContent, childLinks, jsonLd] = await Promise.all([
     withinBudget(
       crawlerSignal,
       async () => getBundleContent(await bundle, synapse, crawlerSignal),
       NO_BUNDLE_CONTENT,
     ),
     getChildLinks(entityId, synapse, crawlerSignal),
+    withinBudget(crawlerSignal, () => getCroissantJsonLd(entityId), undefined),
   ])
   return {
     ...bundleContent,
     links: [...bundleContent.links, ...childLinks],
+    jsonLd,
   }
 }

@@ -1,10 +1,13 @@
 import type { SynapseClient } from '@sage-bionetworks/synapse-client'
 import type { PlaceMetadata } from '../../placeMetadata'
+import type { CroissantJsonLdReader } from './croissantJsonLd.server'
 
 /** What a place's metadata loader may use: an anonymous client, who asks, and the signals that end its time to answer. */
 export type PlaceMetadataContext = {
   url: URL
   synapse: SynapseClient
+  /** Reads a dataset's Croissant JSON-LD from the metadata source's shared cache */
+  getCroissantJsonLd: CroissantJsonLdReader
   /** Ends the loader's time to answer; its answer is dropped after it */
   signal: AbortSignal
   /** A crawler asks, so the page lists the pages it leads to */

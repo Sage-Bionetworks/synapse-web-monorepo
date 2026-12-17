@@ -151,6 +151,7 @@ async function getEntityMetadata(
   return crawlerContent
     ? {
         ...metadata,
+        jsonLd: crawlerContent.jsonLd,
         summary: {
           heading: crawlerContent.heading ?? name,
           text: description,
