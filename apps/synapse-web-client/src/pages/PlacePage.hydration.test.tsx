@@ -16,6 +16,7 @@ import {
 } from 'synapse-react-client/mocks/team/mockTeam'
 import type { PlaceMetadata } from '../placeMetadata'
 import Root, { loader as rootLoader } from '../root'
+import { CRAWLER_USER_AGENT } from '../test/userAgents'
 import PlacePage, { loader as placeLoader } from './PlacePage'
 
 const PLACE_ROUTE_ID = 'place'
@@ -122,6 +123,23 @@ describe('PlacePage on the server, then in the browser', () => {
     ).toHaveTextContent(getTeamPageTitle(mockTeamData.name!))
     expect(serverSummary).toHaveTextContent(mockTeamData.description!)
     expect(within(serverSummary).queryAllByRole('link')).toEqual([])
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(consoleErrors).toEqual([])
+  })
+
+  it("renders a crawler the place's links, and the browser hydrates them without a mismatch", async () => {
+    const { serverSummary, placeData, onRecoverableError, consoleErrors } =
+      await renderThenHydrate(`/Team:${MOCK_TEAM_ID}`, {
+        'User-Agent': CRAWLER_USER_AGENT,
+      })
+    const links = placeData.metadata?.summary?.links ?? []
+
+    expect(links.length).toBeGreaterThan(0)
+    for (const { href, label } of links) {
+      expect(
+        within(serverSummary).getByRole('link', { name: label }),
+      ).toHaveAttribute('href', href)
+    }
     expect(onRecoverableError).not.toHaveBeenCalled()
     expect(consoleErrors).toEqual([])
   })
