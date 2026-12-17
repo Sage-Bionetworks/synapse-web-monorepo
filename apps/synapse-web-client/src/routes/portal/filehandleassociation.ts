@@ -1,4 +1,7 @@
-import { SynapseClientError } from '@sage-bionetworks/synapse-client'
+import {
+  FileHandleAssociateType,
+  SynapseClientError,
+} from '@sage-bionetworks/synapse-client'
 import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -14,6 +17,7 @@ import {
   getAssociatedFileUrl,
   getFileHandleTemporaryUrl,
   parseFileHandleAssociateType,
+  streamFile,
 } from '../../server/fileHandleUrls.server'
 import { createServerSynapseClient } from '../../server/synapseClient.server'
 import { getSessionToken } from '../../server/requestContext.server'
@@ -23,6 +27,25 @@ import { TEXT_PLAIN_CONTENT_TYPE } from '../../server/securityHeaders.server'
 const CORS_OPTIONS = { credentials: true }
 // The presigned URLs Synapse returns are short-lived, so a redirect to one can only be reused briefly
 const REDIRECT_CACHE_CONTROL = 'max-age=30'
+// Profile pictures and team icons are fetched on every page that shows a user or team; a file handle never changes
+const IMAGE_CACHE_CONTROL = 'max-age=31536000'
+// Data access request attachments may identify people
+const PRIVATE_CACHE_CONTROL = 'no-store'
+
+function getCacheControlForStreamedFile(
+  type: FileHandleAssociateType,
+): string | undefined {
+  switch (type) {
+    case FileHandleAssociateType.UserProfileAttachment:
+    case FileHandleAssociateType.TeamAttachment:
+      return IMAGE_CACHE_CONTROL
+    case FileHandleAssociateType.DataAccessRequestAttachment:
+      // Same-origin, so an iframe preview isn't blocked by CORS on the S3 hop (SWC-7960)
+      return PRIVATE_CACHE_CONTROL
+    default:
+      return undefined
+  }
+}
 
 function redirectTo(url: string): Response {
   return redirect(url, { headers: { 'Cache-Control': REDIRECT_CACHE_CONTROL } })
@@ -59,13 +82,15 @@ async function getFileResponse(request: Request): Promise<Response> {
         `Unknown associatedObjectType: ${associatedObjectTypeParam}`,
       )
     }
-    return redirectTo(
-      await getAssociatedFileUrl(
-        client,
-        { fileHandleId, associateObjectId, associateObjectType },
-        request.signal,
-      ),
+    const url = await getAssociatedFileUrl(
+      client,
+      { fileHandleId, associateObjectId, associateObjectType },
+      request.signal,
     )
+    const cacheControl = getCacheControlForStreamedFile(associateObjectType)
+    return cacheControl
+      ? await streamFile(url, cacheControl, request.signal)
+      : redirectTo(url)
   } catch (error) {
     if (error instanceof SynapseClientError) {
       return redirectTo(getErrorPlacePath(error.reason))
@@ -76,7 +101,8 @@ async function getFileResponse(request: Request): Promise<Response> {
 
 /**
  * GET: a stable, access-checked URL for a file handle, authorized by the session cookie. Redirects to the file's
- * presigned URL. Without an associated object, redirects to a file handle the user created.
+ * presigned URL, or streams it for profile pictures, team icons and data access request attachments. Without an
+ * associated object, redirects to a file handle the user created.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   if (request.method === 'OPTIONS') {
