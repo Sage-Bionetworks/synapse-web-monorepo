@@ -10,6 +10,7 @@ import {
 } from '../../placeMetadata'
 import { createServerSynapseClient } from '../synapseClient.server'
 import { abortAfter } from './crawlerBudget.server'
+import { createCroissantJsonLdReader } from './croissantJsonLd.server'
 import { warnDeadlineExceeded } from './deadlineWarning.server'
 import { ExpiringLruCache } from './ExpiringLruCache.server'
 import type {
@@ -147,6 +148,7 @@ export function createPlaceMetadataSource({
     CACHE_TTL_MS,
     now,
   )
+  const getCroissantJsonLd = createCroissantJsonLdReader({ synapse, now })
   return async (place, url, { isBot }) => {
     const source = PLACE_METADATA[place.prefix]
     if (!source) {
@@ -159,6 +161,7 @@ export function createPlaceMetadataSource({
           await loadWithinDeadline(source, place, {
             url,
             synapse,
+            getCroissantJsonLd,
             isBot,
           }),
           isBot,

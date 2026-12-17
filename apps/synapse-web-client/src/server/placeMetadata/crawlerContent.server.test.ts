@@ -17,6 +17,13 @@ import { findPlaceView } from '../../placeRoutes'
 import { createServerSynapseClient } from '../synapseClient.server'
 import { MAX_CONCURRENT_CRAWLER_REQUESTS } from './crawlerBudget.server'
 import {
+  CROISSANT_CACHE_TTL_MS,
+  CROISSANT_FILE_TIMEOUT_MS,
+  CROISSANT_INDEX_TIMEOUT_MS,
+  SYNAPSE_CROISSANT_TABLE,
+} from './croissantJsonLd.server'
+import { DEADLINE_WARNING_PREFIX } from './deadlineWarning.server'
+import {
   MAX_CHILD_PAGES,
   MAX_THREAD_PAGES,
   THREAD_PAGE_SIZE,
@@ -35,6 +42,13 @@ import { CRAWLER_MEMBER_COUNT } from './teamMetadata.server'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const MESSAGE_ORIGIN = 'https://discussion-messages.example.org'
+const CROISSANT_ORIGIN = 'https://croissant.s3.amazonaws.com'
+const CROISSANT_DATASET_ID = 'syn5200'
+const CROISSANT_JSON_LD = {
+  '@context': { '@vocab': 'https://schema.org/' },
+  '@type': 'sc:Dataset',
+  name: 'A croissant dataset',
+}
 
 let getPlaceMetadata: GetPlaceMetadata
 
@@ -47,6 +61,73 @@ function load(path: string, isBot: boolean) {
 const loadForCrawler = (path: string) => load(path, true)
 /** The metadata of a page as a visitor's browser asks for it */
 const loadForVisitor = (path: string) => load(path, false)
+
+/** A table query that Synapse answers with `rows` after reporting it in progress `processingPolls` times */
+function mockTableQuery(
+  tableId: string,
+  columns: string[],
+  rows: (string | null)[][],
+  { processingPolls = 0 } = {},
+) {
+  const jobId = `query-${tableId}`
+  const queries: unknown[] = []
+  let polls = 0
+  server.use(
+    http.post(
+      `${REPO}/repo/v1/entity/${tableId}/table/query/async/start`,
+      async ({ request }) => {
+        const body = (await request.json()) as { query: unknown }
+        queries.push(body.query)
+        return HttpResponse.json({ token: jobId }, { status: 201 })
+      },
+    ),
+    http.get(`${REPO}/repo/v1/asynchronous/job/${jobId}`, () => {
+      polls++
+      if (polls <= processingPolls) {
+        return HttpResponse.json({ jobId, jobState: 'PROCESSING' })
+      }
+      return HttpResponse.json({
+        jobId,
+        jobState: 'COMPLETE',
+        responseBody: {
+          concreteType:
+            'org.sagebionetworks.repo.model.table.QueryResultBundle',
+          queryResult: {
+            concreteType: 'org.sagebionetworks.repo.model.table.QueryResult',
+            queryResults: {
+              tableId,
+              headers: columns.map(name => ({ name })),
+              rows: rows.map(values => ({ values })),
+            },
+          },
+        },
+      })
+    }),
+  )
+  return { queries, polls: () => polls }
+}
+
+/** The Croissant table, listing one dataset, and its file in S3; the index queries started and file requests made */
+function mockCroissantFiles() {
+  const fileRequests: string[] = []
+  const { queries: indexQueries } = mockTableQuery(
+    SYNAPSE_CROISSANT_TABLE.tableId,
+    ['dataset', SYNAPSE_CROISSANT_TABLE.fileUrlColumn],
+    [
+      [
+        CROISSANT_DATASET_ID,
+        `${CROISSANT_ORIGIN}/${CROISSANT_DATASET_ID}.json`,
+      ],
+    ],
+  )
+  server.use(
+    http.get(`${CROISSANT_ORIGIN}/:file`, ({ request }) => {
+      fileRequests.push(request.url)
+      return HttpResponse.text(JSON.stringify(CROISSANT_JSON_LD))
+    }),
+  )
+  return { fileRequests, indexQueries }
+}
 
 type MockEntity = {
   concreteType?: string
@@ -175,6 +256,8 @@ describe('getPlaceMetadata for crawlers', () => {
   const onUnhandledRequest = ({ request }: { request: Request }) => {
     unhandledRequests.push(`${request.method} ${request.url}`)
   }
+  let croissantFileRequests: string[] = []
+  let indexQueries: unknown[] = []
   let time = 0
 
   beforeAll(() => {
@@ -185,11 +268,13 @@ describe('getPlaceMetadata for crawlers', () => {
   })
   beforeEach(() => {
     time = 0
-    // A source per test, so no test reads a page another test cached
+    // A source per test, so no test reads a page or Croissant index another test cached
     getPlaceMetadata = createPlaceMetadataSource({
       synapse: createServerSynapseClient(),
       now: () => time,
     })
+    ;({ fileRequests: croissantFileRequests, indexQueries } =
+      mockCroissantFiles())
   })
   afterEach(() => {
     // A request no handler answered would silently empty a list, so every test answers every request it causes
@@ -275,6 +360,7 @@ describe('getPlaceMetadata for crawlers', () => {
       { href: '/Synapse:syn5002', label: 'Code' },
     ])
     expectLinksToPlaces(links)
+    expect(metadata?.jsonLd).toBeUndefined()
   })
 
   it("reads at most a few pages of a busy forum's threads and of an entity's children", async () => {
@@ -334,6 +420,215 @@ describe('getPlaceMetadata for crawlers', () => {
         heading: 'Cohort v3',
         details: ['syn5100', 'Stable description', 'release: 3', 'noindex: '],
       },
+    })
+  })
+
+  describe('Croissant JSON-LD', () => {
+    beforeEach(() => {
+      mockEntity(CROISSANT_DATASET_ID, {
+        concreteType: 'org.sagebionetworks.repo.model.table.Dataset',
+      })
+      mockNoChildren(CROISSANT_DATASET_ID)
+      server.use(
+        http.get(`${REPO}/repo/v1/entity/${CROISSANT_DATASET_ID}/version`, () =>
+          HttpResponse.json({ results: [] }),
+        ),
+      )
+    })
+
+    it(`gives a crawler the Croissant file ${SYNAPSE_CROISSANT_TABLE.tableId} lists for a dataset, as the page's structured data`, async () => {
+      const metadata = await loadForCrawler(`/Synapse:${CROISSANT_DATASET_ID}`)
+
+      expect(metadata?.jsonLd).toEqual(CROISSANT_JSON_LD)
+      expect(
+        getPlaceMetaDescriptors(metadata, 'https://www.synapse.org/'),
+      ).toContainEqual({ 'script:ld+json': CROISSANT_JSON_LD })
+    })
+
+    it('gives a visitor no structured data, without reading the Croissant file', async () => {
+      const metadata = await loadForVisitor(
+        `/Synapse:${CROISSANT_DATASET_ID}/files`,
+      )
+
+      expect(metadata).not.toBeNull()
+      expect(metadata?.jsonLd).toBeUndefined()
+      expect(croissantFileRequests).toEqual([])
+    })
+
+    it('gives a crawler no structured data for an entity the table does not list', async () => {
+      mockEntity('syn5250')
+      mockNoChildren('syn5250')
+      mockForum('syn5250', () => threadPage(0, 0))
+
+      const metadata = await loadForCrawler('/Synapse:syn5250')
+
+      expect(metadata?.jsonLd).toBeUndefined()
+      expect(
+        getPlaceMetaDescriptors(metadata, 'https://www.synapse.org/'),
+      ).not.toContainEqual(
+        expect.objectContaining({ 'script:ld+json': expect.anything() }),
+      )
+    })
+
+    it('reads the index again after a failed query, so the next page has the structured data', async () => {
+      server.use(
+        http.post(
+          `${REPO}/repo/v1/entity/${SYNAPSE_CROISSANT_TABLE.tableId}/table/query/async/start`,
+          // A status the client doesn't retry
+          () => HttpResponse.json({ reason: 'Forbidden' }, { status: 403 }),
+          { once: true },
+        ),
+      )
+
+      expect(
+        (await loadForCrawler(`/Synapse:${CROISSANT_DATASET_ID}`))?.jsonLd,
+      ).toBeUndefined()
+      expect(
+        (await loadForCrawler(`/Synapse:${CROISSANT_DATASET_ID}/datasets`))
+          ?.jsonLd,
+      ).toEqual(CROISSANT_JSON_LD)
+    })
+
+    it('serves the last index while its refresh fails, and asks again on a later page', async () => {
+      expect(
+        (await loadForCrawler(`/Synapse:${CROISSANT_DATASET_ID}`))?.jsonLd,
+      ).toEqual(CROISSANT_JSON_LD)
+      time += CROISSANT_CACHE_TTL_MS
+      server.use(
+        http.post(
+          `${REPO}/repo/v1/entity/${SYNAPSE_CROISSANT_TABLE.tableId}/table/query/async/start`,
+          () => {
+            indexQueries.push('refused')
+            return HttpResponse.json({ reason: 'Forbidden' }, { status: 403 })
+          },
+          { once: true },
+        ),
+      )
+
+      expect(
+        (await loadForCrawler(`/Synapse:${CROISSANT_DATASET_ID}/datasets`))
+          ?.jsonLd,
+      ).toEqual(CROISSANT_JSON_LD)
+      expect(indexQueries).toHaveLength(2)
+      // Each page is its own path, so it isn't answered from the page cache
+      let page = 0
+      await vi.waitFor(async () => {
+        page++
+        expect(
+          (
+            await loadForCrawler(
+              `/Synapse:${CROISSANT_DATASET_ID}/wiki/${page}`,
+            )
+          )?.jsonLd,
+        ).toEqual(CROISSANT_JSON_LD)
+        expect(indexQueries).toHaveLength(3)
+      })
+    })
+
+    describe('with a slow Synapse or S3', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      })
+      afterEach(() => {
+        vi.useRealTimers()
+        vi.restoreAllMocks()
+      })
+
+      /** The crawler's page for the dataset's `path`, once the crawler's time is up */
+      async function loadWithinCrawlerTime(path: string) {
+        const metadata = loadForCrawler(path)
+        await vi.advanceTimersByTimeAsync(CRAWLER_CONTENT_TIMEOUT_MS)
+        return metadata
+      }
+
+      it('gives up an index query that never finishes and reports it, so a later page has the structured data', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        let isStuck = true
+        server.use(
+          http.get(
+            `${REPO}/repo/v1/asynchronous/job/query-${SYNAPSE_CROISSANT_TABLE.tableId}`,
+            () =>
+              isStuck
+                ? HttpResponse.json({ jobState: 'PROCESSING' })
+                : undefined,
+          ),
+        )
+
+        expect(
+          (await loadWithinCrawlerTime(`/Synapse:${CROISSANT_DATASET_ID}`))
+            ?.jsonLd,
+        ).toBeUndefined()
+        await vi.advanceTimersByTimeAsync(CROISSANT_INDEX_TIMEOUT_MS)
+        isStuck = false
+
+        expect(
+          (
+            await loadWithinCrawlerTime(
+              `/Synapse:${CROISSANT_DATASET_ID}/datasets`,
+            )
+          )?.jsonLd,
+        ).toEqual(CROISSANT_JSON_LD)
+        expect(indexQueries).toHaveLength(2)
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+          `${DEADLINE_WARNING_PREFIX}Croissant index ${SYNAPSE_CROISSANT_TABLE.tableId} gave up after ${CROISSANT_INDEX_TIMEOUT_MS} ms`,
+        )
+      })
+
+      it("keeps reading a file another crawler is waiting for when the first crawler's time is up", async () => {
+        const firstCrawlerHeadStart = 1_000
+        server.use(
+          http.get(
+            `${CROISSANT_ORIGIN}/:file`,
+            async () => {
+              // Arrives after the first crawler's time is up, within the second's
+              await delay(CRAWLER_CONTENT_TIMEOUT_MS + 300)
+              return HttpResponse.text(JSON.stringify(CROISSANT_JSON_LD))
+            },
+            { once: true },
+          ),
+        )
+
+        const first = loadForCrawler(`/Synapse:${CROISSANT_DATASET_ID}`)
+        await vi.advanceTimersByTimeAsync(firstCrawlerHeadStart)
+        const second = loadForCrawler(
+          `/Synapse:${CROISSANT_DATASET_ID}/datasets`,
+        )
+        await vi.advanceTimersByTimeAsync(CRAWLER_CONTENT_TIMEOUT_MS)
+
+        expect((await first)?.jsonLd).toBeUndefined()
+        expect((await second)?.jsonLd).toEqual(CROISSANT_JSON_LD)
+      })
+
+      it('gives up a file read that never finishes and reports it, so a later page has the structured data', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        server.use(
+          http.get(
+            `${CROISSANT_ORIGIN}/:file`,
+            async () => {
+              await delay('infinite')
+              return HttpResponse.text('')
+            },
+            { once: true },
+          ),
+        )
+
+        expect(
+          (await loadWithinCrawlerTime(`/Synapse:${CROISSANT_DATASET_ID}`))
+            ?.jsonLd,
+        ).toBeUndefined()
+        await vi.advanceTimersByTimeAsync(CROISSANT_FILE_TIMEOUT_MS)
+
+        expect(
+          (
+            await loadWithinCrawlerTime(
+              `/Synapse:${CROISSANT_DATASET_ID}/datasets`,
+            )
+          )?.jsonLd,
+        ).toEqual(CROISSANT_JSON_LD)
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+          `${DEADLINE_WARNING_PREFIX}Croissant file ${CROISSANT_ORIGIN}/${CROISSANT_DATASET_ID}.json gave up after ${CROISSANT_FILE_TIMEOUT_MS} ms`,
+        )
+      })
     })
   })
 
