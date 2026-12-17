@@ -2,6 +2,11 @@
   "extends": "../../shared/tsconfig.ssg-portal.json",
   "compilerOptions": {
     "noImplicitAny": true,
+    // The Express server is plain JavaScript that Node.js runs as is; its JSDoc types are checked here
+    "allowJs": true,
+    "checkJs": true,
+    // Top-level await in server.js
+    "target": "es2022",
     "types": [
       "vite/client",
       "node",
@@ -12,6 +17,13 @@
       "@/*": ["./src/*"]
     }
   },
+  "include": [
+    "src/**/*.tsx",
+    "src/**/*.ts",
+    ".react-router/types/**/*",
+    "server.js",
+    "server/**/*.js"
+  ],
   "references": [
     {
       "path": "../../packages/synapse-react-client"
