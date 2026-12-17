@@ -2,7 +2,11 @@
 import { delay, http, HttpResponse } from 'msw'
 import { getEntityPageTitle } from 'synapse-react-client/components/entity/page/entityPageAreas'
 import { getProfilePageTitle } from 'synapse-react-client/components/profile/profilePageTitle'
-import { getTeamPageTitle } from 'synapse-react-client/components/team/teamPageTitles'
+import { getSearchPageTitle } from 'synapse-react-client/components/SynapseSearchPageResults/searchPageTitle'
+import {
+  getTeamPageTitle,
+  getTeamSearchPageTitle,
+} from 'synapse-react-client/components/team/teamPageTitles'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import {
   BackendDestinationEnum,
@@ -225,6 +229,30 @@ describe('getPlaceMetadata', () => {
       expect(requests).toBe(0)
     },
   )
+
+  it('titles a search as its view does, by its terms, and leaves one without terms to the defaults', async () => {
+    const query = encodeURIComponent(
+      JSON.stringify({ queryTerm: ['cancer', 'genomics'] }),
+    )
+    expect(
+      await loadMetadata(`/SearchV2:default?query=${query}`),
+    ).toMatchObject({ title: getSearchPageTitle(['cancer', 'genomics']) })
+    expect(getSearchPageTitle(['cancer', 'genomics'])).toBe(
+      'Searching for: cancer genomics',
+    )
+    expect(await loadMetadata('/SearchV2:default?query=not+json')).toBeNull()
+    expect(await loadMetadata('/SearchV2:default')).toBeNull()
+  })
+
+  it('titles a team search as its view does, by its term, and leaves one without a term to the defaults', async () => {
+    expect(
+      await loadMetadata('/TeamSearch:Alzheimer%27s/start/30'),
+    ).toMatchObject({ title: getTeamSearchPageTitle("Alzheimer's") })
+    expect(getTeamSearchPageTitle("Alzheimer's")).toBe(
+      "Searching for Team: Alzheimer's",
+    )
+    expect(await loadMetadata('/TeamSearch:')).toBeNull()
+  })
 
   it('leaves a place SynapseWebClient did not describe to the defaults', async () => {
     expect(await loadMetadata('/Trash:0')).toBeNull()

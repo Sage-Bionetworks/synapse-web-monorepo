@@ -13,11 +13,16 @@ import { abortAfter } from './crawlerBudget.server'
 import { createCroissantJsonLdReader } from './croissantJsonLd.server'
 import { warnDeadlineExceeded } from './deadlineWarning.server'
 import { ExpiringLruCache } from './ExpiringLruCache.server'
+import { getHomeMetadata } from './homeMetadata.server'
 import type {
   PlaceMetadataContext,
   PlaceMetadataLoader,
 } from './PlaceMetadataLoader.server'
 import { getProfileMetadata } from './profileMetadata.server'
+import {
+  getSearchMetadata,
+  getTeamSearchMetadata,
+} from './searchMetadata.server'
 import { getSynapseMetadata } from './synapseMetadata.server'
 import { getTeamMetadata } from './teamMetadata.server'
 
@@ -32,14 +37,19 @@ export const MAX_DETAILS_LENGTH = 50_000
 
 type PlaceMetadataSource = {
   load: PlaceMetadataLoader
+  /** The metadata depends on the URL's query, not only its path */
+  readsQuery?: true
 }
 
 // The places SynapseWebClient's server described (HtmlInjectionFilter, CrawlFilter). They're keyed here rather than in
 // the place routes because the route table is in the browser bundle, and these loaders are server-only.
 const PLACE_METADATA: Partial<Record<PlacePrefix, PlaceMetadataSource>> = {
+  Home: { load: getHomeMetadata },
   Synapse: { load: getSynapseMetadata },
   Team: { load: getTeamMetadata },
   Profile: { load: getProfileMetadata },
+  TeamSearch: { load: getTeamSearchMetadata },
+  SearchV2: { load: getSearchMetadata, readsQuery: true },
 }
 
 async function loadWithinDeadline(
@@ -154,7 +164,11 @@ export function createPlaceMetadataSource({
     if (!source) {
       return null
     }
-    const cacheKey = [isBot ? 'crawler' : 'visitor', url.pathname].join(' ')
+    const cacheKey = [
+      isBot ? 'crawler' : 'visitor',
+      url.pathname,
+      source.readsQuery ? url.search : '',
+    ].join(' ')
     try {
       return await cache.getOrLoad(cacheKey, async () =>
         toPageMetadata(

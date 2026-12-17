@@ -2,16 +2,23 @@
 import { delay, http, HttpResponse } from 'msw'
 import { getEntityPageTitle } from 'synapse-react-client/components/entity/page/entityPageAreas'
 import { getProfilePageTitle } from 'synapse-react-client/components/profile/profilePageTitle'
-import { getTeamPageTitle } from 'synapse-react-client/components/team/teamPageTitles'
+import { getSearchPageTitle } from 'synapse-react-client/components/SynapseSearchPageResults/searchPageTitle'
+import {
+  getTeamPageTitle,
+  getTeamSearchPageTitle,
+} from 'synapse-react-client/components/team/teamPageTitles'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
+import { getTeamSearchPath } from 'synapse-react-client/utils/places/TeamSearchPlaceToken'
 import {
   getPlaceMetaDescriptors,
   type PlaceSummaryLink,
+  SYNAPSE_DESCRIPTION,
+  SYNAPSE_TITLE,
 } from '../../placeMetadata'
 import { findPlaceView } from '../../placeRoutes'
 import { createServerSynapseClient } from '../synapseClient.server'
@@ -34,6 +41,11 @@ import {
   type GetPlaceMetadata,
   MAX_DETAILS_LENGTH,
 } from './getPlaceMetadata.server'
+import {
+  CRAWLER_TEAM_PAGE_SIZE,
+  SEARCH_RESULTS_HEADING,
+  TEAMS_HEADING,
+} from './searchMetadata.server'
 import {
   CRAWLER_REPLY_COUNT,
   MAX_REPLY_TEXT_LENGTH,
@@ -241,6 +253,13 @@ function mockProfile(ownerId: string, profile: Record<string, string>) {
   )
 }
 
+/** The value of the `query` parameter of a search's path */
+function getSearchQuery(href: string) {
+  return JSON.parse(
+    new URL(href, 'https://www.synapse.org').searchParams.get('query')!,
+  ) as unknown
+}
+
 /** Every link to a page of the app leads to a page the app shows */
 function expectLinksToPlaces(links: PlaceSummaryLink[]) {
   const pathsWithoutPage = links
@@ -279,6 +298,27 @@ describe('getPlaceMetadata for crawlers', () => {
   afterEach(() => {
     // A request no handler answered would silently empty a list, so every test answers every request it causes
     expect(unhandledRequests.splice(0)).toEqual([])
+  })
+
+  it('links the home page to every team, the Data Catalog and every project', async () => {
+    const metadata = await loadForCrawler('/Home:0')
+    const links = metadata?.summary?.links ?? []
+
+    expect(metadata).toMatchObject({
+      title: SYNAPSE_TITLE,
+      description: SYNAPSE_DESCRIPTION,
+    })
+    expect(links.map(link => link.label)).toEqual([
+      'Teams',
+      'Data Catalog',
+      'Projects',
+    ])
+    expect(links[1].href).toBe('/DataCatalog:0')
+    expect(getSearchQuery(links[2].href)).toMatchObject({
+      booleanQuery: [{ key: 'node_type', value: 'project' }],
+      start: 0,
+    })
+    expectLinksToPlaces(links)
   })
 
   it("gives a crawler a long wiki's and a thread message's whole text", async () => {
@@ -739,6 +779,110 @@ describe('getPlaceMetadata for crawlers', () => {
     ])
   })
 
+  it('links a search to its results and to the next page of them', async () => {
+    const query = { queryTerm: ['cancer'], start: 10, size: 2 }
+    server.use(
+      http.post(`${REPO}/repo/v1/search`, () =>
+        HttpResponse.json({
+          hits: [
+            { id: 'syn9001', name: 'Cancer study' },
+            { id: 'syn9002', name: 'Cancer cells' },
+          ],
+          start: 10,
+          found: 40,
+        }),
+      ),
+    )
+
+    const metadata = await loadForCrawler(
+      `/SearchV2:default?query=${encodeURIComponent(JSON.stringify(query))}`,
+    )
+    const links = metadata?.summary?.links ?? []
+
+    expect(metadata?.title).toBe(getSearchPageTitle(['cancer']))
+    expect(links.slice(0, 2)).toEqual([
+      { href: '/Synapse:syn9001', label: 'Cancer study' },
+      { href: '/Synapse:syn9002', label: 'Cancer cells' },
+    ])
+    expect(links[2].label).toBe('Next Page')
+    expect(getSearchQuery(links[2].href)).toEqual({ ...query, start: 12 })
+    expectLinksToPlaces(links)
+  })
+
+  it('links a team search to the teams found and to the next page of them', async () => {
+    const teamRequests: URLSearchParams[] = []
+    server.use(
+      http.get(`${REPO}/repo/v1/teams`, ({ request }) => {
+        teamRequests.push(new URL(request.url).searchParams)
+        return HttpResponse.json({
+          results: [
+            { id: '3101', name: 'Cancer curators' },
+            { id: '3102', name: 'Cancer analysts' },
+          ],
+        })
+      }),
+    )
+
+    const links =
+      (await loadForCrawler('/TeamSearch:cancer/start/50'))?.summary?.links ??
+      []
+
+    expect(
+      teamRequests.map(params => Object.fromEntries(params.entries())),
+    ).toEqual([
+      {
+        fragment: 'cancer',
+        limit: String(CRAWLER_TEAM_PAGE_SIZE),
+        offset: '50',
+      },
+    ])
+    expect(links).toEqual([
+      { href: '/Team:3101', label: 'Cancer curators' },
+      { href: '/Team:3102', label: 'Cancer analysts' },
+      { href: '/TeamSearch:cancer/start/52', label: 'Next Page' },
+    ])
+    expectLinksToPlaces(links)
+  })
+
+  it('titles a search without terms by Synapse and heads its results generically', async () => {
+    server.use(
+      http.post(`${REPO}/repo/v1/search`, () =>
+        HttpResponse.json({ hits: [], start: 0, found: 0 }),
+      ),
+    )
+
+    const metadata = await loadForCrawler(
+      `/SearchV2:default?query=${encodeURIComponent(JSON.stringify({ queryTerm: [] }))}`,
+    )
+
+    expect(metadata?.title).toBe(SYNAPSE_TITLE)
+    expect(metadata?.summary?.heading).toBe(SEARCH_RESULTS_HEADING)
+  })
+
+  it('titles a team search without a name by Synapse and links every team', async () => {
+    server.use(
+      http.get(`${REPO}/repo/v1/teams`, () =>
+        HttpResponse.json({
+          results: [
+            { id: '3101', name: 'Cancer curators' },
+            { id: '3102', name: 'Cancer analysts' },
+          ],
+        }),
+      ),
+    )
+
+    const metadata = await loadForCrawler(getTeamSearchPath(''))
+    const links = metadata?.summary?.links ?? []
+
+    expect(metadata?.title).toBe(SYNAPSE_TITLE)
+    expect(metadata?.summary?.heading).toBe(TEAMS_HEADING)
+    expect(links.slice(0, 2)).toEqual([
+      { href: '/Team:3101', label: 'Cancer curators' },
+      { href: '/Team:3102', label: 'Cancer analysts' },
+    ])
+    expectLinksToPlaces(links)
+  })
+
   it("links a team's page to its first members", async () => {
     const memberLimits: (string | null)[] = []
     server.use(
@@ -797,6 +941,7 @@ describe('getPlaceMetadata for crawlers', () => {
     it.each([
       ['/Team:3500', getTeamPageTitle('Visited')],
       ['/Profile:4500', getProfilePageTitle(ADA, 'profile')],
+      ['/TeamSearch:visit', getTeamSearchPageTitle('visit')],
     ])('gets %s without its lists or details', async (path, title) => {
       server.use(
         http.get(`${REPO}/repo/v1/team/3500`, () =>
@@ -811,6 +956,10 @@ describe('getPlaceMetadata for crawlers', () => {
       expect(metadata?.summary).not.toHaveProperty('links')
       expect(metadata?.summary).not.toHaveProperty('details')
       expect(metadata).not.toHaveProperty('profile')
+    })
+
+    it('gets the home page with the defaults', async () => {
+      expect(await loadForVisitor('/Home:0')).toBeNull()
     })
 
     it("is not answered from a crawler's cached page, nor a crawler from a visitor's", async () => {
