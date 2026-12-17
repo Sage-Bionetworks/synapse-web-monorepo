@@ -1,4 +1,5 @@
-import { Stack, Typography } from '@mui/material'
+import { Link, Stack, Typography } from '@mui/material'
+import { isbot } from 'isbot'
 import { Suspense } from 'react'
 import {
   ClientLoaderFunctionArgs,
@@ -44,7 +45,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return projectPath ? redirect(projectPath) : data(null, { status: 404 })
   }
   return {
-    metadata: await getPlaceMetadata(found.place, url),
+    // Crawlers also get the pages the place leads to, since they don't run the page's view
+    metadata: await getPlaceMetadata(found.place, url, {
+      isBot: isbot(request.headers.get('user-agent')),
+    }),
     // Link previews name the page without its query, as SynapseWebClient did
     pageUrl: `${getPublicOrigin(request).origin}${url.pathname}`,
     path: `${url.pathname}${url.search}`,
@@ -137,6 +141,21 @@ function PlaceSummary({ summary }: { summary: PlaceMetadata['summary'] }) {
         {summary.heading}
       </Typography>
       {summary.text && <Typography variant="body1">{summary.text}</Typography>}
+      {summary.details?.map((detail, index) => (
+        <Typography key={index} variant="body1">
+          {detail}
+        </Typography>
+      ))}
+      {summary.links && summary.links.length > 0 && (
+        <ul>
+          {summary.links.map((link, index) => (
+            <li key={index}>
+              <Link href={link.href}>{link.label}</Link>
+              {link.description && ` ${link.description}`}
+            </li>
+          ))}
+        </ul>
+      )}
       <SynapseSpinner />
     </Stack>
   )

@@ -32,10 +32,10 @@ beforeEach(() => {
   })
 })
 
-/** The metadata of the page at `path` */
+/** The metadata of a page as a visitor's browser asks for it */
 function loadMetadata(path: string) {
   const url = new URL(`https://www.synapse.org${path}`)
-  return getPlaceMetadata(parsePlaceUrl(url.pathname)!, url)
+  return getPlaceMetadata(parsePlaceUrl(url.pathname)!, url, { isBot: false })
 }
 
 /** The team, counting the requests for it */
