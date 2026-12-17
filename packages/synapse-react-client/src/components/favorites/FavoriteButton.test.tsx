@@ -84,19 +84,19 @@ describe('FavoriteButton tests', () => {
 
     renderComponent()
 
-    await screen.findByLabelText('Add to Favorites')
-    let button = await screen.findByRole('button')
+    let button = await screen.findByRole('button', { name: 'Add to Favorites' })
 
     await userEvent.click(button)
     await waitFor(() => expect(onAddFavoriteCalled).toHaveBeenCalledTimes(1))
 
-    await screen.findByLabelText('Remove from Favorites')
-    button = await screen.findByRole('button')
+    button = await screen.findByRole('button', {
+      name: 'Remove from Favorites',
+    })
 
     await userEvent.click(button)
     await waitFor(() => expect(onDeleteFavoriteCalled).toHaveBeenCalledTimes(1))
 
-    await screen.findByLabelText('Add to Favorites')
+    await screen.findByRole('button', { name: 'Add to Favorites' })
   })
 
   it('Disables the button with a useful tooltip for an unauthenticated user', async () => {
@@ -106,7 +106,10 @@ describe('FavoriteButton tests', () => {
       isAuthenticated: false,
     })
 
-    await screen.findByLabelText('Sign in to add this to your favorites')
+    const button = await screen.findByRole('button', {
+      name: 'Sign in to add this to your favorites',
+    })
+    expect(button).toBeDisabled()
   })
 
   it('Disables the button while toggling the favorite', async () => {

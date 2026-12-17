@@ -42,6 +42,7 @@ export default function FavoriteButton(props: FavoriteButtonProps) {
         <span>
           <IconButton
             size={'small'}
+            aria-label={tooltipText}
             disabled={disableButton}
             onClick={() => {
               if (isFavorite) {
