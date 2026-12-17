@@ -15,7 +15,6 @@ import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { getPrincipalDisplayName } from '@/utils/functions/getPrincipalDisplayName'
 import {
-  ProfileArea,
   ProfilePlace,
   resolveProfilePlace,
   ShownProfileArea,
@@ -28,6 +27,7 @@ import { Navigate, useNavigate } from 'react-router'
 import ProfileChallengesArea, {
   CHALLENGES_HELP_URL,
 } from './ProfileChallengesArea'
+import { getProfilePageTitle } from './profilePageTitle'
 import ProfileProjectsArea from './ProfileProjectsArea'
 import ProfileTeamsArea from './ProfileTeamsArea'
 import UserProfileDetails from './UserProfileDetails'
@@ -51,9 +51,6 @@ export const PROFILE_AREA_TITLES: Record<ShownProfileArea, string> = {
 /** The page header of another user's profile */
 export const getOtherUserProfileTitle = (displayName: string) =>
   `${displayName}'s Profile`
-
-export const getProfilePageTitle = (userName: string, area: ProfileArea) =>
-  area === 'profile' ? userName : `${userName} - ${area}`
 
 /** The orientation banner of each area that has one */
 export const AREA_BANNERS: Partial<
@@ -155,9 +152,7 @@ function ResolvedProfile({
   const displayName = profile ? getProfileDisplayName(profile) : ''
   const [teamSearchText, setTeamSearchText] = useState('')
   useDocumentMetadata({
-    title: profile
-      ? getProfilePageTitle(profile.userName ?? '', area)
-      : undefined,
+    title: profile ? getProfilePageTitle(profile, area) : undefined,
   })
 
   let content: ReactNode

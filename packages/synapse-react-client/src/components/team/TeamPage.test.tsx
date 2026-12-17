@@ -251,11 +251,11 @@ describe('TeamPage', () => {
     expect(await screen.findByText('Team does not exist')).toBeVisible()
   })
 
-  it('titles the page with the team name', async () => {
+  it('titles the page with the team name, as SynapseWebClient did', async () => {
     usePageHandlers()
     renderPage()
 
-    await waitFor(() => expect(document.title).toBe(TEAM.name))
+    await waitFor(() => expect(document.title).toBe(`Team - ${TEAM.name}`))
   })
 
   it('links identifiers in the description', async () => {
