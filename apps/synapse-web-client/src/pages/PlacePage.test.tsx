@@ -12,12 +12,14 @@ import {
   Outlet,
 } from 'react-router'
 import { server } from 'synapse-react-client/mocks/msw/server'
+import { MOCK_TEAM_ID } from 'synapse-react-client/mocks/team/mockTeam'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import type { PlaceMetadata } from '../placeMetadata'
 import { meta as rootMeta } from '../root'
+import { BROWSER_USER_AGENT, CRAWLER_USER_AGENT } from '../test/userAgents'
 import {
   clientLoader as placeClientLoader,
   ErrorBoundary,
@@ -92,6 +94,21 @@ describe('PlacePage', () => {
     expect(screen.getByText('The view broke')).toBeVisible()
     expect(screen.getByText('The shell')).toBeVisible()
   })
+
+  it.each([
+    ['a crawler', CRAWLER_USER_AGENT, true],
+    ['a browser', BROWSER_USER_AGENT, false],
+  ])(
+    "answers %s with the place's links only if it is a crawler",
+    async (_asker, userAgent, getsLinks) => {
+      const answer = (await loadPlace(`/Team:${MOCK_TEAM_ID}`, {
+        'User-Agent': userAgent,
+      })) as PlaceLoaderData
+
+      expect(answer.metadata?.summary?.heading).toBeDefined()
+      expect((answer.metadata?.summary?.links ?? []).length > 0).toBe(getsLinks)
+    },
+  )
 
   it('answers a place with what the page is about, at its public URL without the query', async () => {
     expect(
