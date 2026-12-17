@@ -9,6 +9,7 @@ import { ServerRouter } from 'react-router'
 import { getContentSecurityPolicyResponseHeaders } from 'vite-config/contentSecurityPolicyHeader'
 import { getSynapseWebClientContentSecurityPolicy } from 'vite-config/synapseWebClientContentSecurityPolicy'
 import { NonceProvider } from './nonce'
+import { setSecurityHeaders } from './server/securityHeaders.server'
 import { SYNAPSE_STACK } from './synapseStack'
 
 // Server renders call the build's stack too, so links rendered on the server match the browser's. Each build serves
@@ -27,8 +28,10 @@ export default function handleRequest(
   responseHeaders: Headers,
   routerContext: EntryContext,
 ) {
+  setSecurityHeaders(responseHeaders)
+
   // https://httpwg.org/specs/rfc9110.html#HEAD
-  if (request.method.toUpperCase() === 'HEAD') {
+  if (request.method === 'HEAD') {
     return new Response(null, {
       status: responseStatusCode,
       headers: responseHeaders,
