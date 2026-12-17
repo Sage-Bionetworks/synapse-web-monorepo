@@ -327,13 +327,15 @@ export function getEntityPageTabPath(input: {
   return remembered[tab] ?? start
 }
 
-/** The document title of an entity page: `<name> - <entity ID> - <tab title>`. */
+/** The document title of an entity page: `<name> - <entity ID> - <tab title>`, or `<name> - <entity ID>` without a tab. */
 export function getEntityPageTitle(
   name: string,
   entityId: string,
-  area: EntityArea,
+  area?: EntityArea,
 ): string {
-  return `${name} - ${entityId} - ${ENTITY_AREA_TITLES[area]}`
+  return area
+    ? `${name} - ${entityId} - ${ENTITY_AREA_TITLES[area]}`
+    : `${name} - ${entityId}`
 }
 
 /**

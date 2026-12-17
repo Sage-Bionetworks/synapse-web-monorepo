@@ -14,6 +14,7 @@ import {
 } from '@/mocks/discussion/mock_discussion'
 import mockProject from '@/mocks/entity/mockProject'
 import { server } from '@/mocks/msw/server'
+import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import {
   BackendDestinationEnum,
@@ -154,6 +155,11 @@ function ForumAtPath({ showDeletedThreads }: { showDeletedThreads?: boolean }) {
   )
 }
 
+function HostTitle({ title }: { title?: string }) {
+  useDocumentMetadata({ title })
+  return null
+}
+
 /** The path the router is at, so tests can see where the forum navigated */
 function CurrentPath() {
   const { pathname, search } = useLocation()
@@ -165,9 +171,16 @@ function renderForum(
     location?: DiscussionLocation
     showDeletedThreads?: boolean
     isSignedIn?: boolean
+    /** A title the host gives the page, as EntityPage does */
+    hostTitle?: string
   } = {},
 ) {
-  const { location = {}, showDeletedThreads, isSignedIn = true } = options
+  const {
+    location = {},
+    showDeletedThreads,
+    isSignedIn = true,
+    hostTitle,
+  } = options
   const { wrapperFn, queryClient } = createWrapperAndQueryClient(
     isSignedIn ? {} : { accessToken: undefined },
   )
@@ -177,6 +190,7 @@ function renderForum(
         path: '*',
         element: (
           <>
+            <HostTitle title={hostTitle} />
             <ForumAtPath showDeletedThreads={showDeletedThreads} />
             <CurrentPath />
           </>
@@ -328,6 +342,17 @@ describe('DiscussionForum', () => {
   describe("links through the host's getPath", () => {
     beforeEach(() => {
       rendersRealChildren = true
+    })
+
+    it("titles the page by the shown thread's title, over its host's title", async () => {
+      renderForum({
+        location: { threadId: mockDiscussionThreadBundle.id },
+        hostTitle: 'Project - syn1 - Discussion',
+      })
+
+      await waitFor(() =>
+        expect(document.title).toBe(mockDiscussionThreadBundle.title),
+      )
     })
 
     it('copies the URL of a reply', async () => {

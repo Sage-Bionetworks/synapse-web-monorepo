@@ -34,6 +34,7 @@ import TeamMemberList from './TeamMemberList'
 import TeamOpenInvitations from './TeamOpenInvitations'
 import TeamOpenRequests from './TeamOpenRequests'
 import TeamProjectsDialog from './TeamProjectsDialog'
+import { getTeamPageTitle } from './teamPageTitles'
 
 export type TeamPageProps = { teamId: string }
 
@@ -122,7 +123,7 @@ export default function TeamPage({ teamId }: TeamPageProps) {
   const [openDialog, setOpenDialog] = useState<TeamDialog | null>(null)
   const [memberSearchText, setMemberSearchText] = useState('')
   const [memberFragment, setMemberFragment] = useState('')
-  useDocumentMetadata({ title: team?.name })
+  useDocumentMetadata({ title: team?.name && getTeamPageTitle(team.name) })
 
   if (teamError) {
     return <ErrorBanner error={teamError} />

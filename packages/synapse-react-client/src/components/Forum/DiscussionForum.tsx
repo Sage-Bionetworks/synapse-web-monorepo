@@ -8,6 +8,7 @@ import {
   useGetThreadBundle,
 } from '@/synapse-queries/forum/useThread'
 import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
+import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
   DEFAULT_FORUM_THREAD_ID,
@@ -31,6 +32,9 @@ import ForumCountAlert from './ForumCountAlert'
 import { ForumTable } from './ForumTable'
 import { ForumThreadEditor } from './ForumThreadEditor'
 import { SubscribersModal } from './SubscribersModal'
+
+// Over the page's own title (e.g. its project's Discussion tab): SynapseWebClient titled a thread's page by the thread
+const THREAD_TITLE_PRIORITY = 1
 
 dayjs.extend(relativeTime)
 
@@ -85,6 +89,13 @@ export default function DiscussionForum(props: DiscussionForumProps) {
     forumId,
     DiscussionFilterGenerated.NO_FILTER,
   )
+  const { data: shownThread } = useGetThreadBundle(threadId ?? '', {
+    enabled: !!threadId,
+  })
+  useDocumentMetadata({
+    title: threadId ? shownThread?.title : undefined,
+    priority: THREAD_TITLE_PRIORITY,
+  })
   // Stable, so the thread tables keep their rows across renders
   const openThread = useCallback(
     (id: string) => void navigate(getPath({ threadId: id })),

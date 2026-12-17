@@ -18,6 +18,7 @@ import { server } from '@/mocks/msw/server'
 import { mockUserProfileData2 } from '@/mocks/user/mock_user_profile'
 import { REPLY_COUNT_POLL_INTERVAL_MS } from '@/synapse-queries/forum/useReply'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import { THREAD_ID, THREAD_REPLIES } from '@/utils/APIConstants'
 import {
   BackendDestinationEnum,
@@ -52,6 +53,7 @@ const THREAD_MESSAGE = getMockDiscussionMessage(
 const REPLY_2_MESSAGE = getMockDiscussionMessage(
   mockDiscussionReplyBundle2.messageKey,
 )
+const HOST_TITLE = 'Project - syn1 - Discussion'
 const REPLY_PLACEHOLDER = 'Write a reply...'
 
 /** Serves the permissions of the thread's project; returns a spy of the requests for them */
@@ -102,6 +104,19 @@ describe('DiscussionThread', () => {
     server.events.removeAllListeners()
     sessionStorage.clear()
     vi.useRealTimers()
+  })
+
+  it("leaves the page's title to its host", async () => {
+    function TitledHost() {
+      useDocumentMetadata({ title: HOST_TITLE })
+      return (
+        <DiscussionThread threadId={mockDiscussionThreadBundle.id} limit={10} />
+      )
+    }
+    render(<TitledHost />, { wrapper: createWrapper() })
+
+    await screen.findByText(mockDiscussionThreadBundle.title)
+    expect(document.title).toBe(HOST_TITLE)
   })
 
   it('renders the author, title, message and the replies that are not deleted', async () => {
