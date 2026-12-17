@@ -18,6 +18,10 @@ import {
   SYNAPSE_PLATFORM_DESCRIPTION,
   truncate,
 } from '../../placeMetadata'
+import {
+  DATA_CATALOG_DESCRIPTION,
+  DATA_CATALOG_TITLE,
+} from '../../places/dataCatalogPageMetadata'
 import { createServerSynapseClient } from '../synapseClient.server'
 import { DEADLINE_WARNING_PREFIX } from './deadlineWarning.server'
 import {
@@ -252,6 +256,13 @@ describe('getPlaceMetadata', () => {
       "Searching for Team: Alzheimer's",
     )
     expect(await loadMetadata('/TeamSearch:')).toBeNull()
+  })
+
+  it("titles and describes the Data Catalog as its page does, as much as a visitor's page shows", async () => {
+    expect(await loadMetadata('/DataCatalog:0')).toMatchObject({
+      title: DATA_CATALOG_TITLE,
+      description: truncate(DATA_CATALOG_DESCRIPTION, MAX_DESCRIPTION_LENGTH),
+    })
   })
 
   it('leaves a place SynapseWebClient did not describe to the defaults', async () => {

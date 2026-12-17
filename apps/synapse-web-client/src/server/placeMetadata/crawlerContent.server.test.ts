@@ -16,10 +16,15 @@ import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
 import { getTeamSearchPath } from 'synapse-react-client/utils/places/TeamSearchPlaceToken'
 import {
   getPlaceMetaDescriptors,
+  type PlaceMetadata,
   type PlaceSummaryLink,
   SYNAPSE_DESCRIPTION,
   SYNAPSE_TITLE,
 } from '../../placeMetadata'
+import {
+  DATA_CATALOG_DESCRIPTION,
+  DATA_CATALOG_TITLE,
+} from '../../places/dataCatalogPageMetadata'
 import { findPlaceView } from '../../placeRoutes'
 import { createServerSynapseClient } from '../synapseClient.server'
 import { MAX_CONCURRENT_CRAWLER_REQUESTS } from './crawlerBudget.server'
@@ -30,6 +35,10 @@ import {
   SYNAPSE_CROISSANT_TABLE,
 } from './croissantJsonLd.server'
 import { DEADLINE_WARNING_PREFIX } from './deadlineWarning.server'
+import {
+  DATA_CATALOG_TABLE_ID,
+  MAX_CATALOG_ROWS,
+} from './dataCatalogMetadata.server'
 import {
   MAX_CHILD_PAGES,
   MAX_THREAD_PAGES,
@@ -937,11 +946,48 @@ describe('getPlaceMetadata for crawlers', () => {
     )
   })
 
+  it("lists the Data Catalog's datasets, linking those that have a page", async () => {
+    const { queries } = mockTableQuery(
+      DATA_CATALOG_TABLE_ID,
+      ['name', 'description', 'link'],
+      [
+        ['Dataset A', 'About A', 'https://a.example.org'],
+        ['Dataset B', 'About B', null],
+        [null, 'Unnamed', null],
+      ],
+      { processingPolls: 1 },
+    )
+
+    expect(await loadForCrawler('/DataCatalog:0')).toEqual({
+      title: DATA_CATALOG_TITLE,
+      description: DATA_CATALOG_DESCRIPTION,
+      summary: {
+        heading: DATA_CATALOG_TITLE,
+        text: DATA_CATALOG_DESCRIPTION,
+        details: ['Dataset B: About B'],
+        links: [
+          {
+            href: 'https://a.example.org',
+            label: 'Dataset A',
+            description: 'About A',
+          },
+        ],
+      },
+    })
+    expect(queries).toEqual([
+      expect.objectContaining({
+        sql: expect.stringContaining("includedInDataCatalog = 'true'"),
+        limit: MAX_CATALOG_ROWS,
+      }),
+    ])
+  })
+
   describe('a visitor', () => {
     it.each([
       ['/Team:3500', getTeamPageTitle('Visited')],
       ['/Profile:4500', getProfilePageTitle(ADA, 'profile')],
       ['/TeamSearch:visit', getTeamSearchPageTitle('visit')],
+      ['/DataCatalog:2', DATA_CATALOG_TITLE],
     ])('gets %s without its lists or details', async (path, title) => {
       server.use(
         http.get(`${REPO}/repo/v1/team/3500`, () =>
@@ -1042,6 +1088,32 @@ describe('getPlaceMetadata for crawlers', () => {
           links: [{ href: '/Synapse:syn5601', label: 'First child' }],
         },
       })
+    })
+
+    it("stops polling the Data Catalog's query once the crawler's time is up", async () => {
+      const { polls } = mockTableQuery(
+        DATA_CATALOG_TABLE_ID,
+        ['name', 'description', 'link'],
+        [],
+        { processingPolls: Infinity },
+      )
+
+      const metadata = loadForCrawler('/DataCatalog:1')
+      await vi.advanceTimersByTimeAsync(CRAWLER_CONTENT_TIMEOUT_MS)
+
+      expect(await metadata).toEqual({
+        title: DATA_CATALOG_TITLE,
+        description: DATA_CATALOG_DESCRIPTION,
+        summary: {
+          heading: DATA_CATALOG_TITLE,
+          text: DATA_CATALOG_DESCRIPTION,
+          details: [],
+          links: [],
+        },
+      } satisfies PlaceMetadata)
+      const pollsWhenSent = polls()
+      await vi.advanceTimersByTimeAsync(10 * CRAWLER_CONTENT_TIMEOUT_MS)
+      expect(polls()).toBe(pollsWhenSent)
     })
   })
 })
