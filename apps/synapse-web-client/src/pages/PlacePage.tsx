@@ -1,7 +1,10 @@
 import { Suspense } from 'react'
 import {
+  ClientLoaderFunctionArgs,
   data,
   LoaderFunctionArgs,
+  MetaArgs,
+  MetaDescriptor,
   redirect,
   ShouldRevalidateFunctionArgs,
   useLocation,
@@ -13,30 +16,68 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
+import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 import { useIsHydrated } from 'synapse-react-client/utils/hooks/useIsHydrated'
 import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
+import { getPlaceMetaDescriptors } from '../placeMetadata'
 import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
+import { getPlaceMetadata } from '../server/placeMetadata/getPlaceMetadata.server'
 import { findProjectAliasRedirect } from '../server/placeRedirects.server'
+import { getPublicOrigin } from '../server/requestContext.server'
 import NotFoundPage from './NotFoundPage'
 
 /**
- * Every SynapseWebClient URL, answered as its place's route says. The page finds its view from the URL. A path that
- * names a project's alias goes to the project.
+ * Every SynapseWebClient URL, answered as its place's route says, with what the place's page is about. The page finds
+ * its view from the URL. A path that names a project's alias goes to the project.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url)
-  const destination = getPlaceRedirect({
-    url,
-    repoEndpoint: getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
-  })
+  const destination = getRedirect(url)
   if (destination) {
     return redirect(destination)
   }
-  if (findPlaceView(url.pathname)) {
-    return null
+  const found = findPlaceView(url.pathname)
+  if (!found) {
+    const projectPath = await findProjectAliasRedirect(request)
+    return projectPath ? redirect(projectPath) : data(null, { status: 404 })
   }
-  const projectPath = await findProjectAliasRedirect(request)
-  return projectPath ? redirect(projectPath) : data(null, { status: 404 })
+  return {
+    metadata: await getPlaceMetadata(found.place, url),
+    // Link previews name the page without its query, as SynapseWebClient did
+    pageUrl: `${getPublicOrigin(request).origin}${url.pathname}`,
+    path: `${url.pathname}${url.search}`,
+  }
+}
+
+function getRedirect(url: URL) {
+  return getPlaceRedirect({
+    url,
+    repoEndpoint: getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+  })
+}
+
+/**
+ * Answers a navigation in the browser without waiting for the server's metadata, which only crawlers and link previews
+ * read: the page's view titles itself once it shows. Only a path with no place, which may be a project's alias, asks the
+ * server. The first page load keeps the server's answer.
+ */
+export async function clientLoader({
+  request,
+  serverLoader,
+}: ClientLoaderFunctionArgs) {
+  const url = new URL(request.url)
+  const destination = getRedirect(url)
+  if (destination) {
+    return redirect(destination)
+  }
+  if (!findPlaceView(url.pathname)) {
+    return serverLoader<typeof loader>()
+  }
+  return {
+    metadata: null,
+    pageUrl: `${url.origin}${url.pathname}`,
+    path: `${url.pathname}${url.search}`,
+  }
 }
 
 /** Whether a navigation stays in one place that only shows a view, to which every token gives the same answer. */
@@ -65,6 +106,22 @@ export function shouldRevalidate({
     return false
   }
   return defaultShouldRevalidate
+}
+
+/** The place's title, descriptions and URL over the app's defaults. */
+export function meta(args: MetaArgs<typeof loader>): MetaDescriptor[] {
+  const { loaderData, location } = args
+  // A navigation that keeps the loader's answer shows another URL than the one it described; the view titles it
+  if (
+    !loaderData ||
+    loaderData.path !== `${location.pathname}${location.search}`
+  ) {
+    return mergeMeta(args, [])
+  }
+  return mergeMeta(
+    args,
+    getPlaceMetaDescriptors(loaderData.metadata, loaderData.pageUrl),
+  )
 }
 
 export default function PlacePage() {
