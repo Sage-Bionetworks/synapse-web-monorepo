@@ -473,6 +473,22 @@ describe('useWikiPageActions', () => {
         ).not.toBeInTheDocument(),
       )
     })
+
+    test("previews the page's headings as the wiki page shows them", async () => {
+      const { user } = renderActionBar({ wikiPage: subpage })
+      await clickAction(user, 'EDIT_WIKI_PAGE')
+      const markdownField = await screen.findByRole('textbox', {
+        name: 'markdown',
+      })
+      await user.clear(markdownField)
+      await user.type(markdownField, '## A section')
+
+      await user.click(screen.getByRole('tab', { name: 'PREVIEW' }))
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'A section' }),
+      ).not.toHaveClass('MuiTypography-root')
+    })
   })
 
   describe('Wiki Source', () => {

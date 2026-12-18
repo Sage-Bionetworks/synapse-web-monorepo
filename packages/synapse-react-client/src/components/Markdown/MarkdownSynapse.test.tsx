@@ -21,6 +21,7 @@ import MarkdownSynapse, {
   MarkdownSynapseProps,
   NO_WIKI_CONTENT,
 } from './MarkdownSynapse'
+import markdownStyles from './MarkdownSynapse.module.scss'
 import MarkdownProvenanceGraph from './widget/MarkdownProvenanceGraph'
 import MarkdownSynapseImage from './widget/MarkdownSynapseImage'
 import MarkdownSynapsePlot from './widget/MarkdownSynapsePlot'
@@ -28,6 +29,7 @@ import { MemoryRouter } from 'react-router'
 import * as MarkdownUtils from './MarkdownUtils'
 import { IFRAME_WIDGET_TITLE } from './widget/MarkdownIFrame'
 import { WIKI_ATTACHMENTS_HEADING } from './widget/MarkdownWikiFilesPreview'
+import gridStyles from './WikiGrid.module.scss'
 
 vi.mock('./widget/MarkdownSynapseImage')
 vi.mock('./widget/MarkdownSynapsePlot')
@@ -450,6 +452,41 @@ describe('MarkdownSynapse tests', () => {
     })
   })
 
+  describe('headings', () => {
+    const markdown = '# One\n\n## Two\n\n### Three\n\n#### Four'
+    const themedHeadingNames = ['One', 'Two', 'Three']
+
+    it("renders h1–h3 in the theme's headline variants by default", () => {
+      renderComponent({ markdown })
+
+      themedHeadingNames.forEach((name, index) => {
+        const level = index + 1
+        expect(screen.getByRole('heading', { level, name })).toHaveClass(
+          `MuiTypography-headline${level}`,
+        )
+      })
+      expect(
+        screen.getByRole('heading', { level: 4, name: 'Four' }),
+      ).not.toHaveClass('MuiTypography-root')
+      expect(screen.getByTestId('markdown')).not.toHaveClass(
+        markdownStyles.plainHeadings,
+      )
+    })
+
+    it("renders h1–h3 as plain HTML headings with plainHeadings, spaced as SynapseWebClient's wiki", () => {
+      renderComponent({ markdown, plainHeadings: true })
+
+      themedHeadingNames.forEach((name, index) => {
+        expect(
+          screen.getByRole('heading', { level: index + 1, name }),
+        ).not.toHaveClass('MuiTypography-root')
+      })
+      expect(screen.getByTestId('markdown')).toHaveClass(
+        markdownStyles.plainHeadings,
+      )
+    })
+  })
+
   describe('Snapshot tests', () => {
     let consoleErrorSpy: ReturnType<typeof vi.spyOn>
 
@@ -492,7 +529,12 @@ describe('MarkdownSynapse tests', () => {
       })
       expect(container).toMatchSnapshot()
     })
-    it('lays out bootstrap rows and columns with MUI Grid instead of Bootstrap classes', () => {
+    /** The wiki grid column a piece of text is in */
+    function getColumn(text: string) {
+      return screen.getByText(text).closest(`.${gridStyles.column}`)
+    }
+
+    it('lays out rows and columns with the wiki grid instead of Bootstrap classes', () => {
       const { container } = renderComponent({
         markdown:
           '{row}\n' +
@@ -508,9 +550,10 @@ describe('MarkdownSynapse tests', () => {
           '{row}',
       })
       // Hosts style the container by its class
-      const row = container.querySelector(
-        '.container-fluid > .MuiGrid-container',
-      )
+      const gridContainer = container.querySelector('.container-fluid')
+      expect(gridContainer).toHaveClass(gridStyles.container)
+      const row = gridContainer!.firstElementChild
+      expect(row).toHaveClass(gridStyles.row)
       const columns = [...row!.children]
       expect(columns.map(column => column.textContent?.trim())).toEqual([
         'Left',
@@ -518,16 +561,77 @@ describe('MarkdownSynapse tests', () => {
         'Right',
       ])
       for (const column of columns) {
-        expect(column).toHaveClass('MuiGrid-grid-xs-12', 'MuiGrid-grid-sm-4')
+        expect(column).toHaveClass(gridStyles.column, gridStyles.sm4)
       }
       expect(container.querySelector('.row, [class*="col-sm-"]')).toBeNull()
+    })
+
+    it('reads a column width given without width=', () => {
+      renderComponent({
+        markdown: '{row}\n{column 6}\nHalf\n{column}\n{row}',
+      })
+      expect(getColumn('Half')).toHaveClass(gridStyles.sm6)
+    })
+
+    it('lays out Bootstrap columns written as HTML, with their offsets', () => {
+      renderComponent({
+        markdown:
+          '<div class="row"><div class="col-xs-6 col-md-4 col-md-offset-2">Offset</div></div>',
+      })
+      expect(getColumn('Offset')).toHaveClass(
+        gridStyles.xs6,
+        gridStyles.md4,
+        gridStyles.mdOffset2,
+      )
+    })
+
+    it("renders a column class out of Bootstrap's 12-column range as a plain child of the row", () => {
+      renderComponent({
+        markdown:
+          '<div class="row"><div class="col-sm-13">Too wide</div></div>',
+      })
+      const element = screen.getByText('Too wide')
+      expect(element).not.toHaveClass(gridStyles.column)
+      expect(element.parentElement).toHaveClass(gridStyles.row)
+    })
+
+    it('lays out rows nested in a column', () => {
+      renderComponent({
+        markdown:
+          '{row}\n{column width=8}\n<div class="row"><div class="col-sm-6">Inner</div></div>\n{column}\n{row}',
+      })
+      const inner = getColumn('Inner')
+      expect(inner).toHaveClass(gridStyles.sm6)
+      expect(
+        inner?.parentElement?.closest(`.${gridStyles.column}`),
+      ).toHaveClass(gridStyles.sm8)
+    })
+
+    it('renders headings, markdown and widgets inside a column', async () => {
+      renderComponent({
+        markdown:
+          '{row}\n{column width=6}\n## Heading\n\nSome **bold** text\n\n${image?fileName=a%2Epng&align=Right}\n{column}\n{row}',
+      })
+      const column = getColumn('Heading')
+      expect(column).toHaveClass(gridStyles.sm6)
+      expect(
+        within(column as HTMLElement).getByRole('heading', { name: 'Heading' }),
+      ).toBeInTheDocument()
+      expect(within(column as HTMLElement).getByText('bold').tagName).toBe(
+        'STRONG',
+      )
+      expect(
+        await within(column as HTMLElement).findByTestId(
+          'MarkdownSynapseImage',
+        ),
+      ).toBeInTheDocument()
     })
 
     it('leaves a column outside a row as ordinary markup', () => {
       renderComponent({ markdown: '<div class="col-sm-6">Alone</div>' })
       const column = screen.getByText('Alone')
       expect(column).toHaveClass('col-sm-6')
-      expect(column).not.toHaveClass('MuiGrid-root')
+      expect(column).not.toHaveClass(gridStyles.column)
     })
 
     it('should not warn when a plot widget is a direct child of a paragraph', () => {

@@ -38,6 +38,8 @@ export default function EditWikiPageDialog(props: EditWikiPageDialogProps) {
         ownerObjectId={wikiPage.ownerObjectId}
         wikiPage={page}
         insertMenu={<WikiWidgetInsertMenu />}
+        // Previews the headings as WikiPage shows them
+        plainHeadings
         onDelete={onDelete}
         onSave={onClose}
         onCancel={onClose}

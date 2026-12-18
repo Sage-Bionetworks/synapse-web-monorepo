@@ -224,11 +224,7 @@ function WikiPageContent(props: WikiPageContentProps) {
 
   return (
     <Box className={styles.page}>
-      {title && (
-        <Typography variant="headline1" component="h2" className={styles.title}>
-          {title}
-        </Typography>
-      )}
+      {title && <h2 className={styles.title}>{title}</h2>}
       {isShowingOlderVersion && (
         <OldWikiVersionAlert
           wikiPage={reference}
@@ -251,6 +247,7 @@ function WikiPageContent(props: WikiPageContentProps) {
           objectType={reference.ownerObjectType}
           showPlaceholderIfNoWikiContent
           loadingSkeletonRowCount={10}
+          plainHeadings
         />
       )}
       <WikiModifiedFooter
@@ -288,6 +285,7 @@ function OlderVersionContent(props: {
       wikiId={reference.wikiPageId}
       objectType={reference.ownerObjectType}
       markdown={markdown}
+      plainHeadings
     />
   )
 }

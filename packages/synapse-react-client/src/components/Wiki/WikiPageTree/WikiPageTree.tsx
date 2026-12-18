@@ -58,12 +58,13 @@ function WikiPageTreeItem(props: WikiPageTreeItemProps) {
         <ListItemButton
           component={Link}
           to={getWikiPagePath(node.id)}
-          selected={isCurrent}
           aria-current={isCurrent ? 'page' : undefined}
           className={styles.link}
-          dense
         >
-          <ListItemText primary={title} />
+          <ListItemText
+            primary={title}
+            slotProps={{ primary: { color: 'primary' } }}
+          />
         </ListItemButton>
         {hasChildren && (
           <IconButton

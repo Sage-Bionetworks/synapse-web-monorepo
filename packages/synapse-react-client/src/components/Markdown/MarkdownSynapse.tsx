@@ -14,6 +14,7 @@ import {
 import { sanitize } from '@/utils/functions/SanitizeHtmlUtils'
 import { Link, Typography } from '@mui/material'
 import { ObjectType } from '@sage-bionetworks/synapse-types'
+import classNames from 'classnames'
 import * as markdownitSynapse from 'markdown-it-synapse'
 import { ComponentProps, ElementType, useEffect, useMemo, useRef } from 'react'
 import {
@@ -28,6 +29,7 @@ import {
 import { ErrorBanner } from '../error/ErrorBanner'
 import { SkeletonTable } from '../Skeleton'
 import MarkdownCodeBlock from './MarkdownCodeBlock'
+import styles from './MarkdownSynapse.module.scss'
 import MarkdownWidget from './MarkdownWidget'
 import { SynapseWikiContextProvider } from './SynapseWikiContext'
 import { synapseMarkdownIt as md } from './synapseMarkdownIt'
@@ -45,6 +47,11 @@ export type MarkdownSynapseProps = {
   loadingSkeletonRowCount?: number
   onMarkdownProcessingDone?: (htmlContent: string | null | undefined) => void
   showPlaceholderIfNoWikiContent?: boolean
+  /**
+   * Renders the markdown's `h1`–`h3` as plain HTML headings, sized by the host's HTML heading styles, instead of the
+   * theme's headline variants, and spaces every heading as SynapseWebClient's wiki pages do
+   */
+  plainHeadings?: boolean
 }
 
 /**
@@ -162,13 +169,19 @@ function isPlainCodeBlock(preNode: DomElement): boolean {
   )
 }
 
+const HEADING_VARIANTS = {
+  h1: 'headline1',
+  h2: 'headline2',
+  h3: 'headline3',
+} as const
+
 /**
  * Builds the `html-react-parser` options used to convert the parsed markdown
  * HTML tree into React elements.
  *
  * The `replace` callback handles the Synapse-specific cases (widgets, the
  * elements we render via MUI `Typography`/`Link`, Bootstrap grid rows and
- * columns, rendered as MUI `Grid`, and plain-text `<pre>` code
+ * columns, rendered with the wiki grid's styles (`WikiGrid`), and plain-text `<pre>` code
  * blocks, which get a copy-to-clipboard button); every other element falls
  * through to html-react-parser's default conversion, which maps attributes
  * (e.g. `class` -> `className`, inline `style` string -> object), handles void
@@ -176,8 +189,13 @@ function isPlainCodeBlock(preNode: DomElement): boolean {
  *
  * @param markdown The original (post-processing) markup string, forwarded to
  * widgets that need the full markup (e.g. table of contents).
+ * @param plainHeadings Leaves `h1`–`h3` as plain HTML headings instead of
+ * the theme's headline variants.
  */
-function getParserOptions(markdown: string): HTMLReactParserOptions {
+function getParserOptions(
+  markdown: string,
+  plainHeadings: boolean,
+): HTMLReactParserOptions {
   const options: HTMLReactParserOptions = {
     replace: domNode => {
       if (!(domNode instanceof DomElement)) {
@@ -218,29 +236,14 @@ function getParserOptions(markdown: string): HTMLReactParserOptions {
             </Typography>
           )
         case 'h1':
-          return (
-            <Typography
-              variant={'headline1'}
-              {...props}
-              component={tag as ElementType}
-            >
-              {children}
-            </Typography>
-          )
         case 'h2':
-          return (
-            <Typography
-              variant={'headline2'}
-              {...props}
-              component={tag as ElementType}
-            >
-              {children}
-            </Typography>
-          )
         case 'h3':
+          if (plainHeadings) {
+            return undefined
+          }
           return (
             <Typography
-              variant={'headline3'}
+              variant={HEADING_VARIANTS[tag]}
               {...props}
               component={tag as ElementType}
             >
@@ -291,9 +294,15 @@ function RenderMarkdown(props: {
   markdown: string
   isLoading: boolean
   showPlaceholderIfNoWikiContent: boolean
+  plainHeadings: boolean
 }) {
-  const { renderInline, markdown, isLoading, showPlaceholderIfNoWikiContent } =
-    props
+  const {
+    renderInline,
+    markdown,
+    isLoading,
+    showPlaceholderIfNoWikiContent,
+    plainHeadings,
+  } = props
 
   const markup = useMemo(() => {
     // create initial markup
@@ -315,10 +324,10 @@ function RenderMarkdown(props: {
       // Fix invalid HTML nesting (e.g. block elements inside <p>) before
       // converting to React.
       nodes.forEach(node => fixInvalidNesting(node))
-      return domToReact(nodes, getParserOptions(markup))
+      return domToReact(nodes, getParserOptions(markup, plainHeadings))
     }
     return null
-  }, [markup])
+  }, [markup, plainHeadings])
 
   if (content) {
     return <>{content}</>
@@ -351,6 +360,7 @@ function MarkdownSynapse(props: MarkdownSynapseProps) {
     renderInline = false,
     loadingSkeletonRowCount,
     showPlaceholderIfNoWikiContent = false,
+    plainHeadings = false,
   } = props
 
   const markupRef = useRef<HTMLDivElement>(null)
@@ -440,6 +450,7 @@ function MarkdownSynapse(props: MarkdownSynapseProps) {
           renderInline={renderInline}
           isLoading={isLoading}
           showPlaceholderIfNoWikiContent={showPlaceholderIfNoWikiContent}
+          plainHeadings={plainHeadings}
         />
       )}
       {markdown && (
@@ -447,11 +458,12 @@ function MarkdownSynapse(props: MarkdownSynapseProps) {
       )}
     </SynapseWikiContextProvider>
   )
+  const headingsClassName = plainHeadings ? styles.plainHeadings : undefined
   if (renderInline) {
     return (
       <span
         data-testid="markdown"
-        className="markdown markdown-inline"
+        className={classNames('markdown markdown-inline', headingsClassName)}
         ref={markupRef}
       >
         {content}
@@ -459,7 +471,11 @@ function MarkdownSynapse(props: MarkdownSynapseProps) {
     )
   }
   return (
-    <div data-testid="markdown" className="markdown" ref={markupRef}>
+    <div
+      data-testid="markdown"
+      className={classNames('markdown', headingsClassName)}
+      ref={markupRef}
+    >
       {content}
     </div>
   )
