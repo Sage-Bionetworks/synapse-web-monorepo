@@ -217,11 +217,13 @@ function OAuthBoundRedirect({ path }: { path: string }) {
  * are replaced by the user's ID. Only the owner sees areas other than the profile.
  */
 export default function ProfilePage({ place }: ProfilePageProps) {
-  const { accessToken } = useSynapseContext()
-  const isSignedIn = Boolean(accessToken)
+  const { isAuthenticated: isSignedIn } = useSynapseContext()
   const { data: currentUser, error: currentUserError } =
     useGetCurrentUserProfile({ enabled: isSignedIn })
-  const viewer = { currentUserId: currentUser?.ownerId }
+  // The cache may hold the anonymous user's profile, which is not the viewer's own
+  const viewer = {
+    currentUserId: isSignedIn ? currentUser?.ownerId : undefined,
+  }
   const beforeLookup = resolveProfilePlace(place, viewer)
   const isLookingUpAlias = beforeLookup.kind === 'lookupAlias'
   const { data: aliasUserId, error: aliasError } = useGetPrincipalIdForAlias(

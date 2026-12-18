@@ -112,8 +112,7 @@ export function useEntityActions(
     hostActions,
     actionRequest,
   } = options
-  const { accessToken } = useSynapseContext()
-  const isLoggedIn = Boolean(accessToken)
+  const { isAuthenticated: isLoggedIn } = useSynapseContext()
 
   const { data: bundle, isLoading: isLoadingBundle } = useGetEntityBundle(
     entityId,

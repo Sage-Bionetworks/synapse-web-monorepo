@@ -77,7 +77,7 @@ function renderPage(signedToken = SIGNED_TOKEN, { signedIn = true } = {}) {
     { initialEntries: ['/EmailInvitation:x'] },
   )
   render(<RouterProvider router={router} />, {
-    wrapper: createWrapper(signedIn ? undefined : { accessToken: undefined }),
+    wrapper: createWrapper(signedIn ? undefined : { isAuthenticated: false }),
   })
 }
 

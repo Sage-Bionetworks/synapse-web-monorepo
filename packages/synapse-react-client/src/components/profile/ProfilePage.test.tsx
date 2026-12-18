@@ -114,7 +114,7 @@ function renderPage(path: string, { signedIn = true } = {}) {
     initialEntries: [path],
   })
   render(<RouterProvider router={router} />, {
-    wrapper: createWrapper(signedIn ? undefined : { accessToken: undefined }),
+    wrapper: createWrapper(signedIn ? undefined : { isAuthenticated: false }),
   })
 }
 

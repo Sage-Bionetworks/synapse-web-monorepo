@@ -182,7 +182,7 @@ function renderForum(
     hostTitle,
   } = options
   const { wrapperFn, queryClient } = createWrapperAndQueryClient(
-    isSignedIn ? {} : { accessToken: undefined },
+    isSignedIn ? {} : { isAuthenticated: false },
   )
   const router = createMemoryRouter(
     [

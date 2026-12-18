@@ -254,7 +254,7 @@ describe('useEntityDownloadActions', () => {
     it('sends an anonymous user who cannot see the file handle to log in', () => {
       const result = renderDownloadActions(
         optionsFor(fileBundleWith({ fileHandles: [] })),
-        { accessToken: undefined },
+        { isAuthenticated: false },
       )
       expectLocation(START_PATH)
 
@@ -336,7 +336,7 @@ describe('useEntityDownloadActions', () => {
 
     it('sends an anonymous user to log in', () => {
       const result = renderDownloadActions(optionsFor(fileBundle), {
-        accessToken: undefined,
+        isAuthenticated: false,
       })
       expectLocation(START_PATH)
 

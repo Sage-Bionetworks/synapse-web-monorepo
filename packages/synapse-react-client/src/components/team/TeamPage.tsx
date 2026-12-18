@@ -109,7 +109,8 @@ export default function TeamPage({ teamId }: TeamPageProps) {
   const { data: currentUser } = useGetCurrentUserProfile({
     enabled: isSignedIn,
   })
-  const userId = currentUser?.ownerId ?? ''
+  // The cache may hold the anonymous user's profile, which has no team membership to ask about
+  const userId = isSignedIn ? (currentUser?.ownerId ?? '') : ''
   const { data: status } = useGetMembershipStatus(teamId, userId, {
     enabled: Boolean(userId),
   })

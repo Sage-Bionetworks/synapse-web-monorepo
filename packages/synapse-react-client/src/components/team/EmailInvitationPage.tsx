@@ -51,8 +51,7 @@ export default function EmailInvitationPage({
       return undefined
     }
   }, [signedToken])
-  const { accessToken } = useSynapseContext()
-  const isSignedIn = Boolean(accessToken)
+  const { isAuthenticated: isSignedIn } = useSynapseContext()
   const navigate = useNavigate()
   const { data: me, error: meError } = useGetCurrentUserProfile({
     enabled: isSignedIn,
@@ -70,7 +69,7 @@ export default function EmailInvitationPage({
 
   // The visit runs once, after the signed-in user is known, though React may mount the page twice
   const hasStarted = useRef(false)
-  const myId = me?.ownerId
+  const myId = isSignedIn ? me?.ownerId : undefined
   const { mutate } = visit
   useEffect(() => {
     if (token && !hasStarted.current && (!isSignedIn || myId)) {
