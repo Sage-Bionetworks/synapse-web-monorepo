@@ -84,7 +84,7 @@ export default function EntityProvenance({
   }
   return (
     <section className={styles.section} aria-label={title}>
-      <Typography variant="headline3" component="h4">
+      <Typography component="h4" className={styles.sectionTitle}>
         {title}
       </Typography>
       {graph}

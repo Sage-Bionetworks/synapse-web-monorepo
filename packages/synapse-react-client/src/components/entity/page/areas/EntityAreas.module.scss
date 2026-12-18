@@ -1,7 +1,11 @@
+@use '../entityPageVariables' as entityPage;
+
+// A tab's content at the project level, inset from the page's sides like the tab strip
 .area {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: 24px entityPage.$side-spacing 0;
 }
 
 .areaMenu {
@@ -19,7 +23,23 @@
 .sectionHeader {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  border-bottom: 1px solid var(--synapse-gray-300);
+}
+
+.sectionTitle:global(.MuiTypography-root) {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--synapse-gray-regular);
+  font-size: 14px;
+  font-weight: 540;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+
+.section > .sectionTitle {
+  border-bottom: 1px solid var(--synapse-gray-300);
 }
 
 .projectAreaHeader {
@@ -29,9 +49,12 @@
   gap: 8px;
 }
 
-// Positions the drop zone that covers the area while files are dragged over the page
+// Positions the drop zone that covers the tab while files are dragged over the page
 .dropTarget {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .dropZone {
@@ -40,4 +63,14 @@
   padding-top: 180px;
   color: var(--synapse-primary-action-color);
   opacity: 0.95;
+}
+
+// A section's content box, as SynapseWebClient's gray content container
+.sectionContent {
+  padding: 15px;
+  background-color: var(--synapse-v2-gray-50);
+}
+
+.refreshAlert {
+  margin: 0 entityPage.$side-spacing;
 }

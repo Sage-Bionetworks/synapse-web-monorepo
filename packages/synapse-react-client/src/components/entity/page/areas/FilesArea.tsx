@@ -7,7 +7,7 @@ import EntityRefreshAlert from '@/components/entity/page/EntityRefreshAlert'
 import { useEntityPageActionHost } from '@/components/entity/page/header/useEntityPageActionHost'
 import { isContainerType } from '@/utils/functions/EntityTypeUtils'
 import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
-import { Grid, Typography } from '@mui/material'
+import { Box, Grid, Typography } from '@mui/material'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { useNavigate } from 'react-router'
 import { getDiscussionPath } from '@/utils/places/DiscussionPlaceToken'
@@ -55,23 +55,25 @@ function FileContent({ target }: EntityAreaProps) {
         <Grid size={{ xs: 12, md: 6 }}>
           <ExpandableSection title={FILE_PROVENANCE_TITLE}>
             {expanded => (
-              <EntityProvenance
-                bundle={bundle}
-                projectId={projectId}
-                isCurrentVersion={isCurrentVersion}
-                height={
-                  expanded
-                    ? EXPANDED_FILE_PROVENANCE_HEIGHT
-                    : FILE_PROVENANCE_HEIGHT
-                }
-                title={null}
-              />
+              <Box className={styles.sectionContent}>
+                <EntityProvenance
+                  bundle={bundle}
+                  projectId={projectId}
+                  isCurrentVersion={isCurrentVersion}
+                  height={
+                    expanded
+                      ? EXPANDED_FILE_PROVENANCE_HEIGHT
+                      : FILE_PROVENANCE_HEIGHT
+                  }
+                  title={null}
+                />
+              </Box>
             )}
           </ExpandableSection>
         </Grid>
       </Grid>
       <section className={styles.section} aria-label={discussionTitle}>
-        <Typography variant="headline3" component="h4">
+        <Typography component="h4" className={styles.sectionTitle}>
           {discussionTitle}
         </Typography>
         <ForumTable
@@ -148,6 +150,7 @@ export default function FilesArea({ target }: EntityAreaProps) {
             etag={bundle.entity.etag!}
             etagLoadedAt={target.bundleUpdatedAt}
             onRefresh={() => host.onEntityUpdated?.(entityId)}
+            className={styles.refreshAlert}
           />
           <FilesAreaContent target={target} hostActions={hostActions} />
         </>

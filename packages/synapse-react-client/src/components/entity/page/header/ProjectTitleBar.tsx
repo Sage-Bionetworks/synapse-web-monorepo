@@ -1,48 +1,40 @@
 import FavoriteButton from '@/components/favorites/FavoriteButton'
-import IconSvg, { type2SvgIconName } from '@/components/IconSvg/IconSvg'
 import ProjectVisibilityChip from '@/components/ProjectVisibilityChip/ProjectVisibilityChip'
 import { useGetEntityBundle } from '@/synapse-queries/entity/useEntityBundle'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { Skeleton, Stack, Typography } from '@mui/material'
-import { ReactNode } from 'react'
 import styles from './EntityPageHeader.module.scss'
 
 export type ProjectTitleBarProps = {
   projectId: string
-  /** The project's menu, shown at the right */
-  actionMenu?: ReactNode
 }
 
-/** The title of a project's page: its icon, favorite star, name and visibility */
+/** The title of a project's page: its name and visibility, with its favorite star for a signed-in user */
 export default function ProjectTitleBar(props: ProjectTitleBarProps) {
-  const { projectId, actionMenu } = props
+  const { projectId } = props
+  const { isAuthenticated } = useSynapseContext()
   const { data: bundle, isLoading } = useGetEntityBundle(projectId)
   const showsVisibility = useGetFeatureFlag(
     FeatureFlagEnum.PROJECT_VISIBILITY_CHIP,
   )
 
   return (
-    <Stack direction="row" className={styles.projectTitleBar}>
-      <Stack direction="row" className={styles.projectTitle}>
-        {bundle && (
-          <IconSvg icon={type2SvgIconName[bundle.entityType]} wrap={false} />
-        )}
-        {isLoading ? (
-          <Skeleton width={200}>
-            <Typography variant="headline3" component="h3">
-              &nbsp;
-            </Typography>
-          </Skeleton>
-        ) : (
-          <Typography variant="headline3" component="h3" sx={{ m: 0 }}>
-            {bundle?.entity.name}
+    <Stack direction="row" className={styles.projectTitle}>
+      {isAuthenticated && <FavoriteButton entityId={projectId} />}
+      {isLoading ? (
+        <Skeleton width={200}>
+          <Typography component="h3" className={styles.projectName}>
+            &nbsp;
           </Typography>
-        )}
-        <FavoriteButton entityId={projectId} />
-        {showsVisibility && <ProjectVisibilityChip entityId={projectId} />}
-      </Stack>
-      {actionMenu}
+        </Skeleton>
+      ) : (
+        <Typography component="h3" className={styles.projectName}>
+          {bundle?.entity.name}
+        </Typography>
+      )}
+      {showsVisibility && <ProjectVisibilityChip entityId={projectId} />}
     </Stack>
   )
 }

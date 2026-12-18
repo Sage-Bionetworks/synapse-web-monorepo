@@ -181,6 +181,7 @@ function ReadyEntityPage(props: ReadyEntityPageProps) {
           {visibleTabs.map(tab => (
             <Tab
               key={tab}
+              className={styles.tab}
               value={tab}
               label={ENTITY_AREA_TITLES[tab]}
               component={Link}

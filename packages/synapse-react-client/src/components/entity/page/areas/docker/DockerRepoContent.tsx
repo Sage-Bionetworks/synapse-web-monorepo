@@ -30,7 +30,7 @@ export default function DockerRepoContent({ target }: EntityAreaProps) {
             className={styles.section}
             aria-label={DOCKER_PULL_COMMAND_TITLE}
           >
-            <Typography variant="headline3" component="h4">
+            <Typography component="h4" className={styles.sectionTitle}>
               {DOCKER_PULL_COMMAND_TITLE}
             </Typography>
             <CopyToClipboardInput
@@ -41,7 +41,7 @@ export default function DockerRepoContent({ target }: EntityAreaProps) {
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <section className={styles.section} aria-label={TAGS_TITLE}>
-            <Typography variant="headline3" component="h4">
+            <Typography component="h4" className={styles.sectionTitle}>
               {TAGS_TITLE}
             </Typography>
             <SubmissionCommitList

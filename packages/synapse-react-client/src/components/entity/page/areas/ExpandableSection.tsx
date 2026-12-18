@@ -36,7 +36,7 @@ export default function ExpandableSection({
   return (
     <section className={styles.section} aria-label={title}>
       <Box className={styles.sectionHeader}>
-        <Typography variant="headline3" component="h4">
+        <Typography component="h4" className={styles.sectionTitle}>
           {title}
         </Typography>
         <Tooltip title={expandLabel}>

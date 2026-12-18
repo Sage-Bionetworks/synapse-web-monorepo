@@ -10,7 +10,6 @@ import { useFileDrop } from '@/utils/hooks/useFileDrop'
 import CloudUpload from '@mui/icons-material/CloudUpload'
 import { Box, Typography } from '@mui/material'
 import { EntityBundle } from '@sage-bionetworks/synapse-types'
-import classNames from 'classnames'
 import { ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import styles from './EntityAreas.module.scss'
 
@@ -92,10 +91,7 @@ export default function FilesAreaUploadTarget({
 
   return (
     <>
-      <Box
-        ref={setDropTarget}
-        className={classNames(styles.area, styles.dropTarget)}
-      >
+      <Box ref={setDropTarget} className={styles.dropTarget}>
         {children(hostActions)}
         {dragState !== 'idle' && (
           <FileDropOverlay dragState={dragState} className={styles.dropZone}>
