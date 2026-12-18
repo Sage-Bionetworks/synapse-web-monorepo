@@ -1,0 +1,24 @@
+$margin: 20px;
+
+// Nested under the widget's wrapper so the rules take precedence over MUI's Button styles, which have one class's
+// specificity
+.buttonLink {
+  .spaced {
+    margin: $margin $margin $margin 0;
+  }
+
+  .alignLeft {
+    float: left;
+  }
+
+  .alignRight {
+    float: right;
+    margin-left: $margin;
+    margin-right: 0;
+  }
+}
+
+.centered {
+  display: block;
+  text-align: center;
+}
