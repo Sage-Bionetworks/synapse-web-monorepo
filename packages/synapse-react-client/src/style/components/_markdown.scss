@@ -124,6 +124,10 @@
 .markdown img {
   max-width: 100%;
 }
+// A horizontal rule ends a section: it goes below an image floated beside the section's text
+.markdown hr {
+  clear: both;
+}
 .markdown p {
   margin: 0px;
   margin-bottom: 12px;
