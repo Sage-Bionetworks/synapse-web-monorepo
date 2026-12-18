@@ -58,6 +58,9 @@ Users are created per worker and browser, so tests in parallel never share one.
 
 - `synapseApi.ts`: `createSynapseClient(accessToken?)`, the generated `SynapseClient` of `@sage-bionetworks/synapse-client` for the dev stack, signed in as the token's user or anonymous; a non-2xx response rejects with a `SynapseClientError`. The helpers call its operations, which replace GWT's `window.SRC` calls: the React app exposes no such global, so every API call runs in Node. Only the admin API that creates and deletes test users isn't in the OpenAPI spec, so `testUser.ts` calls it with a Playwright request.
 - `testUser.ts`: `getAdminPAT`, user creation/certification/deletion, `signInWithSessionCookie`, `loginTestUser`, `acceptSiteCookies`, `expectAuthenticatedNavDrawerLoaded`, `DASHBOARD_PATH`, `goToDashboard`/`goToDashboardPage`/`reloadDashboardPage`.
+- `entities.ts`: `generateEntityName`, `entityUrlPathname`, `getEntityIdFromPathname`, `createProject`, `createFolder`, `uploadFile` (multipart upload, one part for files up to 5 MiB, as synapse-react-client uploads), `createFile`, `createWikiPage`, `getEntity`, `getEntityFileHandleId`, `deleteEntity`, `deleteProject` (skipping the trash can), `deleteFileHandle`, `deleteFileHandleWithRetry`.
+- `acl.ts`: `addUserToEntityACL`.
+- `setupTeardown.ts`: `setupProject(users, creator)`, `setupProjectWithPermissions(users, creator, accessor, permissions)`, `teardownProjectsAndFileHandles(projects, fileHandleIds)` (as the admin). Call them from `testAuth.beforeAll(async ({ users }) => …)` and `afterAll`.
 - `utils.ts`: `waitForAppReady` (replaces GWT's wait for its "Loading…" page: waits until the page's `main` has no spinner left, which means the page hydrated and its view loaded), `dismissAlert`, `dismissHoverCards`.
 - `origins.ts`: `APP_ORIGIN`, `ONE_SAGE_ORIGIN`, `DEV_REPO_ENDPOINT`.
 
@@ -68,6 +71,10 @@ Spec-specific helpers go in their own files under `src/helpers/`. `playwright.co
 ### Test isolation
 
 Playwright runs tests in parallel, within a file and across files, so every test must be able to run alongside the others. Put sequential steps of one flow in `test.step`s inside one test.
+
+### Run isolation and cleanup
+
+Every run writes to the same dev stack. Users are unique per run, so user-namespaced objects can't collide, but projects, teams and users must have names unique across Synapse: use `generateEntityName` or a UUID. Delete what a spec creates in `afterAll` (as the admin, so it works after a failure) before the users are deleted: a user that still owns objects can't be deleted. **Known leak:** users that created a table can't be deleted ([PLFM-8179](https://sagebionetworks.jira.com/browse/PLFM-8179)); they stay on the dev stack, which is accepted.
 
 ### Traces
 
