@@ -31,14 +31,14 @@ export function createApp({ build, clientBuildDirectory, trustedProxyCount }) {
   app.disable('x-powered-by')
   app.set('trust proxy', trustedProxyCount)
   // Under `trust proxy`, Express and the React Router adapter take the host from X-Forwarded-Host, which a
-  // client can set; the request URL uses Host instead, which CloudFront forwards
+  // client can set; the request URL uses Host instead, which the load balancers pass through
   app.use((req, _res, next) => {
     delete req.headers['x-forwarded-host']
     next()
   })
   app.use(compression())
 
-  // Hashed build output. CloudFront serves /assets/* from S3; this covers requests that reach the task.
+  // Hashed build output.
   // A missing asset is a 404 here rather than an HTML page from the app.
   app.use(
     '/assets',
