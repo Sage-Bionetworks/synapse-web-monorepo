@@ -64,6 +64,8 @@ Users are created per worker and browser, so tests in parallel never share one.
 - `utils.ts`: `waitForAppReady` (replaces GWT's wait for its "Loading…" page: waits until the page's `main` has no spinner left, which means the page hydrated and its view loaded), `dismissAlert`, `dismissHoverCards`.
 - `origins.ts`: `APP_ORIGIN`, `ONE_SAGE_ORIGIN`, `DEV_REPO_ENDPOINT`.
 
+`favorites.spec.ts` uses a fixed public project on the dev stack, `swc-e2e-test-project` (`syn12366772`), owned by the dev stack's `swc-e2e-admin` user; it must stay public.
+
 Spec-specific helpers go in their own files under `src/helpers/`. `playwright.config.ts` exports `defaultExpectTimeout` (60 s on CI, 5 s locally) and `defaultTestTimeout` (2 min) for helpers that need longer waits.
 
 ## Writing tests
