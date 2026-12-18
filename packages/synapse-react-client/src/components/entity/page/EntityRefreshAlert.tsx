@@ -21,6 +21,7 @@ export type EntityRefreshAlertProps = {
   etagLoadedAt?: number
   /** Loads the page's data of the entity again */
   onRefresh: () => void
+  className?: string
 }
 
 /**
@@ -33,6 +34,7 @@ export default function EntityRefreshAlert({
   etag,
   etagLoadedAt,
   onRefresh,
+  className,
 }: EntityRefreshAlertProps) {
   const { synapseClient, keyFactory } = useSynapseContext()
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -64,6 +66,7 @@ export default function EntityRefreshAlert({
   }
   return (
     <Alert
+      className={className}
       severity="info"
       action={
         <Button

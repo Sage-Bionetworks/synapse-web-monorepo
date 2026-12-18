@@ -64,3 +64,13 @@
   color: var(--synapse-primary-action-color);
   opacity: 0.95;
 }
+
+// A section's content box, as SynapseWebClient's gray content container
+.sectionContent {
+  padding: 15px;
+  background-color: var(--synapse-v2-gray-50);
+}
+
+.refreshAlert {
+  margin: 0 entityPage.$side-spacing;
+}
