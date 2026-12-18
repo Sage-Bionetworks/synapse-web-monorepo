@@ -22,6 +22,8 @@ export type SynapseContextType = {
   utcTime: boolean
   /** If table columns and facets are shown by their names in Synapse (as written in SQL) instead of prettified */
   displayOriginalColumnNames: boolean
+  /** If a wiki's `synapsetable` widget shows its SQL query when the widget doesn't say whether to */
+  wikiTablesShowQueryByDefault: boolean
   /** Whether to wrap all children of this context in an error boundary. Useful if this context wraps just one component. */
   withErrorBoundary: boolean
   /** The URL of the download cart page in the current app. Used to properly link components */
@@ -43,6 +45,7 @@ const defaultContext = {
   enabledExperimentalFeatures: [],
   utcTime: false,
   displayOriginalColumnNames: false,
+  wikiTablesShowQueryByDefault: false,
   withErrorBoundary: false,
   keyFactory: new KeyFactory(undefined),
   downloadCartPageUrl: '/DownloadCart',
@@ -98,6 +101,8 @@ export function SynapseContextProvider(props: SynapseContextProviderProps) {
       utcTime: providedContext?.utcTime ?? false,
       displayOriginalColumnNames:
         providedContext?.displayOriginalColumnNames ?? false,
+      wikiTablesShowQueryByDefault:
+        providedContext?.wikiTablesShowQueryByDefault ?? false,
       withErrorBoundary: providedContext?.withErrorBoundary ?? false,
       downloadCartPageUrl:
         providedContext?.downloadCartPageUrl ?? '/DownloadCart',
@@ -117,6 +122,7 @@ export function SynapseContextProvider(props: SynapseContextProviderProps) {
       providedContext?.keyFactory,
       providedContext?.utcTime,
       providedContext?.displayOriginalColumnNames,
+      providedContext?.wikiTablesShowQueryByDefault,
       providedContext?.withErrorBoundary,
       providedContext?.appId,
       queryKeyFactory,

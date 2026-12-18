@@ -1,3 +1,4 @@
+import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { DEFAULT_PAGE_SIZE } from '@/utils/SynapseConstants'
 import { Query } from '@sage-bionetworks/synapse-types'
 import { useMemo } from 'react'
@@ -6,7 +7,8 @@ import StandaloneQueryWrapper from '../../StandaloneQueryWrapper/StandaloneQuery
 
 export type MarkdownSynapseTableProps = {
   query: string
-  showquery: string
+  /** Whether the SQL query is shown; when missing, the app's `wikiTablesShowQueryByDefault` decides */
+  showquery?: string
   tableonly: string
   /** The number of rows shown per page */
   limit?: string
@@ -36,7 +38,11 @@ export function getSynapseTableWidgetQuery({
 
 export default function MarkdownSynapseTable(props: MarkdownSynapseTableProps) {
   const { query, showquery, tableonly, limit, offset } = props
-  const showQuery = showquery === 'true'
+  const { wikiTablesShowQueryByDefault } = useSynapseContext()
+  const showQuery =
+    showquery === undefined
+      ? wikiTablesShowQueryByDefault
+      : showquery === 'true'
   const tableOnly = tableonly === 'true'
   const name = 'Items'
   const tableQuery = useMemo(

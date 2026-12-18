@@ -1,5 +1,17 @@
+import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { DEFAULT_PAGE_SIZE } from '@/utils/SynapseConstants'
-import { getSynapseTableWidgetQuery } from './MarkdownSynapseTable'
+import { render } from '@testing-library/react'
+import QueryWrapperPlotNav from '../../QueryWrapperPlotNav/QueryWrapperPlotNav'
+import MarkdownSynapseTable, {
+  getSynapseTableWidgetQuery,
+  MarkdownSynapseTableProps,
+} from './MarkdownSynapseTable'
+
+vi.mock('../../QueryWrapperPlotNav/QueryWrapperPlotNav')
+
+const mockQueryWrapperPlotNav = vi
+  .mocked(QueryWrapperPlotNav)
+  .mockReturnValue(<div />)
 
 const QUERY = 'SELECT * FROM syn123'
 
@@ -28,6 +40,36 @@ describe('getSynapseTableWidgetQuery', () => {
           offset: value,
         }),
       ).toEqual({ sql: QUERY, limit: DEFAULT_PAGE_SIZE, offset: 0 })
+    },
+  )
+})
+
+describe('MarkdownSynapseTable', () => {
+  function renderWidget(
+    props: Partial<MarkdownSynapseTableProps>,
+    wikiTablesShowQueryByDefault = false,
+  ) {
+    render(
+      <MarkdownSynapseTable query={QUERY} tableonly="false" {...props} />,
+      {
+        wrapper: createWrapper({ wikiTablesShowQueryByDefault }),
+      },
+    )
+  }
+
+  it.each([
+    { showquery: undefined, wikiTablesShowQueryByDefault: false, shown: false },
+    { showquery: undefined, wikiTablesShowQueryByDefault: true, shown: true },
+    { showquery: 'false', wikiTablesShowQueryByDefault: true, shown: false },
+    { showquery: 'true', wikiTablesShowQueryByDefault: false, shown: true },
+  ])(
+    'shows the query: $shown, given showquery=$showquery and an app default of $wikiTablesShowQueryByDefault',
+    ({ showquery, wikiTablesShowQueryByDefault, shown }) => {
+      renderWidget({ showquery }, wikiTablesShowQueryByDefault)
+
+      expect(mockQueryWrapperPlotNav).toHaveBeenRenderedWithProps(
+        expect.objectContaining({ hideSqlEditorControl: !shown }),
+      )
     },
   )
 })
