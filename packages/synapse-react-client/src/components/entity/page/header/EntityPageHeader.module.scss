@@ -1,0 +1,42 @@
+.projectHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.projectTitleBar {
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.projectTitle {
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.projectTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.entityHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.entityMain {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}

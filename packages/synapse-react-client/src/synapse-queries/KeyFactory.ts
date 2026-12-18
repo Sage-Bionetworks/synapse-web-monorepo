@@ -14,6 +14,7 @@ import {
 import {
   AccessRequestListRequest,
   AddToDownloadListStatsRequest,
+  DiscussionFilter as DiscussionFilterGenerated,
   DiscussionSearchRequest,
   DiscussionThreadOrder as DiscussionThreadOrderGenerated,
   EDucTemplateListRequest,
@@ -61,6 +62,8 @@ import {
   ViewColumnModelRequest,
   WikiPageKey,
 } from '@sage-bionetworks/synapse-types'
+import type { GetDockerTagsParams } from './docker/useGetDockerTag'
+import type { WikiOwnerType, WikiPageReference } from './wiki/WikiPageReference'
 import { SearchIndexQuery } from '@sage-bionetworks/synapse-client'
 import { QueryKey } from '@tanstack/react-query'
 
@@ -253,8 +256,21 @@ export class KeyFactory {
     return this.getKey('featureflag')
   }
 
+  public getSynapseVersionQueryKey() {
+    return this.getKeyAnonymous('synapseVersion')
+  }
+
   public getAllEntityDataQueryKey() {
     return this.getKey(entityQueryKeyObjects.all)
+  }
+
+  /**
+   * Polls of whether an entity's etag is still `etag`. Outside the entity's own keys, so the page reloading the
+   * entity (after the user's own change) does not check it at the same time and find it changed before the page
+   * shows the change.
+   */
+  public getEntityEtagPollQueryKey(entityId: string, etag: string) {
+    return this.getKey(entityQueryKeyObjects.all, 'etagPoll', entityId, etag)
   }
 
   public getEntityQueryKey(id: string) {
@@ -348,8 +364,12 @@ export class KeyFactory {
     return this.getKey(entityQueryKeyObjects.all, 'alias', alias)
   }
 
-  public getEntityEvaluationsQueryKey(id: string) {
-    return this.getKey(entityQueryKeyObjects.entity(id), 'evaluations')
+  /** Without parameters, the prefix of the entity's evaluation lists for every set of parameters */
+  public getEntityEvaluationsQueryKey(
+    id: string,
+    params?: GetEvaluationParameters,
+  ) {
+    return this.getKey(entityQueryKeyObjects.entity(id), 'evaluations', params)
   }
 
   public getEntityPermissionsQueryKey(id: string) {
@@ -379,6 +399,13 @@ export class KeyFactory {
 
   public getAllTableQueryResultsKey() {
     return this.getKey(entityQueryKeyObjects.all, {
+      type: 'tableQueryResult',
+    })
+  }
+
+  /** Every table query result of the entity, keyed by the unversioned entity whatever version its SQL names */
+  public getEntityTableQueryResultsKey(entityId: string) {
+    return this.getKey(entityQueryKeyObjects.entity(entityId), {
       type: 'tableQueryResult',
     })
   }
@@ -442,6 +469,51 @@ export class KeyFactory {
       wikiPageKey.ownerObjectId,
       wikiPageKey.wikiPageId,
       'attachments',
+    )
+  }
+
+  public getWikiHeaderTreeQueryKey(
+    ownerObjectType: WikiOwnerType,
+    ownerObjectId: string,
+  ) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      ownerObjectType,
+      ownerObjectId,
+      'headerTree',
+    )
+  }
+
+  public getWikiOrderHintQueryKey(entityId: string) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      ObjectType.ENTITY,
+      entityId,
+      'orderHint',
+    )
+  }
+
+  public getWikiHistoryQueryKey(wikiPage: WikiPageReference) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      wikiPage.ownerObjectType,
+      wikiPage.ownerObjectId,
+      wikiPage.wikiPageId,
+      'history',
+    )
+  }
+
+  public getWikiPageVersionQueryKey(
+    wikiPage: WikiPageReference,
+    wikiVersion: number,
+  ) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      wikiPage.ownerObjectType,
+      wikiPage.ownerObjectId,
+      wikiPage.wikiPageId,
+      'version',
+      wikiVersion,
     )
   }
 
@@ -750,6 +822,28 @@ export class KeyFactory {
     }
   }
 
+  public getPreviewTextQueryKey(fileHandleAssociation: FileHandleAssociation) {
+    return this.getKey('previewText', fileHandleAssociation)
+  }
+
+  public getNotebookPreviewHtmlQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('notebookPreviewHtml', fileHandleAssociation)
+  }
+
+  public getTiffPreviewPngQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('tiffPreviewPng', fileHandleAssociation)
+  }
+
+  public getPresignedFileUrlQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('presignedFileUrl', fileHandleAssociation)
+  }
+
   public getPresignedUrlFromFHAJsonContentQueryKey(
     fileHandleAssociation: FileHandleAssociation,
     forceAnonymous: boolean,
@@ -821,6 +915,38 @@ export class KeyFactory {
       sort,
       ascending,
     })
+  }
+
+  public getForumThreadCountQueryKey(
+    forumId: string,
+    filter: DiscussionFilterGenerated,
+  ) {
+    return this.getKey('forumthread', forumId, 'count', filter)
+  }
+
+  public getThreadReplyCountQueryKey(
+    threadId: string,
+    filter: DiscussionFilterGenerated,
+  ) {
+    return this.getKey('reply', threadId, 'count', filter)
+  }
+
+  public getReplyBundleQueryKey(threadId: string, replyId: string) {
+    return this.getKey('reply', threadId, 'bundle', replyId)
+  }
+
+  public getSubscriberCountQueryKey(
+    objectId: string,
+    objectType: SubscriptionObjectType,
+  ) {
+    return this.getKey('subscribers', objectId, objectType, 'count')
+  }
+
+  public getSubscribersInfiniteQueryKey(
+    objectId: string,
+    objectType: SubscriptionObjectType,
+  ) {
+    return this.getKey('subscribers', objectId, objectType, 'infinite')
   }
 
   public getEntityThreadsQueryKey(
@@ -961,6 +1087,15 @@ export class KeyFactory {
     return this.getKey('team', teamId, 'memberCount')
   }
 
+  public getTeamOpenRequestCountQueryKey(teamId: string) {
+    return this.getKey('team', teamId, 'openRequestCount')
+  }
+
+  /** The signed-in user's open requests to join the teams they administer */
+  public getOpenMembershipRequestCountQueryKey() {
+    return this.getKey('openMembershipRequestCount')
+  }
+
   public getIsUserMemberOfTeamQueryKey(teamId: string, userId: string) {
     return this.getKey('team', teamId, 'member', userId)
   }
@@ -1043,8 +1178,17 @@ export class KeyFactory {
     return this.getKey('userTeams', userId)
   }
 
+  public getUserTeamsByNameQueryKey(userId: string) {
+    return this.getKey('userTeams', userId, 'byName')
+  }
+
   public getPersonalAccessTokensQueryKey() {
     return this.getKey('personalAccessTokens')
+  }
+
+  /** Prefix matching every page of the signed-in user's projects, whatever the parameters */
+  public getAllMyProjectsQueryKey() {
+    return this.getKey('myProjects')
   }
 
   public getMyProjectsQueryKey(params?: GetProjectsParameters) {
@@ -1164,14 +1308,15 @@ export class KeyFactory {
   public getProjectStorageUsageKey(projectId: string) {
     return this.getKey('projectstorageusage', projectId)
   }
+  /** Prefix of every page of a Docker repository's tags */
+  public getDockerTagsQueryKey(id: string) {
+    return this.getKey('dockerTag', id)
+  }
   public getPaginatedDockerTagQueryKey(
     id: string,
-    offset: string,
-    limit: string,
-    sort: string,
-    sortDirection: string,
+    params: Required<Omit<GetDockerTagsParams, 'entityId'>>,
   ) {
-    return this.getKey('dockerTag', id, offset, limit, sort, sortDirection)
+    return this.getKey('dockerTag', id, params)
   }
 
   public getDefaultColumnModelsQueryKey(
@@ -1196,6 +1341,23 @@ export class KeyFactory {
 
   public getEvaluationRoundsQueryKey(evaluationId: string) {
     return this.getKey('evaluation', evaluationId, 'rounds')
+  }
+
+  public getEvaluationAccessQueryKey(evalId: string, accessType: string) {
+    return this.getKey('evaluation', evalId, 'access', accessType)
+  }
+
+  public getEvaluationAclQueryKey(evalId: string) {
+    return this.getKey('evaluation', evalId, 'acl')
+  }
+
+  public getUserEvaluationPermissionsQueryKey(evalId: string) {
+    return this.getKey('evaluation', evalId, 'permissions')
+  }
+
+  /** Prefix of every evaluation query */
+  public getAllEvaluationsQueryKey() {
+    return this.getKey('evaluation')
   }
 
   public chatAgentSessionHistoryQueryKey(params?: SessionHistoryRequest) {
@@ -1308,6 +1470,55 @@ export class KeyFactory {
       'list',
       organizationName,
       schemaName,
+    )
+  }
+
+  public getAllUploadDestinationsQueryKey() {
+    return this.getKey('uploadDestination')
+  }
+
+  public getMyStorageLocationSettingsQueryKey() {
+    return this.getKey('storageLocation', 'mine')
+  }
+
+  public getChallengeRegistratableTeamsQueryKey(challengeId: string) {
+    return this.getKey('challenge', challengeId, 'registratableTeams')
+  }
+
+  public getAvailableEvaluationsQueryKey(evaluationIds?: string[]) {
+    return this.getKey('evaluation', 'available', { evaluationIds })
+  }
+
+  /** Without a team ID, the key of every team's eligibility for the evaluation */
+  public getTeamSubmissionEligibilityQueryKey(
+    evaluationId: string,
+    teamId?: string,
+  ) {
+    return this.getKey(
+      'evaluation',
+      evaluationId,
+      'teamSubmissionEligibility',
+      teamId,
+    )
+  }
+
+  /**
+   * Evaluations whose content source is the entity and whose permissions the user can change.
+   * Also the prefix of {@link getAllEntityShareableEvaluationsQueryKey}.
+   */
+  public getEntityShareableEvaluationsQueryKey(entityId: string) {
+    return this.getKey(
+      entityQueryKeyObjects.entity(entityId),
+      'shareableEvaluations',
+    )
+  }
+
+  /** Every page of the evaluations of {@link getEntityShareableEvaluationsQueryKey} */
+  public getAllEntityShareableEvaluationsQueryKey(entityId: string) {
+    return this.getKey(
+      entityQueryKeyObjects.entity(entityId),
+      'shareableEvaluations',
+      'all',
     )
   }
 }

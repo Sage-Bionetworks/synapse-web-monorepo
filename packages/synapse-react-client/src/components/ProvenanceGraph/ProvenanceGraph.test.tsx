@@ -138,4 +138,35 @@ describe('ProvenanceGraph', () => {
       screen.queryByRole('button', { name: EDIT_PROVENANCE_TEXT }),
     ).not.toBeInTheDocument()
   })
+
+  test('loads nothing again when it is mounted again', async () => {
+    const requests: string[] = []
+    const onRequestStart = ({ request }: { request: Request }) => {
+      requests.push(`${request.method} ${request.url}`)
+    }
+    server.events.on('request:start', onRequestStart)
+    onTestFinished(() => {
+      server.events.removeListener('request:start', onRequestStart)
+    })
+    const wrapper = createWrapper()
+    const props: ProvenanceProps = {
+      entityRefs: [
+        {
+          targetId: mockFileEntityData.id,
+          targetVersionNumber: mockFileEntityData.entity.versionNumber,
+        },
+      ],
+      containerHeight: '500px',
+    }
+    const { unmount } = render(<ProvenanceGraph {...props} />, { wrapper })
+    expect(await screen.findByText(mockActivity.name)).toBeInTheDocument()
+    const firstLoad = [...requests]
+    expect(firstLoad.length).toBeGreaterThan(0)
+
+    unmount()
+    render(<ProvenanceGraph {...props} />, { wrapper })
+
+    expect(await screen.findByText(mockActivity.name)).toBeInTheDocument()
+    expect(requests).toEqual(firstLoad)
+  })
 })

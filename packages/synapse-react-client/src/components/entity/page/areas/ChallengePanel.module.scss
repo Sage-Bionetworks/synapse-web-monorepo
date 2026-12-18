@@ -1,0 +1,26 @@
+.panel {
+  padding: 20px;
+}
+
+.properties {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  row-gap: 12px;
+  margin: 16px 0 0;
+}
+
+.propertyName {
+  color: var(--synapse-gray-700);
+  font-weight: 700;
+}
+
+.propertyValue {
+  margin: 0;
+}
+
+.teamHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}

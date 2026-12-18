@@ -1,43 +1,50 @@
-import SynapseClient from '@/synapse-client'
-import { useSynapseContext } from '@/utils'
-import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
-  Direction,
-  DockerCommit,
-  PaginatedResults,
-  SortBy,
-} from '@sage-bionetworks/synapse-types'
+  PaginatedResultsOfDockerCommit,
+  SynapseClientError,
+} from '@sage-bionetworks/synapse-client'
 import { useQuery, UseQueryOptions } from '@tanstack/react-query'
 
+export type GetDockerTagsParams = {
+  /** ID of the Docker repository */
+  entityId: string
+  offset?: number
+  limit?: number
+  /** The field the tags are sorted by */
+  sort?: 'CREATED_ON' | 'TAG'
+  /** Defaults to newest first */
+  ascending?: boolean
+}
+
+/** A page of a Docker repository's tags, each with the latest commit of that tag */
 export function useGetDockerTags(
-  entityId: string,
-  offset: string | number = 0,
-  limit: string | number = 20,
-  sort: SortBy = SortBy.CREATED_ON,
-  sortDirection: Direction = Direction.DESC,
+  {
+    entityId,
+    offset = 0,
+    limit = 20,
+    sort = 'CREATED_ON',
+    ascending = false,
+  }: GetDockerTagsParams,
   options?: Partial<
-    UseQueryOptions<PaginatedResults<DockerCommit>, SynapseClientError>
+    UseQueryOptions<PaginatedResultsOfDockerCommit, SynapseClientError>
   >,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
+  const { synapseClient, keyFactory } = useSynapseContext()
   return useQuery({
     ...options,
-    queryKey: keyFactory.getPaginatedDockerTagQueryKey(
-      entityId,
-      offset.toString(),
-      limit.toString(),
+    queryKey: keyFactory.getPaginatedDockerTagQueryKey(entityId, {
+      offset,
+      limit,
       sort,
-      sortDirection,
-    ),
-
+      ascending,
+    }),
     queryFn: () =>
-      SynapseClient.getDockerTag(
-        entityId,
-        accessToken,
+      synapseClient.dockerCommitServicesClient.getRepoV1EntityIdDockerTag({
+        id: entityId,
         offset,
         limit,
         sort,
-        sortDirection,
-      ),
+        ascending,
+      }),
   })
 }

@@ -13,6 +13,7 @@ import getAllChallengeHandlers from './handlers/challengeHandlers'
 import { getDataAccessRequestHandlers } from './handlers/dataAccessRequestHandlers'
 import { getDiscussionHandlers } from './handlers/discussionHandlers'
 import { getDoiHandler } from './handlers/doiHandlers'
+import { getDockerHandlers } from './handlers/dockerHandlers'
 import { getEDucTemplateHandlers } from './handlers/eDucTemplateHandlers'
 import { getEntityHandlers } from './handlers/entityHandlers'
 import { getEvaluationHandlers } from './handlers/evaluationHandlers'
@@ -37,6 +38,7 @@ import {
   getHandlersForTableQuery,
 } from './handlers/tableQueryHandlers'
 import getAllTeamHandlers from './handlers/teamHandlers'
+import { getVersionHandlers } from './handlers/versionHandlers'
 import {
   getCurrentUserCertifiedValidatedHandler,
   getUserProfileHandlers,
@@ -90,6 +92,7 @@ export function getHandlersForStorybook(
     discussion: getDiscussionHandlers(backendOrigin),
     subscription: getSubscriptionHandlers(backendOrigin),
     evaluation: getEvaluationHandlers(backendOrigin),
+    docker: getDockerHandlers(backendOrigin),
     createColumnModelBatch: [getCreateColumnModelBatchHandler(backendOrigin)],
     annotationColumn: getAnnotationColumnHandlers(
       MOCK_ANNOTATION_COLUMN_RESPONSE,
@@ -113,6 +116,7 @@ export function getHandlersForStorybook(
     search: getHandlersForSearchQuery(backendOrigin),
     webhook: getWebhookHandlers(backendOrigin),
     validationSchema: getValidationSchemaHandlers(backendOrigin),
+    version: getVersionHandlers(backendOrigin),
     datacite: getDataciteHandler(),
   }
 }

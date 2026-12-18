@@ -1,5 +1,9 @@
 import { delay } from '@/synapse-client/HttpClient'
-import { IdList } from '@sage-bionetworks/synapse-client'
+import {
+  Count,
+  IdList,
+  PaginatedTeamIds,
+} from '@sage-bionetworks/synapse-client'
 import {
   CreateMembershipRequestRequest,
   CreateTeamRequest,
@@ -15,6 +19,7 @@ import { http, HttpResponse } from 'msw'
 import {
   mockTeamMembershipInvitations,
   mockTeamMembershipStatuses,
+  mockTeamOpenRequests,
   mockTeams,
 } from '../../team/mockTeam'
 import { MOCK_USER_ID } from '../../user/mock_user_profile'
@@ -266,6 +271,138 @@ export function getDeleteMembershipInvitationHandler(
   )
 }
 
+/** The number of team IDs on a page of a mock user's teams */
+export const MOCK_USER_TEAM_IDS_PAGE_SIZE = 10
+
+/** The mock teams a user is a member of, sorted by name when `sortByName` */
+function getUserTeams(userId: string, sortByName: boolean): Team[] {
+  const teams = mockedTeamMembershipService
+    .getMany(membership => membership.isMember && membership.userId === userId)
+    .flatMap(
+      membership => mockedTeamService.getOneById(membership.teamId) ?? [],
+    )
+  return sortByName
+    ? teams.toSorted((a, b) => a.name.localeCompare(b.name))
+    : teams
+}
+
+/** How {@link getUserTeamIdsHandler} serves a user's team IDs */
+export type UserTeamIdsHandlerOptions = {
+  /** The IDs to serve, in this order. By default, the mock teams the user is a member of, sorted as requested. */
+  teamIds?: string[]
+  /** The number of IDs on a page */
+  pageSize?: number
+  /** The indexes of the pages that fail with a server error */
+  failingPages?: number[]
+  /** Called with the user ID and query of each request */
+  onRequest?: (userId: string, searchParams: URLSearchParams) => void
+}
+
+/**
+ * Serves `GET /user/:id/team/id`, a page of team IDs at a time. The next page token is the offset of the next page,
+ * so with a page size of 1 it is the index of the next page.
+ */
+export function getUserTeamIdsHandler(
+  backendOrigin: string,
+  {
+    teamIds,
+    pageSize = MOCK_USER_TEAM_IDS_PAGE_SIZE,
+    failingPages = [],
+    onRequest,
+  }: UserTeamIdsHandlerOptions = {},
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/user/:userId/team/id`,
+    ({ params, request }) => {
+      const userId = params.userId as string
+      const searchParams = new URL(request.url).searchParams
+      onRequest?.(userId, searchParams)
+      const offset = Number(searchParams.get('nextPageToken') ?? 0)
+      if (failingPages.includes(Math.floor(offset / pageSize))) {
+        const errorResponse: SynapseApiResponse<PaginatedTeamIds> = {
+          concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+          reason: 'Mock server error for this page of team IDs',
+        }
+        return HttpResponse.json(errorResponse, { status: 500 })
+      }
+      const ids = teamIds ?? getUserTeamIds(userId, searchParams)
+      const nextOffset = offset + pageSize
+      const response: SynapseApiResponse<PaginatedTeamIds> = {
+        teamIds: ids.slice(offset, nextOffset),
+        nextPageToken: nextOffset < ids.length ? String(nextOffset) : undefined,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+/** The IDs of the mock teams the user is a member of, sorted as the request asks */
+function getUserTeamIds(userId: string, searchParams: URLSearchParams) {
+  const teams = getUserTeams(userId, searchParams.get('sort') === 'TEAM_NAME')
+  if (searchParams.get('ascending') === 'false') {
+    teams.reverse()
+  }
+  return teams.map(team => team.id)
+}
+
+/** Serves `GET /user/:id/team`: the mock teams the user is a member of, by offset and limit */
+export function getUserTeamsHandler(backendOrigin: string) {
+  return http.get(
+    `${backendOrigin}/repo/v1/user/:userId/team`,
+    ({ params, request }) => {
+      const searchParams = new URL(request.url).searchParams
+      const offset = Number(searchParams.get('offset') ?? 0)
+      const limit = Number(searchParams.get('limit') ?? 10)
+      const teams = getUserTeams(params.userId as string, false)
+      const response: SynapseApiResponse<PaginatedResults<Team>> = {
+        results: teams.slice(offset, offset + limit),
+        totalNumberOfResults: teams.length,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+/** Serves `GET /team/:id/openRequest`: the team's requests among `openRequests`, by offset and limit */
+export function getTeamOpenRequestsHandler(
+  backendOrigin: string,
+  openRequests: readonly MembershipRequest[] = mockTeamOpenRequests,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/team/:teamId/openRequest`,
+    ({ params, request }) => {
+      const searchParams = new URL(request.url).searchParams
+      const offset = Number(searchParams.get('offset') ?? 0)
+      const limit = Number(searchParams.get('limit') ?? 10)
+      const teamRequests = openRequests.filter(
+        openRequest => openRequest.teamId === params.teamId,
+      )
+      const response: SynapseApiResponse<PaginatedResults<MembershipRequest>> =
+        {
+          results: teamRequests.slice(offset, offset + limit),
+          totalNumberOfResults: teamRequests.length,
+        }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+/** Serves `GET /membershipRequest/openRequestCount`: the number of `openRequests` */
+export function getOpenMembershipRequestCountHandler(
+  backendOrigin: string,
+  openRequests: readonly MembershipRequest[] = mockTeamOpenRequests,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/membershipRequest/openRequestCount`,
+    () => {
+      const response: SynapseApiResponse<Count> = {
+        count: openRequests.length,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
 export default function getAllTeamHandlers(
   backendOrigin: string,
   initialInvitations: MembershipInvitation[] = [
@@ -295,5 +432,9 @@ export default function getAllTeamHandlers(
       backendOrigin,
       mockedInvitationService,
     ),
+    getUserTeamIdsHandler(backendOrigin),
+    getUserTeamsHandler(backendOrigin),
+    getTeamOpenRequestsHandler(backendOrigin),
+    getOpenMembershipRequestCountHandler(backendOrigin),
   ]
 }

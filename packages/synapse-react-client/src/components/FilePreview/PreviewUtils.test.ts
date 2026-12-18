@@ -1,13 +1,24 @@
+import mockFileEntityData from '@/mocks/entity/mockFileEntity'
+import mockProjectData from '@/mocks/entity/mockProject'
+import {
+  EntityBundle,
+  FileEntity,
+  FileHandle,
+  FileHandleAssociateType,
+  Link,
+  ProxyFileHandle,
+  S3FileHandle,
+} from '@sage-bionetworks/synapse-types'
+import { PreviewRendererType } from './PreviewRendererType'
 import {
   CODE_EXTENSIONS,
+  getFileEntityPreviewTarget,
   getOriginalFileHandleRenderer,
   getPreviewFileHandleRenderer,
   IMAGE_CONTENT_TYPES,
   MARKDOWN_EXTENSIONS,
   VIDEO_EXTENSIONS,
 } from './PreviewUtils'
-import { PreviewRendererType } from './PreviewRendererType'
-import { ProxyFileHandle, S3FileHandle } from '@sage-bionetworks/synapse-types'
 
 const s3FileHandle: S3FileHandle = {
   bucketName: '',
@@ -81,7 +92,7 @@ describe('PreviewUtils', () => {
         getOriginalFileHandleRenderer({
           ...s3FileHandle,
           fileName: 'myFile.html',
-          contentType: 'text/html',
+          contentType: 'text/html; charset=utf-8',
         }),
       ).toBe(PreviewRendererType.HTML)
     })
@@ -209,6 +220,30 @@ describe('PreviewUtils', () => {
         getPreviewFileHandleRenderer(previewFileHandle, dataFileHandle),
       ).toBe(PreviewRendererType.TAB)
     })
+    it('returns TAB if the preview is plain text and the original file is a tsv file', () => {
+      expect(
+        getPreviewFileHandleRenderer(
+          { ...s3FileHandle, contentType: 'text/plain' },
+          { ...s3FileHandle, contentType: 'text/tab-separated-values' },
+        ),
+      ).toBe(PreviewRendererType.TAB)
+    })
+    it('returns CSV if the preview is plain text and the original file is a csv file', () => {
+      expect(
+        getPreviewFileHandleRenderer(
+          { ...s3FileHandle, contentType: 'text/plain' },
+          { ...s3FileHandle, contentType: 'text/csv' },
+        ),
+      ).toBe(PreviewRendererType.CSV)
+    })
+    it('matches preview content types that have parameters', () => {
+      expect(
+        getPreviewFileHandleRenderer(
+          { ...s3FileHandle, contentType: 'text/csv; charset=utf-8' },
+          s3FileHandle,
+        ),
+      ).toBe(PreviewRendererType.CSV)
+    })
     it('returns PLAINTEXT if the preview is plaintext', () => {
       const previewFileHandle: S3FileHandle = {
         ...s3FileHandle,
@@ -244,6 +279,212 @@ describe('PreviewUtils', () => {
       expect(
         getPreviewFileHandleRenderer(previewFileHandle, dataFileHandle),
       ).toBe(PreviewRendererType.NONE)
+    })
+  })
+
+  describe('getFileEntityPreviewTarget', () => {
+    const DATA_FILE_HANDLE_ID = '111'
+    const PREVIEW_FILE_HANDLE_ID = '222'
+    const fileEntity: FileEntity = {
+      ...mockFileEntityData.entity,
+      dataFileHandleId: DATA_FILE_HANDLE_ID,
+    }
+    const dataFileHandle: S3FileHandle = {
+      ...s3FileHandle,
+      id: DATA_FILE_HANDLE_ID,
+      fileName: 'data.bin',
+      contentType: 'application/octet-stream',
+    }
+    const previewFileHandle: S3FileHandle = {
+      ...s3FileHandle,
+      id: PREVIEW_FILE_HANDLE_ID,
+      fileName: 'preview.txt',
+      contentType: 'text/plain',
+      isPreview: true,
+    }
+    function getBundle(fileHandles: FileHandle[]): EntityBundle {
+      return { ...mockFileEntityData.bundle, entity: fileEntity, fileHandles }
+    }
+    function getAssociation(fileHandleId: string) {
+      return {
+        fileHandleId,
+        associateObjectId: fileEntity.id!,
+        associateObjectType: FileHandleAssociateType.FileEntity,
+      }
+    }
+
+    type TargetCase = {
+      dataFileHandle: FileHandle
+      previewFileHandle?: S3FileHandle
+    }
+    // A Record so that a new PreviewRendererType fails type-checking until it gets a case here
+    const casesByType: Record<
+      Exclude<PreviewRendererType, PreviewRendererType.NONE>,
+      TargetCase
+    > = {
+      [PreviewRendererType.VIDEO]: {
+        dataFileHandle: { ...dataFileHandle, fileName: 'movie.mp4' },
+      },
+      [PreviewRendererType.IPYNB]: {
+        dataFileHandle: { ...dataFileHandle, fileName: 'analysis.ipynb' },
+      },
+      [PreviewRendererType.IMAGE]: {
+        dataFileHandle: { ...dataFileHandle, contentType: 'image/png' },
+      },
+      [PreviewRendererType.HTML]: {
+        dataFileHandle: { ...dataFileHandle, contentType: 'text/html' },
+      },
+      [PreviewRendererType.PDF]: {
+        dataFileHandle: { ...dataFileHandle, contentType: 'application/pdf' },
+      },
+      [PreviewRendererType.CODE]: {
+        dataFileHandle: { ...dataFileHandle, fileName: 'script.py' },
+      },
+      [PreviewRendererType.MARKDOWN]: {
+        dataFileHandle: { ...dataFileHandle, fileName: 'README.md' },
+      },
+      [PreviewRendererType.TIFF]: {
+        dataFileHandle: { ...dataFileHandle, contentType: 'image/tiff' },
+      },
+      [PreviewRendererType.PLAINTEXT]: { dataFileHandle, previewFileHandle },
+      [PreviewRendererType.ZIP]: {
+        dataFileHandle: { ...dataFileHandle, contentType: 'application/zip' },
+        previewFileHandle: { ...previewFileHandle, contentType: 'text/csv' },
+      },
+      [PreviewRendererType.CSV]: {
+        dataFileHandle: { ...dataFileHandle, contentType: 'text/csv' },
+        previewFileHandle,
+      },
+      [PreviewRendererType.TAB]: {
+        dataFileHandle,
+        previewFileHandle: {
+          ...previewFileHandle,
+          contentType: 'text/tab-separated-values',
+        },
+      },
+    }
+
+    it.each(Object.entries(casesByType))(
+      'chooses %s for a file that can be previewed that way',
+      (previewType, testCase) => {
+        const fileHandles = [testCase.dataFileHandle]
+        if (testCase.previewFileHandle) {
+          fileHandles.push(testCase.previewFileHandle)
+        }
+        const expectedFileHandle =
+          testCase.previewFileHandle ?? testCase.dataFileHandle
+
+        expect(
+          getFileEntityPreviewTarget(getBundle(fileHandles), true),
+        ).toEqual({
+          status: 'ready',
+          previewType,
+          fileHandle: expectedFileHandle,
+          fileHandleAssociation: getAssociation(expectedFileHandle.id),
+        })
+      },
+    )
+
+    it('shows a preview image from the data file handle', () => {
+      const imagePreview = { ...previewFileHandle, contentType: 'image/png' }
+      expect(
+        getFileEntityPreviewTarget(
+          getBundle([dataFileHandle, imagePreview]),
+          true,
+        ),
+      ).toEqual({
+        status: 'ready',
+        previewType: PreviewRendererType.IMAGE,
+        fileHandle: dataFileHandle,
+        fileHandleAssociation: getAssociation(DATA_FILE_HANDLE_ID),
+      })
+    })
+
+    it('prefers the data file handle when both can be rendered', () => {
+      const pdf = { ...dataFileHandle, contentType: 'application/pdf' }
+      expect(
+        getFileEntityPreviewTarget(getBundle([pdf, previewFileHandle]), true),
+      ).toMatchObject({
+        status: 'ready',
+        previewType: PreviewRendererType.PDF,
+        fileHandle: pdf,
+      })
+    })
+
+    it('returns none for an entity that is not a file', () => {
+      expect(getFileEntityPreviewTarget(mockProjectData.bundle, true)).toEqual({
+        status: 'none',
+      })
+    })
+
+    it('returns none for a Link, whose target must be previewed instead', () => {
+      const link: Link = {
+        concreteType: 'org.sagebionetworks.repo.model.Link',
+        id: 'syn999',
+        name: 'A link',
+        linksTo: { targetId: fileEntity.id! },
+        linksToClassName: 'org.sagebionetworks.repo.model.FileEntity',
+      }
+      expect(
+        getFileEntityPreviewTarget(
+          { ...getBundle([dataFileHandle]), entity: link },
+          true,
+        ),
+      ).toEqual({ status: 'none' })
+    })
+
+    it('asks an anonymous user to sign in when the data file handle is not visible', () => {
+      expect(getFileEntityPreviewTarget(getBundle([]), false)).toEqual({
+        status: 'signInRequired',
+      })
+    })
+
+    it('returns none for a signed-in user who cannot see the data file handle', () => {
+      expect(getFileEntityPreviewTarget(getBundle([]), true)).toEqual({
+        status: 'none',
+      })
+    })
+
+    it('previews a file that only has a renderable preview for an anonymous user who can see it', () => {
+      expect(
+        getFileEntityPreviewTarget(
+          getBundle([dataFileHandle, previewFileHandle]),
+          false,
+        ),
+      ).toMatchObject({
+        status: 'ready',
+        previewType: PreviewRendererType.PLAINTEXT,
+        fileHandle: previewFileHandle,
+      })
+    })
+
+    it('returns none when neither file handle can be rendered', () => {
+      expect(
+        getFileEntityPreviewTarget(getBundle([dataFileHandle]), true),
+      ).toEqual({ status: 'none' })
+      expect(
+        getFileEntityPreviewTarget(
+          getBundle([
+            dataFileHandle,
+            { ...previewFileHandle, contentType: 'application/octet-stream' },
+          ]),
+          true,
+        ),
+      ).toEqual({ status: 'none' })
+    })
+
+    it('ignores a preview file handle that is not stored in the cloud', () => {
+      const proxyPreview: ProxyFileHandle = {
+        ...previewFileHandle,
+        concreteType: 'org.sagebionetworks.repo.model.file.ProxyFileHandle',
+        filePath: '',
+      }
+      expect(
+        getFileEntityPreviewTarget(
+          getBundle([dataFileHandle, proxyPreview]),
+          true,
+        ),
+      ).toEqual({ status: 'none' })
     })
   })
 })

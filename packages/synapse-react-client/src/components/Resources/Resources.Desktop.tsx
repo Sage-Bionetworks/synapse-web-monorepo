@@ -32,7 +32,7 @@ export default function ResourcesDesktop({ data }: ResourcesDesktopProps) {
         {data?.map((el, curIndex) => {
           const { ownerId, wikiId } = el
           return (
-            <span key={ownerId} className={index === curIndex ? '' : 'hide'}>
+            <span key={ownerId} hidden={index !== curIndex}>
               <MarkdownSynapse ownerId={ownerId} wikiId={wikiId} />
             </span>
           )

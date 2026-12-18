@@ -130,7 +130,7 @@ function SubmissionsPage() {
   )
 }
 
-/** The Data Access Management dashboard's routes. SWC mounts them at `/DataAccessManagement:default`. */
+/** The Data Access Management dashboard's routes. SWC and synapse-web-client mount them at `/DataAccessManagement:default`. */
 export const reviewerDashboardRoutes: RouteObject[] = [
   {
     element: <ReviewerDashboardLayout />,

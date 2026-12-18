@@ -7,4 +7,6 @@ export type GetProjectsParameters = {
   filter?: 'ALL' | 'CREATED' | 'PARTICIPATED' | 'TEAM'
   sort?: 'LAST_ACTIVITY' | 'PROJECT_NAME'
   sortDirection?: 'ASC' | 'DESC'
+  /** The page size */
+  limit?: number
 }

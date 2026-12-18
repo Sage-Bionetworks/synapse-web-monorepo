@@ -25,6 +25,7 @@
     { "path": "./apps/SageAccountWeb" },
     { "path": "./apps/synapse-oauth-signin" },
     { "path": "./apps/synapse-portal-framework" },
+    { "path": "./apps/synapse-web-client" },
     { "path": "./packages/markdown-it-container" },
     { "path": "./packages/markdown-it-synapse" },
     { "path": "./packages/markdown-it-synapse-table" },

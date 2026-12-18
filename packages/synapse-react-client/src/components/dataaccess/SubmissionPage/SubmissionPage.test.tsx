@@ -1,5 +1,5 @@
 import AccessRequirementList from '@/components/AccessRequirementList/AccessRequirementList'
-import { DiscussionThread } from '@/components/Forum'
+import DiscussionThread from '@/components/Forum/DiscussionThread'
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
 import { mockClinicalSchema } from '@/mocks/accessRequirement/mockJsonSchemas'
 import { MOCK_FILE_HANDLE_ID } from '@/mocks/mock_file_handle'
@@ -62,10 +62,11 @@ import {
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import type { MockInstance } from 'vitest'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import * as RejectDataAccessRequestModalModule from '../RejectDataAccessRequestModal'
 import { CancelDataAccessRequestConfirmationModal } from './CancelDataAccessRequestConfirmationModal'
 import SubmissionPage, {
+  REPLY_ID_SEARCH_PARAMETER,
   SUBMISSION_PRINT_TITLE,
   SubmissionPageProps,
 } from './SubmissionPage'
@@ -96,9 +97,7 @@ vi.mock('./CancelDataAccessRequestConfirmationModal')
 
 vi.mock('@/components/AccessRequirementList/AccessRequirementList')
 
-vi.mock('@/components/Forum', () => ({
-  DiscussionThread: vi.fn(),
-}))
+vi.mock('@/components/Forum/DiscussionThread')
 
 // Mock links to file handles
 vi.mock('../../widgets/FileHandleLink', () => ({
@@ -114,6 +113,12 @@ vi.mock('../../widgets/FileHandleLink', () => ({
 }))
 
 vi.mocked(useNavigate).mockReturnValue(vi.fn())
+let searchParams = new URLSearchParams()
+const mockSetSearchParams = vi.fn()
+vi.mocked(useSearchParams).mockImplementation(() => [
+  searchParams,
+  mockSetSearchParams,
+])
 
 // Mock the access requirement wiki
 vi.mock('../../Markdown/MarkdownSynapse', () => ({
@@ -173,6 +178,8 @@ const mockAccessApproval: AccessApproval = {
 
 describe('Submission Page tests', () => {
   beforeEach(() => {
+    searchParams = new URLSearchParams()
+    mockSetSearchParams.mockClear()
     // Configure MSW
     server.use(
       // Return submission based on ID
@@ -734,7 +741,7 @@ describe('Submission Page tests', () => {
       )
     })
 
-    it('renders the Discussion section when the submission has an associated thread', async () => {
+    function mockThreadForSubmission() {
       const thread = generateDiscussionThreadBundle({
         forumId: 'test-forum-id',
         projectId: 'test-project-id',
@@ -747,6 +754,11 @@ describe('Submission Page tests', () => {
           () => HttpResponse.json(thread, { status: 200 }),
         ),
       )
+      return thread
+    }
+
+    it('renders the Discussion section when the submission has an associated thread', async () => {
+      const thread = mockThreadForSubmission()
 
       renderComponent({
         submissionId: SUBMITTED_SUBMISSION_ID,
@@ -756,6 +768,37 @@ describe('Submission Page tests', () => {
       await screen.findByTestId('DiscussionThread')
       expect(mockDiscussionThread).toHaveBeenLastRenderedWithProps(
         expect.objectContaining({ threadId: thread.id }),
+      )
+    })
+
+    it('links replies to this page, shows the reply a link names, and drops it to show all replies', async () => {
+      mockThreadForSubmission()
+      searchParams = new URLSearchParams({
+        [REPLY_ID_SEARCH_PARAMETER]: '9',
+        other: 'kept',
+      })
+
+      renderComponent({
+        submissionId: SUBMITTED_SUBMISSION_ID,
+        isReviewer: false,
+      })
+
+      await screen.findByTestId('DiscussionThread')
+      const props = mockDiscussionThread.mock.lastCall![0]
+      expect(props.replyId).toBe('9')
+      expect(props.getReplyUrl?.('10')).toBe(
+        `${window.location.origin}${window.location.pathname}?${REPLY_ID_SEARCH_PARAMETER}=10`,
+      )
+
+      props.onShowAllReplies?.()
+      expect(mockSetSearchParams).toHaveBeenCalledWith(expect.any(Function), {
+        replace: true,
+      })
+      const updateParams = mockSetSearchParams.mock.lastCall![0] as (
+        params: URLSearchParams,
+      ) => URLSearchParams
+      expect(updateParams(new URLSearchParams(searchParams)).toString()).toBe(
+        'other=kept',
       )
     })
 
