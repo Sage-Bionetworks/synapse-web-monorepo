@@ -1,5 +1,5 @@
 import { ErrorBanner } from '@/components/error/ErrorBanner'
-import ProfileSearchBar from '@/components/profile/ProfileSearchBar'
+import ProfileAreaToolbar from '@/components/profile/ProfileAreaToolbar'
 import { TeamAvatarIcon } from '@/components/UserOrTeamBadge/useUserOrTeam'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import { CreateTeamDialog } from '@/features/team/components/CreateTeamDialog'
@@ -11,16 +11,7 @@ import {
 import { useGetUserTeamsByNameInfinite } from '@/synapse-queries/user/useGetUserTeamIds'
 import { getPlacePath } from '@/utils/places/PlaceUrl'
 import { getTeamSearchPath } from '@/utils/places/TeamSearchPlaceToken'
-import Add from '@mui/icons-material/Add'
-import {
-  Box,
-  Button,
-  Chip,
-  Link,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material'
+import { Box, Chip, Link, Stack, Tooltip, Typography } from '@mui/material'
 import { Team } from '@sage-bionetworks/synapse-client'
 import { useEffect, useState } from 'react'
 import { useInView } from 'react-intersection-observer'
@@ -96,24 +87,19 @@ export default function ProfileTeamsArea({
 
   return (
     <Stack spacing={3}>
-      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
-        <ProfileSearchBar
-          label="Team name"
-          buttonText="Search All Teams"
-          value={searchText}
-          onChange={onSearchTextChange}
-          onSearch={text => {
+      <ProfileAreaToolbar
+        search={{
+          label: 'Team name',
+          buttonText: 'Search All Teams',
+          value: searchText,
+          onChange: onSearchTextChange,
+          onSearch: text => {
             void navigate(getTeamSearchPath(text))
-          }}
-        />
-        <Button
-          variant="contained"
-          startIcon={<Add />}
-          onClick={() => setIsCreateTeamDialogOpen(true)}
-        >
-          Create a New Team
-        </Button>
-      </Stack>
+          },
+        }}
+        createButtonText="Create a New Team"
+        onCreate={() => setIsCreateTeamDialogOpen(true)}
+      />
       <CreateTeamDialog
         open={isCreateTeamDialogOpen}
         onClose={() => setIsCreateTeamDialogOpen(false)}
