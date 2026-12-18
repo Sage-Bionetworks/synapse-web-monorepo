@@ -7,6 +7,7 @@ import {
   deleteTeamInviteAcceptanceMessage,
 } from './helpers/messages'
 import { deleteTeam, getTeamIdFromPathname, teamPlace } from './helpers/teams'
+import { APP_ORIGIN } from './helpers/origins'
 import {
   getAdminPAT,
   goToDashboard,
@@ -94,6 +95,21 @@ testAuth.describe('Teams', () => {
           await dismissAlert(userPage, `Team Created: ${TEAM_NAME}`)
           await expectTeamPageLoaded(userPage, TEAM_NAME)
           await expect(userPage.getByText('1 team members')).toBeVisible()
+        },
+      )
+
+      await testAuth.step(
+        'user should open the team page from a URL with doubled slashes',
+        async () => {
+          // Absolute: a path starting with `//` would resolve against the base URL to another host
+          await userPage.goto(`${APP_ORIGIN}//${teamPlace}:${teamId}`)
+          await waitForAppReady(userPage)
+
+          await expect(userPage).toHaveURL(
+            `${APP_ORIGIN}/${teamPlace}:${teamId}`,
+          )
+          await expectTeamPageLoaded(userPage, TEAM_NAME)
+          await expect(userPage).toHaveTitle(`Team - ${TEAM_NAME}`)
         },
       )
 

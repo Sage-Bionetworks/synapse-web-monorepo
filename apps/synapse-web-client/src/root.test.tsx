@@ -1255,32 +1255,56 @@ describe('Layout', () => {
     ).toEqual({ '@type': 'Dataset' })
   })
 
-  function runDocumentScripts(hash: string, host?: string | null) {
+  /** Runs the document's head scripts in a window whose URL is `url`, a path with its query and hash */
+  function runDocumentScripts(url: string, host?: string | null) {
     const document = new DOMParser().parseFromString(
       renderDocument('/bare', undefined, host),
       'text/html',
     )
+    // Joined rather than resolved: a path starting with `//` would resolve to another host
+    const { pathname, search, hash } = new URL(`https://www.synapse.org${url}`)
+    const historyState = { idx: 0 }
     const window = {
-      location: { hash, replace: vi.fn() },
+      location: { pathname, search, hash, replace: vi.fn() },
+      history: { state: historyState, replaceState: vi.fn() },
       SRC_OVERRIDE_ENDPOINT_CONFIG: undefined,
     }
     // The head's scripts run before the app loads
     for (const script of document.head.querySelectorAll('script')) {
       runInNewContext(script.textContent, { window })
     }
-    return window
+    return { window, historyState }
   }
 
   it('moves a legacy #! URL to its path before the app loads', () => {
-    expect(
-      runDocumentScripts('#!Synapse:syn123/wiki/4').location.replace,
-    ).toHaveBeenCalledWith('/Synapse:syn123/wiki/4')
+    const { window } = runDocumentScripts('/#!Synapse:syn123/wiki/4')
+    expect(window.location.replace).toHaveBeenCalledWith(
+      '/Synapse:syn123/wiki/4',
+    )
+    expect(window.history.replaceState).not.toHaveBeenCalled()
   })
 
   it('leaves a page hash alone', () => {
-    expect(
-      runDocumentScripts('#query/abc').location.replace,
-    ).not.toHaveBeenCalled()
+    const { window } = runDocumentScripts('/Synapse:syn123/tables/#query/abc')
+    expect(window.location.replace).not.toHaveBeenCalled()
+    expect(window.history.replaceState).not.toHaveBeenCalled()
+  })
+
+  it('shows the path the server answered for a path with doubled slashes, keeping its query and hash, before the app loads', () => {
+    const { window, historyState } = runDocumentScripts(
+      '//Synapse:syn123//tables/?a=b//c#query/x//y',
+    )
+    expect(window.history.replaceState).toHaveBeenCalledWith(
+      historyState,
+      '',
+      '/Synapse:syn123/tables/?a=b//c#query/x//y',
+    )
+    expect(window.location.replace).not.toHaveBeenCalled()
+  })
+
+  it('leaves a path without doubled slashes alone', () => {
+    const { window } = runDocumentScripts('/Team:123?a=b//c')
+    expect(window.history.replaceState).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -1301,14 +1325,14 @@ describe('Layout', () => {
   ])(
     'points synapse-react-client at the stack of %s before the app loads',
     (host, stack) => {
-      expect(runDocumentScripts('', host).SRC_OVERRIDE_ENDPOINT_CONFIG).toEqual(
-        stack,
-      )
+      expect(
+        runDocumentScripts('/', host).window.SRC_OVERRIDE_ENDPOINT_CONFIG,
+      ).toEqual(stack)
     },
   )
 
   it('leaves synapse-react-client on production when the root loader has no answer', () => {
-    const window = runDocumentScripts('#!Home:0', null)
+    const { window } = runDocumentScripts('/#!Home:0', null)
     expect(window.SRC_OVERRIDE_ENDPOINT_CONFIG).toBeUndefined()
     // The rest of the head script still runs
     expect(window.location.replace).toHaveBeenCalledWith('/Home:0')

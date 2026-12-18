@@ -29,6 +29,7 @@ import { getSynapseWebClientOneSageAppId } from 'synapse-react-client/utils/hook
 import type { EndpointObject } from 'synapse-react-client/utils/functions/getEndpoint'
 import { getPathFromLegacyHashUrl } from 'synapse-react-client/utils/places/LegacyHashUrl'
 import { createAppQueryClient } from './createAppQueryClient'
+import { mergePathSlashes } from '../server/mergeSlashes'
 import { useTrackLastPlace } from './lastPlace'
 import { useShowsNavDrawer } from './layouts/useShowsNavDrawer'
 import { useNonce } from './nonce'
@@ -89,10 +90,11 @@ export function links() {
 // synapse-react-client reads the stack to call from this global in the browser; it must be set before any of its code
 // runs. On the server, entry.server's instrumentation gives it each request's stack instead. A legacy `/#!Place:token`
 // link never reaches the server, so the browser also moves it to the path before the app renders whatever page the bare
-// path is.
+// path is. The server answers a path with doubled slashes as its merged path, so the browser shows that path, with no
+// new history entry, before the app routes it.
 function getHeadScript(synapseStack: EndpointObject | undefined): string {
   return [
-    `(function () { var path = (${getPathFromLegacyHashUrl.toString()})(window.location); if (path) window.location.replace(path) })()`,
+    `(function () { var location = window.location; var path = (${getPathFromLegacyHashUrl.toString()})(location); if (path) { location.replace(path); return } var pathname = (${mergePathSlashes.toString()})(location.pathname); if (pathname !== location.pathname) window.history.replaceState(window.history.state, '', pathname + location.search + location.hash) })()`,
     // Undefined only when the root loader failed; synapse-react-client then calls production
     ...(synapseStack
       ? [

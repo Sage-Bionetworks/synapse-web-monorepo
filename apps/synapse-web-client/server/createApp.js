@@ -5,6 +5,7 @@ import compression from 'compression'
 import express from 'express'
 import expressStaticGzip from 'express-static-gzip'
 import path from 'node:path'
+import { mergePathSlashes } from './mergeSlashes.js'
 
 // The ALB keeps an idle connection to the task open for its idle timeout, 60 s, and reuses it for later requests. Node
 // must keep it open longer, or it closes a socket the ALB is about to send on, and that request gets a 502.
@@ -41,7 +42,7 @@ function getClientAddress(req, trustedProxyCount) {
 function mergeSlashes(url) {
   const queryStart = url.indexOf('?')
   const pathEnd = queryStart === -1 ? url.length : queryStart
-  return url.slice(0, pathEnd).replaceAll(/\/{2,}/g, '/') + url.slice(pathEnd)
+  return mergePathSlashes(url.slice(0, pathEnd)) + url.slice(pathEnd)
 }
 
 /**
