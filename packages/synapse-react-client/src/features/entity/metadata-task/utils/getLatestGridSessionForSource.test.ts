@@ -17,6 +17,7 @@ const baseContext: SynapseContextType = {
   enabledExperimentalFeatures: [],
   utcTime: false,
   displayOriginalColumnNames: false,
+  wikiTablesShowQueryByDefault: false,
   withErrorBoundary: false,
   downloadCartPageUrl: '',
 }

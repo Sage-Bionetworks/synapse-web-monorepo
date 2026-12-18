@@ -23,6 +23,7 @@ export type SynapsePlotWidgetParams = {
   ytitle?: Plotly.LayoutAxis['title'] // y-axis title
   type: PlotType
   xaxistype?: AxisType
+  yaxistype?: AxisType
   showlegend?: Plotly.Layout['showlegend'] // sets the legend visibility
   horizontal?: boolean // sets the if a bar chart should be horizontal or vertical
   barmode?: Plotly.Layout['barmode'] // Plotly barmode
@@ -44,6 +45,49 @@ export type QueryWrapperPlotNavCustomPlotParams = {
 export type SynapsePlotProps = {
   synapsePlotWidgetParams: SynapsePlotWidgetParams
   customPlotParams?: QueryWrapperPlotNavCustomPlotParams
+}
+
+function getAxisLayout(
+  title: SynapsePlotWidgetParams['xtitle'],
+  type: AxisType | undefined,
+  hideTickLabels: boolean | undefined,
+): Partial<Plotly.LayoutAxis> | undefined {
+  if (!title && !type && !hideTickLabels) {
+    return undefined
+  }
+  return {
+    ...(title && { title }),
+    ...(hideTickLabels && { showticklabels: false }),
+    ...(type && { type }),
+  }
+}
+
+/** The Plotly layout of a plot with these parameters */
+export function getSynapsePlotLayout(
+  params: SynapsePlotWidgetParams,
+): Partial<Plotly.Layout> {
+  const {
+    title,
+    xtitle,
+    ytitle,
+    xaxistype,
+    yaxistype,
+    showlegend,
+    barmode,
+    hideYAxisTickLabels,
+    hideXAxisTickLabels,
+    footnote,
+  } = params
+  const xaxis = getAxisLayout(xtitle, xaxistype, hideXAxisTickLabels)
+  const yaxis = getAxisLayout(ytitle, yaxistype, hideYAxisTickLabels)
+  return {
+    showlegend,
+    title,
+    barmode,
+    ...(footnote && { margin: { b: 40 } }),
+    ...(xaxis && { xaxis }),
+    ...(yaxis && { yaxis }),
+  }
 }
 
 export const SynapsePlot = (props: SynapsePlotProps): React.ReactNode => {
@@ -70,49 +114,13 @@ export const SynapsePlot = (props: SynapsePlotProps): React.ReactNode => {
     return <></>
   }
 
-  const {
-    title,
-    xtitle,
-    ytitle,
-    type,
-    xaxistype,
-    showlegend,
-    barmode,
-    horizontal,
-    displayModeBar,
-    hoverinfo,
-    hideYAxisTickLabels,
-    hideXAxisTickLabels,
-    footnote,
-  } = props.synapsePlotWidgetParams
+  const { type, horizontal, displayModeBar, hoverinfo } =
+    props.synapsePlotWidgetParams
 
   const config: Partial<Plotly.Config> = {
     displayModeBar,
   }
-  const layout: Partial<Plotly.Layout> = {
-    showlegend: showlegend,
-    title,
-    barmode: barmode,
-    ...(footnote && { margin: { b: 40 } }),
-  }
-  if (xtitle || hideXAxisTickLabels) {
-    layout.xaxis = {
-      ...(xtitle && { title: xtitle }),
-      ...(hideXAxisTickLabels && { showticklabels: false }),
-    }
-  }
-  if (xaxistype) {
-    layout.xaxis = {
-      ...layout.xaxis,
-      type: xaxistype,
-    }
-  }
-  if (ytitle || hideYAxisTickLabels) {
-    layout.yaxis = {
-      ...(ytitle && { title: ytitle }),
-      ...(hideYAxisTickLabels && { showticklabels: false }),
-    }
-  }
+  const layout = getSynapsePlotLayout(props.synapsePlotWidgetParams)
   // init plot_data
   const plotData: Partial<Plotly.PlotData>[] = []
   const orientation = horizontal ? 'h' : 'v'
