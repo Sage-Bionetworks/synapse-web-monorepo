@@ -14,6 +14,7 @@ This is a **pnpm + Nx monorepo** for Sage Bionetworks' Synapse web applications.
 - `apps/portals/` — individual data portal apps (adknowledgeportal, nf, genie, etc.)
 - `apps/SageAccountWeb` — User account management app
 - `apps/synapse-oauth-signin` — OAuth2/OIDC authentication app
+- `apps/synapse-web-client` — React Synapse web client (rewrite of SynapseWebClient), server-rendered with React Router framework mode; hosts synapse-react-client components
 - `apps/portals-e2e` — Playwright E2E tests for data portal apps
 
 **Dependency order:** `synapse-client` → `synapse-react-client` → `synapse-portal-framework` → portal apps
@@ -83,7 +84,7 @@ Prefer using SCSS module files. Runtime theming uses CSS variables prefixed `--s
 
 ### Content Security Policy
 
-Production builds of the portals, SageAccountWeb, and synapse-oauth-signin enforce a Content Security Policy built from allowlists in the `vite-config` package. Loading script, styles, fonts, frames, or data from a new origin requires adding it to the app's allowlist, or the browser blocks it. See `CONTENT_SECURITY_POLICY.md` in `vite-config`.
+Production builds of the portals, SageAccountWeb, synapse-oauth-signin, and synapse-web-client enforce a Content Security Policy built from allowlists in the `vite-config` package (synapse-web-client sends it as a per-response header with a script nonce). Loading script, styles, fonts, frames, or data from a new origin requires adding it to the app's allowlist, or the browser blocks it. See `CONTENT_SECURITY_POLICY.md` in `vite-config`.
 
 ### Nx Caching & Build Order
 

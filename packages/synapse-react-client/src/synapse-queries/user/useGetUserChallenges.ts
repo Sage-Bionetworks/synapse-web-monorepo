@@ -1,44 +1,35 @@
 import SynapseClient from '@/synapse-client'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
-import {
-  Challenge,
-  ChallengeWithProjectHeaderPagedResults,
-  PaginatedResults,
-} from '@sage-bionetworks/synapse-types'
+import { ChallengeWithProjectHeader } from '@sage-bionetworks/synapse-types'
 import {
   InfiniteData,
   QueryKey,
   useInfiniteQuery,
   UseInfiniteQueryOptions,
-  useQuery,
-  UseQueryOptions,
 } from '@tanstack/react-query'
 
-export function useGetUserChallenges(
-  userId: string,
-  limit?: number,
-  options?: Partial<
-    UseQueryOptions<PaginatedResults<Challenge>, SynapseClientError>
-  >,
-) {
-  const { accessToken, keyFactory } = useSynapseContext()
+/** The number of a user's challenges requested per page */
+export const USER_CHALLENGES_PAGE_SIZE = 20
 
-  return useQuery({
-    ...options,
-    queryKey: keyFactory.getUserChallengesQueryKey(userId),
-    queryFn: () =>
-      SynapseClient.getUserChallenges(accessToken, userId, 0, limit ?? 10),
-  })
+/** A page of a user's challenges, and the offset of the next page if there is one */
+export type UserChallengesPage = {
+  results: ChallengeWithProjectHeader[]
+  nextOffset?: number
 }
 
+/**
+ * The challenges a user is registered for, each with the header of its project, a page of
+ * {@link USER_CHALLENGES_PAGE_SIZE} at a time. A page shorter than that is the last. A challenge whose project the
+ * caller can't read is left out, as there is nothing to show for it.
+ */
 export function useGetUserChallengesInfinite<
-  TData = InfiniteData<ChallengeWithProjectHeaderPagedResults>,
+  TData = InfiniteData<UserChallengesPage>,
 >(
   userId: string,
   options?: Partial<
     UseInfiniteQueryOptions<
-      ChallengeWithProjectHeaderPagedResults,
+      UserChallengesPage,
       SynapseClientError,
       TData,
       QueryKey,
@@ -48,7 +39,7 @@ export function useGetUserChallengesInfinite<
 ) {
   const { accessToken, keyFactory } = useSynapseContext()
   return useInfiniteQuery<
-    ChallengeWithProjectHeaderPagedResults,
+    UserChallengesPage,
     SynapseClientError,
     TData,
     QueryKey,
@@ -57,41 +48,35 @@ export function useGetUserChallengesInfinite<
     ...options,
     initialPageParam: undefined,
     queryKey: keyFactory.getUserChallengesQueryKey(userId),
-    queryFn: async context => {
-      const challenges = await SynapseClient.getUserChallenges(
+    queryFn: async ({ pageParam = 0 }) => {
+      const { results: challenges } = await SynapseClient.getUserChallenges(
         accessToken,
         userId,
-        context.pageParam, // pass the context.pageParam for the new offset
-        10, // limit
+        pageParam,
+        USER_CHALLENGES_PAGE_SIZE,
       )
-      // also look up the challenge project names (if there are challenges)
-      if (challenges.results.length > 0) {
-        const challengeProjectIds = Array.from(
-          challenges.results,
-          challenge => challenge.projectId,
+      const nextOffset =
+        challenges.length < USER_CHALLENGES_PAGE_SIZE
+          ? undefined
+          : pageParam + challenges.length
+      if (challenges.length === 0) {
+        return { results: [], nextOffset }
+      }
+      // Entity headers leave out the entities the caller can't read, so they can't be paired by position
+      const { results: projectHeaders } =
+        await SynapseClient.getEntityHeadersByIds(
+          challenges.map(challenge => challenge.projectId),
+          accessToken,
         )
-        const challengeProjects =
-          await SynapseClient.getEntityHeadersByIds(challengeProjectIds)
-        const challengeWithProjectHeaderPagedResults: ChallengeWithProjectHeaderPagedResults =
-          {
-            results: Array.from(challenges.results, (challenge, index) => {
-              return {
-                challenge,
-                projectHeader: challengeProjects.results[index],
-              }
-            }),
-            totalNumberOfResults: challenges.totalNumberOfResults,
-          }
-        return challengeWithProjectHeaderPagedResults
-      }
-      return {
-        results: [],
-        totalNumberOfResults: challenges.totalNumberOfResults,
-      }
+      const projectHeadersById = new Map(
+        projectHeaders.map(header => [header.id, header]),
+      )
+      const results = challenges.flatMap(challenge => {
+        const projectHeader = projectHeadersById.get(challenge.projectId)
+        return projectHeader ? [{ challenge, projectHeader }] : []
+      })
+      return { results, nextOffset }
     },
-    getNextPageParam: (lastPage, pages) => {
-      if (lastPage.results.length > 0) return pages.length * 10 //set the new offset to (page * limit)
-      else return undefined
-    },
+    getNextPageParam: page => page.nextOffset,
   })
 }

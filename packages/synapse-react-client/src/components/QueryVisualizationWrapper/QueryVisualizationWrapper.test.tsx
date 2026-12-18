@@ -240,6 +240,24 @@ describe('QueryVisualizationWrapper', () => {
       })
     })
 
+    test("Returns the columnName as-is, ignoring aliases, if the Synapse context's displayOriginalColumnNames is set", async () => {
+      localStorage.removeItem('force-display-original-column-names')
+      render(
+        <TestComponent
+          queryWrapperVisualizationProps={{
+            columnAliases: { testColumnName: 'test column alias' },
+          }}
+        />,
+        { wrapper: createWrapper({ displayOriginalColumnNames: true }) },
+      )
+
+      await waitFor(() => {
+        const getColumnDisplayName =
+          onContextReceived.mock.lastCall![0].getColumnDisplayName
+        expect(getColumnDisplayName('testColumnName')).toBe('testColumnName')
+      })
+    })
+
     test('Returns an alias if defined', async () => {
       render(
         <TestComponent

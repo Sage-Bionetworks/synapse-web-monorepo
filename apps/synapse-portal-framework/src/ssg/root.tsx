@@ -32,7 +32,7 @@ import type { ReactNode } from 'react'
 import type { MetaArgs, MetaDescriptor } from 'react-router'
 import { Links, Meta, Outlet, Scripts } from 'react-router'
 import { PortalScrollRestoration } from '../components/PortalScrollRestoration'
-import { mergeMeta } from '../utils/mergeMeta'
+import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 
 export type RootMetaOptions = {
   /** Portal display name, used as `<title>` and in OG/Twitter title tags. */

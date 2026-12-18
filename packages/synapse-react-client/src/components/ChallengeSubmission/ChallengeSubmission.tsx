@@ -10,10 +10,9 @@ import {
 } from '@/synapse-queries'
 import { useGetTeam } from '@/synapse-queries/team/useTeam'
 import { useSynapseContext } from '@/utils'
-import { EntityType } from '@sage-bionetworks/synapse-client'
+import { Challenge, EntityType } from '@sage-bionetworks/synapse-client'
 import {
   ACCESS_TYPE,
-  Challenge,
   Entity,
   Project,
   PROJECT_CONCRETE_TYPE_VALUE,

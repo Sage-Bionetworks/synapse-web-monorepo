@@ -1,4 +1,5 @@
 import SynapseClient from '@/synapse-client'
+import { useDeleteEvaluation } from '@/synapse-queries/evaluation/useDeleteEvaluation'
 import { useGlobalIsEditingContext } from '@/utils/context/GlobalIsEditingContext'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
@@ -48,6 +49,10 @@ export function EvaluationEditor({
   const [isDirty, setIsDirty] = useState(false)
   const [error, setError] = useState<SynapseClientError>()
   const [showSaveSuccess, setShowSaveSuccess] = useState<boolean>(false)
+  const { mutate: deleteEvaluation } = useDeleteEvaluation({
+    onSuccess: () => onDeleteSuccess(),
+    onError: error => setError(error),
+  })
 
   useEffect(() => {
     setIsEditing(isDirty)
@@ -128,9 +133,10 @@ export function EvaluationEditor({
   const onDelete = evaluation?.id
     ? () => {
         setError(undefined)
-        SynapseClient.deleteEvaluation(evaluation.id!, accessToken)
-          .then(onDeleteSuccess)
-          .catch(error => setError(error))
+        deleteEvaluation({
+          evaluationId: evaluation.id!,
+          contentSource: evaluation.contentSource,
+        })
       }
     : undefined
 
@@ -250,7 +256,7 @@ function EvaluationEditorDropdown({
         />
       )}
 
-      <IconButton onClick={handleMenuClick}>
+      <IconButton onClick={handleMenuClick} aria-label="Options">
         <IconSvg icon="verticalEllipsis" wrap={false} />
       </IconButton>
       <Menu

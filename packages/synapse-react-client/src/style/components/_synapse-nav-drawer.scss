@@ -1,5 +1,17 @@
 @use '../abstracts/mixins' as SRC_Mixins;
 
+// Width of the collapsed drawer, which stays on screen beside the page
+$collapsed-drawer-width: 53px;
+
+// The page's host puts this class on an ancestor of the page while it shows the drawer
+.SynapseNavDrawerIsShowing {
+  padding-left: $collapsed-drawer-width;
+
+  .SynapseToastContainer {
+    width: calc(100% - #{$collapsed-drawer-width});
+  }
+}
+
 .SynapseNavDrawer {
   color: white;
   .synapseIcon {
@@ -62,7 +74,7 @@
     padding: 25px 46px;
   }
   .MuiPaper-root {
-    left: 53px;
+    left: $collapsed-drawer-width;
     width: 350px;
     background-color: #2e4761;
     color: white;

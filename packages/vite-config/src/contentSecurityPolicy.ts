@@ -44,10 +44,26 @@ export type ContentSecurityPolicyConfig = {
 export const SAGE = 'Sage Bionetworks'
 const GOOGLE_ANALYTICS =
   'Google (Sage GTM container GTM-KPW4KS62 / GA4 property G-CEKFPZDZX7)'
-const GOOGLE_ADS =
+export const GOOGLE_ADS =
   'Google (Google Ads accounts linked to GA4 property G-CEKFPZDZX7)'
 
-/** MUI styling, Bootstrap 3, and Google Fonts, used by every app. */
+/** The app's own origin, for an app that serves its build: JavaScript and CSS bundles, fonts, images. */
+export const APP_BUILD_SOURCE: AllowedSource = {
+  source: "'self'",
+  directives: [
+    'script-src',
+    'style-src',
+    'font-src',
+    'img-src',
+    'connect-src',
+    'base-uri',
+    'form-action',
+  ],
+  purpose: 'The app build: JavaScript and CSS bundles, fonts, images',
+  owner: SAGE,
+}
+
+/** MUI styling and Google Fonts, used by every app. */
 export const STYLE_AND_FONT_SOURCES: AllowedSource[] = [
   {
     source: "'unsafe-inline'",
@@ -63,13 +79,6 @@ export const STYLE_AND_FONT_SOURCES: AllowedSource[] = [
     owner: SAGE,
   },
   {
-    source: 'https://maxcdn.bootstrapcdn.com',
-    directives: ['style-src', 'font-src'],
-    purpose:
-      'Bootstrap 3.3.7 stylesheet (loaded with Subresource Integrity) and its glyphicon fonts',
-    owner: 'BootstrapCDN',
-  },
-  {
     source: 'https://fonts.googleapis.com',
     directives: ['style-src'],
     purpose: 'Google Fonts stylesheets (DM Sans, Merriweather, Lato)',
@@ -80,6 +89,91 @@ export const STYLE_AND_FONT_SOURCES: AllowedSource[] = [
     directives: ['font-src'],
     purpose: 'Google Fonts font files',
     owner: 'Google',
+  },
+]
+
+/** The Bootstrap 3 stylesheet that the portals and account apps load from BootstrapCDN. */
+export const BOOTSTRAP_SOURCES: AllowedSource[] = [
+  {
+    source: 'https://maxcdn.bootstrapcdn.com',
+    directives: ['style-src', 'font-src'],
+    purpose:
+      'Bootstrap 3.3.7 stylesheet (loaded with Subresource Integrity) and its glyphicon fonts',
+    owner: 'BootstrapCDN',
+  },
+]
+
+/** The Sage governance documents (Terms of Service, privacy policy, Trust Center pages) that synapse-react-client renders. */
+export const GOVERNANCE_DOCUMENTS_SOURCE: AllowedSource = {
+  source: 'https://cdn.jsdelivr.net',
+  directives: ['connect-src'],
+  purpose:
+    'Governance documents from Sage-Bionetworks/Sage-Governance-Documents on GitHub: Terms of Service, Trust Center',
+  owner: 'jsDelivr (Sage GitHub repository)',
+}
+
+/** The Google Maps JavaScript API that synapse-react-client's `GoogleMap` loads; its tile images need only `img-src https:`. */
+export const GOOGLE_MAPS_SOURCE: AllowedSource = {
+  source: 'https://maps.googleapis.com',
+  directives: ['script-src', 'connect-src'],
+  purpose:
+    "Google Maps JavaScript API for synapse-react-client's GoogleMap: the challenges portal's map, and synapse-web-client's team member map and Map: place",
+  owner: 'Google',
+}
+
+/** The images, video, and audio that wiki markdown, rendered by synapse-react-client's `MarkdownSynapse`, shows. */
+export const WIKI_MARKDOWN_SOURCES: AllowedSource[] = [
+  {
+    source: 'https:',
+    directives: ['img-src', 'media-src'],
+    purpose:
+      'Wiki markdown may show images, video, and audio from any HTTPS host. Display-only content; script-src is not affected',
+    owner: 'Wiki authors',
+  },
+  {
+    source: 'https://www.youtube.com',
+    directives: ['frame-src'],
+    purpose: 'YouTube video widget in wiki markdown',
+    owner: 'Google',
+  },
+  {
+    source: 'https://player.vimeo.com',
+    directives: ['frame-src'],
+    purpose: 'Vimeo video widget in wiki markdown',
+    owner: 'Vimeo',
+  },
+]
+
+/**
+ * The height reporter that synapse-react-client's `HtmlPreview` writes into its sandboxed `srcdoc` frame, which
+ * inherits the embedding page's policy. `HtmlPreview`'s tests fail if the script no longer matches this hash.
+ */
+export const HTML_PREVIEW_HEIGHT_REPORTER_SOURCE: AllowedSource = {
+  source: "'sha256-LzqK46qqX2MczBUDxYikB3KB+vC59oHr/pgueXg5jqk='",
+  directives: ['script-src'],
+  purpose:
+    "Height reporter that synapse-react-client's HtmlPreview writes into its sandboxed srcdoc frame, which inherits the page's policy",
+  owner: SAGE,
+}
+
+/**
+ * Presigned URLs for files in external S3 and Google Cloud storage locations, for the apps that preview, download, or
+ * upload such files. SWC-8209 tracks the regional S3 hosts these patterns do not match.
+ */
+export const EXTERNAL_STORAGE_SOURCES: AllowedSource[] = [
+  {
+    source: 'https://*.s3.amazonaws.com',
+    directives: ['connect-src'],
+    purpose:
+      'Presigned URLs for files in external S3 storage locations, which are named per bucket: previews, downloads and uploads',
+    owner: 'Amazon Web Services (bucket owners registered in Synapse)',
+  },
+  {
+    source: 'https://storage.googleapis.com',
+    directives: ['connect-src'],
+    purpose:
+      'Presigned URLs for files in Google Cloud storage locations: previews, downloads and uploads',
+    owner: 'Google Cloud (bucket owners registered in Synapse)',
   },
 ]
 
@@ -166,12 +260,41 @@ export function getCspReportUrl(endpoints: SynapseEndpoints): string {
   return new URL('/Portal/csp-report', endpoints.portal).href
 }
 
-// Host of the presigned URLs that each stack's repo returns for Synapse-managed files. Stacks not listed (e.g. a
-// local repo) get no file download host.
+/**
+ * Reads the Synapse endpoints from the environment of an app that is built once per Synapse stack.
+ *
+ * @throws if either endpoint variable is missing
+ */
+export function getSynapseEndpointsFromEnv(
+  env: Record<string, string | undefined>,
+): SynapseEndpoints {
+  const repo = env.VITE_SYNAPSE_REPO_ENDPOINT
+  const portal = env.VITE_SYNAPSE_PORTAL_ENDPOINT
+  if (!repo || !portal) {
+    throw new Error(
+      'VITE_SYNAPSE_REPO_ENDPOINT and VITE_SYNAPSE_PORTAL_ENDPOINT are required for the Content-Security-Policy',
+    )
+  }
+  return { repo, portal }
+}
+
+// Repos on the prod stack (`*.prod.sagebase.org`: prod, staging and tst) share its file download host
 const FILE_DOWNLOAD_ORIGIN_BY_REPO_ORIGIN: Record<string, string> = {
   'https://repo-prod.prod.sagebase.org': 'https://data.prod.sagebase.org',
   'https://repo-staging.prod.sagebase.org': 'https://data.prod.sagebase.org',
+  'https://repo-tst.prod.sagebase.org': 'https://data.prod.sagebase.org',
   'https://repo-dev.dev.sagebase.org': 'https://data.dev.sagebase.org',
+}
+
+/**
+ * The origin of the presigned URLs a stack's repo returns for Synapse-managed files (CloudFront), e.g.
+ * `https://data.prod.sagebase.org` for prod. Undefined for stacks without one, e.g. a local repo.
+ * @param repoEndpoint any URL on the stack's repo
+ */
+export function getSynapseFileDownloadOrigin(
+  repoEndpoint: string,
+): string | undefined {
+  return FILE_DOWNLOAD_ORIGIN_BY_REPO_ORIGIN[new URL(repoEndpoint).origin]
 }
 
 /** The Synapse REST API, web client servlets, and file download host of a stack. */
@@ -180,7 +303,7 @@ export function getSynapseSources(
 ): AllowedSource[] {
   const repo = new URL(endpoints.repo).origin
   const portal = new URL(endpoints.portal).origin
-  const fileDownloads = FILE_DOWNLOAD_ORIGIN_BY_REPO_ORIGIN[repo]
+  const fileDownloads = getSynapseFileDownloadOrigin(repo)
   return [
     {
       source: repo,
@@ -207,6 +330,25 @@ export function getSynapseSources(
         ]
       : []),
   ]
+}
+
+const DEPLOYED_REPO_HOST_PATTERN = /^repo-[^.]+\.([^.]+)\.sagebase\.org$/i
+
+/**
+ * The nbconvert service of a repository endpoint's stack, which converts Jupyter notebooks to HTML for file previews.
+ * Its stack is the one in the repository host (`repo-<x>.<stack>.sagebase.org`), else `dev`, as synapse-react-client's
+ * `getStackFromRepoEndpoint` derives it; that function's tests fail if the two disagree.
+ */
+export function getNbConvertSource(repoEndpoint: string): AllowedSource {
+  const stack =
+    DEPLOYED_REPO_HOST_PATTERN.exec(new URL(repoEndpoint).hostname)?.[1] ??
+    'dev'
+  return {
+    source: `https://api-${stack}.synapse.org`,
+    directives: ['connect-src'],
+    purpose: 'Jupyter notebook previews, converted to HTML by nbconvert',
+    owner: SAGE,
+  }
 }
 
 /**

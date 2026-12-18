@@ -44,6 +44,9 @@ export enum FeatureFlagEnum {
   // Removing the flag removes the grid's dialog path and the chats' original design.
   GRID_AGENT_SIDEBAR = 'GRID_AGENT_SIDEBAR',
 
+  // If enabled, entity menus offer to create a Working Copy (a Synapse grid session) of tables, views and record sets
+  SYNAPSE_GRID = 'SYNAPSE_GRID',
+
   // If enabled, do not send client error-boundary logs to the Portal log endpoint
   DISABLE_ERROR_BOUNDARY_LOGGING = 'DISABLE_ERROR_BOUNDARY_LOGGING',
 
@@ -102,6 +105,7 @@ export const FEATURE_FLAG_CONFIG: Record<FeatureFlagEnum, FeatureFlagConfig> = {
     scopes: ['SYNAPSE'],
     displayName: 'Curator AI Assistant Sidebar',
   },
+  [FeatureFlagEnum.SYNAPSE_GRID]: { scopes: [] },
   [FeatureFlagEnum.DISABLE_ERROR_BOUNDARY_LOGGING]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY]: { scopes: [] },
   [FeatureFlagEnum.TEST_ONLY_2]: { scopes: ['TEST'] },

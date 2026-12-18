@@ -29,9 +29,9 @@ export type RequestableAccessRequirementItemProps = {
    */
   subjectType?: RestrictableObjectType
   /**
-   * Invoked when the user clicks the "I do not accept" button.
+   * Invoked when the user clicks the "I do not accept" button; without it the button is not shown.
    */
-  onRejectTerms: () => void
+  onRejectTerms?: () => void
   /**
    * Invoked when the user clicks the "Request access" button.
    */

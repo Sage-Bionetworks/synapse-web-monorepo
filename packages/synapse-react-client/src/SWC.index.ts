@@ -94,7 +94,7 @@ const SynapseComponents = {
   DatasetItemsEditor: lazy(
     () => import('./components/SynapseTable/datasets/DatasetItemsEditor'),
   ),
-  DiscussionThread: lazy(() => import('./components/Forum/DiscussionThread')),
+  DiscussionThread: lazy(() => import('./swc/features/DiscussionThread')),
   DownloadCartPage: lazy(
     () => import('./components/DownloadCart/DownloadCartPage'),
   ),
@@ -103,6 +103,9 @@ const SynapseComponents = {
   ),
   EntityActionMenu: lazy(
     () => import('./components/entity/page/action_menu/EntityActionMenu'),
+  ),
+  EntityPageActionMenu: lazy(
+    () => import('./swc/features/EntityPageActionMenu'),
   ),
   EntityBadgeIcons: lazy(
     () => import('./components/EntityBadgeIcons/EntityBadgeIcons'),

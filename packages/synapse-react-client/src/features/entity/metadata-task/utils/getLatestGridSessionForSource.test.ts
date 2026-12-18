@@ -16,6 +16,7 @@ const baseContext: SynapseContextType = {
   isInExperimentalMode: false,
   enabledExperimentalFeatures: [],
   utcTime: false,
+  displayOriginalColumnNames: false,
   withErrorBoundary: false,
   downloadCartPageUrl: '',
 }

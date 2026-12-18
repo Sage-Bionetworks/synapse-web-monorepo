@@ -2,7 +2,7 @@ import React from 'react'
 import SearchImage from '@/assets/icons/SearchImage'
 import { useGetCurrentUserBundle } from '@/synapse-queries'
 import { useDebouncedEffect } from '@/utils/hooks/useDebouncedEffect'
-import { Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import Grid from '@mui/material/Grid'
 import { TYPE_FILTER } from '@sage-bionetworks/synapse-types'
 import { omitBy } from 'lodash-es'
@@ -22,7 +22,7 @@ import AccessRequirementSearchBox from './AccessRequirementSearchBox/AccessRequi
 
 const SearchStartComponent = (): React.ReactNode => {
   return (
-    <div className="text-center">
+    <Box sx={{ textAlign: 'center' }}>
       <SearchImage
         className="SearchPlaceholderImage"
         sx={{ height: '167px' }}
@@ -31,7 +31,7 @@ const SearchStartComponent = (): React.ReactNode => {
         Select a user using the search field above to view their data access
         history
       </Typography>
-    </div>
+    </Box>
   )
 }
 

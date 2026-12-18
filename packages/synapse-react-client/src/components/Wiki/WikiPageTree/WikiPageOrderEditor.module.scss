@@ -1,0 +1,62 @@
+.panel {
+  background-color: var(--synapse-gray-200);
+  border-radius: 3px;
+  padding: 10px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+// Up above Left/Right above Down, like a keyboard's arrow keys
+.moveButtons {
+  display: grid;
+  grid-template-areas:
+    '. up .'
+    'left . right'
+    '. down .';
+  justify-content: center;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+}
+
+.up {
+  grid-area: up;
+}
+
+.down {
+  grid-area: down;
+}
+
+.left {
+  grid-area: left;
+}
+
+.right {
+  grid-area: right;
+}
+
+.row:global(.MuiListItemButton-root) {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+
+.row:global(.Mui-selected) :global(.MuiListItemText-primary) {
+  font-weight: 700;
+}
+
+.children {
+  padding-left: 15px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}

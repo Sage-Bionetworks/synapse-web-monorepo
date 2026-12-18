@@ -11,6 +11,7 @@ export const MOCK_CONTEXT_VALUE: SynapseContextType = {
   accessToken: MOCK_ACCESS_TOKEN,
   isAuthenticated: true,
   utcTime: false,
+  displayOriginalColumnNames: false,
   isInExperimentalMode: false,
   enabledExperimentalFeatures: [],
   downloadCartPageUrl: '/DownloadCart',

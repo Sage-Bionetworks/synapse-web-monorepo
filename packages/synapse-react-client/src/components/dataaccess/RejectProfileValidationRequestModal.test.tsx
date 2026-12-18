@@ -1,6 +1,4 @@
-import { MOCK_ACCESS_TOKEN } from '@/mocks/MockSynapseContext'
 import { server } from '@/mocks/msw/server'
-import SynapseClient from '@/synapse-client'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { VERIFICATION_SUBMISSION_STATE } from '@/utils/APIConstants'
 import {
@@ -38,10 +36,7 @@ const props: RejectProfileValidationRequestModalProps = {
   onClose: vi.fn(),
 }
 
-const updateVerificationSubmissionStateSpy = vi.spyOn(
-  SynapseClient,
-  'updateVerificationSubmissionState',
-)
+let stateRequests: { id: unknown; body: unknown }[] = []
 
 function renderComponent(
   propOverrides?: Partial<RejectProfileValidationRequestModalProps>,
@@ -59,12 +54,14 @@ function renderComponent(
 
 describe('RejectProfileValidationRequestModal', () => {
   beforeEach(() => {
+    stateRequests = []
     server.use(
       http.post(
         `${getEndpoint(
           BackendDestinationEnum.REPO_ENDPOINT,
         )}${VERIFICATION_SUBMISSION_STATE(':id')}`,
-        () => {
+        async ({ request, params }) => {
+          stateRequests.push({ id: params.id, body: await request.json() })
           return new Response('', { status: 200 })
         },
       ),
@@ -105,18 +102,15 @@ describe('RejectProfileValidationRequestModal', () => {
     })
 
     // Verify that we send the rejection request to the server
-    await waitFor(() =>
-      expect(updateVerificationSubmissionStateSpy).toHaveBeenCalledTimes(1),
-    )
-    expect(updateVerificationSubmissionStateSpy).toHaveBeenCalledWith(
-      props.verificationSubmissionId,
-      {
+    await waitFor(() => expect(stateRequests).toHaveLength(1))
+    expect(stateRequests[0]).toEqual({
+      id: props.verificationSubmissionId,
+      body: {
         state: VerificationStateEnum.REJECTED,
         reason: rejectionMessage,
         notes: internalNotes,
       },
-      MOCK_ACCESS_TOKEN,
-    )
+    })
     await waitFor(() => expect(props.onClose).toHaveBeenCalled())
   })
 
@@ -148,19 +142,16 @@ describe('RejectProfileValidationRequestModal', () => {
     })
 
     // Verify that we send the rejection request to the server
-    await waitFor(() =>
-      expect(updateVerificationSubmissionStateSpy).toHaveBeenCalledTimes(1),
-    )
-    expect(updateVerificationSubmissionStateSpy).toHaveBeenCalledWith(
-      props.verificationSubmissionId,
-      {
+    await waitFor(() => expect(stateRequests).toHaveLength(1))
+    expect(stateRequests[0]).toEqual({
+      id: props.verificationSubmissionId,
+      body: {
         // New state should be SUSPENDED
         state: VerificationStateEnum.SUSPENDED,
         reason: rejectionMessage,
         notes: '',
       },
-      MOCK_ACCESS_TOKEN,
-    )
+    })
     await waitFor(() => expect(props.onClose).toHaveBeenCalled())
   })
 })

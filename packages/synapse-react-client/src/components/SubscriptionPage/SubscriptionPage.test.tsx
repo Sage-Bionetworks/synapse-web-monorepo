@@ -1,9 +1,21 @@
 import '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { SubscriptionObjectType } from '@sage-bionetworks/synapse-types'
+import {
+  Subscription,
+  SubscriptionObjectType,
+} from '@sage-bionetworks/synapse-types'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SubscriptionPage, SynapseClient } from '../../index'
+import {
+  mockDiscussionThreadBundles,
+  mockForums,
+} from '@/mocks/discussion/mock_discussion'
+import {
+  forumSubscriptions,
+  threadSubscriptions,
+} from '@/mocks/mockSubscription'
+import { getDiscussionPath } from '@/utils/places/DiscussionPlaceToken'
 
 function setUp() {
   const user = userEvent.setup()
@@ -19,9 +31,63 @@ function setUp() {
   return { user, component, forumsTab, threadsTab, sortMenuButton }
 }
 
+/**
+ * The subscriptions on the first page of the default "Date Posted" sort, in the order the mocked repository returns
+ * them (newest first)
+ */
+function getFirstPage(subscriptions: Subscription[], pageSize: number) {
+  return subscriptions
+    .toSorted(
+      (a, b) =>
+        new Date(b.createdOn).getTime() - new Date(a.createdOn).getTime(),
+    )
+    .slice(0, pageSize)
+}
+
+async function getLinkedPaths(expectedCount: number) {
+  await waitFor(() =>
+    expect(screen.getAllByRole('link')).toHaveLength(expectedCount),
+  )
+  return screen
+    .getAllByRole('link')
+    .map(link => link.getAttribute('href') ?? '')
+    .toSorted()
+}
+
 describe('SubscriptionPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it("links each followed forum to its project's Discussion tab", async () => {
+    setUp()
+
+    const rows = await screen.findAllByRole('button', { name: 'Unfollow' })
+    const expectedPaths = getFirstPage(forumSubscriptions, rows.length)
+      .map(subscription => {
+        const forum = mockForums.find(f => f.id === subscription.objectId)!
+        return getDiscussionPath(forum.projectId)
+      })
+      .toSorted()
+
+    expect(await getLinkedPaths(rows.length)).toEqual(expectedPaths)
+  })
+
+  it('links each followed thread to the thread in its Discussion tab', async () => {
+    const { user, threadsTab } = setUp()
+    await user.click(threadsTab)
+
+    const rows = await screen.findAllByRole('button', { name: 'Unfollow' })
+    const expectedPaths = getFirstPage(threadSubscriptions, rows.length)
+      .map(subscription => {
+        const thread = mockDiscussionThreadBundles.find(
+          t => t.id === subscription.objectId,
+        )!
+        return getDiscussionPath(thread.projectId, { threadId: thread.id })
+      })
+      .toSorted()
+
+    expect(await getLinkedPaths(rows.length)).toEqual(expectedPaths)
   })
 
   it('Fetches forum subscriptions', async () => {
