@@ -1,0 +1,113 @@
+name: End to end testing for synapse-web-client
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  E2E_SUBDIR: apps/synapse-web-client-e2e
+
+concurrency:
+  group: '${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}'
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      affected: ${{ steps.affected.outputs.affected }}
+      playwright-version: ${{ steps.playwright.outputs.version }}
+      has-admin-pat: ${{ steps.admin-pat.outputs.has-admin-pat }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          filter: tree:0
+      # The merge base with main on pull requests; the last successful run of this workflow on pushes to main
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
+      - uses: ./.github/actions/pnpm-setup-action
+      # nx.implicitDependencies names synapse-web-client and SageAccountWeb, so a change to either app or their
+      # dependencies makes this project affected
+      - name: Determine whether synapse-web-client-e2e is affected
+        id: affected
+        run: |
+          set -euo pipefail
+          if pnpm nx show projects --affected --json | jq -e 'index("synapse-web-client-e2e")' > /dev/null; then
+            echo "affected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "affected=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Read the locked Playwright version
+        id: playwright
+        run: |
+          set -euo pipefail
+          version=$(pnpm --filter synapse-web-client-e2e exec playwright --version | awk '{print $2}')
+          echo "Playwright version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # `if:` can't read secrets. Pull requests from forks get no secrets, so they run only the browser-free tests.
+      - name: Check for the ADMIN_PAT secret
+        id: admin-pat
+        env:
+          ADMIN_PAT: ${{ secrets.ADMIN_PAT }}
+        run: |
+          if [ -n "$ADMIN_PAT" ]; then
+            echo "has-admin-pat=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has-admin-pat=false" >> "$GITHUB_OUTPUT"
+          fi
+  e2e-tests:
+    needs: detect
+    if: ${{ needs.detect.outputs.affected == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The image ships browsers and their OS dependencies. Its tag must match the locked @playwright/test version.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.detect.outputs.playwright-version }}-noble
+      options: --user 1001 --ipc=host
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      # The Playwright image has no JRE; the OpenAPI client codegen that runs before the app build needs one
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: corretto
+          java-version: 21
+      - uses: ./.github/actions/pnpm-setup-action
+      - name: Build synapse-web-client and SageAccountWeb
+        run: pnpm --filter synapse-web-client-e2e app:build
+      # The specs sign in on the backend dev stack, so the browser projects need ADMIN_PAT. Pull requests run
+      # Chromium; pushes to main run every browser. Traces stay off (playwright.config.ts): the reports are public
+      # artifacts and traces record test-user credentials.
+      - name: Run e2e tests
+        shell: bash
+        env:
+          ADMIN_PAT: ${{ secrets.ADMIN_PAT }}
+          HAS_ADMIN_PAT: ${{ needs.detect.outputs.has-admin-pat }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          projects=(--project=server)
+          if [ "$HAS_ADMIN_PAT" = true ]; then
+            if [ "$EVENT_NAME" = pull_request ]; then
+              projects+=(--project=chromium)
+            else
+              projects+=(--project=chromium --project=firefox --project=webkit)
+            fi
+          else
+            echo "::notice::ADMIN_PAT is not available, so only the server tests run"
+            export SWC_E2E_SERVER_ONLY=true
+          fi
+          pnpm --filter synapse-web-client-e2e exec playwright test "${projects[@]}"
+      # The HTML report, also when tests failed. One job runs every project, so there are no reports to merge.
+      - name: Upload HTML report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: html-report--attempt-${{ github.run_attempt }}
+          path: '${{ env.E2E_SUBDIR }}/playwright-report'
+          retention-days: 14
