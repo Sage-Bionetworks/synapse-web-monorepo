@@ -1,30 +1,66 @@
+@use '../entityPageVariables' as entityPage;
+
 .projectHeader {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 0;
-}
-
-.projectTitleBar {
-  flex: 1 1 auto;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
+  min-height: 52px;
+  padding: 10px entityPage.$side-spacing;
+  background-color: var(--synapse-primary-action-color);
 }
 
 .projectTitle {
   align-items: center;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
 }
 
-.projectTools {
+.projectName:global(.MuiTypography-root) {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: 0.5px;
+  color: var(--synapse-v2-gray-50);
+}
+
+// Every tool is a white outlined button on the band, whichever component renders it
+.projectHeader .projectTools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin-left: auto;
+
+  :global(.MuiButton-root) {
+    height: 28px;
+    padding: 8px;
+    border: 1px solid white;
+    border-radius: 6px;
+    background-color: transparent;
+    color: white;
+    font-size: 12px;
+    font-weight: 540;
+    line-height: 12px;
+    letter-spacing: -0.24px;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      text-decoration: none;
+    }
+  }
+
+  :global(.MuiButton-root .MuiTypography-root) {
+    color: white;
+    font-size: 12px;
+    line-height: 12px;
+  }
+
+  :global(.MuiButton-icon .MuiSvgIcon-root) {
+    font-size: 16px;
+  }
 }
 
 .entityHeader {

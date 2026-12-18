@@ -23,8 +23,12 @@ import EntityPageProjectHeader, {
 const REPO_ENDPOINT = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const PORTAL_ENDPOINT = getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)
 
-vi.spyOn(EntityCitationModule, 'default').mockImplementation(() => <div />)
-vi.spyOn(ProjectInfoModule, 'default').mockImplementation(() => <div />)
+vi.spyOn(EntityCitationModule, 'default').mockImplementation(() => (
+  <button>Cite Project</button>
+))
+vi.spyOn(ProjectInfoModule, 'default').mockImplementation(() => (
+  <button>Project Info</button>
+))
 vi.spyOn(ProjectVisibilityChipModule, 'default').mockImplementation(() => (
   <span>Visibility</span>
 ))
@@ -80,6 +84,22 @@ describe('EntityPageProjectHeader', () => {
     expect(
       await screen.findByRole('button', { name: /project tools/i }),
     ).toBeInTheDocument()
+  })
+
+  it("orders the project's tools as SynapseWebClient does, with the project menu last", async () => {
+    renderHeader()
+    const tools = [
+      await screen.findByRole('link', { name: 'Support' }),
+      screen.getByRole('button', { name: 'Project Info' }),
+      screen.getByRole('button', { name: 'Cite Project' }),
+      await screen.findByRole('button', { name: /project tools/i }),
+    ]
+    for (const [index, tool] of tools.slice(1).entries()) {
+      expect(
+        tools[index].compareDocumentPosition(tool) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
   })
 
   it('cites the entity shown in a tab', async () => {

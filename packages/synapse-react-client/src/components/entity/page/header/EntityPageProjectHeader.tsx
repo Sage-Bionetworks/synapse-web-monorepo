@@ -28,16 +28,7 @@ export default function EntityPageProjectHeader(
 
   return (
     <Box className={styles.projectHeader}>
-      <ProjectTitleBar
-        projectId={projectId}
-        actionMenu={
-          <EntityPageActionMenu
-            entityId={projectId}
-            wikiPageId={wikiPageId}
-            host={host}
-          />
-        }
-      />
+      <ProjectTitleBar projectId={projectId} />
       <Box className={styles.projectTools}>
         <Button
           variant="outlined"
@@ -53,6 +44,11 @@ export default function EntityPageProjectHeader(
           projectId={projectId}
           entityId={entityId ?? projectId}
           versionNumber={versionNumber}
+        />
+        <EntityPageActionMenu
+          entityId={projectId}
+          wikiPageId={wikiPageId}
+          host={host}
         />
       </Box>
     </Box>
