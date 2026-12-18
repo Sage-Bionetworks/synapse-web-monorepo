@@ -11,6 +11,7 @@ import {
   type AllowedSource,
   type ContentSecurityPolicyConfig,
   APP_BUILD_SOURCE,
+  DOI_CITATION_SOURCE,
   EXTERNAL_STORAGE_SOURCES,
   GOOGLE_ADS,
   GOOGLE_ANALYTICS_SOURCES,
@@ -18,6 +19,7 @@ import {
   GOVERNANCE_DOCUMENTS_SOURCE,
   HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   SAGE,
+  SHORT_LINKS_SOURCE,
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
   getNbConvertSource,
@@ -78,6 +80,22 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
       'NRGR Synapse glue service: the Data Access Token page submits data access approval tokens to it',
     owner: 'Amazon Web Services (Sage-owned API Gateway)',
   },
+  {
+    source: 'https://www.ebi.ac.uk',
+    directives: ['connect-src'],
+    purpose:
+      "Europe PMC REST API: the titles and journals of the publications that mention an entity, in the entity page's sidebar (useGetMentions)",
+    owner: 'EMBL-EBI (Europe PMC)',
+  },
+  {
+    source: 'https://api.datacite.org',
+    directives: ['connect-src'],
+    purpose:
+      "DataCite GraphQL API: the works that cite an entity's DOI, in the entity page's sidebar (useDataCiteUsage)",
+    owner: 'DataCite',
+  },
+  DOI_CITATION_SOURCE,
+  SHORT_LINKS_SOURCE,
   ...EXTERNAL_STORAGE_SOURCES,
   ...GOOGLE_ANALYTICS_SOURCES,
   // The Tag Manager container loads these tags only on synapse.org

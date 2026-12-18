@@ -6,12 +6,14 @@ import {
   type AllowedSource,
   type ContentSecurityPolicyConfig,
   BOOTSTRAP_SOURCES,
+  DOI_CITATION_SOURCE,
   EXTERNAL_STORAGE_SOURCES,
   GOOGLE_ANALYTICS_SOURCES,
   GOOGLE_MAPS_SOURCE,
   HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   PRODUCTION_SYNAPSE_ENDPOINTS,
   SAGE,
+  SHORT_LINKS_SOURCE,
   STAGING_SYNAPSE_ENDPOINTS,
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
@@ -73,12 +75,7 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
     owner: 'Amazon Web Services (Sage-owned buckets)',
   },
   ...EXTERNAL_STORAGE_SOURCES,
-  {
-    source: 'https://citation.doi.org',
-    directives: ['connect-src'],
-    purpose: 'Formatted citations for DOIs (CitationPopover)',
-    owner: 'DOI Foundation',
-  },
+  DOI_CITATION_SOURCE,
   ...WIKI_MARKDOWN_SOURCES,
   ...STYLE_AND_FONT_SOURCES,
   ...BOOTSTRAP_SOURCES,
@@ -129,13 +126,6 @@ function newsFeed(origin: string): AllowedSource {
   }
 }
 
-const shortLinks: AllowedSource = {
-  source: 'https://api.short.io',
-  directives: ['connect-src'],
-  purpose: 'Short links for the Share this page button (useCreateShortUrl)',
-  owner: 'Short.io (Sage account)',
-}
-
 /** Sources needed by one portal, keyed by the portal's `VITE_PORTAL_KEY`. */
 export const PORTAL_ALLOWED_SOURCES: Record<string, AllowedSource[]> = {
   adknowledgeportal: [
@@ -169,7 +159,7 @@ export const PORTAL_ALLOWED_SOURCES: Record<string, AllowedSource[]> = {
   cancercomplexity: [
     newsFeed('https://news.cancercomplexity.synapse.org'),
     ...jiraServiceDeskWidget,
-    shortLinks,
+    SHORT_LINKS_SOURCE,
   ],
   // The challenge participant map
   challenges: [GOOGLE_MAPS_SOURCE],
@@ -178,7 +168,7 @@ export const PORTAL_ALLOWED_SOURCES: Record<string, AllowedSource[]> = {
   namhub: [newsFeed('https://nhdcc.wpenginepowered.com')],
   nf: [
     newsFeed('https://news.nf.synapse.org'),
-    shortLinks,
+    SHORT_LINKS_SOURCE,
     {
       source: 'https://raw.githubusercontent.com',
       directives: ['connect-src'],
