@@ -145,9 +145,10 @@ vi.spyOn(QueryWrapperPlotNavModule, 'default').mockImplementation(props => {
 vi.spyOn(SearchQueryWrapperPlotNavModule, 'default').mockImplementation(
   props => <p>{`Search of ${props.searchIndexId}`}</p>,
 )
-// The header's own menu, title, breadcrumbs and version history aren't under test: it shows the tab's host actions
+// The header's own menu, title, breadcrumbs and version history aren't under test: it shows the tab's host actions,
+// then the tab's content
 vi.spyOn(EntityPageEntityHeaderModule, 'default').mockImplementation(
-  ({ hostActions }) => (
+  ({ hostActions, children }) => (
     <div>
       {Object.entries(hostActions ?? {}).map(
         ([name, config]) =>
@@ -161,6 +162,7 @@ vi.spyOn(EntityPageEntityHeaderModule, 'default').mockImplementation(
             </button>
           ),
       )}
+      {children}
     </div>
   ),
 )

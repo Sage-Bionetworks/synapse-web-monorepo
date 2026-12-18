@@ -10,7 +10,7 @@ import { EntityArea } from '@/utils/places/SynapsePlaceToken'
 import { isDockerRepository } from '@/utils/types/IsType'
 import { Box } from '@mui/material'
 import { EntityBundle } from '@sage-bionetworks/synapse-types'
-import { useCallback, useMemo, useState } from 'react'
+import { ReactNode, useCallback, useMemo, useState } from 'react'
 import styles from './EntityPageHeader.module.scss'
 import { useEntityPageActionHost } from './useEntityPageActionHost'
 
@@ -31,6 +31,8 @@ export type EntityPageEntityHeaderProps = {
   isVersionHistoryShown?: boolean
   /** Shows or hides the version history while `isVersionHistoryShown` is given */
   onToggleVersionHistory?: () => void
+  /** What the tab shows of the entity, below its title beside its sidebar */
+  children?: ReactNode
 }
 
 /** Whether an entity's version history is shown when its page opens: an old version is opened from its history */
@@ -40,7 +42,10 @@ export function isVersionHistoryShownInitially(
   return !isCurrentVersion
 }
 
-/** The header of an entity shown inside a project tab: its path, title, menu, version history and details */
+/**
+ * An entity shown inside a project tab: its path, then its title, menu, version history and what the tab shows of it,
+ * beside its details
+ */
 export default function EntityPageEntityHeader(
   props: EntityPageEntityHeaderProps,
 ) {
@@ -54,6 +59,7 @@ export default function EntityPageEntityHeader(
     actionRequest,
     isVersionHistoryShown: controlledIsVersionHistoryShown,
     onToggleVersionHistory,
+    children,
   } = props
   const { entity } = bundle
   const entityId = entity.id!
@@ -82,16 +88,16 @@ export default function EntityPageEntityHeader(
   )
 
   return (
-    <Box>
-      <EntityPathBreadcrumbs
-        path={bundle.path.path}
-        area={area}
-        currentName={
-          isDockerRepository(entity) ? entity.repositoryName : undefined
-        }
-      />
-      <Box className={styles.entityHeader}>
-        <Box className={styles.entityMain}>
+    <Box className={styles.entityHeader}>
+      <Box className={styles.entityMain}>
+        <EntityPathBreadcrumbs
+          path={bundle.path.path}
+          area={area}
+          currentName={
+            isDockerRepository(entity) ? entity.repositoryName : undefined
+          }
+        />
+        <Box className={styles.entityBody}>
           <EntityPageTitleBar
             entityId={entityId}
             versionNumber={versionNumber}
@@ -117,9 +123,10 @@ export default function EntityPageEntityHeader(
               onClose={toggleVersionHistory}
             />
           )}
+          {children}
         </Box>
-        <EntitySidebar entityId={entityId} versionNumber={versionNumber} />
       </Box>
+      <EntitySidebar entityId={entityId} versionNumber={versionNumber} />
     </Box>
   )
 }

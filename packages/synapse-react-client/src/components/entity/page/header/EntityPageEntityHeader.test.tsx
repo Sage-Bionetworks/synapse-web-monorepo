@@ -76,6 +76,20 @@ describe('EntityPageEntityHeader', () => {
     })
   })
 
+  it("shows what the tab shows of the entity before the entity's sidebar", async () => {
+    renderHeader(fileBundle, { children: <p>Tab content</p> })
+
+    const tabContent = await screen.findByText('Tab content')
+    expect(tabContent).toBeVisible()
+    const sidebar = screen.getByRole('complementary', {
+      name: 'Entity sidebar',
+    })
+    expect(
+      tabContent.compareDocumentPosition(sidebar) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('hides the version history of the current version until toggled', async () => {
     renderHeader(fileBundle)
     const versionInfo = await screen.findByText('V1 (Current)')

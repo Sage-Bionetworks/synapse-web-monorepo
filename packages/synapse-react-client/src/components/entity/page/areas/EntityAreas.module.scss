@@ -1,7 +1,11 @@
+@use '../entityPageVariables' as entityPage;
+
+// A tab's content at the project level, inset from the page's sides like the tab strip
 .area {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: 24px entityPage.$side-spacing 0;
 }
 
 .areaMenu {
@@ -29,9 +33,12 @@
   gap: 8px;
 }
 
-// Positions the drop zone that covers the area while files are dragged over the page
+// Positions the drop zone that covers the tab while files are dragged over the page
 .dropTarget {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .dropZone {

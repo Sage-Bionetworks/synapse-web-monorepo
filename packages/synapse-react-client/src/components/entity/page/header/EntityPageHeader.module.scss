@@ -63,16 +63,27 @@
   }
 }
 
+// The entity's path, title and tab content in one column, its sidebar in another; stacked below MUI's `lg` breakpoint
 .entityHeader {
   display: flex;
   align-items: flex-start;
-  gap: 20px;
+
+  @media (max-width: 1199.95px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .entityMain {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.entityBody {
+  display: flex;
   flex-direction: column;
   gap: 16px;
-  min-width: 0;
+  margin: 0 entityPage.$side-spacing;
 }

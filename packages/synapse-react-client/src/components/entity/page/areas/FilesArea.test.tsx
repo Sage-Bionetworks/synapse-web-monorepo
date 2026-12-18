@@ -109,13 +109,14 @@ vi.mock('@/components/FilePreview/FileEntityPreview', () => ({
 }))
 
 vi.spyOn(EntityPageEntityHeaderModule, 'default').mockImplementation(
-  ({ hostActions }) => (
+  ({ hostActions, children }) => (
     <div>
       {hostActions?.UPLOAD_NEW_FILE?.onClick && (
         <button onClick={hostActions.UPLOAD_NEW_FILE.onClick}>
           {UPLOAD_NEW_VERSION_TEXT}
         </button>
       )}
+      {children}
     </div>
   ),
 )
