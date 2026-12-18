@@ -2,7 +2,6 @@ import DetailsPage from '@sage-bionetworks/synapse-portal-framework/components/D
 import { DetailsPageContent } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContentLayout'
 import { DetailsPageContextConsumer } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContext'
 import { MarkdownSynapseFromColumnData } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/markdown/MarkdownSynapseFromColumnData'
-import { useGetPortalComponentSearchParams } from '@sage-bionetworks/synapse-portal-framework/utils/UseGetPortalComponentSearchParams'
 import {
   ColumnSingleValueFilterOperator,
   Query,
@@ -21,6 +20,23 @@ import {
   modelColumnAliases,
 } from '../config/synapseConfigs/models'
 import { publicationCardProps } from '../config/synapseConfigs/publications'
+import { createDetailPageRouteExports } from '@sage-bionetworks/synapse-portal-framework/utils/detailPageRouteUtils'
+import { useParams } from 'react-router'
+import { metadataConfig } from './ModelDetailsPage.config'
+import { portalMetadata } from '../config/portalMetadata'
+import ErrorPage, {
+  SynapseErrorType,
+} from 'synapse-react-client/components/error/ErrorPage'
+
+export { metadataConfig }
+
+const _routeExports = createDetailPageRouteExports(
+  metadataConfig,
+  portalMetadata,
+)
+export const loader = _routeExports.loader
+export const clientLoader = _routeExports.clientLoader
+export const meta = _routeExports.meta
 
 /**
  * @param sql query against a view/collection with an `id` column
@@ -42,7 +58,12 @@ function getEntityIdInQuery(sql: string, entityIds: string): Query {
 }
 
 function ModelDetailsPage() {
-  const { id } = useGetPortalComponentSearchParams()
+  const { id } = useParams<{ id: string }>()
+
+  if (!id) {
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+  }
+
   return (
     <DetailsPage
       header={
@@ -71,7 +92,9 @@ function ModelDetailsPage() {
       }
       sql={modelsSql}
       sqlOperator={ColumnSingleValueFilterOperator.EQUAL}
+      searchParams={{ id }}
       resourcePrimaryKey={['id']}
+      disableCanonicalUrl
     >
       <DetailsPageContent
         content={[

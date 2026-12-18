@@ -31,8 +31,9 @@ export const modelCardConfiguration: CardConfiguration = {
   genericCardSchema: modelSchema,
   titleLinkConfig: {
     isMarkdown: false,
-    baseURL: 'Explore/Models/DetailsPage',
+    baseURL: 'Explore/Models',
     URLColumnName: 'id',
+    urlParamStyle: 'path-segment',
     matchColumnName: 'id',
   },
 }
