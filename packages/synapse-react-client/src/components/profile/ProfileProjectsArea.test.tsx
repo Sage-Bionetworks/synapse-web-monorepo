@@ -160,6 +160,8 @@ describe('ProfileProjectsArea', () => {
       { userId: ME, nextPageToken: '1' },
     ])
     await user.click(await screen.findByRole('button', { name: 'By Team' }))
+    // Opening the menu chooses no filter of the group
+    expect(currentPath()).toBe(projectsPath('all'))
     const menu = screen.getByRole('menu')
     await waitFor(() =>
       expect(
@@ -199,6 +201,24 @@ describe('ProfileProjectsArea', () => {
       screen.queryByRole('button', { name: 'By Team' }),
     ).not.toBeInTheDocument()
   })
+
+  it.each<[ProjectFilter, string | undefined]>([
+    ['all_my_team_projects', undefined],
+    ['team', '22'],
+  ])(
+    'shows By Team as the chosen filter of the group with the %s filter',
+    async (projectFilter, teamId) => {
+      useProjectPages([{ results: [] }])
+      renderArea(projectFilter, teamId)
+      const filters = screen.getByRole('group', { name: 'Project filter' })
+      expect(
+        await within(filters).findByRole('button', { name: 'By Team' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      expect(
+        within(filters).getByRole('button', { name: 'All' }),
+      ).toHaveAttribute('aria-pressed', 'false')
+    },
+  )
 
   it('sorts a newly chosen column in its default direction and flips the same column, without navigating', async () => {
     const requests = useProjectPages([{ results: [] }])

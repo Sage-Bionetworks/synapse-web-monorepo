@@ -2,9 +2,10 @@ import { CreateProjectModal } from '@/components/CreateProjectModal/CreateProjec
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import IconSvg from '@/components/IconSvg/IconSvg'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
-import ProfileSearchBar from '@/components/profile/ProfileSearchBar'
+import ProfileAreaToolbar from '@/components/profile/ProfileAreaToolbar'
 import { ProjectList } from '@/components/ProjectList/ProjectList'
-import { ProjectRow, ProjectTable } from '@/components/ProjectList/ProjectRow'
+import { ProjectRow } from '@/components/ProjectList/ProjectRow'
+import ProjectTable from '@/components/ProjectList/ProjectTable'
 import { useGetFavorites } from '@/synapse-queries/user/useFavorites'
 import { useGetUserTeamsByNameInfinite } from '@/synapse-queries/user/useGetUserTeamIds'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
@@ -13,11 +14,9 @@ import {
   ProjectFilter,
 } from '@/utils/places/ProfilePlaceToken'
 import { getProjectSearchPath } from '@/utils/searchDefaults'
-import Add from '@mui/icons-material/Add'
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown'
 import {
   Box,
-  Button,
   Divider,
   Menu,
   MenuItem,
@@ -30,10 +29,11 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
-import { EntityType } from '@sage-bionetworks/synapse-client'
+import { EntityType, Team } from '@sage-bionetworks/synapse-client'
 import { GetProjectsParameters } from '@sage-bionetworks/synapse-types'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import styles from './ProfileProjectsArea.module.scss'
 
 export type ProfileProjectsAreaProps = {
   /** The signed-in user, whose projects and teams are listed */
@@ -102,28 +102,42 @@ function FavoriteProjects() {
     </ProjectTable>
   )
 }
-function TeamFilterMenu({
-  userId,
-  projectFilter,
-  teamId,
-}: ProfileProjectsAreaProps) {
-  const navigate = useNavigate()
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+
+/**
+ * Every team of the user. A failed page stops the loading, keeping the teams loaded so far, because queries don't
+ * retry.
+ */
+function useAllUserTeams(userId: string) {
   const { data, hasNextPage, fetchNextPage, isFetching, isFetchNextPageError } =
     useGetUserTeamsByNameInfinite(userId)
 
-  // The menu lists every team, so every page is loaded. A failed page stops the loading, keeping the teams loaded so
-  // far, because queries don't retry.
   useEffect(() => {
     if (hasNextPage && !isFetching && !isFetchNextPageError) {
       void fetchNextPage()
     }
   }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
 
-  const teams = data?.pages.flatMap(page => page.teams) ?? []
-  if (teams.length === 0) {
-    return null
+  return {
+    teams: data?.pages.flatMap(page => page.teams) ?? [],
+    isLoadingMore: hasNextPage && !isFetchNextPageError,
   }
+}
+
+type TeamFilterButtonProps = ProfileProjectsAreaProps & {
+  teams: Team[]
+  isLoadingMore: boolean
+}
+
+/** The group's By Team button, which opens a menu of the user's teams instead of choosing a filter itself */
+function TeamFilterButton({
+  userId,
+  projectFilter,
+  teamId,
+  teams,
+  isLoadingMore,
+}: TeamFilterButtonProps) {
+  const navigate = useNavigate()
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const choose = (filter: ProjectFilter, chosenTeamId?: string) => {
     setAnchorEl(null)
     void navigate(
@@ -135,19 +149,23 @@ function TeamFilterMenu({
       }),
     )
   }
-  const isTeamFilter =
-    projectFilter === 'all_my_team_projects' || projectFilter === 'team'
   return (
     <>
-      <Button
-        variant={isTeamFilter ? 'contained' : 'outlined'}
-        endIcon={<ArrowDropDown />}
+      <ToggleButton
+        value="team"
+        selected={
+          projectFilter === 'all_my_team_projects' || projectFilter === 'team'
+        }
         aria-haspopup="menu"
         aria-expanded={anchorEl != null}
-        onClick={event => setAnchorEl(event.currentTarget)}
+        onClick={event => {
+          event.preventDefault()
+          setAnchorEl(event.currentTarget)
+        }}
       >
         By Team
-      </Button>
+        <ArrowDropDown className={styles.filterIcon} />
+      </ToggleButton>
       <Menu
         anchorEl={anchorEl}
         open={anchorEl != null}
@@ -169,9 +187,7 @@ function TeamFilterMenu({
             {team.name}
           </MenuItem>
         ))}
-        {hasNextPage && !isFetchNextPageError && (
-          <MenuItem disabled>Loading...</MenuItem>
-        )}
+        {isLoadingMore && <MenuItem disabled>Loading...</MenuItem>}
       </Menu>
     </>
   )
@@ -186,60 +202,61 @@ export default function ProfileProjectsArea(props: ProfileProjectsAreaProps) {
   const navigate = useNavigate()
   const [searchText, setSearchText] = useState('')
   const [isCreatingProject, setIsCreatingProject] = useState(false)
+  const { teams, isLoadingMore } = useAllUserTeams(userId)
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
-        <ProfileSearchBar
-          label="Project name"
-          buttonText="Search All Projects"
-          value={searchText}
-          onChange={setSearchText}
-          onSearch={text => void navigate(getProjectSearchPath(text))}
-        />
-        <Button
-          variant="contained"
-          startIcon={<Add />}
-          onClick={() => setIsCreatingProject(true)}
-        >
-          Create a New Project
-        </Button>
-      </Stack>
-      <Stack
-        direction="row"
-        useFlexGap
-        spacing={1}
-        sx={{ flexWrap: 'wrap', alignItems: 'center' }}
+      <ProfileAreaToolbar
+        search={{
+          label: 'Project name',
+          buttonText: 'Search All Projects',
+          value: searchText,
+          onChange: setSearchText,
+          onSearch: text => void navigate(getProjectSearchPath(text)),
+        }}
+        createButtonText="Create a New Project"
+        onCreate={() => setIsCreatingProject(true)}
+      />
+      <ToggleButtonGroup
+        className={styles.filters}
+        exclusive
+        size="small"
+        aria-label="Project filter"
+        value={projectFilter}
+        onChange={(_event, value: ProjectFilter | null) => {
+          if (value != null) {
+            void navigate(
+              getProfilePlacePath({
+                userId,
+                area: 'projects',
+                projectFilter: value,
+              }),
+            )
+          }
+        }}
       >
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          aria-label="Project filter"
-          value={projectFilter}
-          onChange={(_event, value: ProjectFilter | null) => {
-            if (value != null) {
-              void navigate(
-                getProfilePlacePath({
-                  userId,
-                  area: 'projects',
-                  projectFilter: value,
-                }),
-              )
-            }
-          }}
-        >
-          <ToggleButton value="all">All</ToggleButton>
-          <ToggleButton value="created_by_me">Created by me</ToggleButton>
-          <ToggleButton value="favorites">
-            <IconSvg icon="fav" wrap={false} sx={{ width: '18px', mr: 0.5 }} />
-            Favorites
-          </ToggleButton>
-          <ToggleButton value="shared_directly_with_me">
-            Shared directly with me
-          </ToggleButton>
-        </ToggleButtonGroup>
-        <TeamFilterMenu {...props} />
-      </Stack>
+        <ToggleButton value="all">All</ToggleButton>
+        <ToggleButton value="created_by_me">Created by me</ToggleButton>
+        <ToggleButton value="favorites">
+          <IconSvg
+            icon="fav"
+            wrap={false}
+            className={styles.filterIcon}
+            sx={{ color: 'tertiary.main' }}
+          />
+          Favorites
+        </ToggleButton>
+        <ToggleButton value="shared_directly_with_me">
+          Shared directly with me
+        </ToggleButton>
+        {teams.length > 0 && (
+          <TeamFilterButton
+            {...props}
+            teams={teams}
+            isLoadingMore={isLoadingMore}
+          />
+        )}
+      </ToggleButtonGroup>
       {projectFilter === 'favorites' ? (
         <FavoriteProjects />
       ) : (
