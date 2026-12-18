@@ -15,6 +15,11 @@ const STACKS = {
     portal: 'https://staging.synapse.org',
     fileDownloads: 'https://data.prod.sagebase.org',
   },
+  tst: {
+    repo: 'https://repo-tst.prod.sagebase.org',
+    portal: 'https://tst.synapse.org',
+    fileDownloads: 'https://data.prod.sagebase.org',
+  },
   development: {
     repo: 'https://repo-dev.dev.sagebase.org',
     portal: 'https://dev.synapse.org',
@@ -66,12 +71,13 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
 
   it('connects to no other Synapse stack from a production build', () => {
     const connectSrc = getPolicy(STACKS.production).policy.get('connect-src')!
-    expect(connectSrc.join(' ')).not.toMatch(/staging|dev\.|localhost/)
+    expect(connectSrc.join(' ')).not.toMatch(/staging|tst\.|dev\.|localhost/)
   })
 
   it.each([
     { stack: 'production', nbconvert: 'https://api-prod.synapse.org' },
     { stack: 'staging', nbconvert: 'https://api-prod.synapse.org' },
+    { stack: 'tst', nbconvert: 'https://api-prod.synapse.org' },
     { stack: 'development', nbconvert: 'https://api-dev.synapse.org' },
   ] as const)(
     "converts notebook previews with the $stack stack's nbconvert service only",
