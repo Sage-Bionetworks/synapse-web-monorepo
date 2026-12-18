@@ -168,7 +168,7 @@ function isPlainCodeBlock(preNode: DomElement): boolean {
  *
  * The `replace` callback handles the Synapse-specific cases (widgets, the
  * elements we render via MUI `Typography`/`Link`, Bootstrap grid rows and
- * columns, rendered as MUI `Grid`, and plain-text `<pre>` code
+ * columns, rendered with the wiki grid's styles (`WikiGrid`), and plain-text `<pre>` code
  * blocks, which get a copy-to-clipboard button); every other element falls
  * through to html-react-parser's default conversion, which maps attributes
  * (e.g. `class` -> `className`, inline `style` string -> object), handles void

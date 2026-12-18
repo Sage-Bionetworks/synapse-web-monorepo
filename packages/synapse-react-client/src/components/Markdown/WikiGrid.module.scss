@@ -1,0 +1,62 @@
+@use 'sass:math';
+
+// Bootstrap 3's grid, which wiki layouts are written for: 12 columns, a 30px gutter, and its breakpoints
+$columns: 12;
+$half-gutter: 15px;
+$breakpoints: (
+  xs: 0,
+  sm: 768px,
+  md: 992px,
+  lg: 1200px,
+);
+
+.container {
+  padding-left: $half-gutter;
+  padding-right: $half-gutter;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -$half-gutter;
+  margin-right: -$half-gutter;
+
+  // Like a block in a Bootstrap row, anything that is not a column spans the row
+  > * {
+    flex: 0 0 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+.column {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 1px;
+  padding-left: $half-gutter;
+  padding-right: $half-gutter;
+}
+
+@mixin column-classes($breakpoint) {
+  @for $i from 1 through $columns {
+    .#{$breakpoint}#{$i} {
+      flex-basis: math.percentage(math.div($i, $columns));
+      max-width: math.percentage(math.div($i, $columns));
+    }
+  }
+  @for $i from 0 through $columns {
+    .#{$breakpoint}Offset#{$i} {
+      margin-left: math.percentage(math.div($i, $columns));
+    }
+  }
+}
+
+@each $breakpoint, $min-width in $breakpoints {
+  @if $min-width == 0 {
+    @include column-classes($breakpoint);
+  } @else {
+    @media (min-width: $min-width) {
+      @include column-classes($breakpoint);
+    }
+  }
+}

@@ -1,33 +1,32 @@
-import { Breakpoint, Grid } from '@mui/material'
+import classNames from 'classnames'
 import { Element as DomElement } from 'html-react-parser'
 import { ReactElement, ReactNode } from 'react'
+import styles from './WikiGrid.module.scss'
 
 /**
- * Bootstrap 3 grid classes in wiki markup (`row`, `col-sm-6`, `col-md-offset-2`, ...) rendered as MUI Grid, so wiki
- * layouts written for Bootstrap keep their columns without it. The markdown `{row}`/`{column width=N}` syntax
- * produces `container-fluid > row > col-sm-N`; the `container-fluid` element keeps its class, which hosts style.
+ * Bootstrap 3 grid classes in wiki markup (`container-fluid`, `row`, `col-sm-6`, `col-md-offset-2`, ...) rendered
+ * with Bootstrap 3's grid, so wiki layouts written for Bootstrap keep their columns without it: 12 columns, a 30px
+ * gutter, and Bootstrap's breakpoints. The markdown `{row}`/`{column width=N}` syntax produces
+ * `container-fluid > row > col-sm-N`; the `container-fluid` element keeps its class, which hosts style.
  */
 
 const GRID_COLUMNS = 12
+const CONTAINER_CLASS = 'container-fluid'
 const ROW_CLASS = 'row'
-// The breakpoint names are Bootstrap 3's and MUI's; their widths are the theme's, not Bootstrap's.
 const COLUMN_CLASS = /^col-(xs|sm|md|lg)-(offset-)?(\d+)$/
-/** The space between wiki grid columns: Bootstrap 3's gutter. */
-const WIKI_GRID_GUTTER = '30px'
+
+export type WikiGridBreakpoint = 'xs' | 'sm' | 'md' | 'lg'
 
 export type WikiGridColumn = {
-  size: Partial<Record<Breakpoint, number>>
-  offset: Partial<Record<Breakpoint, number>>
+  /** The columns spanned from each breakpoint up; below the smallest, a column spans the row */
+  size: Partial<Record<WikiGridBreakpoint, number>>
+  offset: Partial<Record<WikiGridBreakpoint, number>>
   /** The element's other classes */
   className: string | undefined
 }
 
 function splitClasses(className: string | undefined) {
   return className?.split(/\s+/).filter(Boolean) ?? []
-}
-
-function joinClasses(classes: string[]) {
-  return classes.length > 0 ? classes.join(' ') : undefined
 }
 
 function isRow(element: DomElement | null) {
@@ -39,8 +38,7 @@ function isRow(element: DomElement | null) {
 }
 
 /**
- * The MUI Grid size and offset an element's Bootstrap column classes describe, or `null` if it has none. Like in
- * Bootstrap, a column spans the full width below its smallest breakpoint.
+ * The size and offset an element's Bootstrap column classes describe, or `null` if it has none.
  */
 export function parseWikiGridColumn(
   className: string | undefined,
@@ -58,7 +56,7 @@ export function parseWikiGridColumn(
       continue
     }
     isColumn = true
-    const breakpoint = match[1] as Breakpoint
+    const breakpoint = match[1] as WikiGridBreakpoint
     if (isOffset) {
       offset[breakpoint] = columns
     } else {
@@ -68,51 +66,64 @@ export function parseWikiGridColumn(
   if (!isColumn) {
     return null
   }
-  return {
-    size: { xs: GRID_COLUMNS, ...size },
-    offset,
-    className: joinClasses(otherClasses),
-  }
+  return { size, offset, className: classNames(otherClasses) || undefined }
+}
+
+function getColumnClassNames({ size, offset, className }: WikiGridColumn) {
+  return classNames([
+    styles.column,
+    ...Object.entries(size).map(
+      ([breakpoint, columns]) => styles[`${breakpoint}${columns}`],
+    ),
+    ...Object.entries(offset).map(
+      ([breakpoint, columns]) => styles[`${breakpoint}Offset${columns}`],
+    ),
+    className,
+  ])
 }
 
 /**
- * Renders a wiki `div` that is a Bootstrap grid row, or a column directly inside one, as MUI Grid. Returns
- * `undefined` for any other element, which then renders as usual.
+ * Renders a wiki `div` that is a Bootstrap grid container, row, or a column directly inside a row with the wiki
+ * grid's styles. Returns `undefined` for any other element, which then renders as usual.
  */
 export function renderWikiGridElement(
   domNode: DomElement,
   attributeProps: Record<string, unknown>,
   children: ReactNode,
 ): ReactElement | undefined {
-  const className = domNode.attribs.class
-  if (isRow(domNode)) {
+  const classes = splitClasses(domNode.attribs.class)
+  if (classes.includes(CONTAINER_CLASS)) {
     return (
-      <Grid
-        container
-        columnSpacing={WIKI_GRID_GUTTER}
+      <div
         {...attributeProps}
-        className={joinClasses(
-          splitClasses(className).filter(name => name !== ROW_CLASS),
-        )}
+        className={classNames(classes, styles.container)}
       >
         {children}
-      </Grid>
+      </div>
+    )
+  }
+  if (isRow(domNode)) {
+    return (
+      <div
+        {...attributeProps}
+        className={classNames([
+          styles.row,
+          ...classes.filter(name => name !== ROW_CLASS),
+        ])}
+      >
+        {children}
+      </div>
     )
   }
   const column =
     domNode.name === 'div' && isRow(domNode.parent as DomElement | null)
-      ? parseWikiGridColumn(className)
+      ? parseWikiGridColumn(domNode.attribs.class)
       : null
   if (column) {
     return (
-      <Grid
-        {...attributeProps}
-        size={column.size}
-        offset={column.offset}
-        className={column.className}
-      >
+      <div {...attributeProps} className={getColumnClassNames(column)}>
         {children}
-      </Grid>
+      </div>
     )
   }
   return undefined

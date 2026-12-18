@@ -105,7 +105,7 @@ onSuccess: async (data, variables, ...rest) => {
   - Prefer simple descriptive names over BEM structure in new components
   - Never `@use`/`@import` `style/abstracts/_cssVariables` (or anything that emits a `:root`/selector block) from a `*.module.scss`. Doing so copies the default `--synapse-*` values into the code-split module CSS, which loads after a portal's theme override and silently reverts it. Modules should reference tokens with `var(--synapse-*)` and only `@use` side-effect-free partials (`abstracts/variables`, `abstracts/mixins`, `sass:*`).
 - Do not add to `src/style/base/_core.scss` — it is legacy and scheduled for removal
-- Components must not rely on Bootstrap CSS: synapse-web-client and Storybook don't load it. Use MUI or the component's own styles instead of Bootstrap classes (`text-center`, `hide`, `container`, ...); wiki markup's Bootstrap grid classes are rendered as MUI `Grid`.
+- Components must not rely on Bootstrap CSS: synapse-web-client and Storybook don't load it. Use MUI or the component's own styles instead of Bootstrap classes (`text-center`, `hide`, `container`, ...); wiki markup's Bootstrap grid classes are rendered with the wiki grid module's copy of Bootstrap 3's grid (`WikiGrid`).
   - Bare HTML elements (headings, lists, `pre`, `label`, ...) get Bootstrap-matching defaults from the `synapse-element-defaults` cascade layer, which every unlayered rule overrides whatever its specificity. Add to it only properties Bootstrap 3 also sets, so hosts that still load Bootstrap don't change.
 
 ### Routing

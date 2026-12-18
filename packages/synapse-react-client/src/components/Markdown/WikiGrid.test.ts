@@ -1,9 +1,9 @@
 import { parseWikiGridColumn } from './WikiGrid'
 
 describe('parseWikiGridColumn', () => {
-  it('spans the full width below the smallest breakpoint a column names', () => {
+  it('reads the size a column class names', () => {
     expect(parseWikiGridColumn('col-sm-6')).toEqual({
-      size: { xs: 12, sm: 6 },
+      size: { sm: 6 },
       offset: {},
       className: undefined,
     })
