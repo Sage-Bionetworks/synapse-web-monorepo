@@ -1,7 +1,7 @@
 // @ts-check
 // Plain ESM JavaScript so Node.js 22 runs it without a compile step or type-stripping flags
 import path from 'node:path'
-import { createApp } from './server/createApp.js'
+import { createApp, setLoadBalancerTimeouts } from './server/createApp.js'
 
 const DEFAULT_PORT = 3000
 // Synapse-Stack-Builder's path: network load balancer (TCP, adds no X-Forwarded-For) → ALB → task
@@ -41,6 +41,7 @@ const server = app.listen(port, error => {
   }
   process.stdout.write(`synapse-web-client listening on port ${port}\n`)
 })
+setLoadBalancerTimeouts(server)
 
 function shutDown() {
   // Stops accepting connections and drops idle keep-alive ones; in-flight responses finish
