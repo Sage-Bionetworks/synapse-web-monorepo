@@ -36,7 +36,11 @@ vi.spyOn(ProjectVisibilityChipModule, 'default').mockImplementation(() => (
 const projectBundle = getMockEntityActionBundle(EntityType.project)
 const projectId = projectBundle.entity.id!
 
-function renderHeader(entityId?: string, showsVisibility = true) {
+function renderHeader(
+  entityId?: string,
+  showsVisibility = true,
+  isAuthenticated = true,
+) {
   server.use(
     getFeatureFlagsOverride({
       portalOrigin: PORTAL_ENDPOINT,
@@ -48,7 +52,10 @@ function renderHeader(entityId?: string, showsVisibility = true) {
     getCurrentUserCertifiedValidatedHandler(REPO_ENDPOINT, true, true),
     getNoChallengeHandler(REPO_ENDPOINT),
   )
-  const { wrapperFn: Wrapper, queryClient } = createWrapperAndQueryClient()
+  // A signed-out visitor still holds the anonymous user's access token
+  const { wrapperFn: Wrapper, queryClient } = createWrapperAndQueryClient(
+    isAuthenticated ? undefined : { isAuthenticated: false },
+  )
   render(
     <Wrapper>
       <MemoryRouter>
@@ -121,5 +128,24 @@ describe('EntityPageProjectHeader', () => {
     await screen.findByRole('button', { name: /project tools/i })
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     expect(screen.queryByText('Visibility')).not.toBeInTheDocument()
+  })
+
+  it('shows the favorite star to a signed-in user', async () => {
+    renderHeader()
+    expect(
+      await screen.findByRole('button', { name: /favorites/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('hides the favorite star from a signed-out user', async () => {
+    const { queryClient } = renderHeader(undefined, true, false)
+    await screen.findByRole('heading', {
+      level: 3,
+      name: projectBundle.entity.name,
+    })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(
+      screen.queryByRole('button', { name: /favorites/i }),
+    ).not.toBeInTheDocument()
   })
 })
