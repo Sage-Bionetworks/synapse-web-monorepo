@@ -51,7 +51,7 @@ const PRESIGNED_PREVIEW_URL = 'https://data.prod.sagebase.org/previewFigure.png'
 const PREVIEW_OBJECT_URL = 'blob:mockBlobUrlConfiguredInTestSetup'
 
 function downloadUrl(fileHandleId: string) {
-  return `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}/Portal/filehandleassociation?fileHandleId=${fileHandleId}&associatedObjectId=${WIKI_ID}&associatedObjectType=WikiAttachment`
+  return `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}Portal/filehandleassociation?fileHandleId=${fileHandleId}&associatedObjectId=${WIKI_ID}&associatedObjectType=WikiAttachment`
 }
 
 /** Answers batch file requests with a presigned URL for every requested file, serves it, and records the requests */

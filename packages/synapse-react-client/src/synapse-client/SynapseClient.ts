@@ -52,6 +52,9 @@ import {
   LIST_AGENT_SESSIONS,
   MEMBERSHIP_INVITATION,
   NOTIFICATION_EMAIL,
+  PORTAL_FEATURE_FLAGS,
+  PORTAL_FILE_HANDLE_ASSOCIATION,
+  PORTAL_SESSION_COOKIE,
   PROFILE_IMAGE_PREVIEW,
   PROJECT_STORAGE_USAGE,
   PROJECTS,
@@ -2085,7 +2088,7 @@ export const setAccessTokenCookie = async (
   } else {
     // will set cookie in the http header
     return doPost(
-      '/Portal/sessioncookie',
+      PORTAL_SESSION_COOKIE,
       { sessionToken: token },
       undefined,
       BackendDestinationEnum.PORTAL_ENDPOINT,
@@ -2106,7 +2109,7 @@ export const getAccessTokenFromCookie = async (): Promise<
     return Cookies.get(ACCESS_TOKEN_COOKIE_KEY) as string
   }
   return await doGet<string>(
-    '/Portal/sessioncookie?validate=true',
+    `${PORTAL_SESSION_COOKIE}?validate=true`,
     undefined,
     BackendDestinationEnum.PORTAL_ENDPOINT,
     { credentials: 'include' },
@@ -5330,7 +5333,7 @@ export function getPortalFileHandleServletUrl(
   }
   return `${getEndpoint(
     BackendDestinationEnum.PORTAL_ENDPOINT,
-  )}/Portal/filehandleassociation?${search.toString()}`
+  )}${PORTAL_FILE_HANDLE_ASSOCIATION}?${search.toString()}`
 }
 
 /**
@@ -5338,7 +5341,7 @@ export function getPortalFileHandleServletUrl(
  */
 export const getFeatureFlags = () => {
   return doGet<FeatureFlags>(
-    `/Portal/featureflags`,
+    PORTAL_FEATURE_FLAGS,
     undefined,
     BackendDestinationEnum.PORTAL_ENDPOINT,
   )

@@ -8,6 +8,11 @@ export const REPO = `/repo/v1`
 export const AUTH = `/auth/v1`
 export const FILE = `/file/v1`
 
+// Portal servlets, relative to the portal endpoint, which ends with `/`
+export const PORTAL_SESSION_COOKIE = 'Portal/sessioncookie'
+export const PORTAL_FEATURE_FLAGS = 'Portal/featureflags'
+export const PORTAL_FILE_HANDLE_ASSOCIATION = 'Portal/filehandleassociation'
+
 const ASYNC_START = '/async/start'
 const ASYNC_GET = '/async/get'
 
