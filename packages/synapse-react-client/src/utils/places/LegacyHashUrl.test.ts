@@ -39,6 +39,13 @@ describe('getPathFromLegacyHashUrl', () => {
     )
   })
 
+  it.each(['#!\t//example.com', '#!/\n/example.com', '#!\r\\\t/example.com'])(
+    'keeps the redirect on this site when tabs or line breaks split the slashes of %j',
+    hash => {
+      expect(getPathFromLegacyHashUrl({ hash })).toBe('/example.com')
+    },
+  )
+
   it('runs from its own source in an empty context, as an inline script does', () => {
     expect(
       runInNewContext(`(${getPathFromLegacyHashUrl.toString()})(location)`, {

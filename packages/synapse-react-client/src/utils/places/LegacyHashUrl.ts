@@ -13,8 +13,11 @@ export function getPathFromLegacyHashUrl(
     return null
   }
   // Leading slashes would make the path a link to another site (`//example.com`), as would `\`, which browsers read
-  // as `/` here
-  const token = location.hash.slice(2).replace(/^[/\\]+/, '')
+  // as `/` here. Browsers drop tabs and line breaks anywhere in a URL before reading it, so they can't hide a slash.
+  const token = location.hash
+    .slice(2)
+    .replaceAll(/[\t\n\r]/g, '')
+    .replace(/^[/\\]+/, '')
   // A table query moved from the place token to the page's hash (SWC-6854)
   const path = token.startsWith('Synapse:')
     ? token.replace('/tables/query/', '/tables/#query/')
