@@ -24,7 +24,8 @@ const PRECOMPRESSED_TEXT = 'precompressed '.repeat(256)
 // Synapse-Stack-Builder's ALB idle timeout
 const ALB_IDLE_TIMEOUT_MS = 60_000
 
-// A catch-all resource route that echoes the public origin and the client address the app's routes see
+// A catch-all resource route that echoes the public origin, the client address and the path and query the app's
+// routes see
 const echoBuild = {
   entry: { module: { default: () => new Response(null, { status: 500 }) } },
   routes: {
@@ -40,11 +41,15 @@ const echoBuild = {
         }: {
           request: Request
           context: AppLoadContext
-        }) =>
-          Response.json({
+        }) => {
+          const { pathname, searchParams } = new URL(request.url)
+          return Response.json({
             publicOrigin: getPublicOrigin(request),
+            path: pathname,
+            query: Object.fromEntries(searchParams),
             clientAddress: context.clientAddress,
-          }),
+          })
+        },
       },
     },
   },
@@ -98,15 +103,18 @@ async function startApp(trustedProxyCount: number): Promise<string> {
 type EchoedRequest = {
   publicOrigin: { host: string; protocol: string; origin: string }
   clientAddress?: string
+  path: string
+  query: Record<string, string>
 }
 
 // node:http rather than fetch, which doesn't let a request set Host
 function echo(
   base: string,
   headers: Record<string, string>,
+  path = '/echo',
 ): Promise<EchoedRequest> {
   const { promise, resolve, reject } = Promise.withResolvers<EchoedRequest>()
-  get(`${base}/echo`, { headers }, response => {
+  get(`${base}${path}`, { headers }, response => {
     let body = ''
     response.setEncoding('utf8')
     response.on('data', chunk => (body += chunk))
@@ -221,6 +229,76 @@ describe('createApp', () => {
 
     expect(response.headers.get('Content-Encoding')).toBeNull()
     expect(await response.text()).toBe(COMPRESSIBLE_TEXT)
+  })
+
+  it.each([
+    ['//Portal/featureflags', '/Portal/featureflags', {}],
+    [
+      '///Portal/sessioncookie?validate=true',
+      '/Portal/sessioncookie',
+      { validate: 'true' },
+    ],
+    ['//Team:123', '/Team:123', {}],
+    ['/Team:123//wiki?a=b//c', '/Team:123/wiki', { a: 'b//c' }],
+  ])(
+    'routes %s as %s, keeping the query as it is',
+    async (requestPath, routedPath, routedQuery) => {
+      const response = await fetch(`${await startApp(0)}${requestPath}`, {
+        redirect: 'manual',
+      })
+
+      expect(response.status).toBe(200)
+      const { path, query } = (await response.json()) as EchoedRequest
+      expect(path).toBe(routedPath)
+      expect(query).toEqual(routedQuery)
+    },
+  )
+
+  it('serves an asset whose path has doubled slashes', async () => {
+    const response = await fetch(
+      `${await startApp(0)}/${ASSET_PATH.replaceAll('/', '//')}`,
+      { headers: { 'Accept-Encoding': 'identity' } },
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(COMPRESSIBLE_TEXT)
+  })
+
+  it('serves a public file whose path starts with doubled slashes', async () => {
+    const response = await fetch(`${await startApp(0)}//big.txt`)
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(COMPRESSIBLE_TEXT)
+  })
+
+  it('answers //evil.example/x on its own host, without a redirect', async () => {
+    const response = await fetch(`${await startApp(0)}//evil.example/x`, {
+      redirect: 'manual',
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Location')).toBeNull()
+    expect(((await response.json()) as EchoedRequest).path).toBe(
+      '/evil.example/x',
+    )
+  })
+
+  it('takes the host and scheme as usual for a path with doubled slashes', async () => {
+    const base = await startApp(1)
+
+    const { publicOrigin, path } = await echo(
+      base,
+      {
+        Host: 'www.synapse.org',
+        'X-Forwarded-Host': 'attacker.example:8443',
+        'X-Forwarded-Proto': 'https',
+        'X-Forwarded-For': '1.2.3.4',
+      },
+      '//echo',
+    )
+
+    expect(path).toBe('/echo')
+    expect(publicOrigin.origin).toBe('https://www.synapse.org')
   })
 })
 

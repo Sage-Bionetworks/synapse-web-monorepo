@@ -40,6 +40,26 @@ test.describe('Server', () => {
     expect(await response.json()).toEqual({})
   })
 
+  test('answers a path with doubled slashes as its single-slash path', async ({
+    request,
+  }) => {
+    const sessionCookiePath = '/Portal/sessioncookie?validate=true'
+    // Without a session cookie, the servlet answers that there is no token
+    const expected = await request.get(sessionCookiePath, { maxRedirects: 0 })
+    expect(expected.status()).toBe(401)
+
+    // Absolute: a path starting with `//` would resolve against the base URL to another host
+    const response = await request.get(`${APP_ORIGIN}/${sessionCookiePath}`, {
+      maxRedirects: 0,
+    })
+
+    expect(response.status()).toBe(expected.status())
+    expect(response.headers()['content-type']).toBe(
+      expected.headers()['content-type'],
+    )
+    expect(await response.text()).toBe(await expected.text())
+  })
+
   test('redirects the GWT entry page to the root', async ({ request }) => {
     const response = await request.get('/Portal.html', { maxRedirects: 0 })
 

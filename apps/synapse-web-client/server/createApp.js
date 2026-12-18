@@ -35,11 +35,22 @@ function getClientAddress(req, trustedProxyCount) {
 }
 
 /**
+ * `url` with each run of `/` in its path merged into one; the query is kept as it is
+ * @param {string} url
+ */
+function mergeSlashes(url) {
+  const queryStart = url.indexOf('?')
+  const pathEnd = queryStart === -1 ? url.length : queryStart
+  return url.slice(0, pathEnd).replaceAll(/\/{2,}/g, '/') + url.slice(pathEnd)
+}
+
+/**
  * The Express app that serves the production build. Static files are served from `clientBuildDirectory`, with the
  * `.br` and `.gz` copies the build writes next to `/assets` files sent to browsers that accept them; everything else
  * goes to the React Router `build`. `trustedProxyCount` hops in front of the app may set the client address (passed to
  * routes as `context.clientAddress`) and the scheme (`X-Forwarded-Proto`) of the request URL; its host always comes
- * from `Host`.
+ * from `Host`. Runs of `/` in a request path are merged into one, as SynapseWebClient's Tomcat did, so a URL joined
+ * from an endpoint ending in `/` and a path starting with one still finds its route.
  * @param {{ build: import('react-router').ServerBuild, clientBuildDirectory: string, trustedProxyCount: number }} options
  * @returns {import('express').Express}
  */
@@ -47,6 +58,12 @@ export function createApp({ build, clientBuildDirectory, trustedProxyCount }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', trustedProxyCount)
+  // Rewritten in place rather than redirected: a Location of `//host/...` would send the browser to another site. The
+  // React Router adapter builds its request URL from `originalUrl`, so both are rewritten.
+  app.use((req, _res, next) => {
+    req.url = req.originalUrl = mergeSlashes(req.originalUrl)
+    next()
+  })
   // Under `trust proxy`, Express and the React Router adapter take the host from X-Forwarded-Host, which a
   // client can set; the request URL uses Host instead, which the load balancers pass through
   app.use((req, _res, next) => {
