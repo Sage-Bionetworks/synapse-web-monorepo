@@ -1,6 +1,7 @@
 import NoData from '@/assets/icons/NoData'
 import { ReactComponent as SubscribePlus } from '@/assets/icons/subscribe_plus.svg'
 import LargeButton from '@/components/styled/LargeButton'
+import { Box } from '@mui/material'
 import dayjs from 'dayjs'
 import MailchimpSubscribe from 'react-mailchimp-subscribe'
 import Parser from 'rss-parser'
@@ -66,12 +67,15 @@ export function RssFeedCards(props: RssFeedCardsProps) {
 
   if (rssFeed?.items?.length === 0) {
     return (
-      <div className="text-center SRCBorderedPanel SRCBorderedPanel--padded2x">
+      <Box
+        className="SRCBorderedPanel SRCBorderedPanel--padded2x"
+        sx={{ textAlign: 'center' }}
+      >
         {NoData}
         <div style={{ marginTop: '20px', fontStyle: 'italic' }}>
           There are no items currently available
         </div>
-      </div>
+      </Box>
     )
   }
   return (

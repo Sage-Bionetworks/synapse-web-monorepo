@@ -1,11 +1,14 @@
 import { useOneSageURL } from '@/utils/hooks'
-import { SAGE_OFFERINGS_HELP_URL } from '@/utils/SynapseConstants'
+import {
+  ONE_SAGE_REGISTER_PATH,
+  SAGE_OFFERINGS_HELP_URL,
+} from '@/utils/SynapseConstants'
 import { Box } from '@mui/material'
 import { SynapsePlan } from './SynapsePlan'
 import { SynapsePlanContent } from './SynapsePlanContent'
 
 export function SynapsePlans() {
-  const registrationUrl = useOneSageURL('/register1')
+  const registrationUrl = useOneSageURL(ONE_SAGE_REGISTER_PATH)
   return (
     <Box
       sx={{

@@ -33,8 +33,11 @@ export type QueryWrapperProps = PropsWithChildren<{
   componentIndex?: number //used for deep linking
   shouldDeepLink?: boolean
   onQueryChange?: (newQueryJson: string) => void
-  /** Called when the query result rows change */
-  onQueryResultBundleChange?: (newQueryResultBundleJson: string) => void
+  /** Called when the query result rows change, and when a new query returns the same results, with the query that produced them */
+  onQueryResultBundleChange?: (
+    newQueryResultBundleJson: string,
+    queryJson: string,
+  ) => void
   lockedColumn?: LockedColumn
   isRowSelectionVisible?: boolean
   /** The set of columns that defines a uniqueness constraint on the table for the purposes of filtering based on row selection.
@@ -168,8 +171,11 @@ function QueryWrapperInternalWithSession(props: QueryWrapperProps) {
 
   const setSelectedRows = useSetAtom(selectedRowsAtom)
   const onChangeCallback = useCallback(
-    (data: QueryResultBundle) =>
-      onQueryResultBundleChange(JSON.stringify(data)),
+    (data: QueryResultBundle, request: QueryBundleRequest) =>
+      onQueryResultBundleChange(
+        JSON.stringify(data),
+        JSON.stringify(request.query),
+      ),
     [onQueryResultBundleChange],
   )
   // Track changes to the query row data and propagate to callback

@@ -8,6 +8,10 @@ import {
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
 import {
+  TableUpdateTransactionResponse as GeneratedTableUpdateTransactionResponse,
+  TableUpdateTransactionRequest,
+} from '@sage-bionetworks/synapse-client'
+import {
   ColumnModel,
   QueryBundleRequest,
   TableUpdateTransactionResponse,
@@ -104,19 +108,32 @@ export function getCreateColumnModelBatchHandler(
   )
 }
 
+export const TABLE_TRANSACTION_START_PATH =
+  '/repo/v1/entity/:entityId/table/transaction/async/start'
+
+/**
+ * Handlers for a table's update transactions, which complete with `response`; `onRequest` is called with each
+ * transaction started
+ */
 export function getTableTransactionHandlers(
-  response: SynapseApiResponse<TableUpdateTransactionResponse>,
+  response: SynapseApiResponse<
+    TableUpdateTransactionResponse | GeneratedTableUpdateTransactionResponse
+  >,
   backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
   statusCode?: number,
+  onRequest?: (request: TableUpdateTransactionRequest) => void,
 ) {
   return generateAsyncJobHandlers(
-    {
-      ['org.sagebionetworks.repo.model.table.TableUpdateTransactionRequest']:
-        () => response,
-    },
+    dispatchEntry(
+      'org.sagebionetworks.repo.model.table.TableUpdateTransactionRequest',
+      request => {
+        onRequest?.(request)
+        return response
+      },
+    ),
     {
       asyncTypeServicePaths: {
-        requestPath: `/repo/v1/entity/:entityId/table/transaction/async/start`,
+        requestPath: TABLE_TRANSACTION_START_PATH,
         responsePath: tokenParam =>
           `/repo/v1/entity/:entityId/table/transaction/async/get/${tokenParam}`,
       },

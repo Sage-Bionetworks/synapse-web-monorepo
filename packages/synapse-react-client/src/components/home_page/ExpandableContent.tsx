@@ -26,9 +26,8 @@ export default function ExpandableContent({
         </button>
       </div>
       <div
-        className={`ExpandableContent__content__container ${
-          isExpanded ? '' : 'hide'
-        }`}
+        className="ExpandableContent__content__container"
+        hidden={!isExpanded}
       >
         {content}
       </div>

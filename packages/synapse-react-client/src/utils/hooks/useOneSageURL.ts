@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useSynapseContext } from '../context/SynapseContext'
+import { useIsHydrated } from './useIsHydrated'
 import { BackendDestinationEnum, getEndpoint } from '../functions/index'
 import {
   ONE_SAGE_APPID_QUERY_PARAM_KEY,
@@ -10,6 +11,23 @@ import {
   SYNAPSE_BACKEND_PRODUCTION_URL,
   SYNAPSE_BACKEND_STAGING_URL,
 } from '../SynapseConstants'
+
+/**
+ * The appId that names synapse.org's web client to OneSage, which brands its pages for the app, from the host the
+ * client is served from.
+ */
+export function getSynapseWebClientOneSageAppId(hostname: string): string {
+  switch (hostname) {
+    case 'staging.synapse.org':
+    case 'dev.synapse.org':
+      return hostname
+    case 'localhost':
+    case '127.0.0.1':
+      return 'localhost'
+    default:
+      return 'synapse.org'
+  }
+}
 
 export function getOneSageBaseUrl(
   currentHostname: string,
@@ -87,6 +105,9 @@ export function useOneSageURL(
   hash?: string,
 ): URL {
   const { appId } = useSynapseContext()
+  // The server has no hostname, so the first render in the browser must use none either, or hydration would keep the
+  // server's URL
+  const isHydrated = useIsHydrated()
 
   const currentBackendEndpoint = getEndpoint(
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -95,15 +116,13 @@ export function useOneSageURL(
   return useMemo(
     () =>
       getOneSageUrl(
-        typeof window !== 'undefined'
-          ? window.location.hostname.toLowerCase()
-          : '',
+        isHydrated ? window.location.hostname.toLowerCase() : '',
         currentBackendEndpoint,
         appId,
         path,
         search,
         hash,
       ),
-    [currentBackendEndpoint, appId, path, search, hash],
+    [isHydrated, currentBackendEndpoint, appId, path, search, hash],
   )
 }

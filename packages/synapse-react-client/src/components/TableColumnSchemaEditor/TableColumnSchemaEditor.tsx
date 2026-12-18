@@ -19,9 +19,8 @@ export type TableColumnSchemaEditorProps = {
 }
 
 /**
- * Fetches column model data for a Synapse Table and renders a form to edit the column models.
- * @param props
- * @constructor
+ * Fetches column model data for a Synapse Table and renders a form to edit the column models. Renders nothing while
+ * closed; the form starts over from the table's columns each time it opens.
  */
 export default function TableColumnSchemaEditor(
   props: TableColumnSchemaEditorProps,
@@ -37,6 +36,8 @@ export default function TableColumnSchemaEditor(
       includeTableBundle: true,
     },
     {
+      // Fetched only while open, so a closed editor neither requests it nor throws its errors
+      enabled: open,
       // This data is inserted into a form, so don't refetch it.
       staleTime: Infinity,
       throwOnError: true,
@@ -78,6 +79,9 @@ export default function TableColumnSchemaEditor(
     return getViewScopeForEntity(entity)
   }, [entity])
 
+  if (!open) {
+    return null
+  }
   if (isLoading || !bundle || !entity) {
     return (
       <SkeletonTable
