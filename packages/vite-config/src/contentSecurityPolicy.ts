@@ -125,7 +125,8 @@ export const GOOGLE_MAPS_SOURCE: AllowedSource = {
 export const DOI_CITATION_SOURCE: AllowedSource = {
   source: 'https://citation.doi.org',
   directives: ['connect-src'],
-  purpose: 'Formatted citations for DOIs (CitationPopover)',
+  purpose:
+    "Formatted citations for DOIs (CitationPopover): portal cards and file pages, and synapse-web-client's Cite Project button",
   owner: 'DOI Foundation',
 }
 
@@ -133,7 +134,8 @@ export const DOI_CITATION_SOURCE: AllowedSource = {
 export const SHORT_LINKS_SOURCE: AllowedSource = {
   source: 'https://api.short.io',
   directives: ['connect-src'],
-  purpose: 'Short links for the Share this page button (useCreateShortUrl)',
+  purpose:
+    "Short links for the Share this page dialog (useCreateShortUrl): portal cards, and synapse-web-client's entity Share action",
   owner: 'Short.io (Sage account)',
 }
 

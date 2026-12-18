@@ -173,6 +173,29 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     )
   })
 
+  it.each([
+    {
+      feature: "the entity sidebar's mentions (Europe PMC)",
+      origin: 'https://www.ebi.ac.uk',
+    },
+    {
+      feature: "the entity sidebar's citations (DataCite)",
+      origin: 'https://api.datacite.org',
+    },
+    {
+      feature: "Cite Project's formatted citation",
+      origin: 'https://citation.doi.org',
+    },
+    {
+      feature: "the Share action's short link",
+      origin: 'https://api.short.io',
+    },
+  ])('connects to the external API for $feature', ({ origin }) => {
+    expect(getPolicy(STACKS.production).policy.get('connect-src')).toContain(
+      origin,
+    )
+  })
+
   it('frames PDF previews from object URLs', () => {
     expect(getPolicy(STACKS.production).policy.get('frame-src')).toContain(
       'blob:',
