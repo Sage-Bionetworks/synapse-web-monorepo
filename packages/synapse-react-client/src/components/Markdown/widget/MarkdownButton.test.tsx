@@ -107,11 +107,20 @@ describe('MarkdownButton', () => {
     )
   })
 
-  it('opens a link to this site in the same window by default', () => {
-    const url = `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}Synapse:syn123`
+  it("opens a link to the page's own site in the same window by default", () => {
+    const url = `${location.origin}/Synapse:syn123`
     const link = renderButton({ url })
     expect(link).toHaveAttribute('href', url)
     expect(link).not.toHaveAttribute('target')
+  })
+
+  it("opens a link to Synapse in a new window by default from a page on another site, such as a portal's", () => {
+    const synapseUrl = 'https://www.synapse.org/Synapse:syn123'
+    expect(location.origin).not.toBe(new URL(synapseUrl).origin)
+    expect(renderButton({ url: synapseUrl })).toHaveAttribute(
+      'target',
+      '_blank',
+    )
   })
 
   it.each([

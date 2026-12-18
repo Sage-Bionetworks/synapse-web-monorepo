@@ -43,6 +43,25 @@ export function getButtonLinkHref(url: string, principalId?: string): string {
   return `${beforeFragment}${separator}${BUTTON_LINK_USER_ID_PARAM}=${encodeURIComponent(principalId)}${href.slice(fragmentStart)}`
 }
 
+/**
+ * Whether an absolute link goes to a site other than the page's, as SynapseWebClient's ButtonLinkWidget decides which
+ * links open in a new window. While rendering on the server, with no page, the portal endpoint stands in for it.
+ */
+function isLinkToOtherSite(href: string): boolean {
+  if (!href.startsWith('http')) {
+    return false
+  }
+  const pageOrigin = globalThis.location?.origin
+  if (!pageOrigin) {
+    return !href.startsWith(getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT))
+  }
+  try {
+    return new URL(href).origin !== pageOrigin
+  } catch {
+    return true
+  }
+}
+
 function getAlignmentSx(align: string): CSSProperties {
   switch (align) {
     case 'left':
@@ -83,8 +102,7 @@ export default function MarkdownButton(
   // By default, only links to other sites open in a new window
   const opensNewWindow =
     openNewWindow === undefined
-      ? href.startsWith('http') &&
-        !href.startsWith(getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT))
+      ? isLinkToOtherSite(href)
       : openNewWindow.toLowerCase() === 'true'
   const inRouterContext = useInRouterContext()
 
