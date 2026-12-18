@@ -414,18 +414,26 @@ export function getPlaceRedirect(request: PlaceRequest): string | null {
   if (alias) {
     return alias
   }
-  const place = parsePlaceUrl(pathname)
+  const place = parsePlacePath(pathname)
   if (!place) {
     return null
   }
   return PLACE_ROUTES[place.prefix].redirect?.(place.token, request) ?? null
 }
 
+// SynapseWebClient showed the default place at the site root, without changing the URL
+const ROOT_PLACE = parsePlaceUrl(DEFAULT_PLACE_PATH)!
+
+/** The place a path names, or `null` if it names none. The site root names the default place. */
+export function parsePlacePath(pathname: string): PlaceUrl | null {
+  return pathname === '/' ? ROOT_PLACE : parsePlaceUrl(pathname)
+}
+
 /** The place a path names and the view that shows it, or `null` if the app has no view for it. */
 export function findPlaceView(
   pathname: string,
 ): { place: PlaceUrl; view: PlaceView } | null {
-  const place = parsePlaceUrl(pathname)
+  const place = parsePlacePath(pathname)
   const view = place && PLACE_ROUTES[place.prefix].view
   return place && view ? { place, view } : null
 }

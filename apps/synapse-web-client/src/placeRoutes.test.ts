@@ -1,6 +1,8 @@
 import { STACK_MAP } from 'synapse-react-client/utils/functions/getEndpoint'
 import {
+  DEFAULT_PLACE_PATH,
   getPlacePath,
+  parsePlaceUrl,
   PLACE_PREFIXES,
   PlacePrefix,
 } from 'synapse-react-client/utils/places/PlaceUrl'
@@ -13,7 +15,12 @@ import {
   ONE_SAGE_RESET_PASSWORD_PATH,
   ONE_SAGE_STAGING_URL,
 } from 'synapse-react-client/utils/SynapseConstants'
-import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from './placeRoutes'
+import {
+  findPlaceView,
+  getPlaceRedirect,
+  parsePlacePath,
+  PLACE_ROUTES,
+} from './placeRoutes'
 
 const PRODUCTION = 'https://www.synapse.org'
 const STAGING = 'https://staging.synapse.org'
@@ -143,6 +150,13 @@ describe('findPlaceView', () => {
     })
   })
 
+  // SynapseWebClient showed the default place at the site root, without changing the URL
+  it('finds the default place and its view at the site root', () => {
+    expect(parsePlacePath('/')).toEqual(parsePlaceUrl(DEFAULT_PLACE_PATH))
+    expect(findPlaceView('/')).toEqual(findPlaceView(DEFAULT_PLACE_PATH))
+    expect(findPlaceView('/')?.view).toBe(PLACE_ROUTES.Home.view)
+  })
+
   it.each([
     ['a place that only redirects', '/Governance:0'],
     ['an unknown place', '/Unknown:1'],
@@ -167,6 +181,9 @@ describe('getPlaceRedirect', () => {
 
   it('gives no destination to a URL that names no place', () => {
     expect(redirectFrom('/Unknown:1')).toBeNull()
+  })
+
+  it('shows the site root rather than sending it to the default place', () => {
     expect(redirectFrom('/')).toBeNull()
   })
 
