@@ -71,7 +71,7 @@ function FileContent({ target }: EntityAreaProps) {
         </Grid>
       </Grid>
       <section className={styles.section} aria-label={discussionTitle}>
-        <Typography variant="headline3" component="h4">
+        <Typography component="h4" className={styles.sectionTitle}>
           {discussionTitle}
         </Typography>
         <ForumTable

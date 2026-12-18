@@ -117,11 +117,8 @@ export default function ViewScopePanel({
 }: ViewScopePanelProps) {
   return (
     <section className={areaStyles.section} aria-label={VIEW_SCOPE_TITLE}>
-      <Box
-        className={areaStyles.sectionHeader}
-        sx={{ justifyContent: 'space-between' }}
-      >
-        <Typography variant="headline3" component="h4">
+      <Box className={areaStyles.sectionHeader}>
+        <Typography component="h4" className={areaStyles.sectionTitle}>
           {VIEW_SCOPE_TITLE}
         </Typography>
         <IconButton aria-label={CLOSE_SCOPE_LABEL} onClick={onClose}>

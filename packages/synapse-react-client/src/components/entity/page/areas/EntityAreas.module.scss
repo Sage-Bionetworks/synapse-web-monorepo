@@ -23,7 +23,23 @@
 .sectionHeader {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  border-bottom: 1px solid var(--synapse-gray-300);
+}
+
+.sectionTitle:global(.MuiTypography-root) {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--synapse-gray-regular);
+  font-size: 14px;
+  font-weight: 540;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+
+.section > .sectionTitle {
+  border-bottom: 1px solid var(--synapse-gray-300);
 }
 
 .projectAreaHeader {

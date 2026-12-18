@@ -85,7 +85,7 @@ export default function TableSchemaPanel({
   return (
     <section className={styles.section} aria-label={TABLE_SCHEMA_TITLE}>
       <Box className={styles.sectionHeader}>
-        <Typography variant="headline3" component="h4">
+        <Typography component="h4" className={styles.sectionTitle}>
           {TABLE_SCHEMA_TITLE}
         </Typography>
         <HelpPopover
