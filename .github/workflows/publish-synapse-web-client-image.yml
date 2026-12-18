@@ -1,0 +1,153 @@
+name: Publish synapse-web-client image
+
+# Publishes the synapse-web-client production image for Synapse-Stack-Builder, which runs it as the portal environment
+# of a release (property org.sagebionetworks.ecs.image.tag.portal, SWC-8218). The image picks its Synapse stack per
+# request from the Host header, so one image serves every stack. It goes to each stack's own ECR repository
+# (`<stack>-synapse-portal`, created by Stack-Builder) whose push role is configured as a repository variable; a stack
+# without one is skipped.
+#
+# Only release images are pushed: the repositories keep their last 30 images of any tag, and a release environment
+# must still find its image weeks later. A published tag is never pushed again: a push job skips a stack that already
+# has the version.
+#
+# The image is built once and handed to one push job per stack as a `docker save` archive, so every stack gets the
+# same image. Retry a failed push with "Re-run failed jobs": the push job reuses the archive the earlier attempt
+# built. "Re-run all jobs" builds a new image, and a stack that already has the version keeps the earlier build, so
+# the stacks can end up with different builds of one version.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: '${{ github.workflow }}-${{ github.ref }}'
+  cancel-in-progress: false
+
+on:
+  push:
+    tags:
+      - 'synapse-web-client/v*'
+  # Run from the release tag ("Use workflow from"): the push roles trust only runs on release tags
+  workflow_dispatch:
+
+env:
+  AWS_REGION: us-east-1
+  RELEASE_TAG: ${{ github.ref_name }}
+
+jobs:
+  build:
+    # Fargate runs the task on ARM64 (Stack-Builder's runtimePlatform), so the image is built natively on ARM
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    if: >-
+      github.repository_owner == 'Sage-Bionetworks'
+      && (vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_DEV != '' || vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_PROD != '')
+    env:
+      # Per attempt, so a rerun of the push jobs alone reads the archive their build attempt wrote
+      IMAGE_ARTIFACT: synapse-web-client-image-${{ github.run_attempt }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      image-artifact: ${{ env.IMAGE_ARTIFACT }}
+    steps:
+      - name: Read the version from the release tag
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::Run this workflow from a synapse-web-client/v<semver> tag, not the branch '$RELEASE_TAG'"
+            exit 1
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^synapse-web-client/v([0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::'$RELEASE_TAG' is not a synapse-web-client/v<semver> tag"
+            exit 1
+          fi
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+      # The revision label names the commit that was built
+      - name: Read the tag's commit
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # The app builds its workspace dependencies inside the image, so the context is the repository root
+          context: .
+          file: apps/synapse-web-client/Dockerfile
+          platforms: linux/arm64
+          tags: synapse-web-client:${{ steps.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.revision.outputs.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          # Release images build from scratch: a layer cache written by any run on main could otherwise end up in
+          # production
+          no-cache: true
+          outputs: type=docker,dest=${{ runner.temp }}/synapse-web-client.tar
+      - name: Upload image archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ env.IMAGE_ARTIFACT }}
+          path: ${{ runner.temp }}/synapse-web-client.tar
+          if-no-files-found: error
+          # The layers are already compressed
+          compression-level: 0
+          # Long enough to rerun a failed push job by itself
+          retention-days: 7
+      - name: Report stacks without a push role
+        env:
+          DEV_ROLE: ${{ vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_DEV }}
+          PROD_ROLE: ${{ vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_PROD }}
+        run: |
+          for stack in dev prod; do
+            role_var="${stack^^}_ROLE"
+            if [ -z "${!role_var}" ]; then
+              echo "::warning::Not pushed to ${stack}-synapse-portal: set the repository variable SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_${stack^^}"
+            fi
+          done
+
+  push-dev:
+    needs: build
+    if: vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_DEV != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The push action comes from the release tag, like the image
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          sparse-checkout: .github/actions
+      - uses: ./.github/actions/push-synapse-web-client-image
+        with:
+          image-artifact: ${{ needs.build.outputs.image-artifact }}
+          local-image: synapse-web-client:${{ needs.build.outputs.version }}
+          role-to-assume: ${{ vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_DEV }}
+          aws-region: ${{ env.AWS_REGION }}
+          repository: dev-synapse-portal
+          tag: ${{ needs.build.outputs.version }}
+
+  # The prod stack's repository serves staging.synapse.org and www.synapse.org
+  push-prod:
+    needs: build
+    if: vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_PROD != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          sparse-checkout: .github/actions
+      - uses: ./.github/actions/push-synapse-web-client-image
+        with:
+          image-artifact: ${{ needs.build.outputs.image-artifact }}
+          local-image: synapse-web-client:${{ needs.build.outputs.version }}
+          role-to-assume: ${{ vars.SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_PROD }}
+          aws-region: ${{ env.AWS_REGION }}
+          repository: prod-synapse-portal
+          tag: ${{ needs.build.outputs.version }}
