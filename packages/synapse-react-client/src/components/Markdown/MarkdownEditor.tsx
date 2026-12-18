@@ -64,6 +64,8 @@ export type MarkdownEditorProps = {
    * which toggle off when the selection is already formatted and have no link or image templates.
    */
   commands?: 'forum' | 'wiki'
+  /** Previews the text's headings as plain HTML headings, for a page that shows them so (see `MarkdownSynapse`) */
+  plainHeadings?: boolean
 }
 
 /** The size of the editor's toolbar icon buttons, for toolbar extensions to match */
@@ -229,6 +231,7 @@ export function MarkdownEditor({
   toolbarExtras,
   previewWikiPage,
   commands = 'forum',
+  plainHeadings,
 }: MarkdownEditorProps) {
   const [currentTab, setCurrentTab] = useState<number>(0)
   const [selectionStart, setSelectionStart] = useState<number>(0)
@@ -502,6 +505,7 @@ export function MarkdownEditor({
                 ownerId={previewWikiPage?.ownerObjectId}
                 wikiId={previewWikiPage?.wikiPageId}
                 objectType={previewWikiPage?.ownerObjectType}
+                plainHeadings={plainHeadings}
               />
             ) : (
               <Typography>Nothing to preview</Typography>

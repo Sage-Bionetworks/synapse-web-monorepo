@@ -79,6 +79,24 @@ describe('WikiPage', () => {
     expect(screen.getByText(mockEntityWikiPage.markdown)).toBeVisible()
   })
 
+  it("renders the page's markdown headings as plain HTML headings", async () => {
+    server.use(
+      http.get(
+        `${REPO}/repo/v1/entity/${MOCK_FILE_ENTITY_ID}/wiki/${mockEntityRootWikiPage.id}`,
+        () =>
+          HttpResponse.json({
+            ...mockEntityRootWikiPage,
+            markdown: '## A section',
+          }),
+      ),
+    )
+    renderWikiPage()
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'A section' }),
+    ).not.toHaveClass('MuiTypography-root')
+  })
+
   it('says there is no content for an owner without a wiki', async () => {
     renderWikiPage({
       wikiPage: { ownerObjectType: ObjectType.ENTITY, ownerObjectId: 'syn999' },
@@ -189,6 +207,17 @@ describe('WikiPage', () => {
     expect(
       screen.queryByText('You are viewing an old version of this page.'),
     ).toBeNull()
+  })
+
+  it("renders an older version's markdown headings as plain HTML headings", async () => {
+    serveTwoVersions({ firstVersion: '## Old section' })
+    renderWikiPage()
+
+    await previewFirstVersion()
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Old section' }),
+    ).not.toHaveClass('MuiTypography-root')
   })
 
   it('says an older version without content has none, rather than showing the current content', async () => {

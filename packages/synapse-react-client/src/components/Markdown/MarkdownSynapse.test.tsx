@@ -21,6 +21,7 @@ import MarkdownSynapse, {
   MarkdownSynapseProps,
   NO_WIKI_CONTENT,
 } from './MarkdownSynapse'
+import markdownStyles from './MarkdownSynapse.module.scss'
 import MarkdownProvenanceGraph from './widget/MarkdownProvenanceGraph'
 import MarkdownSynapseImage from './widget/MarkdownSynapseImage'
 import MarkdownSynapsePlot from './widget/MarkdownSynapsePlot'
@@ -447,6 +448,41 @@ describe('MarkdownSynapse tests', () => {
         expect(await navigator.clipboard.readText()).toBe(
           'pip install synapseclient',
         ),
+      )
+    })
+  })
+
+  describe('headings', () => {
+    const markdown = '# One\n\n## Two\n\n### Three\n\n#### Four'
+    const themedHeadingNames = ['One', 'Two', 'Three']
+
+    it("renders h1–h3 in the theme's headline variants by default", () => {
+      renderComponent({ markdown })
+
+      themedHeadingNames.forEach((name, index) => {
+        const level = index + 1
+        expect(screen.getByRole('heading', { level, name })).toHaveClass(
+          `MuiTypography-headline${level}`,
+        )
+      })
+      expect(
+        screen.getByRole('heading', { level: 4, name: 'Four' }),
+      ).not.toHaveClass('MuiTypography-root')
+      expect(screen.getByTestId('markdown')).not.toHaveClass(
+        markdownStyles.plainHeadings,
+      )
+    })
+
+    it("renders h1–h3 as plain HTML headings with plainHeadings, spaced as SynapseWebClient's wiki", () => {
+      renderComponent({ markdown, plainHeadings: true })
+
+      themedHeadingNames.forEach((name, index) => {
+        expect(
+          screen.getByRole('heading', { level: index + 1, name }),
+        ).not.toHaveClass('MuiTypography-root')
+      })
+      expect(screen.getByTestId('markdown')).toHaveClass(
+        markdownStyles.plainHeadings,
       )
     })
   })

@@ -60,6 +60,8 @@ export type WikiMarkdownEditorProps = {
   onDelete?: () => void
   /** Rendered in the editor's toolbar; it can edit the page through `useWikiMarkdownEditorContext` */
   insertMenu?: ReactNode
+  /** Previews the page's headings as plain HTML headings, as the page shows them (see `MarkdownSynapse`) */
+  plainHeadings?: boolean
 }
 
 function applyAttachmentChanges(
@@ -81,6 +83,7 @@ export function WikiMarkdownEditor(props: WikiMarkdownEditorProps) {
     onSave = noop,
     onDelete,
     insertMenu,
+    plainHeadings,
   } = props
 
   const [title, setTitle] = useState(wikiPage.title)
@@ -225,6 +228,7 @@ export function WikiMarkdownEditor(props: WikiMarkdownEditorProps) {
                 onSelectionChange={updateSelection}
                 commands="wiki"
                 previewWikiPage={wikiPageReference}
+                plainHeadings={plainHeadings}
                 toolbarExtras={
                   <>
                     {insertMenu}
