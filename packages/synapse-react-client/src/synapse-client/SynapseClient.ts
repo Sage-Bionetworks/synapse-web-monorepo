@@ -70,7 +70,6 @@ import {
   SEARCH_QUERY_ASYNC_START,
   TEAM,
   TEAM_ID_MEMBER_ID,
-  TEAM_ID_MEMBER_ID_WITH_NOTIFICATION,
   TEAM_MEMBER,
   TEAM_MEMBERS,
   TERMS_OF_USE,
@@ -89,7 +88,6 @@ import {
   USER_PROFILE,
   USER_PROFILE_ID,
   VERIFICATION_SUBMISSION,
-  VERIFICATION_SUBMISSION_STATE,
   WIKI_OBJECT_TYPE,
   WIKI_PAGE,
   WIKI_PAGE_ID,
@@ -103,6 +101,11 @@ import { calculateFriendlyFileSize } from '@/utils/functions/calculateFriendlyFi
 import { dispatchDownloadListChangeEvent } from '@/utils/functions/dispatchDownloadListChangeEvent'
 import { removeUndefined } from '@/utils/functions/ObjectUtils'
 import { sanitize } from '@/utils/functions/SanitizeHtmlUtils'
+import {
+  getMembershipRequestEmailEndpoints,
+  getSignedTokenEndpoint,
+  getTeamMemberEmailEndpoints,
+} from '@/utils/places/SignedTokenPlaceToken'
 import * as SynapseConstants from '@/utils/SynapseConstants'
 import {
   ACCESS_TOKEN_COOKIE_KEY,
@@ -119,6 +122,7 @@ import {
   SearchQueryResults,
   AgentChatRequest,
   AgentChatResponse,
+  SynapseVersionInfo,
 } from '@sage-bionetworks/synapse-client'
 import { TwoFactorAuthErrorResponse } from '@sage-bionetworks/synapse-client/generated/models/TwoFactorAuthErrorResponse'
 import {
@@ -162,7 +166,6 @@ import {
   BatchPresignedUploadUrlResponse,
   BulkFileDownloadRequest,
   BulkFileDownloadResponse,
-  Challenge,
   ChallengePagedResults,
   ChallengeTeam,
   ChallengeTeamPagedResults,
@@ -175,11 +178,9 @@ import {
   CreateChallengeTeamRequest,
   CreateDiscussionReply,
   CreateDiscussionThread,
-  CreateMembershipInvitationRequest,
   CreateMembershipRequestRequest,
   CreateSubmissionRequest,
   CreateTeamRequest,
-  Direction,
   DiscussionFilter,
   DiscussionReplyBundle,
   DiscussionReplyOrder,
@@ -187,7 +188,6 @@ import {
   DiscussionSearchResponse,
   DiscussionThreadBundle,
   DiscussionThreadOrder,
-  DockerCommit,
   Doi,
   DownloadFromTableRequest,
   DownloadFromTableResult,
@@ -295,17 +295,14 @@ import {
   SearchResults,
   SessionHistoryRequest,
   SessionHistoryResponse,
-  SortBy,
   Submission as DataAccessSubmission,
   SubmissionSearchRequest,
   SubmissionSearchResponse,
   SubmissionStateChangeRequest,
-  SubscriberPagedResults,
   Subscription,
   SubscriptionPagedResults,
   SubscriptionQuery,
   SubscriptionRequest,
-  SynapseVersion,
   TableUpdateTransactionRequest,
   Team,
   TeamMember,
@@ -327,8 +324,6 @@ import {
   TYPE_FILTER,
   UpdateAgentSessionRequest,
   UpdateDiscussionReply,
-  UpdateThreadMessageRequest,
-  UpdateThreadTitleRequest,
   UploadDestination,
   UserBundle,
   UserEntityPermissions,
@@ -338,7 +333,6 @@ import {
   UserProfile,
   ValidateDefiningSqlResponse,
   ValidationResults,
-  VerificationState,
   VerificationSubmission,
   VersionInfo,
   ViewColumnModelRequest,
@@ -374,8 +368,8 @@ export function getRootURL(): string {
   return `${window.location.protocol}//${window.location.hostname}${portString}/`
 }
 
-export const getVersion = (): Promise<SynapseVersion> => {
-  return doGet<SynapseVersion>(
+export const getVersion = (): Promise<SynapseVersionInfo> => {
+  return doGet<SynapseVersionInfo>(
     '/repo/v1/version',
     undefined,
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -1306,19 +1300,19 @@ export const getEntityAlias = (alias: string, accessToken?: string) => {
 /**
  * Get the EntityHeader for a single entity.
  *
- * Note that this will not throw an error if not found or unauthorized.
- * See https://sagebionetworks.jira.com/browse/PLFM-7989
+ * Resolves to `null`, rather than throwing, if the entity is not found or the caller cannot read it
+ * (a query cache cannot hold `undefined`). See https://sagebionetworks.jira.com/browse/PLFM-7989
  */
 export const getEntityHeader = async (
   entityId: string,
   versionNumber?: number,
   accessToken?: string,
-): Promise<EntityHeader | undefined> => {
+): Promise<EntityHeader | null> => {
   const batchResult = await getEntityHeaders(
     [{ targetId: entityId, targetVersionNumber: versionNumber }],
     accessToken,
   )
-  return batchResult.results[0]
+  return batchResult.results[0] ?? null
 }
 
 /**
@@ -1631,18 +1625,6 @@ export const registerChallengeTeam = (
 }
 
 /**
- * Get the Challenge associated to a particular Project entity
- * https://rest-docs.synapse.org/rest/GET/entity/id/challenge.html
- */
-export const getEntityChallenge = (
-  entityId: string | number,
-  accessToken: string | undefined,
-): Promise<Challenge> => {
-  const url = `/repo/v1/entity/${entityId}/challenge`
-  return doGet(url, accessToken, BackendDestinationEnum.REPO_ENDPOINT)
-}
-
-/**
  * Create a new Team
  * https://rest-docs.synapse.org/rest/POST/team.html
  */
@@ -1727,7 +1709,7 @@ export const addTeamMemberWithToken = (
   joinTeamSignedToken: JoinTeamSignedToken,
 ): Promise<ResponseMessage> => {
   return doPut<ResponseMessage>(
-    TEAM_MEMBER,
+    `${TEAM_MEMBER}?${new URLSearchParams(getTeamMemberEmailEndpoints()).toString()}`,
     joinTeamSignedToken,
     undefined,
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -1744,7 +1726,7 @@ export const addTeamMemberAsAuthenticatedUserOrAdmin = (
   accessToken: string,
 ) => {
   return doPut<void>(
-    TEAM_ID_MEMBER_ID_WITH_NOTIFICATION(teamId, memberId),
+    `${TEAM_ID_MEMBER_ID(teamId, memberId)}?${new URLSearchParams(getTeamMemberEmailEndpoints()).toString()}`,
     undefined,
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -1775,22 +1757,6 @@ export function getAllOpenMembershipInvitationsForUser(
 ) {
   return getAllOfPaginatedService(() =>
     getOpenMembershipInvitationsForUser(userId, accessToken),
-  )
-}
-
-/**
- * Create a membership invitation and send an email notification to the invitee.
- * https://rest-docs.synapse.org/rest/POST/membershipInvitation.html
- */
-export function createMembershipInvitation(
-  membershipInvitation: CreateMembershipInvitationRequest,
-  accessToken: string | undefined,
-): Promise<MembershipInvitation> {
-  return doPost(
-    `${REPO}/membershipInvitation`,
-    membershipInvitation,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
   )
 }
 
@@ -1872,7 +1838,7 @@ export const createMembershipRequest = (
   membershipRequest: CreateMembershipRequestRequest,
   accessToken?: string,
 ): Promise<MembershipRequest> => {
-  const url = `/repo/v1/membershipRequest`
+  const url = `${REPO}/membershipRequest?${new URLSearchParams(getMembershipRequestEmailEndpoints()).toString()}`
   return doPost<MembershipRequest>(
     url,
     membershipRequest,
@@ -2588,13 +2554,11 @@ export const getFileHandleContent = (
   return new Promise((resolve, reject) => {
     // sanity check!  must be less than 5MB (unless overridden)
     if (fileHandle.contentSize < maxFileSizeBytes) {
+      // No Content-Type header: GCS signs it into the URL, so sending one fails the request with a 403 (SWC-5014)
       fetch(presignedUrl, {
         method: 'GET',
         mode: 'cors',
         cache: 'no-cache',
-        headers: {
-          'Content-Type': fileHandle.contentType,
-        },
       })
         // the response is always decoded using UTF-8
         .then(response => response.text())
@@ -4489,20 +4453,6 @@ export const createProfileVerificationSubmission = (
   )
 }
 
-// https://rest-docs.synapse.org/rest/POST/verificationSubmission/id/state.html
-export function updateVerificationSubmissionState(
-  id: string,
-  verificationState: Pick<VerificationState, 'state' | 'reason' | 'notes'>,
-  accessToken: string,
-): Promise<void> {
-  return doPost<void>(
-    VERIFICATION_SUBMISSION_STATE(id),
-    verificationState,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
 // https://rest-docs.synapse.org/rest/POST/user/changePassword.html
 export const changePassword = (
   request:
@@ -4845,44 +4795,6 @@ export const postThread = (
 }
 
 /**
- * This API is used to update the title of a thread.
- * Target users: only the author of the thread can update its title.
- * https://rest-docs.synapse.org/rest/PUT/thread/threadId/title.html
- * @param accessToken
- * @param request
- */
-export const putThreadTitle = (
-  accessToken: string | undefined,
-  request: UpdateThreadTitleRequest,
-) => {
-  return doPut<DiscussionThreadBundle>(
-    `${THREAD}/${request.threadId}/title`,
-    { title: request.title },
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-/**
- * This API is used to update the message of a thread.
- * Target users: only the author of the thread can update its message.
- * https://rest-docs.synapse.org/rest/PUT/thread/threadId/message.html
- * @param accessToken
- * @param request
- */
-export const putThreadMessage = (
-  accessToken: string | undefined,
-  request: UpdateThreadMessageRequest,
-) => {
-  return doPut<DiscussionThreadBundle>(
-    `${THREAD}/${request.threadId}/message`,
-    { messageMarkdown: request.messageMarkdown },
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-/**
  * This API is used to mark a thread as deleted.
  * Target users: only forum's moderator can mark a thread as deleted.
  * https://rest-docs.synapse.org/rest/DELETE/thread/threadId.html
@@ -5173,7 +5085,8 @@ export type GeoData = {
   latLng: [number, number]
   userIds: string[]
 }
-const S3_GEODATA_ENDPOINT = 'https://s3.amazonaws.com/geoloc.sagebase.org/'
+export const S3_GEODATA_ENDPOINT =
+  'https://s3.amazonaws.com/geoloc.sagebase.org/'
 const GEO_DATA_URL = S3_GEODATA_ENDPOINT + 'allPoints.json'
 const API_KEY_URL = S3_GEODATA_ENDPOINT + 'googlemap.txt'
 
@@ -5242,22 +5155,6 @@ export function getSubscription(
 ) {
   return doGet<Subscription>(
     `/repo/v1/subscription/${subscriptionId}`,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-/**
- * Retrieve subscribers for a given topic.
- * https://rest-docs.synapse.org/rest/POST/subscription/subscribers.html
- * @param accessToken
- * @param topic
- * @returns
- */
-export function getSubscribers(accessToken: string | undefined, topic: Topic) {
-  return doPost<SubscriberPagedResults>(
-    '/repo/v1/subscription/subscribers',
-    topic,
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
   )
@@ -5459,27 +5356,6 @@ export const getEntityDownloadActionsRequired = (
   )
 }
 
-// https://rest-docs.synapse.org/rest/GET/entity/id/actions/download.html
-export const getDockerTag = (
-  entityId: string,
-  accessToken?: string,
-  offset: string | number = 0,
-  limit: string | number = 20,
-  sort: SortBy = SortBy.CREATED_ON,
-  sortDirection: Direction = Direction.DESC,
-) => {
-  const params = new URLSearchParams()
-  params.set('offset', offset.toString())
-  params.set('limit', limit.toString())
-  params.set('sort', sort)
-  params.set('sortDirection', sortDirection)
-  return doGet<PaginatedResults<DockerCommit>>(
-    `/repo/v1/entity/${entityId}/dockerTag?${params.toString()}`,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
 // https://rest-docs.synapse.org/rest/GET/accessRequirement/requirementId/subjects.html
 export function getSubjects(
   accessToken: string | undefined,
@@ -5607,9 +5483,7 @@ const getMessageToUser = async (
   const messageToUser: Partial<MessageToUser> = {
     recipients,
     subject,
-    notificationUnsubscribeEndpoint: `${getEndpoint(
-      BackendDestinationEnum.PORTAL_ENDPOINT,
-    )}SignedToken:`,
+    notificationUnsubscribeEndpoint: getSignedTokenEndpoint(),
     fileHandleId: uploadedFileResult.fileHandleId,
   }
   return messageToUser

@@ -36,6 +36,12 @@ export const mockFolderEntityHeader: EntityHeader = {
   isLatestVersion: true,
 }
 
+/** Folders with different names, such as the containers in an entity view's scope */
+export const mockFolderEntityHeaders: EntityHeader[] = [
+  { ...mockFolderEntityHeader, id: 'syn100', name: 'Raw data' },
+  { ...mockFolderEntityHeader, id: 'syn200', name: 'Processed data' },
+]
+
 export const mockPaginatedEntityHeaders: PaginatedResults<EntityHeader> = {
   totalNumberOfResults: 2,
   results: [mockFileEntityHeader, mockFolderEntityHeader],

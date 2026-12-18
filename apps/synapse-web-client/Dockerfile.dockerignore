@@ -1,0 +1,19 @@
+# Build context is the repository root (see Dockerfile). Dependencies, build output and generated sources are made
+# inside the image, so copies from the host would only bloat the context or go stale.
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/storybook-static
+**/.react-router
+**/.vitest
+**/*.tsbuildinfo
+packages/synapse-client/src/generated
+.git
+.nx
+.claude
+.pnpm-store
+# .env files (committed app defaults and local secrets such as the E2E tests' ADMIN_PAT): nothing this image builds reads one
+**/.env
+.env.local
+**/.env.*.local

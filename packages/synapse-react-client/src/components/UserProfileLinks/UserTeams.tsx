@@ -1,5 +1,5 @@
 import { useGetUserTeamsInfinite } from '@/synapse-queries/user/useGetUserTeams'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import { getPlacePath } from '@/utils/places/PlaceUrl'
 import { Team } from '@sage-bionetworks/synapse-types'
 import { useEffect } from 'react'
 import { useErrorHandler } from 'react-error-boundary'
@@ -57,7 +57,7 @@ export default function UserTeams({ userId }: UserTeamsProps) {
                   <a
                     target="_self"
                     rel="noopener noreferrer"
-                    href={`${PRODUCTION_ENDPOINT_CONFIG.PORTAL}Team:${item.id}`}
+                    href={getPlacePath('Team', item.id)}
                   >
                     {item.name}
                   </a>

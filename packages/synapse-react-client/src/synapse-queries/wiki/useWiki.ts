@@ -1,15 +1,14 @@
 import {
-  createWikiPage,
   getRootWikiPageKey,
   getWikiAttachmentsFromEntity,
   getWikiPage,
-  updateWikiPage,
 } from '@/synapse-client'
 import {
   SynapseClientError,
   SynapseContextType,
   useSynapseContext,
 } from '@/utils'
+import type { WikiPage as SynapseClientWikiPage } from '@sage-bionetworks/synapse-client'
 import {
   FileHandleResults,
   ObjectType,
@@ -17,12 +16,16 @@ import {
   WikiPageKey,
 } from '@sage-bionetworks/synapse-types'
 import {
+  QueryClient,
   useMutation,
   UseMutationOptions,
   useQuery,
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query'
+import { KeyFactory } from '../KeyFactory'
+import type { WikiOwnerType, WikiPageReference } from './WikiPageReference'
+import { getWikiOwnerClient } from './useWikiNavigation'
 
 function getRootWikiPageKeyQueryOptions(
   objectType: ObjectType,
@@ -130,47 +133,97 @@ export type CreateWikiPageInput = {
   >
 }
 
+/**
+ * Caches a page the editor just saved, and marks stale what saving it changed: the page's
+ * attachments and version history, and the owner's page titles when the page is new or renamed.
+ */
+async function onWikiPageSaved(
+  queryClient: QueryClient,
+  keyFactory: KeyFactory,
+  ownerObjectType: ObjectType,
+  ownerObjectId: string,
+  wikiPage: SynapseClientWikiPage,
+) {
+  if (!wikiPage.id) {
+    return
+  }
+  const wikiPageReference: WikiPageReference = {
+    // Saving through the owner's wiki client succeeded, so the owner can have a wiki
+    ownerObjectType: ownerObjectType as WikiOwnerType,
+    ownerObjectId,
+    wikiPageId: wikiPage.id,
+  }
+  const pageQueryKey = keyFactory.getWikiPageQueryKey(wikiPageReference)
+  // A created page has no cached entry; the header tree holds only titles and parents
+  const previousPage =
+    queryClient.getQueryData<SynapseClientWikiPage>(pageQueryKey)
+  const headerTreeChanged =
+    !previousPage || previousPage.title !== wikiPage.title
+  queryClient.setQueryData(pageQueryKey, wikiPage)
+  await Promise.all([
+    headerTreeChanged &&
+      queryClient.invalidateQueries({
+        queryKey: keyFactory.getWikiHeaderTreeQueryKey(
+          wikiPageReference.ownerObjectType,
+          ownerObjectId,
+        ),
+      }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getWikiAttachmentsQueryKey(wikiPageReference),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getWikiHistoryQueryKey(wikiPageReference),
+    }),
+  ])
+}
+
 export const useCreateWikiPage = (
   options?: UseMutationOptions<
-    WikiPage,
+    SynapseClientWikiPage,
     SynapseClientError,
     CreateWikiPageInput
   >,
 ) => {
   const queryClient = useQueryClient()
-  const { accessToken, keyFactory } = useSynapseContext()
+  const { synapseClient, keyFactory } = useSynapseContext()
 
-  return useMutation<WikiPage, SynapseClientError, CreateWikiPageInput>({
+  return useMutation<
+    SynapseClientWikiPage,
+    SynapseClientError,
+    CreateWikiPageInput
+  >({
     ...options,
     mutationFn: input =>
-      createWikiPage(
-        accessToken,
+      getWikiOwnerClient(synapseClient, input.ownerObjectType).createPage({
+        ownerId: input.ownerObjectId,
+        wikiPage: input.wikiPage,
+      }),
+    onSuccess: async (wikiPage, input, ...rest) => {
+      await onWikiPageSaved(
+        queryClient,
+        keyFactory,
         input.ownerObjectType,
         input.ownerObjectId,
-        input.wikiPage,
-      ),
-    onSuccess: async (wikiPage, input, ctx, ...rest) => {
-      const wikiPageKey: WikiPageKey = {
-        wikiPageId: wikiPage.id,
-        ownerObjectId: input.ownerObjectId,
-        ownerObjectType: input.ownerObjectType,
-      }
-      const wikiPageQueryKey = keyFactory.getWikiPageQueryKey(wikiPageKey)
-      queryClient.setQueryData(wikiPageQueryKey, wikiPage)
+        wikiPage,
+      )
 
-      // update root WikiPageKey when a root WikiPage is created
-      if (!wikiPage.parentWikiId) {
-        const rootWikiPageKeyQueryKey = keyFactory.getRootWikiPageKeyQueryKey(
-          input.ownerObjectType,
-          input.ownerObjectId,
+      // A page created without a parent is the owner's new root page
+      if (wikiPage.id && !wikiPage.parentWikiId) {
+        const rootWikiPageKey: WikiPageKey = {
+          wikiPageId: wikiPage.id,
+          ownerObjectId: input.ownerObjectId,
+          ownerObjectType: input.ownerObjectType,
+        }
+        queryClient.setQueryData(
+          keyFactory.getRootWikiPageKeyQueryKey(
+            input.ownerObjectType,
+            input.ownerObjectId,
+          ),
+          rootWikiPageKey,
         )
-        queryClient.setQueryData(rootWikiPageKeyQueryKey, wikiPageKey)
       }
 
-      if (options?.onSuccess) {
-        return await options.onSuccess(wikiPage, input, ctx, ...rest)
-      }
-      return undefined
+      await options?.onSuccess?.(wikiPage, input, ...rest)
     },
   })
 }
@@ -183,36 +236,35 @@ export type UpdateWikiPageInput = {
 
 export const useUpdateWikiPage = (
   options?: UseMutationOptions<
-    WikiPage,
+    SynapseClientWikiPage,
     SynapseClientError,
     UpdateWikiPageInput
   >,
 ) => {
   const queryClient = useQueryClient()
-  const { accessToken, keyFactory } = useSynapseContext()
+  const { synapseClient, keyFactory } = useSynapseContext()
 
-  return useMutation<WikiPage, SynapseClientError, UpdateWikiPageInput>({
+  return useMutation<
+    SynapseClientWikiPage,
+    SynapseClientError,
+    UpdateWikiPageInput
+  >({
     ...options,
     mutationFn: input =>
-      updateWikiPage(
-        accessToken,
+      getWikiOwnerClient(synapseClient, input.ownerObjectType).updatePage({
+        ownerId: input.ownerObjectId,
+        wikiId: input.wikiPage.id,
+        wikiPage: input.wikiPage,
+      }),
+    onSuccess: async (wikiPage, input, ...rest) => {
+      await onWikiPageSaved(
+        queryClient,
+        keyFactory,
         input.ownerObjectType,
         input.ownerObjectId,
-        input.wikiPage,
-      ),
-    onSuccess: async (wikiPage, input, ctx, ...rest) => {
-      const wikiPageKey: WikiPageKey = {
-        wikiPageId: wikiPage.id,
-        ownerObjectId: input.ownerObjectId,
-        ownerObjectType: input.ownerObjectType,
-      }
-      const wikiPageQueryKey = keyFactory.getWikiPageQueryKey(wikiPageKey)
-      queryClient.setQueryData(wikiPageQueryKey, wikiPage)
-
-      if (options?.onSuccess) {
-        return await options.onSuccess(wikiPage, input, ctx, ...rest)
-      }
-      return undefined
+        wikiPage,
+      )
+      await options?.onSuccess?.(wikiPage, input, ...rest)
     },
   })
 }

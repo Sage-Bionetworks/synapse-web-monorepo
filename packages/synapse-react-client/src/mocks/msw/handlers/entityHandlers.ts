@@ -13,6 +13,7 @@ import {
 import { normalizeSynPrefix } from '@/utils/functions/EntityTypeUtils'
 import { normalizeNumericId } from '@/utils/functions/StringUtils'
 import {
+  EntityId,
   ErrorResponse,
   UploadDestination,
 } from '@sage-bionetworks/synapse-client'
@@ -34,7 +35,12 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import { uniqueId } from 'lodash-es'
 import { http, HttpResponse } from 'msw'
-import mockEntities, { mockProjectsEntityData } from '../../entity'
+import mockEntities from '../../entity'
+import {
+  getMockProjectsPage,
+  MockListedProject,
+  mockListedProjects,
+} from '../../entity/mockListedProjects'
 import { MOCK_INVALID_PROJECT_NAME } from '../../entity/mockEntity'
 import { MockEntityData } from '../../entity/MockEntityData'
 import {
@@ -46,6 +52,7 @@ import {
   mockSchemaBinding,
   mockSchemaValidationResults,
 } from '../../mockSchema'
+import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
 
 function getMatchingMockEntities(entityIds: string[]): MockEntityData[] {
@@ -60,6 +67,37 @@ function getMatchingMockEntity(entityId: string): MockEntityData | undefined {
     return undefined
   }
   return matches[0]
+}
+
+/**
+ * Serves the headers a `POST /entity/header` request references, from `headers` when given and otherwise from the
+ * mock entities. Unknown references are left out; each header keeps the ID as the request wrote it (with or without
+ * the syn prefix).
+ */
+export function getEntityHeadersHandler(
+  backendOrigin: string,
+  headers?: EntityHeader[],
+) {
+  return http.post<never, { references: Reference[] }>(
+    `${backendOrigin}${ENTITY_HEADERS}`,
+    async ({ request }) => {
+      const { references } = await request.json()
+      const results = references.flatMap(ref => {
+        const header = headers
+          ? headers.find(
+              candidate =>
+                normalizeSynPrefix(candidate.id) ===
+                normalizeSynPrefix(ref.targetId),
+            )
+          : getMatchingMockEntity(ref.targetId)?.entityHeader
+        return header ? [{ ...header, id: ref.targetId }] : []
+      })
+      return HttpResponse.json<PaginatedResults<EntityHeader>>({
+        results,
+        totalNumberOfResults: results.length,
+      })
+    },
+  )
 }
 
 /** Serves `permissions` for any entity's `GET /entity/:id/permissions`. */
@@ -150,6 +188,42 @@ export function getVersionedEntityBundleHandler(
   )
 }
 
+/**
+ * Serves `GET /projects` for {@link MOCK_USER_ID}: `projects`, honouring the `filter`, `teamId`, `sort`,
+ * `sortDirection`, `limit` and `nextPageToken` parameters
+ */
+export function getProjectsHandler(
+  backendOrigin: string,
+  projects: MockListedProject[] = mockListedProjects,
+) {
+  return http.get(`${backendOrigin}/repo/v1/projects`, ({ request }) => {
+    const response: ProjectHeaderList = getMockProjectsPage(
+      projects,
+      String(MOCK_USER_ID),
+      new URL(request.url).searchParams,
+    )
+    return HttpResponse.json(response, { status: 200 })
+  })
+}
+
+/** Serves `GET /projects/user/:id` as {@link getProjectsHandler} does, for the given user */
+export function getUserProjectsHandler(
+  backendOrigin: string,
+  projects: MockListedProject[] = mockListedProjects,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/projects/user/:userId`,
+    ({ params, request }) => {
+      const response: ProjectHeaderList = getMockProjectsPage(
+        projects,
+        params.userId as string,
+        new URL(request.url).searchParams,
+      )
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
 export const getEntityHandlers = (backendOrigin: string) => [
   /**
    * Create a new entity
@@ -196,6 +270,27 @@ export const getEntityHandlers = (backendOrigin: string) => [
     }
     return HttpResponse.json(response, { status })
   }),
+
+  /**
+   * Get the ID of the mock project with an alias
+   */
+  http.get<{ alias: string }>(
+    `${backendOrigin}${ENTITY}/alias/:alias`,
+    ({ params }) => {
+      const match = mockEntities.find(
+        ({ entity }) => 'alias' in entity && entity.alias === params.alias,
+      )
+      if (!match) {
+        const response: ErrorResponse = {
+          concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+          reason: `No entity has the alias '${params.alias}'`,
+        }
+        return HttpResponse.json(response, { status: 404 })
+      }
+      const response: EntityId = { id: match.id }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  ),
 
   http.get(
     `${backendOrigin}${ENTITY_ID_VERSIONS(':entityId')}`,
@@ -283,39 +378,7 @@ export const getEntityHandlers = (backendOrigin: string) => [
     },
   ),
 
-  http.post<{ entityId: string }, { references: Reference[] }>(
-    `${backendOrigin}${ENTITY_HEADERS}`,
-
-    async ({ params, request }) => {
-      let status = 404
-      let response: SynapseApiResponse<PaginatedResults<EntityHeader>> = {
-        concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-        reason: `Mock Service worker could not find a mock entity bundle with ID ${params.entityId}`,
-      }
-
-      const referenceList = await request.json()
-      const entityData: EntityHeader[] = referenceList.references
-        .map(ref => {
-          const entityHeader = getMatchingMockEntity(ref.targetId)?.entityHeader
-          if (entityHeader) {
-            return {
-              ...entityHeader,
-              // ID should match what is passed in (i.e. may or may not have syn prefix)
-              id: ref.targetId,
-            }
-          }
-          return undefined
-        })
-        .filter((header): header is EntityHeader => !!header)
-
-      if (entityData) {
-        response = { results: entityData }
-        status = 200
-      }
-
-      return HttpResponse.json(response, { status })
-    },
-  ),
+  getEntityHeadersHandler(backendOrigin),
 
   http.get(
     `${backendOrigin}${ENTITY_ID(':entityId')}/path`,
@@ -363,18 +426,8 @@ export const getEntityHandlers = (backendOrigin: string) => [
     },
   ),
 
-  http.get(`${backendOrigin}/repo/v1/projects`, () => {
-    const response: ProjectHeaderList = {
-      results: mockProjectsEntityData.map(p => ({
-        name: p.name,
-        id: p.id,
-        lastActivity: '2024-01-04T21:11:59.000Z',
-        modifiedBy: Number.parseInt(p.entity.modifiedBy!),
-        modifiedOn: p.entity.modifiedOn!,
-      })),
-    }
-    return HttpResponse.json(response, { status: 200 })
-  }),
+  getProjectsHandler(backendOrigin),
+  getUserProjectsHandler(backendOrigin),
 
   http.post<{ entityId: string }, AccessControlList>(
     `${backendOrigin}${ENTITY_ID(':entityId')}/acl`,
@@ -460,3 +513,58 @@ export const getEntityHandlers = (backendOrigin: string) => [
     return HttpResponse.json(response, { status })
   }),
 ]
+
+/**
+ * The page of `versions` (newest first, as Synapse lists them) that a `GET /entity/:id/version` request asks for,
+ * `pageSize` at a time whatever limit the client asks for. Like Synapse, `totalNumberOfResults` exceeds the results
+ * so far only while more remain.
+ */
+export function getVersionsPage(
+  request: Request,
+  versions: VersionInfo[],
+  pageSize?: number,
+): PaginatedResults<VersionInfo> {
+  const params = new URL(request.url).searchParams
+  const offset = Number(params.get('offset') ?? 0)
+  const limit = pageSize ?? Number(params.get('limit') ?? versions.length)
+  const results = versions.slice(offset, offset + limit)
+  const hasMore = offset + results.length < versions.length
+  return {
+    results,
+    totalNumberOfResults: offset + results.length + (hasMore ? 1 : 0),
+  }
+}
+
+/** Serves `versions` for any entity's `GET /entity/:id/version`, paged by {@link getVersionsPage}. */
+export function getEntityVersionsHandler(
+  backendOrigin: string,
+  versions: VersionInfo[],
+  pageSize?: number,
+) {
+  return http.get(
+    `${backendOrigin}${ENTITY_ID_VERSIONS(':entityId')}`,
+    ({ request }) =>
+      HttpResponse.json(getVersionsPage(request, versions, pageSize)),
+  )
+}
+
+/** Handles `DELETE /entity/:id/version/:versionNumber`, or fails it with `reason` when `status` is 400 or more. */
+export function getDeleteEntityVersionHandler(
+  backendOrigin: string,
+  options: {
+    onRequest?: (entityId: string, versionNumber: number) => void
+    status?: number
+    reason?: string
+  } = {},
+) {
+  const { onRequest, status = 200, reason } = options
+  return http.delete<{ entityId: string; versionNumber: string }>(
+    `${backendOrigin}${ENTITY_ID_VERSION(':entityId', ':versionNumber')}`,
+    ({ params }) => {
+      onRequest?.(params.entityId, Number(params.versionNumber))
+      return status >= 400
+        ? HttpResponse.json({ reason }, { status })
+        : new HttpResponse(null, { status })
+    },
+  )
+}

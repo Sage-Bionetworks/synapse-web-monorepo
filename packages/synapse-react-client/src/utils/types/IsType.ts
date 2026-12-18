@@ -9,6 +9,7 @@ import {
   EXTERNAL_FILE_HANDLE_CONCRETE_TYPE_VALUE,
   EXTERNAL_OBJECT_STORE_FILE_HANDLE_CONCRETE_TYPE_VALUE,
   ExternalFileHandle,
+  ExternalObjectStoreFileHandle,
   ExternalFileHandleInterface,
   FACET_COLUMN_RANGE_REQUEST_CONCRETE_TYPE_VALUE,
   FACET_COLUMN_VALUES_REQUEST_CONCRETE_TYPE_VALUE,
@@ -67,6 +68,10 @@ export const implementsCloudProviderFileHandleInterface =
 export const isExternalFileHandle =
   isTypeViaConcreteTypeFactory<ExternalFileHandle>(
     EXTERNAL_FILE_HANDLE_CONCRETE_TYPE_VALUE,
+  )
+export const isExternalObjectStoreFileHandle =
+  isTypeViaConcreteTypeFactory<ExternalObjectStoreFileHandle>(
+    EXTERNAL_OBJECT_STORE_FILE_HANDLE_CONCRETE_TYPE_VALUE,
   )
 export const isLink = isTypeViaConcreteTypeFactory<Link>(
   LINK_CONCRETE_TYPE_VALUE,

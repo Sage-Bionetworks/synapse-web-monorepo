@@ -1,7 +1,6 @@
-import {
-  DISMISS_DROP_ERROR_LABEL,
-  FILE_DROP_ZONE_LABEL,
-} from '@/components/SynapseChat/components/ChatFileDropZone/ChatFileDropZone'
+import { FILE_DROP_ZONE_LABEL } from '@/components/FileDropOverlay/FileDropOverlay'
+import overlayStyles from '@/components/FileDropOverlay/FileDropOverlay.module.scss'
+import { DISMISS_DROP_ERROR_LABEL } from '@/components/SynapseChat/components/ChatFileDropZone/ChatFileDropZone'
 import dropZoneStyles from '@/components/SynapseChat/components/ChatFileDropZone/ChatFileDropZone.module.scss'
 import { getAttachmentErrorMessage } from '@/components/SynapseChat/utils/attachmentLabels'
 import { FileSelectionErrorReason } from '@/components/file/upload/validateFileSelection'
@@ -347,14 +346,14 @@ describe('GridAgentChat', () => {
       renderSidebarChat()
 
       fireEvent.dragEnter(document.body, fileDrag([pdfFile('report.pdf')]))
-      expect(queryDropZone()).not.toHaveClass(dropZoneStyles.active)
+      expect(queryDropZone()).not.toHaveClass(overlayStyles.active)
 
       const sidebarTitle = within(getSidebar()).getByRole('heading', {
         name: GRID_AGENT_SIDEBAR_TITLE,
       })
       fireEvent.dragEnter(sidebarTitle, fileDrag([pdfFile('report.pdf')]))
       fireEvent.dragOver(sidebarTitle, fileDrag([pdfFile('report.pdf')]))
-      expect(queryDropZone()).toHaveClass(dropZoneStyles.active)
+      expect(queryDropZone()).toHaveClass(overlayStyles.active)
     })
 
     it('attaches files dropped on the sidebar to the message, and shows the chat again', async () => {

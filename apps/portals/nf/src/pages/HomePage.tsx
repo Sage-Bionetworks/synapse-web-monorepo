@@ -1,7 +1,7 @@
 import NFHeader from '@sage-bionetworks/synapse-portal-framework/components/nf/NFHeader'
 import { SectionLayout } from '@sage-bionetworks/synapse-portal-framework/components/SectionLayout'
 import { createQueryClientForLoader } from '@sage-bionetworks/synapse-portal-framework/utils/createQueryClientForLoader'
-import { mergeMeta } from '@sage-bionetworks/synapse-portal-framework/utils/mergeMeta'
+import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 import type { MetaArgs, MetaDescriptor } from 'react-router'
 import { useLoaderData } from 'react-router'

@@ -1,6 +1,7 @@
 import { OAuth2State } from '@/utils'
 import appendFinalQueryParamKey from '@/utils/appendFinalQueryParamKey'
 import { UseLoginReturn, useOneSageURL } from '@/utils/hooks'
+import { ONE_SAGE_REGISTER_PATH } from '@/utils/SynapseConstants'
 import { Box, Link } from '@mui/material'
 import { TwoFactorAuthErrorResponse } from '@sage-bionetworks/synapse-types'
 import { Realm } from '@sage-bionetworks/synapse-client'
@@ -40,7 +41,7 @@ type Props = {
 }
 
 export default function LoginForm(props: Props) {
-  const defaultRegistrationUrl = useOneSageURL('/register1')
+  const defaultRegistrationUrl = useOneSageURL(ONE_SAGE_REGISTER_PATH)
   const defaultTwoFactorAuthResetUrl = useOneSageURL('/reset2FA')
 
   const {

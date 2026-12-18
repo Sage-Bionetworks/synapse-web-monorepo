@@ -1,4 +1,5 @@
 import {
+  ACCESS_APPROVAL,
   ACCESS_REQUIREMENT,
   ACCESS_REQUIREMENT_BY_ID,
   ACCESS_REQUIREMENT_SEARCH,
@@ -20,6 +21,13 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import { http, HttpResponse } from 'msw'
 import {
+  AccessApprovalInfo,
+  AccessRequirementConversionRequest,
+  AccessRequirementPermissions,
+  BatchAccessApprovalInfoRequest,
+  BatchAccessApprovalInfoResponse,
+} from '@sage-bionetworks/synapse-client'
+import {
   MOCK_AR_ETAG,
   MOCK_NEWLY_CREATED_AR_ID,
   mockAccessRequirements,
@@ -32,6 +40,8 @@ import { mockJsonSchemaAccessRequirements } from '../../accessRequirement/mockJs
 import { mockApprovedSubmission } from '../../dataaccess/MockSubmission'
 import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
+import { notFound } from '../util/mockResponses'
+import { mockGovernanceState } from './governanceMockState'
 
 const accessRequirementStatuses: Map<string, AccessRequirementStatus> =
   new Map()
@@ -227,6 +237,12 @@ export function getCreateAccessApprovalHandler(backendOrigin: string) {
   )
 }
 
+export function getRevokeAccessApprovalsHandler(backendOrigin: string) {
+  return http.delete(`${backendOrigin}/repo/v1/accessApproval`, () => {
+    return new HttpResponse(null, { status: 200 })
+  })
+}
+
 export function getAccessRequirementSearchHandler(backendOrigin: string) {
   return http.post<never, AccessRequirementSearchRequest>(
     `${backendOrigin}${ACCESS_REQUIREMENT_SEARCH}`,
@@ -246,15 +262,85 @@ export function getAccessRequirementSearchHandler(backendOrigin: string) {
   )
 }
 
+export function getAccessRequirementPermissionsHandler(backendOrigin: string) {
+  return http.get(
+    `${backendOrigin}${ACCESS_REQUIREMENT_BY_ID(':requirementId')}/permissions`,
+    () => {
+      const response: AccessRequirementPermissions = {
+        canReviewSubmissions: true,
+      }
+      return HttpResponse.json(response)
+    },
+  )
+}
+
+export function getDeleteAccessRequirementHandler(backendOrigin: string) {
+  return http.delete(
+    `${backendOrigin}${ACCESS_REQUIREMENT_BY_ID(':requirementId')}`,
+    () => new HttpResponse(null, { status: 200 }),
+  )
+}
+
+export function getConvertAccessRequirementHandler(backendOrigin: string) {
+  return http.put<never, AccessRequirementConversionRequest>(
+    `${backendOrigin}${ACCESS_REQUIREMENT}/conversion`,
+    async ({ request }) => {
+      const { accessRequirementId } = await request.json()
+      const accessRequirement = mockAccessRequirements.find(
+        ar => String(ar.id) === accessRequirementId,
+      )
+      if (!accessRequirement) {
+        return notFound(
+          `Mock Service worker could not find an access requirement with ID ${accessRequirementId}`,
+        )
+      }
+      return HttpResponse.json({
+        ...accessRequirement,
+        concreteType: MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
+        versionNumber: accessRequirement.versionNumber + 1,
+      })
+    },
+  )
+}
+
+/** Whether a user holds an approval for each access requirement, from the mock accessor groups */
+export function getAccessApprovalInfoHandler(backendOrigin: string) {
+  return http.post<never, BatchAccessApprovalInfoRequest>(
+    `${backendOrigin}${ACCESS_APPROVAL}/information`,
+    async ({ request }) => {
+      const { userId, accessRequirementIds } = await request.json()
+      const results: AccessApprovalInfo[] = (accessRequirementIds ?? []).map(
+        accessRequirementId => ({
+          userId,
+          accessRequirementId,
+          hasAccessApproval: mockGovernanceState.accessorGroups.some(
+            group =>
+              group.accessRequirementId === accessRequirementId &&
+              group.accessorIds?.includes(userId!),
+          ),
+        }),
+      )
+      const response: BatchAccessApprovalInfoResponse = { results }
+      return HttpResponse.json(response)
+    },
+  )
+}
+
 export function getAllAccessRequirementHandlers(backendOrigin: string) {
   return [
     ...getAccessRequirementHandlers(backendOrigin),
     createAccessRequirement(backendOrigin),
+    // Before `updateAccessRequirement`, whose `PUT accessRequirement/:id` would also match it
+    getConvertAccessRequirementHandler(backendOrigin),
     updateAccessRequirement(backendOrigin),
+    getDeleteAccessRequirementHandler(backendOrigin),
+    getAccessRequirementPermissionsHandler(backendOrigin),
     ...getAccessRequirementEntityBindingHandlers(backendOrigin),
     getAccessRequirementsBoundToTeamHandler(backendOrigin),
     ...getAccessRequirementStatusHandlers(backendOrigin),
     getCreateAccessApprovalHandler(backendOrigin),
+    getRevokeAccessApprovalsHandler(backendOrigin),
+    getAccessApprovalInfoHandler(backendOrigin),
     getAccessRequirementSearchHandler(backendOrigin),
   ]
 }
