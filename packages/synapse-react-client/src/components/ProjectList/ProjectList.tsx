@@ -4,10 +4,10 @@ import {
   lastActivityColumnSx,
   ProjectRow,
 } from '@/components/ProjectList/ProjectRow'
+import ProjectTable from '@/components/ProjectList/ProjectTable'
 import { useGetProjectsInfinite } from '@/synapse-queries/user/useProjects'
 import {
   Box,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -105,7 +105,7 @@ export function ProjectList({
   const projects = data?.pages.flatMap(page => page.results) ?? []
   return (
     <>
-      <Table>
+      <ProjectTable>
         <TableHead>
           <TableRow>
             <TableCell
@@ -133,7 +133,7 @@ export function ProjectList({
             />
           ))}
         </TableBody>
-      </Table>
+      </ProjectTable>
       {(isLoading || hasNextPage) && (
         <Box ref={ref}>
           <SynapseSpinner />

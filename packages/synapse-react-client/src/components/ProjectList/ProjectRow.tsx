@@ -15,6 +15,9 @@ import { EntityType } from '@sage-bionetworks/synapse-client'
 import dayjs from 'dayjs'
 import { Link as RouterLink } from 'react-router'
 
+/** A project's last activity is shown as its date */
+export const LAST_ACTIVITY_DATE_FORMAT = 'MM/DD/YYYY'
+
 /** The Last Activity column is hidden on phones */
 export const lastActivityColumnSx = {
   display: { xs: 'none', sm: 'table-cell' },
@@ -71,11 +74,16 @@ export function ProjectRow({
     <TableRow>
       <TableCell>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <EntityTypeIcon type={EntityType.project} includeTooltip={false} />
+          <EntityTypeIcon
+            type={EntityType.project}
+            includeTooltip={false}
+            sx={{ color: 'grey.700' }}
+          />
           <Tooltip title={<ProjectTooltipContent project={project} />}>
             <Link
               component={RouterLink}
               to={getSynapsePlacePath({ entityId: project.id })}
+              underline="hover"
               onClick={onProjectClick}
             >
               {project.name}
@@ -86,7 +94,8 @@ export function ProjectRow({
       </TableCell>
       {showLastActivity && (
         <TableCell sx={lastActivityColumnSx}>
-          {project.lastActivity && formatDate(dayjs(project.lastActivity))}
+          {project.lastActivity &&
+            formatDate(dayjs(project.lastActivity), LAST_ACTIVITY_DATE_FORMAT)}
         </TableCell>
       )}
     </TableRow>

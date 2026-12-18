@@ -4,7 +4,7 @@ import IconSvg from '@/components/IconSvg/IconSvg'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import ProfileSearchBar from '@/components/profile/ProfileSearchBar'
 import { ProjectList } from '@/components/ProjectList/ProjectList'
-import { ProjectRow } from '@/components/ProjectList/ProjectRow'
+import { ProjectRow, ProjectTable } from '@/components/ProjectList/ProjectRow'
 import { useGetFavorites } from '@/synapse-queries/user/useFavorites'
 import { useGetUserTeamsByNameInfinite } from '@/synapse-queries/user/useGetUserTeamIds'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
@@ -22,7 +22,6 @@ import {
   Menu,
   MenuItem,
   Stack,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -85,7 +84,7 @@ function FavoriteProjects() {
     )
   }
   return (
-    <Table>
+    <ProjectTable>
       <TableHead>
         <TableRow>
           <TableCell>Name</TableCell>
@@ -100,7 +99,7 @@ function FavoriteProjects() {
           />
         ))}
       </TableBody>
-    </Table>
+    </ProjectTable>
   )
 }
 function TeamFilterMenu({

@@ -29,6 +29,7 @@ import { http, HttpResponse } from 'msw'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { PROJECTS_PAGE_SIZE } from '@/components/ProjectList/ProjectList'
+import { LAST_ACTIVITY_DATE_FORMAT } from '@/components/ProjectList/ProjectRow'
 import ProfileProjectsArea, { FAVORITES_HELP_TEXT } from './ProfileProjectsArea'
 
 const backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
@@ -260,14 +261,19 @@ describe('ProfileProjectsArea', () => {
     )
   })
 
-  it('shows each project with its link, last activity and details on hover', async () => {
+  it('shows each project with its link, the date of its last activity and details on hover', async () => {
     useProjectPages([{ results: [project('syn1', 'First project')] }])
     const { user } = renderArea('all')
     const link = await screen.findByRole('link', { name: 'First project' })
     expect(link).toHaveAttribute('href', '/Synapse:syn1')
-    const row = link.closest('tr')!
-    expect(row).toHaveTextContent(
-      formatDate(dayjs(mockProjectHeader.lastActivity)),
+    const [, lastActivityCell] = within(link.closest('tr')!).getAllByRole(
+      'cell',
+    )
+    expect(lastActivityCell.textContent).toBe(
+      formatDate(
+        dayjs(mockProjectHeader.lastActivity),
+        LAST_ACTIVITY_DATE_FORMAT,
+      ),
     )
 
     await user.hover(link)
