@@ -36,7 +36,7 @@ describe('useGetSubscription', () => {
 
     const { result } = renderHook(
       () => useGetSubscription(TOPIC.objectId, TOPIC.objectType),
-      { wrapper: createWrapper({ accessToken: undefined }) },
+      { wrapper: createWrapper({ isAuthenticated: false }) },
     )
 
     await new Promise(resolve => setTimeout(resolve, 50))

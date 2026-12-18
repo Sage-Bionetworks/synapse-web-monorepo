@@ -1,6 +1,7 @@
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { server } from '@/mocks/msw/server'
 import { encodeSignedToken } from '@/mocks/team/mockSignedToken'
+import { MOCK_ANONYMOUS_PRINCIPAL_ID } from '@/mocks/realm/mockRealmPrincipal'
 import { MOCK_TEAM_ID, mockTeamData } from '@/mocks/team/mockTeam'
 import {
   MOCK_USER_ID_2,
@@ -8,7 +9,8 @@ import {
   mockUserProfileData2,
 } from '@/mocks/user/mock_user_profile'
 import { JOINED_TEAM_TEXT } from '@/synapse-queries/team/useAcceptEmailInvitation'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
+import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import { USER_PROFILE } from '@/utils/APIConstants'
 import { storeRedirectURLForOneSageLoginAndGotoURL } from '@/utils/AppUtils/AppUtils'
 import {
@@ -20,6 +22,7 @@ import {
   MembershipInvitation,
   MembershipInvtnSignedTokenConcreteTypeEnum,
 } from '@sage-bionetworks/synapse-client'
+import type { UserProfile } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
@@ -65,7 +68,13 @@ const emailInvitation: MembershipInvitation = {
 
 let router: DataRouter
 
-function renderPage(signedToken = SIGNED_TOKEN, { signedIn = true } = {}) {
+function renderPage(
+  signedToken = SIGNED_TOKEN,
+  {
+    signedIn = true,
+    cachedCurrentUserProfile,
+  }: { signedIn?: boolean; cachedCurrentUserProfile?: UserProfile } = {},
+) {
   router = createMemoryRouter(
     [
       {
@@ -76,9 +85,17 @@ function renderPage(signedToken = SIGNED_TOKEN, { signedIn = true } = {}) {
     ],
     { initialEntries: ['/EmailInvitation:x'] },
   )
-  render(<RouterProvider router={router} />, {
-    wrapper: createWrapper(signedIn ? undefined : { accessToken: undefined }),
-  })
+  // A signed-out visitor still holds the anonymous user's access token
+  const { wrapperFn, queryClient } = createWrapperAndQueryClient(
+    signedIn ? undefined : { isAuthenticated: false },
+  )
+  if (cachedCurrentUserProfile) {
+    queryClient.setQueryData(
+      MOCK_CONTEXT_VALUE.keyFactory.getCurrentUserProfileQueryKey(),
+      cachedCurrentUserProfile,
+    )
+  }
+  render(<RouterProvider router={router} />, { wrapper: wrapperFn })
 }
 
 async function expectReplacedWith(path: string) {
@@ -145,6 +162,37 @@ describe('EmailInvitationPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: SIGN_IN_TEXT }))
     expect(storeRedirectURLForOneSageLoginAndGotoURL).toHaveBeenCalledOnce()
+  })
+
+  it("doesn't accept the invitation for the anonymous user whose profile is cached", async () => {
+    const bodies = useInvitation(emailInvitation)
+    const acceptRequests: string[] = []
+    const onRequestStart = ({ request }: { request: Request }) => {
+      const { pathname } = new URL(request.url)
+      if (
+        pathname.endsWith('/inviteeVerificationSignedToken') ||
+        pathname.includes('/member/')
+      ) {
+        acceptRequests.push(request.url)
+      }
+    }
+    server.events.on('request:start', onRequestStart)
+    onTestFinished(() => {
+      server.events.removeListener('request:start', onRequestStart)
+    })
+    renderPage(SIGNED_TOKEN, {
+      signedIn: false,
+      cachedCurrentUserProfile: {
+        ...mockUserProfileData,
+        ownerId: String(MOCK_ANONYMOUS_PRINCIPAL_ID),
+      },
+    })
+
+    expect(
+      await screen.findByRole('link', { name: REGISTER_TEXT }),
+    ).toBeVisible()
+    expect(bodies).toEqual([signedTokenObject])
+    expect(acceptRequests).toEqual([])
   })
 
   it('titles an invitation without a team name or inviter', () => {

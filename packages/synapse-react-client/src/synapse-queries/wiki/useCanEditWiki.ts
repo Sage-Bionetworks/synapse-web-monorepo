@@ -17,9 +17,8 @@ export type WikiOwner = Pick<
  */
 export function useCanEditWiki(owner: WikiOwner): boolean {
   const { ownerObjectType, ownerObjectId } = owner
-  const { accessToken } = useSynapseContext()
   // Only a signed-in user can have UPDATE access
-  const isSignedIn = Boolean(accessToken)
+  const { isAuthenticated: isSignedIn } = useSynapseContext()
   const { data: entityPermissions } = useGetEntityPermissions(ownerObjectId, {
     enabled: isSignedIn && ownerObjectType === ObjectType.ENTITY,
   })

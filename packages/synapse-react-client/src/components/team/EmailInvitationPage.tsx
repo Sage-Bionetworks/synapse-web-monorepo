@@ -5,7 +5,7 @@ import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { useAcceptEmailInvitation } from '@/synapse-queries/team/useAcceptEmailInvitation'
 import { useGetTeam } from '@/synapse-queries/team/useTeam'
 import {
-  useGetCurrentUserProfile,
+  useGetSignedInUserProfile,
   useGetUserProfile,
 } from '@/synapse-queries/user/useUserBundle'
 import { storeRedirectURLForOneSageLoginAndGotoURL } from '@/utils/AppUtils/AppUtils'
@@ -51,12 +51,9 @@ export default function EmailInvitationPage({
       return undefined
     }
   }, [signedToken])
-  const { accessToken } = useSynapseContext()
-  const isSignedIn = Boolean(accessToken)
+  const { isAuthenticated: isSignedIn } = useSynapseContext()
   const navigate = useNavigate()
-  const { data: me, error: meError } = useGetCurrentUserProfile({
-    enabled: isSignedIn,
-  })
+  const { data: me, error: meError } = useGetSignedInUserProfile()
   const visit = useAcceptEmailInvitation({
     onSuccess: ({ outcome }) => {
       if (outcome) {
