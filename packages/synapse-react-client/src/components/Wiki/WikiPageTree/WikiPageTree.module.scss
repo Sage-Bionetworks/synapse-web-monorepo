@@ -16,14 +16,23 @@
 .link:global(.MuiListItemButton-root) {
   flex: 1;
   min-width: 0;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  padding: 3px 5px;
   border-radius: 3px;
   overflow-wrap: anywhere;
 }
 
-.link:global(.Mui-selected) :global(.MuiListItemText-primary) {
+.link :global(.MuiListItemText-root) {
+  margin: 0;
+}
+
+.link :global(.MuiListItemText-primary) {
+  font-size: 16px;
   font-weight: 700;
+  line-height: 24px;
+}
+
+.link[aria-current='page'] :global(.MuiListItemText-primary) {
+  color: var(--synapse-black);
 }
 
 .children {
