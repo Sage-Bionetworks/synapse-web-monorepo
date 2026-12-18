@@ -1172,9 +1172,15 @@ describe('the app shell', () => {
 })
 
 describe('Layout', () => {
-  function renderDocument(path: string, nonce?: string) {
+  /** The document for `path` on `host`; without a host, the document of a request whose root loader failed */
+  function renderDocument(
+    path: string,
+    nonce?: string,
+    host: string | null = 'www.synapse.org',
+  ) {
     const Document = createRoutesStub([
       {
+        id: 'root',
         Component: () => (
           <Layout>
             <Outlet />
@@ -1194,9 +1200,17 @@ describe('Layout', () => {
         ],
       },
     ])
+    // What the root loader answered for the document's request
+    const loaderData = host
+      ? {
+          root: rootLoader({
+            request: new Request(`https://${host}${path}`),
+          } as LoaderFunctionArgs),
+        }
+      : {}
     return renderToString(
       <NonceProvider value={nonce}>
-        <Document initialEntries={[path]} />
+        <Document initialEntries={[path]} hydrationData={{ loaderData }} />
       </NonceProvider>,
     )
   }
@@ -1241,27 +1255,63 @@ describe('Layout', () => {
     ).toEqual({ '@type': 'Dataset' })
   })
 
-  function runDocumentScripts(hash: string) {
+  function runDocumentScripts(hash: string, host?: string | null) {
     const document = new DOMParser().parseFromString(
-      renderDocument('/bare'),
+      renderDocument('/bare', undefined, host),
       'text/html',
     )
-    const location = { hash, replace: vi.fn() }
+    const window = {
+      location: { hash, replace: vi.fn() },
+      SRC_OVERRIDE_ENDPOINT_CONFIG: undefined,
+    }
     // The head's scripts run before the app loads
     for (const script of document.head.querySelectorAll('script')) {
-      runInNewContext(script.textContent, { window: { location } })
+      runInNewContext(script.textContent, { window })
     }
-    return location.replace
+    return window
   }
 
   it('moves a legacy #! URL to its path before the app loads', () => {
-    expect(runDocumentScripts('#!Synapse:syn123/wiki/4')).toHaveBeenCalledWith(
-      '/Synapse:syn123/wiki/4',
-    )
+    expect(
+      runDocumentScripts('#!Synapse:syn123/wiki/4').location.replace,
+    ).toHaveBeenCalledWith('/Synapse:syn123/wiki/4')
   })
 
   it('leaves a page hash alone', () => {
-    expect(runDocumentScripts('#query/abc')).not.toHaveBeenCalled()
+    expect(
+      runDocumentScripts('#query/abc').location.replace,
+    ).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'staging.synapse.org',
+      {
+        REPO: 'https://repo-staging.prod.sagebase.org',
+        PORTAL: 'https://staging.synapse.org/',
+      },
+    ],
+    [
+      'www.synapse.org',
+      {
+        REPO: 'https://repo-prod.prod.sagebase.org',
+        PORTAL: 'https://www.synapse.org/',
+      },
+    ],
+  ])(
+    'points synapse-react-client at the stack of %s before the app loads',
+    (host, stack) => {
+      expect(runDocumentScripts('', host).SRC_OVERRIDE_ENDPOINT_CONFIG).toEqual(
+        stack,
+      )
+    },
+  )
+
+  it('leaves synapse-react-client on production when the root loader has no answer', () => {
+    const window = runDocumentScripts('#!Home:0', null)
+    expect(window.SRC_OVERRIDE_ENDPOINT_CONFIG).toBeUndefined()
+    // The rest of the head script still runs
+    expect(window.location.replace).toHaveBeenCalledWith('/Home:0')
   })
 })
 

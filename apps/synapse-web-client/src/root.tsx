@@ -10,6 +10,7 @@ import {
   ScrollRestoration,
   useLoaderData,
   useRouteError,
+  useRouteLoaderData,
 } from 'react-router'
 import CookiesNotification from 'synapse-react-client/components/CookiesNotification/CookiesNotification'
 import { RouteErrorBoundary } from 'synapse-react-client/components/error/RouteErrorBoundary'
@@ -25,13 +26,14 @@ import {
 } from 'synapse-react-client/utils/context/GlobalIsEditingContext'
 import { useConstant } from 'synapse-react-client/utils/hooks/useConstant'
 import { getSynapseWebClientOneSageAppId } from 'synapse-react-client/utils/hooks/useOneSageURL'
+import type { EndpointObject } from 'synapse-react-client/utils/functions/getEndpoint'
 import { getPathFromLegacyHashUrl } from 'synapse-react-client/utils/places/LegacyHashUrl'
 import { createAppQueryClient } from './createAppQueryClient'
 import { useTrackLastPlace } from './lastPlace'
 import { useShowsNavDrawer } from './layouts/useShowsNavDrawer'
 import { useNonce } from './nonce'
 import { useSignedOutNotice } from './signOutNotice'
-import { SYNAPSE_STACK } from './synapseStack'
+import { getRequestSynapseStack } from './server/synapseStack.server'
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
 import { useLegacyHashLinks } from './useLegacyHashLinks'
 import {
@@ -84,29 +86,39 @@ export function links() {
   return [{ rel: 'icon', href: '/favicon.png' }]
 }
 
-// synapse-react-client reads the stack to call from this global; it must be set before any of its code runs in the
-// browser. entry.server sets it for server renders. A legacy `/#!Place:token` link never reaches the server, so the
-// browser also moves it to the path before the app renders whatever page the bare path is.
-const headScript = [
-  `(function () { var path = (${getPathFromLegacyHashUrl.toString()})(window.location); if (path) window.location.replace(path) })()`,
-  `window.SRC_OVERRIDE_ENDPOINT_CONFIG = ${JSON.stringify(SYNAPSE_STACK)}`,
-].join(';\n')
+// synapse-react-client reads the stack to call from this global in the browser; it must be set before any of its code
+// runs. On the server, entry.server's instrumentation gives it each request's stack instead. A legacy `/#!Place:token`
+// link never reaches the server, so the browser also moves it to the path before the app renders whatever page the bare
+// path is.
+function getHeadScript(synapseStack: EndpointObject | undefined): string {
+  return [
+    `(function () { var path = (${getPathFromLegacyHashUrl.toString()})(window.location); if (path) window.location.replace(path) })()`,
+    // Undefined only when the root loader failed; synapse-react-client then calls production
+    ...(synapseStack
+      ? [
+          `window.SRC_OVERRIDE_ENDPOINT_CONFIG = ${JSON.stringify(synapseStack)}`,
+        ]
+      : []),
+  ].join(';\n')
+}
 
 export function loader({ request }: LoaderFunctionArgs) {
   return {
     oneSageAppId: getSynapseWebClientOneSageAppId(
       new URL(request.url).hostname,
     ),
+    synapseStack: getRequestSynapseStack(request),
   }
 }
 
-// The host, and so the appId, never changes while the app runs
+// The host, and so the appId and the stack, never changes while the app runs
 export function shouldRevalidate() {
   return false
 }
 
 export function Layout({ children }: { children: ReactNode }) {
   const nonce = useNonce()
+  const synapseStack = useRouteLoaderData<typeof loader>('root')?.synapseStack
   // The class makes room for the nav drawer on the whole page, including fixed-position banners and toasts. The root
   // error page replaces the shell, so it shows no drawer even though the shell's route still matches.
   const routeError = useRouteError()
@@ -121,7 +133,7 @@ export function Layout({ children }: { children: ReactNode }) {
           nonce={nonce}
           // The server renders the nonce; the browser hydrates without it
           suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: headScript }}
+          dangerouslySetInnerHTML={{ __html: getHeadScript(synapseStack) }}
         />
         <Meta />
         <Links />

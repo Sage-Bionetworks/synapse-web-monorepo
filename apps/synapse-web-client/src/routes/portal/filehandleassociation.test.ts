@@ -2,16 +2,14 @@
 import { http, HttpResponse } from 'msw'
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router'
 import { server } from 'synapse-react-client/mocks/msw/server'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from 'synapse-react-client/utils/functions/getEndpoint'
+import { STACK_MAP } from 'synapse-react-client/utils/functions/getEndpoint'
 import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
 import { GET_ALLOWED_METHODS } from '../../server/cors.server'
 import { action, loader } from './filehandleassociation'
 
-const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
-const SERVLET_URL = 'https://www.synapse.org/Portal/filehandleassociation'
+const REPO = STACK_MAP.production.REPO
+const SERVLET_PATH = '/Portal/filehandleassociation'
+const SERVLET_URL = `https://www.synapse.org${SERVLET_PATH}`
 const PRESIGNED_URL =
   'https://s3.amazonaws.com/proddata.sagebase.org/file?X-Amz-Signature=abc'
 const ALLOWED_ORIGIN = 'https://adknowledgeportal.synapse.org'
@@ -25,9 +23,13 @@ const STREAMED_PARAMS = {
   associatedObjectType: 'DataAccessRequestAttachment',
 }
 
-function get(params: Record<string, string>, headers: HeadersInit = {}) {
+function get(
+  params: Record<string, string>,
+  headers: HeadersInit = {},
+  servletUrl = SERVLET_URL,
+) {
   const request = new Request(
-    `${SERVLET_URL}?${new URLSearchParams(params).toString()}`,
+    `${servletUrl}?${new URLSearchParams(params).toString()}`,
     { headers },
   )
   return loader({
@@ -38,10 +40,10 @@ function get(params: Record<string, string>, headers: HeadersInit = {}) {
 }
 
 /** Serves the associated file's URL, recording the request Synapse got */
-function serveAssociatedFileUrl(url = PRESIGNED_URL) {
+function serveAssociatedFileUrl(url = PRESIGNED_URL, repo = REPO) {
   const requests: Request[] = []
   server.use(
-    http.get(`${REPO}/file/v1/file/:id`, ({ request }) => {
+    http.get(`${repo}/file/v1/file/:id`, ({ request }) => {
       requests.push(request)
       return HttpResponse.text(url)
     }),
@@ -235,6 +237,21 @@ describe('/Portal/filehandleassociation', () => {
     const fetched = countRequestsTo(url.split('?')[0])
 
     const response = await get(STREAMED_PARAMS)
+
+    expect(response.status).toBe(200)
+    expect(fetched).toHaveLength(1)
+  })
+
+  it("streams from the request stack's file download host", async () => {
+    const url = 'https://data.dev.sagebase.org/123/file.png?Signature=abc'
+    serveAssociatedFileUrl(url, STACK_MAP.development.REPO)
+    const fetched = countRequestsTo(url.split('?')[0])
+
+    const response = await get(
+      STREAMED_PARAMS,
+      {},
+      `https://dev.synapse.org${SERVLET_PATH}`,
+    )
 
     expect(response.status).toBe(200)
     expect(fetched).toHaveLength(1)

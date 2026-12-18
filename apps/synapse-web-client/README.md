@@ -5,28 +5,39 @@ The React Router (framework mode) Synapse web client, replacing the GWT SynapseW
 ## Running
 
 ```bash
-# Development server with HMR on port 3002 (builds workspace dependencies first)
-pnpm nx run synapse-web-client:dev
+# Development server with HMR on port 3002 (builds workspace dependencies first), against the dev stack
+SYNAPSE_REPO_ENDPOINT=https://repo-dev.dev.sagebase.org SYNAPSE_PORTAL_ENDPOINT=https://dev.synapse.org/ \
+  pnpm nx run synapse-web-client:dev
 
 # Production build, then the production server on PORT (default 3000)
-pnpm nx run synapse-web-client:build                 # .env.production (prod Synapse)
-pnpm nx run synapse-web-client:build --mode=staging  # .env.staging
-pnpm nx run synapse-web-client:build --mode=development
+pnpm nx run synapse-web-client:build
 cd apps/synapse-web-client && pnpm start
 ```
 
 `pnpm start` runs `server.js`, which reads the environment and listens with the Express 5 app from `server/createApp.js`. The app compresses responses, serves `build/client` statically (`/assets/*` with a one-year immutable cache, other files for an hour) and hands every other request to the React Router build in `build/server`. Both are plain JavaScript so Node.js 22 runs them without a compile step; their JSDoc types are checked by `pnpm type-check` and they are linted with the rest of the app. On `SIGTERM` the server stops accepting connections, lets in-flight responses finish and exits, or exits after 25 seconds (ECS kills the task 30 seconds after `SIGTERM` by default).
 
+### Synapse stack
+
+One build serves every Synapse stack. Like GWT's `StackEndpoints`, the server picks each request's stack from the host in its `Host` header, so Synapse-Stack-Builder can move an environment from staging.synapse.org to www.synapse.org without a redeploy:
+
+| Host                  | Repository                               | Portal endpoint                |
+| --------------------- | ---------------------------------------- | ------------------------------ |
+| `staging.synapse.org` | `https://repo-staging.prod.sagebase.org` | `https://staging.synapse.org/` |
+| `tst.synapse.org`     | `https://repo-tst.prod.sagebase.org`     | `https://tst.synapse.org/`     |
+| `dev.synapse.org`     | `https://repo-dev.dev.sagebase.org`      | `https://dev.synapse.org/`     |
+| any other host        | `https://repo-prod.prod.sagebase.org`    | `https://www.synapse.org/`     |
+
+`SYNAPSE_REPO_ENDPOINT` and `SYNAPSE_PORTAL_ENDPOINT` (see below) replace that choice for every request, like GWT's repository endpoint system property. The stack sets the Content Security Policy's Synapse origins, the repository the server calls, and `window.SRC_OVERRIDE_ENDPOINT_CONFIG`, which the page sets before synapse-react-client loads. On the server, synapse-react-client's `getEndpoint` answers with the stack of the request it runs for (entry.server registers a `setEndpointConfigResolver` that reads an `AsyncLocalStorage`, which its `instrumentations` set per request), so concurrent requests for different hosts don't share one.
+
 ### Docker
 
-The image is built from the repository root, because the app builds its workspace dependencies (synapse-client, synapse-react-client, …) inside the image:
+The image is built from the repository root, because the app builds its workspace dependencies (synapse-client, synapse-react-client, …) inside the image. One image serves every stack:
 
 ```bash
-docker build -f apps/synapse-web-client/Dockerfile --build-arg VITE_MODE=staging -t synapse-web-client:staging .
-docker run --rm -p 3000:3000 -e SYNAPSE_STACK=prod -e SYNAPSE_STACK_INSTANCE=614 synapse-web-client:staging
+docker build -f apps/synapse-web-client/Dockerfile -t synapse-web-client .
+docker run --rm -p 3000:3000 -e SYNAPSE_STACK=prod -e SYNAPSE_STACK_INSTANCE=614 synapse-web-client
 ```
 
-- `VITE_MODE` (`production`, the default, `staging` or `development`) picks the `.env.<mode>` file. Those values (`VITE_SYNAPSE_REPO_ENDPOINT`, `VITE_SYNAPSE_PORTAL_ENDPOINT`) are compiled into the build, so each stack gets its own image.
 - `Dockerfile.dockerignore`, next to the Dockerfile, is the ignore file BuildKit uses for this build. It keeps host `node_modules`, build output and generated sources out of the context.
 - The runtime stage is `node:22-slim` with the production dependencies only (`pnpm deploy --prod`), running as the unprivileged `node` user. Its `HEALTHCHECK` requests `/healthz`.
 
@@ -34,13 +45,15 @@ Building and publishing the image and deploying it are SWC-8200.
 
 ## Environment variables (runtime)
 
-| Variable                 | Default                                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                   | `3000`                                        | Port the server listens on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `NODE_ENV`               | `production` in the image and in `pnpm start` | React Router server mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `SYNAPSE_STACK`          | unset                                         | Backend stack (e.g. `prod`, `dev`). With `SYNAPSE_STACK_INSTANCE`, names the AppConfig application the feature flags come from: `${SYNAPSE_STACK}-${SYNAPSE_STACK_INSTANCE}-portal-AppConfigApp`, environment `…-portal-environment`, profile `…-portal-configurations` (the same flags GWT reads).                                                                                                                                                                                                                                     |
-| `SYNAPSE_STACK_INSTANCE` | unset                                         | Backend stack instance (e.g. `614`). It changes with every weekly backend release, so it is set at deploy. If either stack variable is unset, or AppConfig can't be read, every feature flag is off (`{}`).                                                                                                                                                                                                                                                                                                                             |
-| `TRUSTED_PROXY_COUNT`    | `2` (CloudFront + ALB)                        | Number of proxies in front of the task. Express's `trust proxy` uses it to take the client IP logged by `/Portal/log` and `/Portal/csp-report` (the right-most `X-Forwarded-For` hop not added by these proxies; none is logged when the header has fewer hops than this count) and the request URL's scheme (`X-Forwarded-Proto`), which is the scheme the app uses everywhere. The host always comes from `Host`; `X-Forwarded-Host` is ignored. It must match the deployment, or the logged client IP is wrong or client-controlled. |
+| Variable                  | Default                                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                    | `3000`                                        | Port the server listens on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `NODE_ENV`                | `production` in the image and in `pnpm start` | React Router server mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `SYNAPSE_STACK`           | unset                                         | Backend stack (e.g. `prod`, `dev`). With `SYNAPSE_STACK_INSTANCE`, names the AppConfig application the feature flags come from: `${SYNAPSE_STACK}-${SYNAPSE_STACK_INSTANCE}-portal-AppConfigApp`, environment `…-portal-environment`, profile `…-portal-configurations` (the same flags GWT reads).                                                                                                                                                                                                                                     |
+| `SYNAPSE_STACK_INSTANCE`  | unset                                         | Backend stack instance (e.g. `614`). It changes with every weekly backend release, so it is set at deploy. If either stack variable is unset, or AppConfig can't be read, every feature flag is off (`{}`).                                                                                                                                                                                                                                                                                                                             |
+| `TRUSTED_PROXY_COUNT`     | `2` (CloudFront + ALB)                        | Number of proxies in front of the task. Express's `trust proxy` uses it to take the client IP logged by `/Portal/log` and `/Portal/csp-report` (the right-most `X-Forwarded-For` hop not added by these proxies; none is logged when the header has fewer hops than this count) and the request URL's scheme (`X-Forwarded-Proto`), which is the scheme the app uses everywhere. The host always comes from `Host`; `X-Forwarded-Host` is ignored. It must match the deployment, or the logged client IP is wrong or client-controlled. |
+| `SYNAPSE_REPO_ENDPOINT`   | unset                                         | With `SYNAPSE_PORTAL_ENDPOINT`, the Synapse stack every request calls, whatever its host (see [Synapse stack](#synapse-stack)): the repository's origin, e.g. `https://repo-dev.dev.sagebase.org`. For local development and the end-to-end tests; deployments leave both unset. The server refuses to start when only one of the two is set.                                                                                                                                                                                           |
+| `SYNAPSE_PORTAL_ENDPOINT` | unset                                         | The web client of that stack, ending in `/`, e.g. `https://dev.synapse.org/`. synapse-react-client links to and calls `/Portal/*` on it.                                                                                                                                                                                                                                                                                                                                                                                                |
 
 AWS credentials come from the SDK's default provider chain (the ECS task role in production). Feature flags are read from AppConfig in `us-east-1`.
 

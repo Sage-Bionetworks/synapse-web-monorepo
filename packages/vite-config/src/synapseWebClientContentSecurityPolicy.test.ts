@@ -3,7 +3,7 @@ import { serializeContentSecurityPolicy } from './contentSecurityPolicy.js'
 import { getSynapseWebClientContentSecurityPolicy } from './synapseWebClientContentSecurityPolicy.js'
 import { parseContentSecurityPolicy as parse } from './testUtils/parseContentSecurityPolicy.js'
 
-// The endpoints in synapse-web-client's .env.<mode> files
+// The stacks synapse-web-client serves by host
 const STACKS = {
   production: {
     repo: 'https://repo-prod.prod.sagebase.org',
