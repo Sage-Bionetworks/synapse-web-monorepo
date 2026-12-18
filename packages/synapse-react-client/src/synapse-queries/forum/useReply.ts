@@ -1,5 +1,6 @@
 import SynapseClient from '@/synapse-client'
 import { SynapseClientError, useSynapseContext } from '@/utils'
+import { DiscussionFilter as DiscussionFilterGenerated } from '@sage-bionetworks/synapse-client'
 import {
   CreateDiscussionReply,
   DiscussionFilter,
@@ -190,5 +191,47 @@ export function useDeleteReply(
         await options.onSuccess(updatedReply, variables, ctx, ...rest)
       }
     },
+  })
+}
+
+/** How often a thread's reply count is checked for replies added or removed by others */
+export const REPLY_COUNT_POLL_INTERVAL_MS = 70_000
+
+/**
+ * The number of replies in a thread that match `filter`, checked again every REPLY_COUNT_POLL_INTERVAL_MS
+ * unless `options` say otherwise
+ */
+export function useGetThreadReplyCount(
+  threadId: string,
+  filter: DiscussionFilterGenerated,
+  options?: Partial<UseQueryOptions<number, SynapseClientError>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    refetchInterval: REPLY_COUNT_POLL_INTERVAL_MS,
+    ...options,
+    queryKey: keyFactory.getThreadReplyCountQueryKey(threadId, filter),
+    queryFn: async () =>
+      (
+        await synapseClient.discussionServicesClient.getRepoV1ThreadThreadIdReplycount(
+          { threadId, filter },
+        )
+      ).count ?? 0,
+  })
+}
+
+export function useGetReplyBundle(
+  threadId: string,
+  replyId: string,
+  options?: Partial<UseQueryOptions<DiscussionReplyBundle, SynapseClientError>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getReplyBundleQueryKey(threadId, replyId),
+    queryFn: async () =>
+      (await synapseClient.discussionServicesClient.getRepoV1ReplyReplyId({
+        replyId,
+      })) as DiscussionReplyBundle,
   })
 }

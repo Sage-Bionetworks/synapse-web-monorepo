@@ -60,65 +60,6 @@ exports[`MarkdownSynapse tests > Snapshot tests > should not warn when a plot wi
 </div>
 `;
 
-exports[`MarkdownSynapse tests > Snapshot tests > supports bootstrap rows and columns 1`] = `
-<div>
-  <div
-    class="markdown"
-    data-testid="markdown"
-  >
-    <div
-      class="container-fluid"
-    >
-      <div
-        class="row"
-      >
-        <div
-          class="col-sm-4"
-        >
-          <p
-            class="MuiTypography-root MuiTypography-body1 css-xmjzya-MuiTypography-root"
-          >
-            Left
-          </p>
-          
-
-        </div>
-        
-
-        <div
-          class="col-sm-4"
-        >
-          <p
-            class="MuiTypography-root MuiTypography-body1 css-xmjzya-MuiTypography-root"
-          >
-            Center
-          </p>
-          
-
-        </div>
-        
-
-        <div
-          class="col-sm-4"
-        >
-          <p
-            class="MuiTypography-root MuiTypography-body1 css-xmjzya-MuiTypography-root"
-          >
-            Right
-          </p>
-          
-
-        </div>
-        
-
-      </div>
-    </div>
-    
-
-  </div>
-</div>
-`;
-
 exports[`MarkdownSynapse tests > Snapshot tests > works with a br statement and loose text 1`] = `
 <div>
   <div

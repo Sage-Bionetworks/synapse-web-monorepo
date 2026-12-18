@@ -140,6 +140,28 @@ describe('Entity Page Title Bar', () => {
     )
   })
 
+  it('Shows the given action menu instead of building one', async () => {
+    renderComponent({
+      ...defaultProps,
+      actionMenu: <button>Custom menu</button>,
+    })
+    await screen.findByRole('button', { name: 'Custom menu' })
+    expect(screen.queryByTestId(ENTITY_ACTION_MENU_TEST_ID)).toBeNull()
+  })
+
+  it('Toggles version history with onToggleVersionHistory when given', async () => {
+    const onToggleVersionHistory = vi.fn()
+    renderComponent({ ...defaultProps, onToggleVersionHistory })
+    await screen.findByTestId(TITLE_BAR_VERSION_INFO_TEST_ID)
+    expect(
+      TitleBarVersionInfoModule.EntityTitleBarVersionInfo,
+    ).toHaveBeenRenderedWithProps(
+      expect.objectContaining({
+        toggleShowVersionHistory: onToggleVersionHistory,
+      }),
+    )
+  })
+
   it('Shows the SynID copy component', async () => {
     renderComponent(defaultProps)
     await screen.findByTestId(TITLE_BAR_SYN_ID_TEST_ID)

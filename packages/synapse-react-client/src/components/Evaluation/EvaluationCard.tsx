@@ -1,9 +1,6 @@
-import {
-  deleteEvaluation,
-  getEvaluationPermissions,
-} from '@/synapse-client/SynapseClient'
+import { useDeleteEvaluation } from '@/synapse-queries/evaluation/useDeleteEvaluation'
+import { useGetUserEvaluationPermissions } from '@/synapse-queries/evaluation/useEvaluationAcl'
 import { RequiredProperties } from '@/utils'
-import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
   Box,
   Button,
@@ -14,12 +11,9 @@ import {
   Menu,
   MenuItem,
 } from '@mui/material'
-import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
-import {
-  Evaluation,
-  UserEvaluationPermissions,
-} from '@sage-bionetworks/synapse-types'
-import { MouseEvent, useEffect, useState } from 'react'
+import { UserEvaluationPermissions } from '@sage-bionetworks/synapse-client'
+import { Evaluation } from '@sage-bionetworks/synapse-types'
+import { MouseEvent, useState } from 'react'
 import { ErrorBanner } from '../error/ErrorBanner'
 import IconSvg from '../IconSvg/IconSvg'
 import { CreatedOnByUserDiv } from './CreatedOnByUserDiv'
@@ -59,26 +53,20 @@ export function EvaluationCard({
   onSubmit,
   onDeleteSuccess,
 }: EvaluationCardProps) {
-  const { accessToken } = useSynapseContext()
-  const [error, setError] = useState<SynapseClientError>()
-  const [permissions, setPermissions] = useState<UserEvaluationPermissions>()
-
-  useEffect(() => {
-    //clear error
-    setError(undefined)
-
-    getEvaluationPermissions(evaluation.id, accessToken)
-      .then(retrievedPermissions => {
-        setPermissions(retrievedPermissions)
-      })
-      .catch(error => setError(error))
-  }, [evaluation, accessToken])
+  const { data: permissions, error: permissionsError } =
+    useGetUserEvaluationPermissions(evaluation.id)
+  // Through the hook's options rather than `mutate`'s, so the caller hears of the deletion even when refreshing the
+  // lists has already removed this card
+  const { mutate: deleteEvaluation, error: deleteError } = useDeleteEvaluation({
+    onSuccess: () => onDeleteSuccess(),
+  })
+  const error = permissionsError ?? deleteError
 
   const onDelete = () => {
-    setError(undefined)
-    deleteEvaluation(evaluation.id, accessToken)
-      .then(onDeleteSuccess)
-      .catch(setError)
+    deleteEvaluation({
+      evaluationId: evaluation.id,
+      contentSource: evaluation.contentSource,
+    })
   }
 
   return (

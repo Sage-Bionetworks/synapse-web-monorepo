@@ -17,7 +17,8 @@ import LockAccessRequirementItem from './RequirementItem/LockAccessRequirementIt
 
 export type AccessRequirementListItemProps = {
   accessRequirement: AccessRequirement
-  onHide: () => void
+  /** Hides the item when the user rejects its terms; without it the item offers no "I do not accept" */
+  onHide?: () => void
   onRequestAccess: (accessRequirement: RequestableAccessRequirement) => void
   subjectId?: string
   subjectType?: RestrictableObjectType

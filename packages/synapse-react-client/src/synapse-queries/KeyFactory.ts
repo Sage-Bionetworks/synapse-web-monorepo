@@ -12,8 +12,14 @@ import {
   USER_BUNDLE_MASK_VERIFICATION_SUBMISSION,
 } from '@/utils/SynapseConstants'
 import {
+  type AccessApprovalNotificationRequest,
   AccessRequestListRequest,
+  type AccessorGroupRequest,
   AddToDownloadListStatsRequest,
+  type GetRepoV1VerificationSubmissionRequest,
+  type RestrictableObjectType,
+  type SubmissionPageRequest,
+  DiscussionFilter as DiscussionFilterGenerated,
   DiscussionSearchRequest,
   DiscussionThreadOrder as DiscussionThreadOrderGenerated,
   EDucTemplateListRequest,
@@ -61,6 +67,8 @@ import {
   ViewColumnModelRequest,
   WikiPageKey,
 } from '@sage-bionetworks/synapse-types'
+import type { GetDockerTagsParams } from './docker/useGetDockerTag'
+import type { WikiOwnerType, WikiPageReference } from './wiki/WikiPageReference'
 import { SearchIndexQuery } from '@sage-bionetworks/synapse-client'
 import { QueryKey } from '@tanstack/react-query'
 
@@ -253,8 +261,21 @@ export class KeyFactory {
     return this.getKey('featureflag')
   }
 
+  public getSynapseVersionQueryKey() {
+    return this.getKeyAnonymous('synapseVersion')
+  }
+
   public getAllEntityDataQueryKey() {
     return this.getKey(entityQueryKeyObjects.all)
+  }
+
+  /**
+   * Polls of whether an entity's etag is still `etag`. Outside the entity's own keys, so the page reloading the
+   * entity (after the user's own change) does not check it at the same time and find it changed before the page
+   * shows the change.
+   */
+  public getEntityEtagPollQueryKey(entityId: string, etag: string) {
+    return this.getKey(entityQueryKeyObjects.all, 'etagPoll', entityId, etag)
   }
 
   public getEntityQueryKey(id: string) {
@@ -348,8 +369,12 @@ export class KeyFactory {
     return this.getKey(entityQueryKeyObjects.all, 'alias', alias)
   }
 
-  public getEntityEvaluationsQueryKey(id: string) {
-    return this.getKey(entityQueryKeyObjects.entity(id), 'evaluations')
+  /** Without parameters, the prefix of the entity's evaluation lists for every set of parameters */
+  public getEntityEvaluationsQueryKey(
+    id: string,
+    params?: GetEvaluationParameters,
+  ) {
+    return this.getKey(entityQueryKeyObjects.entity(id), 'evaluations', params)
   }
 
   public getEntityPermissionsQueryKey(id: string) {
@@ -379,6 +404,13 @@ export class KeyFactory {
 
   public getAllTableQueryResultsKey() {
     return this.getKey(entityQueryKeyObjects.all, {
+      type: 'tableQueryResult',
+    })
+  }
+
+  /** Every table query result of the entity, keyed by the unversioned entity whatever version its SQL names */
+  public getEntityTableQueryResultsKey(entityId: string) {
+    return this.getKey(entityQueryKeyObjects.entity(entityId), {
       type: 'tableQueryResult',
     })
   }
@@ -442,6 +474,51 @@ export class KeyFactory {
       wikiPageKey.ownerObjectId,
       wikiPageKey.wikiPageId,
       'attachments',
+    )
+  }
+
+  public getWikiHeaderTreeQueryKey(
+    ownerObjectType: WikiOwnerType,
+    ownerObjectId: string,
+  ) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      ownerObjectType,
+      ownerObjectId,
+      'headerTree',
+    )
+  }
+
+  public getWikiOrderHintQueryKey(entityId: string) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      ObjectType.ENTITY,
+      entityId,
+      'orderHint',
+    )
+  }
+
+  public getWikiHistoryQueryKey(wikiPage: WikiPageReference) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      wikiPage.ownerObjectType,
+      wikiPage.ownerObjectId,
+      wikiPage.wikiPageId,
+      'history',
+    )
+  }
+
+  public getWikiPageVersionQueryKey(
+    wikiPage: WikiPageReference,
+    wikiVersion: number,
+  ) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      wikiPage.ownerObjectType,
+      wikiPage.ownerObjectId,
+      wikiPage.wikiPageId,
+      'version',
+      wikiVersion,
     )
   }
 
@@ -509,6 +586,76 @@ export class KeyFactory {
 
   public getAccessRequirementWikiPageKey(id: string) {
     return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'wikiPageKey')
+  }
+
+  /** One access requirement as the generated client types it; under the AR's key so its invalidations refresh it */
+  public getGeneratedAccessRequirementQueryKey(id: string) {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'generated')
+  }
+
+  public getAccessRequirementPermissionsQueryKey(id: string) {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, id, 'permissions')
+  }
+
+  /** A team's access requirements; under the AR namespace so its invalidations refresh it */
+  public getTeamAccessRequirementsQueryKey(teamId: string) {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, 'team', teamId)
+  }
+
+  public getSubjectAccessRequirementsQueryKey(subject: {
+    id: string
+    type: RestrictableObjectType
+  }) {
+    return this.getKey(
+      ACCESS_REQUIREMENT_QUERY_KEY,
+      'subject',
+      subject.type,
+      subject.id,
+    )
+  }
+
+  /** Under the statuses' key, so refreshing every AR status refreshes it too */
+  public getAllAccessApprovalInfoQueryKey() {
+    return this.getKey(ACCESS_REQUIREMENT_QUERY_KEY, 'status', 'approvalInfo')
+  }
+
+  public getAccessApprovalInfoQueryKey(
+    userId: string,
+    accessRequirementIds: string[],
+  ) {
+    return this.getKey(
+      ACCESS_REQUIREMENT_QUERY_KEY,
+      'status',
+      'approvalInfo',
+      userId,
+      accessRequirementIds,
+    )
+  }
+
+  public getAllAccessorGroupsQueryKey() {
+    return this.getKey('accessorGroups')
+  }
+
+  public getAccessorGroupsQueryKey(
+    request: Omit<AccessorGroupRequest, 'nextPageToken'>,
+  ) {
+    return this.getKey('accessorGroups', request)
+  }
+
+  public getAccessApprovalNotificationsQueryKey(
+    request: AccessApprovalNotificationRequest,
+  ) {
+    return this.getKey('accessApprovalNotifications', request)
+  }
+
+  public getAllVerificationSubmissionsQueryKey() {
+    return this.getKey('verificationSubmissions')
+  }
+
+  public getVerificationSubmissionsQueryKey(
+    request: Omit<GetRepoV1VerificationSubmissionRequest, 'limit' | 'offset'>,
+  ) {
+    return this.getKey('verificationSubmissions', request)
   }
 
   public getRestrictionInformationQueryKey(
@@ -603,6 +750,33 @@ export class KeyFactory {
 
   public getPublicSubmissionInfoQueryKey(accessRequirementId: string) {
     return this.getKey('publicSubmissionInfo', accessRequirementId)
+  }
+
+  /** Under the reviewer search key, so submission state changes refresh it */
+  public getAccessRequirementSubmissionsQueryKey(
+    request: Omit<SubmissionPageRequest, 'nextPageToken'>,
+  ) {
+    return this.getKey(
+      DATA_ACCESS_SUBMISSION_QUERY_KEY,
+      'search',
+      'reviewer',
+      'accessRequirementSubmissions',
+      request,
+    )
+  }
+
+  /** Under the reviewer search key, so submission state changes refresh it */
+  public getOpenSubmissionsQueryKey() {
+    return this.getKey(
+      DATA_ACCESS_SUBMISSION_QUERY_KEY,
+      'search',
+      'reviewer',
+      'openSubmissions',
+    )
+  }
+
+  public getDataAccessSubmissionForThreadQueryKey(threadId: string) {
+    return this.getKey(DATA_ACCESS_SUBMISSION_QUERY_KEY, 'thread', threadId)
   }
 
   /**
@@ -750,6 +924,28 @@ export class KeyFactory {
     }
   }
 
+  public getPreviewTextQueryKey(fileHandleAssociation: FileHandleAssociation) {
+    return this.getKey('previewText', fileHandleAssociation)
+  }
+
+  public getNotebookPreviewHtmlQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('notebookPreviewHtml', fileHandleAssociation)
+  }
+
+  public getTiffPreviewPngQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('tiffPreviewPng', fileHandleAssociation)
+  }
+
+  public getPresignedFileUrlQueryKey(
+    fileHandleAssociation: FileHandleAssociation,
+  ) {
+    return this.getKey('presignedFileUrl', fileHandleAssociation)
+  }
+
   public getPresignedUrlFromFHAJsonContentQueryKey(
     fileHandleAssociation: FileHandleAssociation,
     forceAnonymous: boolean,
@@ -821,6 +1017,38 @@ export class KeyFactory {
       sort,
       ascending,
     })
+  }
+
+  public getForumThreadCountQueryKey(
+    forumId: string,
+    filter: DiscussionFilterGenerated,
+  ) {
+    return this.getKey('forumthread', forumId, 'count', filter)
+  }
+
+  public getThreadReplyCountQueryKey(
+    threadId: string,
+    filter: DiscussionFilterGenerated,
+  ) {
+    return this.getKey('reply', threadId, 'count', filter)
+  }
+
+  public getReplyBundleQueryKey(threadId: string, replyId: string) {
+    return this.getKey('reply', threadId, 'bundle', replyId)
+  }
+
+  public getSubscriberCountQueryKey(
+    objectId: string,
+    objectType: SubscriptionObjectType,
+  ) {
+    return this.getKey('subscribers', objectId, objectType, 'count')
+  }
+
+  public getSubscribersInfiniteQueryKey(
+    objectId: string,
+    objectType: SubscriptionObjectType,
+  ) {
+    return this.getKey('subscribers', objectId, objectType, 'infinite')
   }
 
   public getEntityThreadsQueryKey(
@@ -957,8 +1185,46 @@ export class KeyFactory {
   public getTeamMembersQueryKey(teamId: string) {
     return this.getKey('team', teamId, 'membersList')
   }
+  /** A team's members of one type matching a fragment, paged; within {@link getTeamMembersQueryKey} */
+  public getTeamMembersInfiniteQueryKey(
+    teamId: string,
+    params: { memberType: string; fragment?: string },
+  ) {
+    return this.getKey('team', teamId, 'membersList', params)
+  }
+
+  public getTeamAclQueryKey(teamId: string) {
+    return this.getKey('team', teamId, 'acl')
+  }
+
+  public getTeamOpenRequestsQueryKey(teamId: string) {
+    return this.getKey('team', teamId, 'openRequests')
+  }
+
+  public getTeamOpenInvitationsQueryKey(teamId: string) {
+    return this.getKey('team', teamId, 'openInvitations')
+  }
+
+  /** Every team search */
+  public getAllTeamSearchQueryKey() {
+    return this.getKey('teamSearch')
+  }
+
+  public getTeamSearchQueryKey(fragment: string, start: number) {
+    return this.getKey('teamSearch', fragment, start)
+  }
+
   public getTeamMemberCountQueryKey(teamId: string) {
     return this.getKey('team', teamId, 'memberCount')
+  }
+
+  public getTeamOpenRequestCountQueryKey(teamId: string) {
+    return this.getKey('team', teamId, 'openRequestCount')
+  }
+
+  /** The signed-in user's open requests to join the teams they administer */
+  public getOpenMembershipRequestCountQueryKey() {
+    return this.getKey('openMembershipRequestCount')
   }
 
   public getIsUserMemberOfTeamQueryKey(teamId: string, userId: string) {
@@ -982,10 +1248,6 @@ export class KeyFactory {
 
   public getAllOpenMembershipInvitationsForUserQueryKey(userId: string) {
     return this.getKey('openMembershipInvitations', userId)
-  }
-
-  public getTeamAccessRequirementsQueryKey(teamId: string) {
-    return this.getKey('team', teamId, 'accessRequirements')
   }
 
   public getFavoritesQueryKey() {
@@ -1043,8 +1305,17 @@ export class KeyFactory {
     return this.getKey('userTeams', userId)
   }
 
+  public getUserTeamsByNameQueryKey(userId: string) {
+    return this.getKey('userTeams', userId, 'byName')
+  }
+
   public getPersonalAccessTokensQueryKey() {
     return this.getKey('personalAccessTokens')
+  }
+
+  /** Prefix matching every page of the signed-in user's projects, whatever the parameters */
+  public getAllMyProjectsQueryKey() {
+    return this.getKey('myProjects')
   }
 
   public getMyProjectsQueryKey(params?: GetProjectsParameters) {
@@ -1164,14 +1435,15 @@ export class KeyFactory {
   public getProjectStorageUsageKey(projectId: string) {
     return this.getKey('projectstorageusage', projectId)
   }
+  /** Prefix of every page of a Docker repository's tags */
+  public getDockerTagsQueryKey(id: string) {
+    return this.getKey('dockerTag', id)
+  }
   public getPaginatedDockerTagQueryKey(
     id: string,
-    offset: string,
-    limit: string,
-    sort: string,
-    sortDirection: string,
+    params: Required<Omit<GetDockerTagsParams, 'entityId'>>,
   ) {
-    return this.getKey('dockerTag', id, offset, limit, sort, sortDirection)
+    return this.getKey('dockerTag', id, params)
   }
 
   public getDefaultColumnModelsQueryKey(
@@ -1196,6 +1468,23 @@ export class KeyFactory {
 
   public getEvaluationRoundsQueryKey(evaluationId: string) {
     return this.getKey('evaluation', evaluationId, 'rounds')
+  }
+
+  public getEvaluationAccessQueryKey(evalId: string, accessType: string) {
+    return this.getKey('evaluation', evalId, 'access', accessType)
+  }
+
+  public getEvaluationAclQueryKey(evalId: string) {
+    return this.getKey('evaluation', evalId, 'acl')
+  }
+
+  public getUserEvaluationPermissionsQueryKey(evalId: string) {
+    return this.getKey('evaluation', evalId, 'permissions')
+  }
+
+  /** Prefix of every evaluation query */
+  public getAllEvaluationsQueryKey() {
+    return this.getKey('evaluation')
   }
 
   public chatAgentSessionHistoryQueryKey(params?: SessionHistoryRequest) {
@@ -1308,6 +1597,55 @@ export class KeyFactory {
       'list',
       organizationName,
       schemaName,
+    )
+  }
+
+  public getAllUploadDestinationsQueryKey() {
+    return this.getKey('uploadDestination')
+  }
+
+  public getMyStorageLocationSettingsQueryKey() {
+    return this.getKey('storageLocation', 'mine')
+  }
+
+  public getChallengeRegistratableTeamsQueryKey(challengeId: string) {
+    return this.getKey('challenge', challengeId, 'registratableTeams')
+  }
+
+  public getAvailableEvaluationsQueryKey(evaluationIds?: string[]) {
+    return this.getKey('evaluation', 'available', { evaluationIds })
+  }
+
+  /** Without a team ID, the key of every team's eligibility for the evaluation */
+  public getTeamSubmissionEligibilityQueryKey(
+    evaluationId: string,
+    teamId?: string,
+  ) {
+    return this.getKey(
+      'evaluation',
+      evaluationId,
+      'teamSubmissionEligibility',
+      teamId,
+    )
+  }
+
+  /**
+   * Evaluations whose content source is the entity and whose permissions the user can change.
+   * Also the prefix of {@link getAllEntityShareableEvaluationsQueryKey}.
+   */
+  public getEntityShareableEvaluationsQueryKey(entityId: string) {
+    return this.getKey(
+      entityQueryKeyObjects.entity(entityId),
+      'shareableEvaluations',
+    )
+  }
+
+  /** Every page of the evaluations of {@link getEntityShareableEvaluationsQueryKey} */
+  public getAllEntityShareableEvaluationsQueryKey(entityId: string) {
+    return this.getKey(
+      entityQueryKeyObjects.entity(entityId),
+      'shareableEvaluations',
+      'all',
     )
   }
 }

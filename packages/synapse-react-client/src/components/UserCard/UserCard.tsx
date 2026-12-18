@@ -88,9 +88,13 @@ export function UserCard(props: UserCardProps) {
   const { data: avatarData, isLoading: isLoadingAvatar } = useGetProfileImage(
     principalId!,
     {
-      // Don't fetch the avatar if `initialPresignedURL` is provided.
+      // Don't fetch the avatar if `initialPresignedURL` is provided, or if the given profile has no picture.
       // Also, wait until we have a value for `principalId`
-      enabled: !!(!initialPreSignedURL && principalId),
+      enabled: !!(
+        !initialPreSignedURL &&
+        principalId &&
+        (!initialProfile || initialProfile.profilePicureFileHandleId)
+      ),
     },
   )
 

@@ -1,0 +1,43 @@
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.areaMenu {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.projectAreaHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+// Positions the drop zone that covers the area while files are dragged over the page
+.dropTarget {
+  position: relative;
+}
+
+.dropZone {
+  justify-content: flex-start;
+  gap: 16px;
+  padding-top: 180px;
+  color: var(--synapse-primary-action-color);
+  opacity: 0.95;
+}

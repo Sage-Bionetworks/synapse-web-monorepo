@@ -10,7 +10,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { Evaluation } from '@sage-bionetworks/synapse-types'
+import { Evaluation } from '@sage-bionetworks/synapse-client'
 import { noop } from 'lodash-es'
 import { useEffect, useState } from 'react'
 import MarkdownSynapse from '../Markdown/MarkdownSynapse'
