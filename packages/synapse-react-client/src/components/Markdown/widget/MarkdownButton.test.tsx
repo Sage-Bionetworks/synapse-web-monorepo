@@ -1,12 +1,15 @@
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
+import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
-import '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
+import { USER_PROFILE } from '@/utils/APIConstants'
 import { SynapseContextType } from '@/utils/context/SynapseContext'
 import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
 import { render, screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import MarkdownButton, {
   BUTTON_LINK_USER_ID_PARAM,
   ButtonLinkWidgetParams,
@@ -16,13 +19,21 @@ import MarkdownButton, {
 const TEXT = 'Join the challenge'
 const OTHER_SITE = 'https://www.example.org/form'
 
+function renderMarkdownButton(
+  params: Omit<ButtonLinkWidgetParams, 'text'>,
+  synapseContext?: Partial<SynapseContextType>,
+) {
+  const { wrapperFn, queryClient } = createWrapperAndQueryClient(synapseContext)
+  render(<MarkdownButton text={TEXT} {...params} />, { wrapper: wrapperFn })
+  return { queryClient }
+}
+
+/** Renders a button that links at once, and returns its link */
 function renderButton(
   params: Omit<ButtonLinkWidgetParams, 'text'>,
   synapseContext?: Partial<SynapseContextType>,
 ) {
-  render(<MarkdownButton text={TEXT} {...params} />, {
-    wrapper: createWrapper(synapseContext),
-  })
+  renderMarkdownButton(params, synapseContext)
   return screen.getByRole('link', { name: TEXT })
 }
 
@@ -125,16 +136,42 @@ describe('MarkdownButton', () => {
     )
   })
 
-  it('tells the linked page who is signed in when asked to', async () => {
-    const link = renderButton({
+  it('holds the link until it knows who is signed in, then names them to the linked page', async () => {
+    renderMarkdownButton({
       url: `${OTHER_SITE}?a=1`,
       includePrincipalId: 'true',
     })
-    await waitFor(() =>
-      expect(link).toHaveAttribute(
-        'href',
-        `${OTHER_SITE}?a=1&${BUTTON_LINK_USER_ID_PARAM}=${MOCK_USER_ID}`,
+    const heldButton = screen.getByRole('button', { name: TEXT })
+    expect(heldButton).toHaveAttribute('aria-disabled', 'true')
+    expect(heldButton).not.toHaveAttribute('href')
+
+    expect(await screen.findByRole('link', { name: TEXT })).toHaveAttribute(
+      'href',
+      `${OTHER_SITE}?a=1&${BUTTON_LINK_USER_ID_PARAM}=${MOCK_USER_ID}`,
+    )
+  })
+
+  it("isn't followed without the principal ID when the signed-in user's profile can't be read", async () => {
+    server.use(
+      http.get(
+        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${USER_PROFILE}`,
+        () => HttpResponse.json({ reason: 'Server error' }, { status: 500 }),
       ),
+    )
+    const { queryClient } = renderMarkdownButton({
+      url: OTHER_SITE,
+      includePrincipalId: 'true',
+    })
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(
+          MOCK_CONTEXT_VALUE.keyFactory.getCurrentUserProfileQueryKey(),
+        )?.status,
+      ).toBe('error'),
+    )
+    expect(screen.getByRole('button', { name: TEXT })).toHaveAttribute(
+      'aria-disabled',
+      'true',
     )
   })
 

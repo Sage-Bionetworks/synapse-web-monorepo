@@ -1,6 +1,4 @@
 import WideButton from '@/components/styled/WideButton'
-import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
-import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -9,6 +7,7 @@ import { getPathFromLegacyHashUrl } from '@/utils/places/LegacyHashUrl'
 import { ButtonProps } from '@mui/material'
 import { CSSProperties } from 'react'
 import { Link as RouterLink, useInRouterContext } from 'react-router'
+import { useWidgetPrincipalId } from './useWidgetPrincipalId'
 
 export type ButtonLinkWidgetParams = {
   /** `Left` or `Right` floats the button so text wraps around it, `Center` centers it */
@@ -75,16 +74,12 @@ export default function MarkdownButton(
   const alignLowerCase = align.trim().toLowerCase()
   const buttonIsCenterAligned = alignLowerCase === 'center'
   const buttonColor = isHighlight ? 'secondary' : 'neutral'
-  const { isAuthenticated } = useSynapseContext()
-  const sendsPrincipalId =
-    isAuthenticated && includePrincipalId?.toLowerCase() === 'true'
-  const { data: currentUserProfile } = useGetCurrentUserProfile({
-    enabled: sendsPrincipalId,
-  })
-  const href = getButtonLinkHref(
-    url,
-    sendsPrincipalId ? currentUserProfile?.ownerId : undefined,
-  )
+  const { principalId, isPending, error } =
+    useWidgetPrincipalId(includePrincipalId)
+  // The link waits for the signed-in user's principal ID, and isn't followed without it, as the linked page asked
+  // to know who is signed in
+  const isWaitingForPrincipalId = isPending || error !== null
+  const href = getButtonLinkHref(url, principalId)
   // By default, only links to other sites open in a new window
   const opensNewWindow =
     openNewWindow === undefined
@@ -99,7 +94,12 @@ export default function MarkdownButton(
     to?: string
   }
 
-  if (opensNewWindow) {
+  if (isWaitingForPrincipalId) {
+    linkProps = {
+      component: 'a',
+      disabled: true,
+    }
+  } else if (opensNewWindow) {
     linkProps = {
       href,
       target: '_blank',
