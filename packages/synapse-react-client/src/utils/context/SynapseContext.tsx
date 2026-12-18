@@ -20,6 +20,8 @@ export type SynapseContextType = {
   enabledExperimentalFeatures: FeatureFlagEnum[]
   /** If the user prefers time to be displayed in UTC format */
   utcTime: boolean
+  /** If table columns and facets are shown by their names in Synapse (as written in SQL) instead of prettified */
+  displayOriginalColumnNames: boolean
   /** Whether to wrap all children of this context in an error boundary. Useful if this context wraps just one component. */
   withErrorBoundary: boolean
   /** The URL of the download cart page in the current app. Used to properly link components */
@@ -40,6 +42,7 @@ const defaultContext = {
   isInExperimentalMode: false,
   enabledExperimentalFeatures: [],
   utcTime: false,
+  displayOriginalColumnNames: false,
   withErrorBoundary: false,
   keyFactory: new KeyFactory(undefined),
   downloadCartPageUrl: '/DownloadCart',
@@ -93,6 +96,8 @@ export function SynapseContextProvider(props: SynapseContextProviderProps) {
         providedContext?.enabledExperimentalFeatures ??
         getEnabledExperimentalFeatures(),
       utcTime: providedContext?.utcTime ?? false,
+      displayOriginalColumnNames:
+        providedContext?.displayOriginalColumnNames ?? false,
       withErrorBoundary: providedContext?.withErrorBoundary ?? false,
       downloadCartPageUrl:
         providedContext?.downloadCartPageUrl ?? '/DownloadCart',
@@ -111,6 +116,7 @@ export function SynapseContextProvider(props: SynapseContextProviderProps) {
       providedContext?.enabledExperimentalFeatures,
       providedContext?.keyFactory,
       providedContext?.utcTime,
+      providedContext?.displayOriginalColumnNames,
       providedContext?.withErrorBoundary,
       providedContext?.appId,
       queryKeyFactory,

@@ -2,6 +2,7 @@ import { runInNewContext } from 'node:vm'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpHandler, HttpResponse } from 'msw'
+import { useSynapseContext } from 'synapse-react-client/utils/context/SynapseContext'
 import { renderToString } from 'react-dom/server'
 import {
   createMemoryRouter,
@@ -131,6 +132,13 @@ vi.mock(
   }),
 )
 
+/** Says how the app's tables name their columns */
+function ColumnNamesProbe() {
+  return useSynapseContext().displayOriginalColumnNames
+    ? 'Original column names'
+    : 'Prettified column names'
+}
+
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
 const App = createRoutesStub([
@@ -155,6 +163,7 @@ const App = createRoutesStub([
         },
         Component: () => null,
       },
+      { path: '/column-names', Component: ColumnNamesProbe },
     ],
   },
 ])
@@ -1168,6 +1177,12 @@ describe('the app shell', () => {
       await screen.findByRole('heading', { name: 'Something went wrong' }),
     ).toBeVisible()
     expect(screen.getByText('The page failed to load')).toBeVisible()
+  })
+
+  it("shows every table's columns by their original names, as SynapseWebClient does", async () => {
+    render(<App initialEntries={['/column-names']} />)
+
+    expect(await screen.findByText('Original column names')).toBeVisible()
   })
 })
 

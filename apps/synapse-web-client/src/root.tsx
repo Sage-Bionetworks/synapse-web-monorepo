@@ -177,6 +177,8 @@ export default function Root() {
         <ApplicationSessionManager
           downloadCartPageUrl="/DownloadCart:0"
           appId={oneSageAppId}
+          // Users write SQL against tables by these names, as SynapseWebClient shows them
+          displayOriginalColumnNames
         >
           <GlobalIsEditingContextProvider {...isEditingStore}>
             <UnsavedChangesPrompt isEditingStore={isEditingStore} />
