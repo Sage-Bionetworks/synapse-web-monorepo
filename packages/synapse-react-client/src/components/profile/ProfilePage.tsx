@@ -7,8 +7,8 @@ import OrientationBanner, {
 } from '@/components/OrientationBanner/OrientationBanner'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import {
-  useGetCurrentUserProfile,
   useGetPrincipalIdForAlias,
+  useGetSignedInUserProfile,
   useGetUserProfile,
 } from '@/synapse-queries/user/useUserBundle'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
@@ -219,11 +219,8 @@ function OAuthBoundRedirect({ path }: { path: string }) {
 export default function ProfilePage({ place }: ProfilePageProps) {
   const { isAuthenticated: isSignedIn } = useSynapseContext()
   const { data: currentUser, error: currentUserError } =
-    useGetCurrentUserProfile({ enabled: isSignedIn })
-  // The cache may hold the anonymous user's profile, which is not the viewer's own
-  const viewer = {
-    currentUserId: isSignedIn ? currentUser?.ownerId : undefined,
-  }
+    useGetSignedInUserProfile()
+  const viewer = { currentUserId: currentUser?.ownerId }
   const beforeLookup = resolveProfilePlace(place, viewer)
   const isLookingUpAlias = beforeLookup.kind === 'lookupAlias'
   const { data: aliasUserId, error: aliasError } = useGetPrincipalIdForAlias(

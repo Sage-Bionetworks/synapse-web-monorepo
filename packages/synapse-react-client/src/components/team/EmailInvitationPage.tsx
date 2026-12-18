@@ -5,7 +5,7 @@ import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { useAcceptEmailInvitation } from '@/synapse-queries/team/useAcceptEmailInvitation'
 import { useGetTeam } from '@/synapse-queries/team/useTeam'
 import {
-  useGetCurrentUserProfile,
+  useGetSignedInUserProfile,
   useGetUserProfile,
 } from '@/synapse-queries/user/useUserBundle'
 import { storeRedirectURLForOneSageLoginAndGotoURL } from '@/utils/AppUtils/AppUtils'
@@ -53,9 +53,7 @@ export default function EmailInvitationPage({
   }, [signedToken])
   const { isAuthenticated: isSignedIn } = useSynapseContext()
   const navigate = useNavigate()
-  const { data: me, error: meError } = useGetCurrentUserProfile({
-    enabled: isSignedIn,
-  })
+  const { data: me, error: meError } = useGetSignedInUserProfile()
   const visit = useAcceptEmailInvitation({
     onSuccess: ({ outcome }) => {
       if (outcome) {
@@ -69,7 +67,7 @@ export default function EmailInvitationPage({
 
   // The visit runs once, after the signed-in user is known, though React may mount the page twice
   const hasStarted = useRef(false)
-  const myId = isSignedIn ? me?.ownerId : undefined
+  const myId = me?.ownerId
   const { mutate } = visit
   useEffect(() => {
     if (token && !hasStarted.current && (!isSignedIn || myId)) {
