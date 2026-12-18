@@ -2,15 +2,20 @@ import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { DEFAULT_PAGE_SIZE } from '@/utils/SynapseConstants'
 import { render } from '@testing-library/react'
 import QueryWrapperPlotNav from '../../QueryWrapperPlotNav/QueryWrapperPlotNav'
+import StandaloneQueryWrapper from '../../StandaloneQueryWrapper/StandaloneQueryWrapper'
 import MarkdownSynapseTable, {
   getSynapseTableWidgetQuery,
   MarkdownSynapseTableProps,
 } from './MarkdownSynapseTable'
 
 vi.mock('../../QueryWrapperPlotNav/QueryWrapperPlotNav')
+vi.mock('../../StandaloneQueryWrapper/StandaloneQueryWrapper')
 
 const mockQueryWrapperPlotNav = vi
   .mocked(QueryWrapperPlotNav)
+  .mockReturnValue(<div />)
+const mockStandaloneQueryWrapper = vi
+  .mocked(StandaloneQueryWrapper)
   .mockReturnValue(<div />)
 
 const QUERY = 'SELECT * FROM syn123'
@@ -69,6 +74,22 @@ describe('MarkdownSynapseTable', () => {
 
       expect(mockQueryWrapperPlotNav).toHaveBeenRenderedWithProps(
         expect.objectContaining({ hideSqlEditorControl: !shown }),
+      )
+    },
+  )
+
+  it.each([
+    ['true', mockStandaloneQueryWrapper],
+    ['false', mockQueryWrapperPlotNav],
+  ])(
+    'shows the rows the limit and offset name, with tableonly=%s',
+    (tableonly, mockTable) => {
+      renderWidget({ tableonly, limit: '5', offset: '10' })
+
+      expect(mockTable).toHaveBeenRenderedWithProps(
+        expect.objectContaining({
+          query: { sql: QUERY, limit: 5, offset: 10 },
+        }),
       )
     },
   )
