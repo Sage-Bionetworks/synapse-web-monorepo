@@ -37,6 +37,7 @@ import {
   getHandlersForTableQuery,
 } from './handlers/tableQueryHandlers'
 import getAllTeamHandlers from './handlers/teamHandlers'
+import { getVersionHandlers } from './handlers/versionHandlers'
 import {
   getCurrentUserCertifiedValidatedHandler,
   getUserProfileHandlers,
@@ -113,6 +114,7 @@ export function getHandlersForStorybook(
     search: getHandlersForSearchQuery(backendOrigin),
     webhook: getWebhookHandlers(backendOrigin),
     validationSchema: getValidationSchemaHandlers(backendOrigin),
+    version: getVersionHandlers(backendOrigin),
     datacite: getDataciteHandler(),
   }
 }

@@ -119,6 +119,7 @@ import {
   SearchQueryResults,
   AgentChatRequest,
   AgentChatResponse,
+  SynapseVersionInfo,
 } from '@sage-bionetworks/synapse-client'
 import { TwoFactorAuthErrorResponse } from '@sage-bionetworks/synapse-client/generated/models/TwoFactorAuthErrorResponse'
 import {
@@ -162,7 +163,6 @@ import {
   BatchPresignedUploadUrlResponse,
   BulkFileDownloadRequest,
   BulkFileDownloadResponse,
-  Challenge,
   ChallengePagedResults,
   ChallengeTeam,
   ChallengeTeamPagedResults,
@@ -305,7 +305,6 @@ import {
   SubscriptionPagedResults,
   SubscriptionQuery,
   SubscriptionRequest,
-  SynapseVersion,
   TableUpdateTransactionRequest,
   Team,
   TeamMember,
@@ -374,8 +373,8 @@ export function getRootURL(): string {
   return `${window.location.protocol}//${window.location.hostname}${portString}/`
 }
 
-export const getVersion = (): Promise<SynapseVersion> => {
-  return doGet<SynapseVersion>(
+export const getVersion = (): Promise<SynapseVersionInfo> => {
+  return doGet<SynapseVersionInfo>(
     '/repo/v1/version',
     undefined,
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -1631,18 +1630,6 @@ export const registerChallengeTeam = (
 }
 
 /**
- * Get the Challenge associated to a particular Project entity
- * https://rest-docs.synapse.org/rest/GET/entity/id/challenge.html
- */
-export const getEntityChallenge = (
-  entityId: string | number,
-  accessToken: string | undefined,
-): Promise<Challenge> => {
-  const url = `/repo/v1/entity/${entityId}/challenge`
-  return doGet(url, accessToken, BackendDestinationEnum.REPO_ENDPOINT)
-}
-
-/**
  * Create a new Team
  * https://rest-docs.synapse.org/rest/POST/team.html
  */
@@ -2588,13 +2575,11 @@ export const getFileHandleContent = (
   return new Promise((resolve, reject) => {
     // sanity check!  must be less than 5MB (unless overridden)
     if (fileHandle.contentSize < maxFileSizeBytes) {
+      // No Content-Type header: GCS signs it into the URL, so sending one fails the request with a 403 (SWC-5014)
       fetch(presignedUrl, {
         method: 'GET',
         mode: 'cors',
         cache: 'no-cache',
-        headers: {
-          'Content-Type': fileHandle.contentType,
-        },
       })
         // the response is always decoded using UTF-8
         .then(response => response.text())

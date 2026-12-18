@@ -1,42 +1,44 @@
 # Content Security Policy
 
-Every page of the data portals, SageAccountWeb (accounts.synapse.org), and synapse-oauth-signin (signin.synapse.org) ships with a Content Security Policy (CSP) that lists the origins allowed to supply script, frames, and other content. This is these apps' definition of acceptable mobile code for NIST SP 800-53 SC-18 ([SWC-8037](https://sagebionetworks.jira.com/browse/SWC-8037)).
+Every page of the data portals, SageAccountWeb (accounts.synapse.org), synapse-oauth-signin (signin.synapse.org), and synapse-web-client (the React Synapse web client) ships with a Content Security Policy (CSP) that lists the origins allowed to supply script, frames, and other content. This is these apps' definition of acceptable mobile code for NIST SP 800-53 SC-18 ([SWC-8037](https://sagebionetworks.jira.com/browse/SWC-8037)).
 
 ## Allowed origins
 
 The allowlists in `src/` are the only place the policies are defined. Each entry records the directives it is allowed in, the feature that needs it, and who operates it:
 
-- `contentSecurityPolicy.ts`: sources shared by every app (MUI styling, Bootstrap, Google Fonts, Google Analytics), and how sources become a policy.
+- `contentSecurityPolicy.ts`: sources shared by every app (the app's own build, MUI styling, Google Fonts, Google Analytics), the Bootstrap stylesheet for the apps that load it (`BOOTSTRAP_SOURCES`), sources shared by the apps that show file previews (the `HtmlPreview` height reporter's hash, the stack's nbconvert service for notebook previews, `getNbConvertSource`, and presigned URLs for files in external S3 and Google Cloud storage locations, `EXTERNAL_STORAGE_SOURCES`), and how sources become a policy.
 - `portalContentSecurityPolicy.ts`: the portals.
   - `SHARED_ALLOWED_SOURCES`: needed by every portal.
   - `PORTAL_ALLOWED_SOURCES`: needed by one portal, keyed by its `VITE_PORTAL_KEY`. Examples are a portal's news feed, the challenges map, and the cancercomplexity help widget.
-  - The portals always use the production stack, but they also allow the staging stack's Synapse origins, so a portal build can be tested against staging with the commented-out `SRC_OVERRIDE_ENDPOINT_CONFIG` snippet in its `index.html`.
+  - The portals always use the production stack, but they also allow the staging stack's Synapse origins and nbconvert service, so a portal build can be tested against staging with the commented-out `SRC_OVERRIDE_ENDPOINT_CONFIG` snippet in its `index.html`.
 - `accountAppsContentSecurityPolicy.ts`: SageAccountWeb and synapse-oauth-signin. These apps are built once per Synapse stack, so their Synapse origins come from the build's `VITE_SYNAPSE_REPO_ENDPOINT` and `VITE_SYNAPSE_PORTAL_ENDPOINT`; a production build allows no staging or development hosts.
+- `synapseWebClientContentSecurityPolicy.ts`: synapse-web-client. Like the account apps, it is built once per Synapse stack and takes its Synapse origins from the same two variables. It also allows the script hosts that the Tag Manager container loads only on synapse.org (Google Ads, the Contentsquare/Hotjar survey). While pages move from the GWT web client, the GWT client's `ContentSecurityPolicy.ALLOWED_SOURCES` is the reference for the sources a ported page needs.
 
 Directives with no allowed source are `'none'`. `default-src 'none'` blocks every resource type the policy does not list.
 
 Exceptions that a stricter policy cannot remove yet:
 
-| Source                                   | Applies to              | Why                                                                                                                                                                                                        |
-| ---------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `script-src 'unsafe-eval'`               | Portals                 | `@rjsf/validator-ajv8` compiles JSON schemas into functions at runtime (table Export dialog, data access request forms, `DynamicForm`). Removing it requires an RJSF validator that doesn't generate code. |
-| `style-src 'unsafe-inline'`              | All apps                | MUI/Emotion insert `<style>` elements, and React renders `style` attributes. A static site can't issue per-request nonces.                                                                                 |
-| `img-src https:`, `media-src https:`     | Portals                 | Wiki markdown can show images and video from any HTTPS host. This content is display-only; `script-src` is unaffected.                                                                                     |
-| `connect-src https://*.s3.amazonaws.com` | Portals                 | Presigned URLs for files in external S3 storage locations, named per bucket.                                                                                                                               |
-| `connect-src https://s3.amazonaws.com`   | Portals, SageAccountWeb | Path-style presigned URLs for Synapse-managed buckets: uploads (profile pictures, attestation documents), and the portals' map data. Data only; S3 is in no `script-src`.                                  |
+| Source                                       | Applies to                  | Why                                                                                                                                                                                                        |
+| -------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `script-src 'unsafe-eval'`                   | Portals                     | `@rjsf/validator-ajv8` compiles JSON schemas into functions at runtime (table Export dialog, data access request forms, `DynamicForm`). Removing it requires an RJSF validator that doesn't generate code. |
+| `style-src 'unsafe-inline'`                  | All apps                    | MUI/Emotion insert `<style>` elements at runtime, and React renders `style` attributes, which no nonce or hash can allow. (synapse-web-client's nonce covers scripts only.)                                |
+| `img-src https:`, `media-src https:`         | Portals, synapse-web-client | Wiki markdown can show images and video from any HTTPS host (`WIKI_MARKDOWN_SOURCES`). This content is display-only; `script-src` is unaffected.                                                           |
+| `connect-src https://*.s3.amazonaws.com`     | Portals, synapse-web-client | Presigned URLs for files in external S3 storage locations, named per bucket: file previews and uploads. Data only; S3 is in no `script-src`.                                                               |
+| `connect-src https://s3.amazonaws.com`       | Portals, SageAccountWeb     | Path-style presigned URLs for Synapse-managed buckets: uploads (profile pictures, attestation documents), and the portals' map data. Data only; S3 is in no `script-src`.                                  |
+| `connect-src https://storage.googleapis.com` | Portals, synapse-web-client | Presigned URLs for files in Google Cloud storage locations, which share this host: file previews and uploads. Data only; it is in no `script-src` or `frame-src`.                                          |
 
 Images from S3 in the account apps are limited to the `static.synapse.org` bucket by a path-scoped source.
 
-Inline scripts are allowed only by SHA-256 hash. Each page carries its own hashes, and the portals also allow the fixed hash of the script that `HtmlPreview` writes into its frame (see below). The scripts are found with parse5, which implements the HTML parsing algorithm browsers use, so each hash covers the same script text a browser hashes. The enforced policies contain no `'unsafe-inline'` scripts, no development hosts, and no S3 host in `script-src`, `frame-src`, or `img-src` beyond that one bucket.
+Inline scripts are allowed only by SHA-256 hash, except in synapse-web-client, which allows each response's inline scripts by a nonce (see below). Each page carries its own hashes, and the portals and synapse-web-client also allow the fixed hash of the script that `HtmlPreview` writes into its frame (see below). The scripts are found with parse5, which implements the HTML parsing algorithm browsers use, so each hash covers the same script text a browser hashes. The enforced policies contain no `'unsafe-inline'` scripts, no development hosts, and no S3 host in `script-src` or `frame-src` beyond that one bucket. The account apps also allow no other S3 host in `img-src`; the portals and synapse-web-client allow any HTTPS image for wiki markdown (see the table above).
 
-### Known limitation: scripts in trusted HTML previews (portals)
+### Known limitation: scripts in trusted HTML previews (portals and synapse-web-client)
 
-synapse-react-client's `HtmlPreview` (the wiki `preview` widget on an HTML file) renders the file in a sandboxed `<iframe srcdoc>`, and a `srcdoc` document inherits the embedding page's policy whatever its `sandbox` flags. On the portals:
+synapse-react-client's `HtmlPreview` (HTML and notebook file previews, including the wiki `preview` widget) renders the file in a sandboxed `<iframe srcdoc>`, and a `srcdoc` document inherits the embedding page's policy whatever its `sandbox` flags. On the portals and synapse-web-client:
 
-- The height reporter that `HtmlPreview` prepends to every preview is allowed by its hash, so frames still size to their content. `HtmlPreview`'s tests fail if the script and the allowlisted hash diverge.
-- HTML from the trusted HTML users team loses its inline scripts and event handlers. Its external scripts load only from hosts in the portal's `script-src`, and its requests are limited to the portal's `connect-src`. Static HTML and CSS render normally.
+- The height reporter that `HtmlPreview` prepends to every preview is allowed by its hash (`HTML_PREVIEW_HEIGHT_REPORTER_SOURCE`), so frames still size to their content. `HtmlPreview`'s tests fail if the script and the allowlisted hash diverge in either policy.
+- HTML from the trusted HTML users team loses its inline scripts and event handlers. Its external scripts load only from hosts in the page's `script-src`, and its requests are limited to the page's `connect-src`. Static HTML and CSS render normally.
 
-synapse.org is unaffected; its policy comes from SWC, not this package. Restoring trusted scripts on the portals requires serving trusted HTML from its own origin and allowing that origin in `frame-src`, rather than `'unsafe-inline'` in `script-src`.
+The GWT web client is unaffected; its policy comes from SWC, not this package. Restoring trusted scripts requires serving trusted HTML from its own origin and allowing that origin in `frame-src`, rather than `'unsafe-inline'` in `script-src`.
 
 ### Known limitation: script hosts that serve chosen code
 
@@ -55,6 +57,16 @@ Production builds add `<meta http-equiv="Content-Security-Policy">` to every HTM
 The dev server has no policy, because Vite's HMR client needs inline scripts and a localhost WebSocket. Each app deploys to staging before production, so a policy is exercised, with reporting, on the staging hosts first.
 
 Browsers ignore `frame-ancestors`, `report-to`, `report-uri`, and `sandbox` in a `<meta>` policy, and a `<meta>` policy can't be Report-Only.
+
+### Response header (synapse-web-client)
+
+synapse-web-client renders its pages on a server, so `entry.server.tsx` sends the policy as response headers built by `getContentSecurityPolicyResponseHeaders()` (`contentSecurityPolicyHeader.ts`):
+
+- **Nonce:** each response gets a fresh nonce, and its inline scripts (React Router's hydration data and the endpoint configuration) carry it instead of being hashed.
+- **Headers a `<meta>` policy can't deliver:** `frame-ancestors 'none'`, and `report-to` (with a `Reporting-Endpoints` header) plus `report-uri`, so browsers send violation reports themselves and the page needs no reporter script.
+- **Caching:** `Cache-Control: private, no-store`, so no shared cache replays one response's nonce to other visitors.
+
+The development server sends no policy, for the same reason as above.
 
 ### Violation reporting
 
@@ -91,4 +103,4 @@ These apps are never framed; `useFramebuster` already breaks out of frames. The 
 1. Add an entry to the narrowest allowlist that needs it, with purpose and owner. Use the narrowest directive and the exact host; avoid wildcards.
 2. Build the app and load the affected page from the build. The browser console reports anything the policy blocks.
 
-An inline `<script>` in an `index.html` or a React Router layout is hashed automatically. A script that the app writes into a `srcdoc` frame at runtime is not: add its hash to the allowlist, as for `HtmlPreview`.
+An inline `<script>` in an `index.html` or a prerendered React Router layout is hashed automatically. In synapse-web-client, give an inline script in a layout `nonce={useNonce()}` instead. A script that the app writes into a `srcdoc` frame at runtime is neither: add its hash to the allowlist, as for `HtmlPreview`.

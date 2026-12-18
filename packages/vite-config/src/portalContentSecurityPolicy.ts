@@ -5,13 +5,18 @@
 import {
   type AllowedSource,
   type ContentSecurityPolicyConfig,
+  BOOTSTRAP_SOURCES,
+  EXTERNAL_STORAGE_SOURCES,
   GOOGLE_ANALYTICS_SOURCES,
+  HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   PRODUCTION_SYNAPSE_ENDPOINTS,
   SAGE,
   STAGING_SYNAPSE_ENDPOINTS,
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
+  getNbConvertSource,
   getSynapseSources,
+  WIKI_MARKDOWN_SOURCES,
 } from './contentSecurityPolicy.js'
 
 /** Sources every portal needs. */
@@ -39,13 +44,7 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
       '@rjsf/validator-ajv8 compiles JSON schemas into functions at runtime (table Export dialog, data access request forms, DynamicForm). Remove when RJSF forms use a validator that does not generate code',
     owner: 'ajv (synapse-react-client dependency)',
   },
-  {
-    source: "'sha256-LzqK46qqX2MczBUDxYikB3KB+vC59oHr/pgueXg5jqk='",
-    directives: ['script-src'],
-    purpose:
-      "Height reporter that synapse-react-client's HtmlPreview writes into its sandboxed srcdoc frame, which inherits the portal policy. HtmlPreview's tests fail if the script no longer matches this hash",
-    owner: SAGE,
-  },
+  HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   {
     source: 'data:',
     directives: ['img-src'],
@@ -60,16 +59,11 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
       'Synapse files fetched into object URLs: images, avatars, PDF and data use certificate previews',
     owner: SAGE,
   },
-  {
-    source: 'https:',
-    directives: ['img-src', 'media-src'],
-    purpose:
-      'Wiki markdown may show images, video, and audio from any HTTPS host. Display-only content; script-src is not affected',
-    owner: 'Wiki authors',
-  },
   ...getSynapseSources(PRODUCTION_SYNAPSE_ENDPOINTS),
+  getNbConvertSource(PRODUCTION_SYNAPSE_ENDPOINTS.repo),
   // Lets a developer test a portal build against the staging stack by setting SRC_OVERRIDE_ENDPOINT_CONFIG
   ...getSynapseSources(STAGING_SYNAPSE_ENDPOINTS),
+  getNbConvertSource(STAGING_SYNAPSE_ENDPOINTS.repo),
   {
     source: 'https://s3.amazonaws.com',
     directives: ['connect-src'],
@@ -77,38 +71,16 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
       'Path-style presigned URLs for Synapse-managed S3 buckets, e.g. uploads and the geoloc.sagebase.org map data',
     owner: 'Amazon Web Services (Sage-owned buckets)',
   },
-  {
-    source: 'https://*.s3.amazonaws.com',
-    directives: ['connect-src'],
-    purpose:
-      'Presigned URLs for files in external S3 storage locations, which are named per bucket',
-    owner: 'Amazon Web Services (bucket owners registered in Synapse)',
-  },
-  {
-    source: 'https://storage.googleapis.com',
-    directives: ['connect-src'],
-    purpose: 'Presigned URLs for files in Google Cloud storage locations',
-    owner: 'Google Cloud (bucket owners registered in Synapse)',
-  },
+  ...EXTERNAL_STORAGE_SOURCES,
   {
     source: 'https://citation.doi.org',
     directives: ['connect-src'],
     purpose: 'Formatted citations for DOIs (CitationPopover)',
     owner: 'DOI Foundation',
   },
-  {
-    source: 'https://www.youtube.com',
-    directives: ['frame-src'],
-    purpose: 'YouTube video widget in wiki markdown',
-    owner: 'Google',
-  },
-  {
-    source: 'https://player.vimeo.com',
-    directives: ['frame-src'],
-    purpose: 'Vimeo video widget in wiki markdown',
-    owner: 'Vimeo',
-  },
+  ...WIKI_MARKDOWN_SOURCES,
   ...STYLE_AND_FONT_SOURCES,
+  ...BOOTSTRAP_SOURCES,
   ...GOOGLE_ANALYTICS_SOURCES,
 ]
 

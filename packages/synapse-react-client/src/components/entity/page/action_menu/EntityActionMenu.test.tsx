@@ -336,6 +336,35 @@ describe('EntityActionMenu tests', () => {
     consoleWarnSpy.mockRestore()
   })
 
+  it('Does not modify the layout when inserting unmapped actions, so re-renders do not duplicate them', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const layout: EntityActionMenuLayout = {
+      buttonActions: [],
+      downloadMenuActions: [],
+      primaryMenuActions: [[{ action: ACTION_1 }]],
+      primaryMenuText: PRIMARY_MENU_TEXT,
+      primaryMenuEndIcon: 'verticalEllipsis',
+    }
+    const props: EntityActionMenuProps = {
+      actionConfiguration: {
+        [ACTION_1]: actionConfiguration1,
+        [ACTION_2]: actionConfiguration2,
+      },
+      menuConfiguration,
+      layout,
+    }
+
+    const { rerender } = renderComponent(props)
+    rerender(<EntityActionMenu {...props} />)
+
+    expect(layout.primaryMenuActions).toEqual([[{ action: ACTION_1 }]])
+    await userEvent.click(
+      await screen.findByRole('button', { name: PRIMARY_MENU_TEXT }),
+    )
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(2)
+    vi.mocked(console.warn).mockRestore()
+  })
+
   describe('getUnmappedActions', () => {
     const { getUnmappedActions } = EXPORTED_FOR_UNIT_TESTING
     it('Returns actions that are configured but not specified in layout', () => {

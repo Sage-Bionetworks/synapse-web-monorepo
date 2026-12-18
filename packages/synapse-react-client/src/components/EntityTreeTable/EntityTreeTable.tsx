@@ -37,6 +37,8 @@ type EntityTreeTableProps = {
   ) => void
   /** When true, entity names in the table are rendered as plain text instead of links. Defaults to false. */
   disableEntityLinks?: boolean
+  /** The child types to show. Defaults to the contents of a project's Files tab: folders, files, links and record sets. */
+  includeTypes?: readonly EntityType[]
 }
 
 export type EntityBundleRow = {
@@ -59,6 +61,7 @@ export const EntityTreeTable: React.FC<EntityTreeTableProps> = ({
   selectedIds,
   onToggleSelection,
   disableEntityLinks = false,
+  includeTypes,
 }) => {
   // Use hook for state management and data initialization
   const {
@@ -78,7 +81,12 @@ export const EntityTreeTable: React.FC<EntityTreeTableProps> = ({
     setSorting,
     sortBy,
     sortDirection,
-  } = useEntityTreeState(rootId, expandRootByDefault, showRootNode)
+  } = useEntityTreeState(
+    rootId,
+    expandRootByDefault,
+    showRootNode,
+    includeTypes,
+  )
 
   // Use tree operations hook with direct fetch
   const { handleToggleExpanded, loadMoreChildren, flattenTree } =
@@ -97,6 +105,7 @@ export const EntityTreeTable: React.FC<EntityTreeTableProps> = ({
       nextPageTokens,
       sortBy,
       sortDirection,
+      includeTypes,
     })
 
   // Get table columns

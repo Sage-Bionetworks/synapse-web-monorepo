@@ -1,36 +1,27 @@
 import { Stack, TextField, Typography } from '@mui/material'
-import {
-  instanceOfExternalObjectStoreUploadDestination,
-  UploadDestination,
-} from '@sage-bionetworks/synapse-client'
 import { Dispatch, SetStateAction } from 'react'
 
+export const AUTHORIZATION_REQUIRED_TEXT = 'Authorization is required to access'
+export const ACCESS_KEY_LABEL = 'Access Key'
+export const SECRET_KEY_LABEL = 'Secret Key'
+export const KEYS_NOT_TRANSMITTED_TEXT =
+  'Keys are used to locally sign a web request. They are not transmitted or stored by Synapse.'
+
 type ExternalObjectStoreCredentialsFormProps = {
-  uploadDestination?: UploadDestination
+  /** The S3-compatible endpoint the keys are for */
+  endpointUrl: string
   accessKey: string
   setAccessKey: Dispatch<SetStateAction<string>>
   secretKey: string
   setSecretKey: Dispatch<SetStateAction<string>>
 }
 
+/** Asks for the keys to an S3-compatible object store that Synapse cannot access */
 export function ExternalObjectStoreCredentialsForm(
   props: ExternalObjectStoreCredentialsFormProps,
 ) {
-  const {
-    uploadDestination,
-    accessKey,
-    setAccessKey,
-    secretKey,
-    setSecretKey,
-  } = props
-
-  if (
-    uploadDestination == null ||
-    !instanceOfExternalObjectStoreUploadDestination(uploadDestination) ||
-    !uploadDestination.endpointUrl
-  ) {
-    return <></>
-  }
+  const { endpointUrl, accessKey, setAccessKey, secretKey, setSecretKey } =
+    props
 
   return (
     <Stack
@@ -40,11 +31,10 @@ export function ExternalObjectStoreCredentialsForm(
       }}
     >
       <Typography>
-        Authorization is required to access{' '}
-        <strong>{uploadDestination.endpointUrl}</strong>
+        {AUTHORIZATION_REQUIRED_TEXT} <strong>{endpointUrl}</strong>
       </Typography>
       <TextField
-        label={'Access Key'}
+        label={ACCESS_KEY_LABEL}
         fullWidth
         value={accessKey}
         onChange={e => {
@@ -52,7 +42,7 @@ export function ExternalObjectStoreCredentialsForm(
         }}
       />
       <TextField
-        label={'Secret Key'}
+        label={SECRET_KEY_LABEL}
         type={'password'}
         fullWidth
         value={secretKey}
@@ -66,8 +56,7 @@ export function ExternalObjectStoreCredentialsForm(
           fontStyle: 'italic',
         }}
       >
-        Keys are used to locally sign a web request. They are not transmitted or
-        stored by Synapse.
+        {KEYS_NOT_TRANSMITTED_TEXT}
       </Typography>
     </Stack>
   )

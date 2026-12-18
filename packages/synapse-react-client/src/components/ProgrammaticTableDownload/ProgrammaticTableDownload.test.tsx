@@ -11,6 +11,8 @@ import {
 import { DEFAULT_PAGE_SIZE } from '@/utils/SynapseConstants'
 import { QueryBundleRequest } from '@sage-bionetworks/synapse-types'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { PYTHON_CLIENT_IMPORT_AND_LOGIN } from '@/components/ProgrammaticInstructionsModal/programmaticDownloadCode'
 
 import { http } from 'msw'
 import { SynapseConstants } from '../../index'
@@ -82,6 +84,12 @@ describe('ProgrammaticOptions tests', () => {
 
     const dialog = await screen.findByRole('dialog')
     await within(dialog).findByText(COMBINED_SQL_RESULT, { exact: false })
+
+    await userEvent.click(within(dialog).getByRole('tab', { name: /python/i }))
+    expect(dialog).toHaveTextContent(
+      `${PYTHON_CLIENT_IMPORT_AND_LOGIN}\n\nquery = syn.tableQuery(`,
+      { normalizeWhitespace: false },
+    )
   })
 
   it('Query errors are thrown to error boundary', async () => {

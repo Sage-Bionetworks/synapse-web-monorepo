@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   PYTHON_CLIENT_IMPORT_AND_LOGIN,
   R_CLIENT_IMPORT_AND_LOGIN,
-} from '../DownloadCart/DirectProgrammaticDownload'
+} from '../ProgrammaticInstructionsModal/programmaticDownloadCode'
 import { ProgrammaticInstructionsModal } from '../ProgrammaticInstructionsModal/ProgrammaticInstructionsModal'
 
 export type ProgrammaticTableDownloadProps = {
@@ -88,6 +88,7 @@ export function ProgrammaticTableDownload({
         </>
       }
       rCode={`${R_CLIENT_IMPORT_AND_LOGIN}
+
 query ${'<-'} synTableQuery("${clientSql}")${'\n'}read.table(query$filepath, sep = ",")`}
       pythonNotes={
         <>
@@ -104,6 +105,7 @@ query ${'<-'} synTableQuery("${clientSql}")${'\n'}read.table(query$filepath, sep
         </>
       }
       pythonCode={`${PYTHON_CLIENT_IMPORT_AND_LOGIN}
+
 query = syn.tableQuery("${clientSql}")${'\n'}query.asDataFrame()`}
     />
   )
