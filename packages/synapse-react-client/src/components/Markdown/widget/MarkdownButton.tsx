@@ -5,8 +5,9 @@ import {
 } from '@/utils/functions/getEndpoint'
 import { getPathFromLegacyHashUrl } from '@/utils/places/LegacyHashUrl'
 import { ButtonProps } from '@mui/material'
-import { CSSProperties } from 'react'
+import classNames from 'classnames'
 import { Link as RouterLink, useInRouterContext } from 'react-router'
+import styles from './MarkdownButton.module.scss'
 import { useWidgetPrincipalId } from './useWidgetPrincipalId'
 
 export type ButtonLinkWidgetParams = {
@@ -25,8 +26,6 @@ export type ButtonLinkWidgetParams = {
 
 /** The query parameter that names the signed-in user to the linked page */
 export const BUTTON_LINK_USER_ID_PARAM = 'synapseUserId'
-
-const BUTTON_MARGIN = '20px'
 
 /**
  * The URL a button link goes to: a link in the legacy `#!Place` form goes to the place's path, and when `principalId`
@@ -47,11 +46,13 @@ export function getButtonLinkHref(url: string, principalId?: string): string {
  * Whether an absolute link goes to a site other than the page's, as SynapseWebClient's ButtonLinkWidget decides which
  * links open in a new window. While rendering on the server, with no page, the portal endpoint stands in for it.
  */
-function isLinkToOtherSite(href: string): boolean {
+export function isLinkToOtherSite(
+  href: string,
+  pageOrigin: string | undefined = globalThis.location?.origin,
+): boolean {
   if (!href.startsWith('http')) {
     return false
   }
-  const pageOrigin = globalThis.location?.origin
   if (!pageOrigin) {
     return !href.startsWith(getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT))
   }
@@ -62,18 +63,14 @@ function isLinkToOtherSite(href: string): boolean {
   }
 }
 
-function getAlignmentSx(align: string): CSSProperties {
+function getAlignmentClassName(align: string): string | undefined {
   switch (align) {
     case 'left':
-      return { float: 'left' }
+      return styles.alignLeft
     case 'right':
-      return {
-        float: 'right',
-        marginLeft: BUTTON_MARGIN,
-        marginRight: 0,
-      }
+      return styles.alignRight
     default:
-      return {}
+      return undefined
   }
 }
 
@@ -95,9 +92,8 @@ export default function MarkdownButton(
   const buttonColor = isHighlight ? 'secondary' : 'neutral'
   const { principalId, isPending, error } =
     useWidgetPrincipalId(includePrincipalId)
-  // The link waits for the signed-in user's principal ID, and isn't followed without it, as the linked page asked
-  // to know who is signed in
-  const isWaitingForPrincipalId = isPending || error !== null
+  // The linked page asked to know who is signed in
+  const lacksPrincipalId = isPending || error !== null
   const href = getButtonLinkHref(url, principalId)
   // By default, only links to other sites open in a new window
   const opensNewWindow =
@@ -112,7 +108,7 @@ export default function MarkdownButton(
     to?: string
   }
 
-  if (isWaitingForPrincipalId) {
+  if (lacksPrincipalId) {
     linkProps = {
       component: 'a',
       disabled: true,
@@ -142,6 +138,10 @@ export default function MarkdownButton(
       variant="contained"
       color={buttonColor}
       {...linkProps}
+      className={classNames(
+        !buttonIsCenterAligned && url && styles.spaced,
+        getAlignmentClassName(alignLowerCase),
+      )}
       // An inline style, unlike `sx`, sets the author's width as one property's value, which the browser drops when
       // it isn't a valid width
       style={width ? { width, minWidth: 0 } : undefined}
@@ -150,20 +150,20 @@ export default function MarkdownButton(
           backgroundColor: isHighlight ? undefined : 'secondary.main',
           color: 'white',
         },
-        ...(!buttonIsCenterAligned &&
-          url && {
-            margin: `${BUTTON_MARGIN} ${BUTTON_MARGIN} ${BUTTON_MARGIN} 0px`,
-          }),
-        ...getAlignmentSx(alignLowerCase),
       }}
     >
       {text}
     </WideButton>
   )
 
-  return buttonIsCenterAligned ? (
-    <span style={{ display: 'block', textAlign: 'center' }}>{button}</span>
-  ) : (
-    <span>{button}</span>
+  return (
+    <span
+      className={classNames(
+        styles.buttonLink,
+        buttonIsCenterAligned && styles.centered,
+      )}
+    >
+      {button}
+    </span>
   )
 }

@@ -1,7 +1,10 @@
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
-import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
 import { USER_PROFILE } from '@/utils/APIConstants'
 import { SynapseContextType } from '@/utils/context/SynapseContext'
 import {
@@ -10,11 +13,14 @@ import {
 } from '@/utils/functions/getEndpoint'
 import { render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
 import MarkdownButton, {
   BUTTON_LINK_USER_ID_PARAM,
   ButtonLinkWidgetParams,
   getButtonLinkHref,
+  isLinkToOtherSite,
 } from './MarkdownButton'
+import styles from './MarkdownButton.module.scss'
 
 const TEXT = 'Join the challenge'
 const OTHER_SITE = 'https://www.example.org/form'
@@ -67,12 +73,50 @@ describe('getButtonLinkHref', () => {
   })
 })
 
+describe('isLinkToOtherSite', () => {
+  const PORTAL = getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)
+
+  it.each([
+    [`${PORTAL}Team:123`, false],
+    [OTHER_SITE, true],
+  ])(
+    'compares %s to the portal endpoint while rendering on the server, with no page',
+    (href, expected) => {
+      // A server has no page origin; the portal endpoint is still found from the host name
+      vi.stubGlobal('location', { hostname: location.hostname })
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+      expect(isLinkToOtherSite(href)).toBe(expected)
+    },
+  )
+
+  it('takes a URL that cannot be parsed to be another site', () => {
+    expect(isLinkToOtherSite('http://[', 'https://www.synapse.org')).toBe(true)
+  })
+})
+
 describe('MarkdownButton', () => {
   it.each([
-    ['Left', { float: 'left' }],
-    ['right', { float: 'right', marginLeft: '20px' }],
-  ])('floats the button for align=%s', (align, style) => {
-    expect(renderButton({ url: '/Help', align })).toHaveStyle(style)
+    ['Left', styles.alignLeft],
+    [' right ', styles.alignRight],
+  ])('floats the button for align=%s', (align, className) => {
+    expect(renderButton({ url: '/Help', align })).toHaveClass(
+      className,
+      styles.spaced,
+    )
+  })
+
+  it('centers the button for align=Center', () => {
+    const link = renderButton({ url: '/Help', align: 'Center' })
+    expect(link.parentElement).toHaveClass(styles.centered)
+    for (const className of [
+      styles.spaced,
+      styles.alignLeft,
+      styles.alignRight,
+    ]) {
+      expect(link).not.toHaveClass(className)
+    }
   })
 
   it('sets the width the widget names', () => {
@@ -145,6 +189,32 @@ describe('MarkdownButton', () => {
     )
   })
 
+  describe('in a router', () => {
+    function renderRoutedButton(url: string) {
+      render(
+        <MemoryRouter>
+          <MarkdownButton text={TEXT} url={url} />
+        </MemoryRouter>,
+        { wrapper: createWrapper() },
+      )
+      return screen.getByRole('link', { name: TEXT })
+    }
+
+    it('links a legacy #! place to its path in the app', () => {
+      expect(renderRoutedButton('#!Synapse:syn123')).toHaveAttribute(
+        'href',
+        '/Synapse:syn123',
+      )
+    })
+
+    it("keeps an absolute link to the page's own site absolute", () => {
+      const url = `${location.origin}/Synapse:syn123`
+      const link = renderRoutedButton(url)
+      expect(link).toHaveAttribute('href', url)
+      expect(link).not.toHaveAttribute('target')
+    })
+  })
+
   it('holds the link until it knows who is signed in, then names them to the linked page', async () => {
     renderMarkdownButton({
       url: `${OTHER_SITE}?a=1`,
@@ -184,12 +254,16 @@ describe('MarkdownButton', () => {
     )
   })
 
-  it('does not name a signed-out visitor to the linked page', () => {
-    expect(
-      renderButton(
-        { url: OTHER_SITE, includePrincipalId: 'true' },
-        { accessToken: undefined, isAuthenticated: false },
-      ),
-    ).toHaveAttribute('href', OTHER_SITE)
+  it('does not name a signed-out visitor to the linked page', async () => {
+    // A signed-out visitor still holds the anonymous user's access token
+    const { queryClient } = renderMarkdownButton(
+      { url: OTHER_SITE, includePrincipalId: 'true' },
+      { isAuthenticated: false },
+    )
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(screen.getByRole('link', { name: TEXT })).toHaveAttribute(
+      'href',
+      OTHER_SITE,
+    )
   })
 })
