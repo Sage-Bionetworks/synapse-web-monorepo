@@ -3,9 +3,8 @@ import {
   DetailsPageTabs,
 } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageTabs'
 import DetailsPage from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/index'
-import { useGetPortalComponentSearchParams } from '@sage-bionetworks/synapse-portal-framework/utils/UseGetPortalComponentSearchParams'
 import { ColumnSingleValueFilterOperator } from '@sage-bionetworks/synapse-types'
-import { Outlet } from 'react-router'
+import { Outlet, useParams } from 'react-router'
 import { CardContainerLogic } from 'synapse-react-client/components/CardContainerLogic/CardContainerLogic'
 import { studiesSql } from '../../config/resources'
 import studyHeaderSvg from '../../config/style/study-header.svg?url'
@@ -19,6 +18,22 @@ import {
   STUDY_DETAILS_PAGE_DATASETS_TAB_PATH,
   STUDY_DETAILS_PAGE_DETAILS_TAB_PATH,
 } from '@/config/routeConstants'
+import { createDetailPageRouteExports } from '@sage-bionetworks/synapse-portal-framework/utils/detailPageRouteUtils'
+import { metadataConfig } from './StudyDetailsPage.config'
+import { portalMetadata } from '../../config/portalMetadata'
+import ErrorPage, {
+  SynapseErrorType,
+} from 'synapse-react-client/components/error/ErrorPage'
+
+export { metadataConfig }
+
+const _routeExports = createDetailPageRouteExports(
+  metadataConfig,
+  portalMetadata,
+)
+export const loader = _routeExports.loader
+export const clientLoader = _routeExports.clientLoader
+export const meta = _routeExports.meta
 
 export const studyDetailsPageTabConfig: DetailsPageTabConfig[] = [
   {
@@ -43,7 +58,11 @@ export const studyDetailsPageTabConfig: DetailsPageTabConfig[] = [
 ] satisfies DetailsPageTabConfig[]
 
 function StudyDetailsPage() {
-  const { studyKey } = useGetPortalComponentSearchParams()
+  const { studyKey } = useParams<{ studyKey: string }>()
+
+  if (!studyKey) {
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+  }
 
   return (
     <DetailsPage
@@ -67,10 +86,13 @@ function StudyDetailsPage() {
         maxWidth: 'xl',
       }}
       resourcePrimaryKey={['studyKey']}
+      disableCanonicalUrl
       portalDOIConfiguration={studyDoiConfiguration}
     >
       <DetailsPageTabs tabConfig={studyDetailsPageTabConfig} />
-      <Outlet />
+      <Outlet
+        context={{ defaultTabPath: STUDY_DETAILS_PAGE_DETAILS_TAB_PATH }}
+      />
     </DetailsPage>
   )
 }

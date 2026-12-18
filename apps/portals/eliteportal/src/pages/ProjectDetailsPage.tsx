@@ -1,7 +1,6 @@
 import { DetailsPageContent } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContentLayout'
 import { DetailsPageContextConsumer } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContext'
 import DetailsPage from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/index'
-import { useGetPortalComponentSearchParams } from '@sage-bionetworks/synapse-portal-framework/utils/UseGetPortalComponentSearchParams'
 import {
   ColumnSingleValueFilterOperator,
   ColumnMultiValueFunction,
@@ -21,9 +20,30 @@ import { datasetCardConfiguration } from '../config/synapseConfigs/datasets'
 import { projectCardConfiguration } from '../config/synapseConfigs/projects'
 import { publicationCardProps } from '../config/synapseConfigs/publications'
 import { studyCardConfiguration } from '../config/synapseConfigs/studies'
+import { createDetailPageRouteExports } from '@sage-bionetworks/synapse-portal-framework/utils/detailPageRouteUtils'
+import { useParams } from 'react-router'
+import { metadataConfig } from './ProjectDetailsPage.config'
+import { portalMetadata } from '../config/portalMetadata'
+import ErrorPage, {
+  SynapseErrorType,
+} from 'synapse-react-client/components/error/ErrorPage'
+
+export { metadataConfig }
+
+const _routeExports = createDetailPageRouteExports(
+  metadataConfig,
+  portalMetadata,
+)
+export const loader = _routeExports.loader
+export const clientLoader = _routeExports.clientLoader
+export const meta = _routeExports.meta
 
 function ProjectDetailsPage() {
-  const { shortName } = useGetPortalComponentSearchParams()
+  const { shortName } = useParams<{ shortName: string }>()
+
+  if (!shortName) {
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+  }
 
   return (
     <DetailsPage
@@ -46,6 +66,7 @@ function ProjectDetailsPage() {
       }
       sql={projectsSql}
       resourcePrimaryKey={['shortName']}
+      disableCanonicalUrl
     >
       <DetailsPageContent
         content={[

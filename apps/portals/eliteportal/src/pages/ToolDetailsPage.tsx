@@ -1,7 +1,6 @@
 import { DetailsPageContent } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContentLayout'
 import { DetailsPageContextConsumer } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContext'
 import DetailsPage from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/index'
-import { useGetPortalComponentSearchParams } from '@sage-bionetworks/synapse-portal-framework/utils/UseGetPortalComponentSearchParams'
 import {
   ColumnMultiValueFunction,
   ColumnSingleValueFilterOperator,
@@ -17,11 +16,31 @@ import {
 import { computationalCardConfiguration } from '../config/synapseConfigs/computational_tools'
 import { projectCardConfiguration } from '@/config/synapseConfigs/projects'
 import { SynapseConstants } from 'synapse-react-client'
+import ErrorPage, {
+  SynapseErrorType,
+} from 'synapse-react-client/components/error/ErrorPage'
 import { publicationCardProps } from '@/config/synapseConfigs/publications'
+import { createDetailPageRouteExports } from '@sage-bionetworks/synapse-portal-framework/utils/detailPageRouteUtils'
+import { useParams } from 'react-router'
+import { metadataConfig } from './ToolDetailsPage.config'
+import { portalMetadata } from '../config/portalMetadata'
+
+export { metadataConfig }
+
+const _routeExports = createDetailPageRouteExports(
+  metadataConfig,
+  portalMetadata,
+)
+export const loader = _routeExports.loader
+export const clientLoader = _routeExports.clientLoader
+export const meta = _routeExports.meta
 
 function ToolDetailsPage() {
-  const { name } = useGetPortalComponentSearchParams()
+  const { name } = useParams<{ name: string }>()
 
+  if (!name) {
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+  }
   return (
     <DetailsPage
       header={
@@ -37,6 +56,7 @@ function ToolDetailsPage() {
       }
       sql={computationalSql}
       resourcePrimaryKey={['name']}
+      disableCanonicalUrl
     >
       <DetailsPageContent
         content={[

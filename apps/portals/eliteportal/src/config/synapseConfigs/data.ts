@@ -28,8 +28,9 @@ export const dataQueryWrapperPlotNavProps: QueryWrapperPlotNavProps = {
       {
         matchColumnName: 'Study',
         isMarkdown: false,
-        baseURL: 'Explore/Studies/DetailsPage',
+        baseURL: 'Explore/Studies',
         URLColumnName: 'studyKey',
+        urlParamStyle: 'path-segment',
       },
     ],
   },

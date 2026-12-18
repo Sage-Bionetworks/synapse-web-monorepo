@@ -1074,15 +1074,27 @@ importers:
       '@mui/utils':
         specifier: 'catalog:'
         version: 9.6.0(@types/react@19.2.14)(react@19.2.7)
+      '@react-router/node':
+        specifier: 'catalog:'
+        version: 7.18.7(react-router@7.18.7(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@6.0.3)
       '@sage-bionetworks/synapse-portal-framework':
         specifier: workspace:*
         version: link:../../synapse-portal-framework
       '@sage-bionetworks/synapse-types':
         specifier: workspace:*
         version: link:../../../packages/synapse-types
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.105.2(@types/react@19.2.14)(react@19.2.7)
       '@upsetjs/react':
         specifier: ^1.11.0
         version: 1.11.0(react@19.2.7)
+      isbot:
+        specifier: ^5.1.42
+        version: 5.1.42
+      jsdom:
+        specifier: ^31.0.1
+        version: 31.0.1
       katex:
         specifier: ^0.18.2
         version: 0.18.11
@@ -1108,6 +1120,12 @@ importers:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@22.19.20)(esbuild@0.28.2)(sass@1.100.0)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.0)
     devDependencies:
+      '@react-router/dev':
+        specifier: 'catalog:'
+        version: 7.18.7(@types/node@22.19.20)(babel-plugin-macros@3.1.0)(lightningcss@1.33.0)(react-router@7.18.7(@types/react@19.2.14)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(sass@1.100.0)(terser@5.51.4)(tsx@4.22.4)(typescript@6.0.3)(vite@8.3.5(@types/node@22.19.20)(esbuild@0.28.2)(sass@1.100.0)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.0))(yaml@2.9.0)
+      '@types/node':
+        specifier: ^22.19.20
+        version: 22.19.20
       '@types/react':
         specifier: 19.2.14
         version: 19.2.14
@@ -1129,6 +1147,9 @@ importers:
       vite-plugin-node-polyfills:
         specifier: ^0.28.0
         version: 0.28.0(rollup@4.61.1)(vite@8.3.5(@types/node@22.19.20)(esbuild@0.28.2)(sass@1.100.0)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.0))
+      vite-plugin-svgr:
+        specifier: ^5.2.0
+        version: 5.2.0(rollup@4.61.1)(typescript@6.0.3)(vite@8.3.5(@types/node@22.19.20)(esbuild@0.28.2)(sass@1.100.0)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.0))
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.19.20)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@31.0.1)(msw@2.14.6(@types/node@22.19.20)(typescript@6.0.3))(vite@8.3.5(@types/node@22.19.20)(esbuild@0.28.2)(sass@1.100.0)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.0))
@@ -7638,7 +7659,6 @@ packages:
   eslint@9.39.4:
     resolution: {integrity: sha512-XoMjdBOwe/esVgEvLmNsD3IRHkm7fbKIUGvrleloJXUZgDHig2IPWNniv+GwjyJXzuNqVjlr5+4yVUZjycJwfQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    deprecated: This version is no longer supported. Please see https://eslint.org/version-support for other options.
     hasBin: true
     peerDependencies:
       jiti: '*'

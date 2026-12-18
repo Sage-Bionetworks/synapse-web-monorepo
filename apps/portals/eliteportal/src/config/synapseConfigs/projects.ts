@@ -25,8 +25,9 @@ export const projectCardConfiguration: CardConfiguration = {
   secondaryLabelLimit: 4,
   titleLinkConfig: {
     isMarkdown: false,
-    baseURL: 'Explore/Projects/DetailsPage',
+    baseURL: 'Explore/Projects',
     URLColumnName: 'shortName',
+    urlParamStyle: 'path-segment',
     matchColumnName: 'shortName',
     target: TargetEnum.CURRENT_WINDOW,
   },
