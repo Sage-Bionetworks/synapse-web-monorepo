@@ -121,6 +121,22 @@ export const GOOGLE_MAPS_SOURCE: AllowedSource = {
   owner: 'Google',
 }
 
+/** The DOI Foundation's citation formatter, which synapse-react-client's `CitationPopover` asks for a DOI's citation. */
+export const DOI_CITATION_SOURCE: AllowedSource = {
+  source: 'https://citation.doi.org',
+  directives: ['connect-src'],
+  purpose: 'Formatted citations for DOIs (CitationPopover)',
+  owner: 'DOI Foundation',
+}
+
+/** Short.io, which synapse-react-client's `ShareThisPage` asks for a short link to the page. */
+export const SHORT_LINKS_SOURCE: AllowedSource = {
+  source: 'https://api.short.io',
+  directives: ['connect-src'],
+  purpose: 'Short links for the Share this page button (useCreateShortUrl)',
+  owner: 'Short.io (Sage account)',
+}
+
 /** The images, video, and audio that wiki markdown, rendered by synapse-react-client's `MarkdownSynapse`, shows. */
 export const WIKI_MARKDOWN_SOURCES: AllowedSource[] = [
   {
