@@ -31,12 +31,18 @@ import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd'
 
 type Column = ColumnDef<EntityBundleRow>
 
+// Fit the longest default-format date, "12/30/2026 12:24 PM", and an ID like "syn77649345" without clipping
+const DATE_COLUMN_SIZE = 170
+const ID_COLUMN_SIZE = 120
+// Name takes the table's spare width, so its minimum stays small enough for every column set to fit at 1440px
+const NAME_COLUMN_SIZE = 500
+
 const ID_COLUMN: Column = {
   id: 'id',
   header: IdColumnHeader,
   cell: IdCell,
   enableSorting: false,
-  size: 110,
+  size: ID_COLUMN_SIZE,
 }
 
 const MODIFIED_BY_COLUMN: Column = {
@@ -54,7 +60,7 @@ function getCreatedOnColumn(enableSorting: boolean): Column {
     header: CreatedOnColumnHeader,
     cell: CreatedOnCell,
     enableSorting,
-    size: 130,
+    size: DATE_COLUMN_SIZE,
   }
 }
 
@@ -65,7 +71,7 @@ function getModifiedOnColumn(enableSorting: boolean): Column {
     header: ModifiedOnColumnHeader,
     cell: ModifiedOnCell,
     enableSorting,
-    size: 130,
+    size: DATE_COLUMN_SIZE,
   }
 }
 
@@ -199,7 +205,7 @@ export const useTableColumns = (
       header: NameColumnHeader,
       cell: NameCell,
       enableSorting: enableSorting,
-      size: 600,
+      size: NAME_COLUMN_SIZE,
     })
     if (isMediumAndUp) {
       baseColumns.push({
