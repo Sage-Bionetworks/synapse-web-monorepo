@@ -19,6 +19,8 @@ import { ReactComponent as RightDotBlob } from './right_dot_blob_illustration.sv
 import { ReactComponent as LeftDotBlobDark } from './left_dot_blob_dark_illustration.svg'
 import { ReactComponent as RightDotBlobDark } from './right_dot_blob_dark_illustration.svg'
 import { ReactComponent as UnderConstruction } from './underconstruction_illustration.svg'
+import { ReactComponent as GenericUnderConstruction } from './generic_underconstruction_illustration.svg'
+
 const Illustrations = {
   Challenges,
   CohortBuilder,
@@ -41,5 +43,6 @@ const Illustrations = {
   LeftDotBlobDark,
   RightDotBlobDark,
   UnderConstruction,
+  GenericUnderConstruction,
 }
 export default Illustrations
