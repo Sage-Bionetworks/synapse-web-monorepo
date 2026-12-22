@@ -1,5 +1,8 @@
+import SynapseClient from '@/synapse-client'
 import { useGetEntity } from '@/synapse-queries/entity/useEntity'
-import useGetQueryResultBundle from '@/synapse-queries/entity/useGetQueryResultBundle'
+import useGetQueryResultBundle, {
+  tableQueryUseQueryDefaults,
+} from '@/synapse-queries/entity/useGetQueryResultBundle'
 import { SynapseConstants } from '@/utils'
 import { getFieldIndex } from '@/utils/functions/queryUtils'
 import useShowDesktop from '@/utils/hooks/useShowDesktop'
@@ -15,6 +18,8 @@ import {
 } from '../GenericCard/CardUtils'
 import ProgramsDesktop from './Programs.Desktop'
 import ProgramsMobile from './Programs.Mobile'
+import { QueryClient } from '@tanstack/react-query'
+import { KeyFactory } from '@/synapse-queries/KeyFactory'
 
 export type ProgramsProps = {
   entityId: string
@@ -35,6 +40,19 @@ export type ProgramsDataProps = {
   fileHandleAssociation?: FileHandleAssociation
 }
 
+export function buildProgramsQueryBundleRequest(
+  entityId: string,
+): QueryBundleRequest {
+  return {
+    concreteType: 'org.sagebionetworks.repo.model.table.QueryBundleRequest',
+    entityId,
+    partMask:
+      SynapseConstants.BUNDLE_MASK_QUERY_SELECT_COLUMNS |
+      SynapseConstants.BUNDLE_MASK_QUERY_RESULTS,
+    query: { sql: `select * from ${entityId}` },
+  }
+}
+
 export function Programs(props: ProgramsProps) {
   const {
     entityId,
@@ -48,16 +66,7 @@ export function Programs(props: ProgramsProps) {
   const showDesktop = useShowDesktop()
   const entity = useGetEntity(entityId)
   const color: string = getColorPalette(rgbIndex ?? 0, 2).colorPalette[0]
-  const queryBundleRequest: QueryBundleRequest = {
-    concreteType: 'org.sagebionetworks.repo.model.table.QueryBundleRequest',
-    entityId,
-    partMask:
-      SynapseConstants.BUNDLE_MASK_QUERY_SELECT_COLUMNS |
-      SynapseConstants.BUNDLE_MASK_QUERY_RESULTS,
-    query: {
-      sql: `select * from ${entityId}`,
-    },
-  }
+  const queryBundleRequest = buildProgramsQueryBundleRequest(entityId)
   const { data: queryResultBundle } =
     useGetQueryResultBundle(queryBundleRequest)
 
@@ -114,3 +123,21 @@ export function Programs(props: ProgramsProps) {
 }
 
 export default Programs
+
+/** Prefetches the Programs table query into a QueryClient for use with HydrationBoundary. */
+export async function prefetchPrograms(
+  queryClient: QueryClient,
+  entityId: string,
+) {
+  const keyFactory = new KeyFactory(undefined)
+  const queryBundleRequest = buildProgramsQueryBundleRequest(entityId)
+  await queryClient.prefetchQuery({
+    ...tableQueryUseQueryDefaults,
+    queryKey: keyFactory.getEntityTableQueryResultQueryKey(
+      queryBundleRequest,
+      false,
+    ),
+    queryFn: () =>
+      SynapseClient.getQueryTableResults(queryBundleRequest, undefined),
+  })
+}
