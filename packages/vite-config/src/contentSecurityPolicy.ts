@@ -103,6 +103,15 @@ export const BOOTSTRAP_SOURCES: AllowedSource[] = [
   },
 ]
 
+/** The Sage governance documents (Terms of Service, privacy policy, Trust Center pages) that synapse-react-client renders. */
+export const GOVERNANCE_DOCUMENTS_SOURCE: AllowedSource = {
+  source: 'https://cdn.jsdelivr.net',
+  directives: ['connect-src'],
+  purpose:
+    'Governance documents from Sage-Bionetworks/Sage-Governance-Documents on GitHub: Terms of Service, Trust Center',
+  owner: 'jsDelivr (Sage GitHub repository)',
+}
+
 /** Google Tag Manager and the tags in the Sage container, loaded once the user allows analytics cookies. */
 export const GOOGLE_ANALYTICS_SOURCES: AllowedSource[] = [
   {

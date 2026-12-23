@@ -13,6 +13,7 @@ import {
   APP_BUILD_SOURCE,
   BOOTSTRAP_SOURCES,
   GOOGLE_ANALYTICS_SOURCES,
+  GOVERNANCE_DOCUMENTS_SOURCE,
   SAGE,
   STYLE_AND_FONT_SOURCES,
   type SynapseEndpoints,
@@ -67,13 +68,7 @@ const APP_ALLOWED_SOURCES: Record<AccountApp, AllowedSource[]> = {
       purpose: 'Institution search in profile and account settings forms',
       owner: 'Research Organization Registry',
     },
-    {
-      source: 'https://cdn.jsdelivr.net',
-      directives: ['connect-src'],
-      purpose:
-        'Terms of Service text from Sage-Bionetworks/Sage-Governance-Documents on GitHub',
-      owner: 'jsDelivr (Sage GitHub repository)',
-    },
+    GOVERNANCE_DOCUMENTS_SOURCE,
   ],
   'synapse-oauth-signin': [],
 }
