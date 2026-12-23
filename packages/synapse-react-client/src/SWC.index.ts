@@ -104,6 +104,9 @@ const SynapseComponents = {
   EntityActionMenu: lazy(
     () => import('./components/entity/page/action_menu/EntityActionMenu'),
   ),
+  EntityPageActionMenu: lazy(
+    () => import('./swc/features/EntityPageActionMenu'),
+  ),
   EntityBadgeIcons: lazy(
     () => import('./components/EntityBadgeIcons/EntityBadgeIcons'),
   ),
