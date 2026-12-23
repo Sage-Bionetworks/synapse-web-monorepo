@@ -10,6 +10,7 @@ import type { ImageWidgetParams } from './widget/MarkdownSynapseImage'
 import type { MarkdownSynapsePlotProps } from './widget/MarkdownSynapsePlot'
 import type { MarkdownSynapseTableProps } from './widget/MarkdownSynapseTable'
 import type { MarkdownUserOrTeamBadgeProps } from './widget/MarkdownUserOrTeamBadge'
+import type { MarkdownUserBadgeProps } from './widget/MarkdownUserBadge'
 import type { MarkdownVideoProps } from './widget/MarkdownVideo'
 
 // Lazy load all widgets -- some can be large & cyclical component trees that will prevent bundle-splitting if we do not dynamically import them
@@ -32,6 +33,7 @@ const MarkdownTableOfContents = lazy(
   () => import('./widget/MarkdownTableOfContents'),
 )
 const MarkdownIFrame = lazy(() => import('./widget/MarkdownIFrame'))
+const MarkdownUserBadge = lazy(() => import('./widget/MarkdownUserBadge'))
 const MarkdownWikiFilesPreview = lazy(
   () => import('./widget/MarkdownWikiFilesPreview'),
 )
@@ -99,6 +101,11 @@ type IFrame = {
   widgetParamsMapped: MarkdownIFrameProps
 }
 
+type LegacyUserBadge = {
+  widgetType: 'userbadge'
+  widgetParamsMapped: MarkdownUserBadgeProps
+}
+
 type WikiFilesPreview = {
   widgetType: 'wikifilepreview'
   widgetParamsMapped: never
@@ -107,6 +114,12 @@ type WikiFilesPreview = {
 type AttachmentPreview = {
   widgetType: 'previewattachment'
   widgetParamsMapped: MarkdownAttachmentPreviewProps
+}
+
+/** Markers that tell SynapseWebClient whether to list a wiki's subpages; they show nothing in the page itself */
+type WikiSubpagesMarker = {
+  widgetType: 'wikipages' | 'nowikipages'
+  widgetParamsMapped: never
 }
 
 type MarkdownWidgetDefinition =
@@ -122,8 +135,10 @@ type MarkdownWidgetDefinition =
   | ProvenanceGraph
   | Preview
   | IFrame
+  | LegacyUserBadge
   | WikiFilesPreview
   | AttachmentPreview
+  | WikiSubpagesMarker
 
 export type MarkdownWidgetProps = MarkdownWidgetDefinition & {
   originalMarkup: string
@@ -157,10 +172,15 @@ function MarkdownWidget(props: MarkdownWidgetProps) {
       return <MarkdownEntityPreview {...widgetParamsMapped} />
     case 'iframe':
       return <MarkdownIFrame {...widgetParamsMapped} />
+    case 'userbadge':
+      return <MarkdownUserBadge {...widgetParamsMapped} />
     case 'wikifilepreview':
       return <MarkdownWikiFilesPreview />
     case 'previewattachment':
       return <MarkdownAttachmentPreview {...widgetParamsMapped} />
+    case 'wikipages':
+    case 'nowikipages':
+      return null
     default:
       console.warn(`Unsupported widget: ${widgetType}.`)
       return <></>
