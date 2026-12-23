@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { EntityBundleRow } from '../EntityTreeTable'
 import { TreeNode } from './useEntityTreeState'
+import { DEFAULT_ENTITY_TREE_TYPES } from '../entityTreeTypes'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import SynapseClient from '@/synapse-client'
@@ -15,13 +16,6 @@ import {
   isContainerType,
 } from '@/utils/functions/EntityTypeUtils'
 import { omit } from 'lodash-es'
-
-const includeTypes: EntityType[] = [
-  EntityType.folder,
-  EntityType.file,
-  EntityType.link,
-  EntityType.recordset,
-]
 
 type TreeOperationsWithDirectFetchOptions = {
   expanded: Record<string, boolean>
@@ -42,6 +36,8 @@ type TreeOperationsWithDirectFetchOptions = {
   nextPageTokens: Record<string, string | undefined>
   sortBy?: SortBy
   sortDirection?: Direction
+  /** The child types to show; defaults to the contents of a project's Files tab */
+  includeTypes?: readonly EntityType[]
 }
 
 export const useTreeOperationsWithDirectFetch = ({
@@ -59,6 +55,7 @@ export const useTreeOperationsWithDirectFetch = ({
   nextPageTokens,
   sortBy,
   sortDirection,
+  includeTypes = DEFAULT_ENTITY_TREE_TYPES,
 }: TreeOperationsWithDirectFetchOptions) => {
   const queryClient = useQueryClient()
   const { accessToken, keyFactory } = useSynapseContext()
@@ -103,7 +100,7 @@ export const useTreeOperationsWithDirectFetch = ({
     async (entityId: string, pageToken?: string) => {
       const entityChildrenRequest = {
         parentId: entityId,
-        includeTypes,
+        includeTypes: [...includeTypes],
         ...(pageToken && { nextPageToken: pageToken }),
         sortBy,
         sortDirection,
@@ -118,7 +115,7 @@ export const useTreeOperationsWithDirectFetch = ({
           SynapseClient.getEntityChildren(entityChildrenRequest, accessToken),
       })
     },
-    [queryClient, keyFactory, accessToken, sortBy, sortDirection],
+    [queryClient, keyFactory, accessToken, includeTypes, sortBy, sortDirection],
   )
 
   // Callback to handle when children are loaded - moved before handleToggleExpanded to fix dependency order

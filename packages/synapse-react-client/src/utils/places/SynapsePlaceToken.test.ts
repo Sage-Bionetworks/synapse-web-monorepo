@@ -2,6 +2,7 @@ import {
   ENTITY_AREAS,
   getSynapsePlacePath,
   parseSynapsePlaceToken,
+  SynapsePlace,
 } from './SynapsePlaceToken'
 
 describe('parseSynapsePlaceToken', () => {
@@ -106,9 +107,44 @@ describe('getSynapsePlacePath', () => {
     ).toBe('/Synapse:syn1.2/tables/')
   })
 
-  it.each(ENTITY_AREAS)('is the inverse of parsing for area %s', area => {
-    const place = { entityId: 'syn1', versionNumber: 3, area }
+  it('builds the path of a draft and of an area token', () => {
+    expect(getSynapsePlacePath({ entityId: 'syn1', isDraft: true })).toBe(
+      '/Synapse:syn1.draft',
+    )
+    expect(
+      getSynapsePlacePath({
+        entityId: 'syn1',
+        versionNumber: 2,
+        isDraft: true,
+      }),
+    ).toBe('/Synapse:syn1.2')
+    expect(
+      getSynapsePlacePath({ entityId: 'syn1', area: 'wiki', areaToken: '45' }),
+    ).toBe('/Synapse:syn1/wiki/45')
+    expect(getSynapsePlacePath({ entityId: 'syn1', areaToken: '45' })).toBe(
+      '/Synapse:syn1',
+    )
+  })
+
+  const roundTripPlaces: SynapsePlace[] = ENTITY_AREAS.flatMap(area => [
+    { entityId: 'syn1', isDraft: false, area },
+    { entityId: 'syn1', isDraft: false, versionNumber: 3, area },
+    { entityId: 'syn1', isDraft: true, area, areaToken: '45' },
+    { entityId: 'syn1', isDraft: false, area, areaToken: 'tasks/7' },
+    {
+      entityId: 'syn1',
+      isDraft: false,
+      versionNumber: 2,
+      area,
+      areaToken: 'threadId=1&replyId=2',
+    },
+  ])
+
+  it.each(roundTripPlaces)('is the inverse of parsing for %o', place => {
     const token = getSynapsePlacePath(place).replace('/Synapse:', '')
-    expect(parseSynapsePlaceToken(token)).toMatchObject(place)
+    expect(parseSynapsePlaceToken(token)).toEqual({
+      versionNumber: undefined,
+      ...place,
+    })
   })
 })

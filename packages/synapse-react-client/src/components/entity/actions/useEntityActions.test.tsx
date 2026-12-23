@@ -39,7 +39,7 @@ import { getCurrentUserCertifiedValidatedHandler } from '@/mocks/msw/handlers/us
 import { server } from '@/mocks/msw/server'
 import { mockUserBundle } from '@/mocks/user/mock_user_profile'
 import { getLocationTracker } from '@/testutils/LocationTracker'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import { ENTITY_ID, USER_BUNDLE } from '@/utils/APIConstants'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
@@ -220,10 +220,11 @@ type RenderOptions = {
 }
 
 function renderInRouter(ui: ReactNode, { isSignedOut }: RenderOptions = {}) {
-  const ContextWrapper = createWrapper(
-    isSignedOut ? { accessToken: undefined } : undefined,
-  )
-  return render(
+  const { wrapperFn: ContextWrapper, queryClient } =
+    createWrapperAndQueryClient(
+      isSignedOut ? { accessToken: undefined } : undefined,
+    )
+  const result = render(
     <ContextWrapper>
       <MemoryRouter initialEntries={[START_PATH]}>
         {ui}
@@ -231,6 +232,7 @@ function renderInRouter(ui: ReactNode, { isSignedOut }: RenderOptions = {}) {
       </MemoryRouter>
     </ContextWrapper>,
   )
+  return { ...result, queryClient }
 }
 
 async function renderEntityActions(
@@ -1353,13 +1355,7 @@ describe('EntityPageActionMenu', () => {
         entityId={project.entity.id!}
         area="wiki"
         host={host}
-        hostActions={{
-          REORDER_WIKI_SUBPAGES: {
-            visible: true,
-            text: WIKI_PAGE_ACTION_TEXT.REORDER_WIKI_SUBPAGES,
-            onClick: reorderPages,
-          },
-        }}
+        hostActions={{ REORDER_WIKI_SUBPAGES: { onClick: reorderPages } }}
       />,
     )
     await userEvent.click(
@@ -1372,5 +1368,37 @@ describe('EntityPageActionMenu', () => {
     )
 
     expect(reorderPages).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Edit Wiki Page Order hidden when the wiki has one page, though the host supplies its click', async () => {
+    const project = getMockEntityActionBundle(EntityType.project)
+    mockServer(project)
+    mockWikiWithSubpages()
+    server.use(
+      getWikiHeaderTreeHandler(REPO_ENDPOINT, [{ id: '1', title: 'Root' }]),
+    )
+    const { queryClient } = renderInRouter(
+      <EntityPageActionMenu
+        entityId={project.entity.id!}
+        area="wiki"
+        host={host}
+        hostActions={{ REORDER_WIKI_SUBPAGES: { onClick: vi.fn() } }}
+      />,
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tools' }, { timeout: 5000 }),
+    )
+
+    expect(
+      await screen.findByRole('menuitem', {
+        name: WIKI_PAGE_ACTION_TEXT.ADD_WIKI_SUBPAGE,
+      }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(
+      screen.queryByRole('menuitem', {
+        name: WIKI_PAGE_ACTION_TEXT.REORDER_WIKI_SUBPAGES,
+      }),
+    ).not.toBeInTheDocument()
   })
 })
