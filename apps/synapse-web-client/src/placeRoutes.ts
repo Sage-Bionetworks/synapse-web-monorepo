@@ -219,7 +219,9 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
     },
   },
   Search: { redirect: getLegacySearchRedirect },
-  CuratorDashboard: {},
+  CuratorDashboard: {
+    view: { Component: lazy(() => import('./places/CuratorDashboardPage')) },
+  },
 }
 
 /** Where a request goes instead of showing a page, or `null` if it shows one. */

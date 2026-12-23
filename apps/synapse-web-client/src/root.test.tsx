@@ -61,6 +61,7 @@ import Root, {
   SYNAPSE_DESCRIPTION,
 } from './root'
 import { PLACE_ROUTES } from './placeRoutes'
+import { CURATOR_DASHBOARD_TITLE } from './places/CuratorDashboardPage'
 import { GRID_TITLE } from './places/GridPage'
 import {
   DATA_CATALOG_DESCRIPTION,
@@ -263,6 +264,11 @@ const SIGNED_IN_PAGES: Partial<
     content: 'Filter Search Results',
     // Portal banners beside the results
     handlers: mockTableQuery(':id', mockSourceAppConfigQueryResultBundle),
+  },
+  CuratorDashboard: {
+    title: 'Curator Dashboard',
+    content: 'There are currently no curation tasks assigned to you.',
+    handlers: [],
   },
 }
 
@@ -479,14 +485,6 @@ describe('the app shell', () => {
     expect(screen.queryByText('Your projects')).toBeNull()
   })
 
-  it('titles the Data Catalog as SynapseWebClient did', async () => {
-    mockSignedOut()
-    server.use(...SIGNED_IN_PAGES.DataCatalog!.handlers)
-    render(<App initialEntries={['/DataCatalog:0']} />)
-
-    await waitFor(() => expect(document.title).toBe(DATA_CATALOG_TITLE))
-  })
-
   it("puts back the app's description when the user leaves the Data Catalog", async () => {
     const description = document.createElement('meta')
     description.name = 'description'
@@ -514,13 +512,23 @@ describe('the app shell', () => {
     description.remove()
   })
 
-  it('titles the grid as SynapseWebClient did', async () => {
-    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
-    mockSignedInNavDrawerRequests()
-    render(<App initialEntries={['/Grid:default']} />)
+  it.each([
+    ['DataCatalog', DATA_CATALOG_TITLE],
+    ['Grid', GRID_TITLE],
+    ['CuratorDashboard', CURATOR_DASHBOARD_TITLE],
+  ] as const)(
+    'titles the %s page as SynapseWebClient did',
+    async (prefix, title) => {
+      // The title outlives a test's render
+      document.title = ''
+      document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+      mockSignedInNavDrawerRequests()
+      server.use(...SIGNED_IN_PAGES[prefix]!.handlers)
+      render(<App initialEntries={[getPlacePath(prefix, '0')]} />)
 
-    await waitFor(() => expect(document.title).toBe(GRID_TITLE))
-  })
+      await waitFor(() => expect(document.title).toBe(title))
+    },
+  )
 
   function loadPlace(path: string) {
     return placeLoader({
