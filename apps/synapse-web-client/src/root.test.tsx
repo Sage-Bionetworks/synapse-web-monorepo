@@ -9,6 +9,7 @@ import {
   LoaderFunctionArgs,
   Outlet,
   RouterProvider,
+  ShouldRevalidateFunctionArgs,
 } from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
 import {
@@ -48,7 +49,10 @@ import {
   ONE_SAGE_APPID_QUERY_PARAM_KEY,
 } from 'synapse-react-client/utils/SynapseConstants'
 import AppShell, { handle as shellHandle } from './layouts/AppShell'
-import PlacePage, { loader as placeLoader } from './pages/PlacePage'
+import PlacePage, {
+  loader as placeLoader,
+  shouldRevalidate as placeShouldRevalidate,
+} from './pages/PlacePage'
 import { NonceProvider } from './nonce'
 import Root, {
   ErrorBoundary,
@@ -57,6 +61,7 @@ import Root, {
   SYNAPSE_DESCRIPTION,
 } from './root'
 import { PLACE_ROUTES } from './placeRoutes'
+import { GRID_TITLE } from './places/GridPage'
 import {
   DATA_CATALOG_DESCRIPTION,
   DATA_CATALOG_TITLE,
@@ -248,6 +253,16 @@ const SIGNED_IN_PAGES: Partial<
     content:
       "The Accelerating Medicines Partnership Alzheimer's Disease Diverse Cohorts Study",
     handlers: mockTableQuery(':id', mockDataCatalogQueryResultBundle),
+  },
+  Grid: {
+    // Without a curation session in its URL, the grid says so; opening one needs the grid's websocket
+    content: 'Missing sessionId',
+    handlers: [],
+  },
+  SearchV2: {
+    content: 'Filter Search Results',
+    // Portal banners beside the results
+    handlers: mockTableQuery(':id', mockSourceAppConfigQueryResultBundle),
   },
 }
 
@@ -499,20 +514,97 @@ describe('the app shell', () => {
     description.remove()
   })
 
+  it('titles the grid as SynapseWebClient did', async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    mockSignedInNavDrawerRequests()
+    render(<App initialEntries={['/Grid:default']} />)
+
+    await waitFor(() => expect(document.title).toBe(GRID_TITLE))
+  })
+
   function loadPlace(path: string) {
     return placeLoader({
       request: new Request(`https://www.synapse.org${path}`),
     } as LoaderFunctionArgs)
   }
 
-  it('gives a place with a view to the page', () => {
-    expect(loadPlace('/Trash:0')).toEqual({ prefix: 'Trash', token: '0' })
+  it('answers a place with a view with HTTP 200', () => {
+    expect(loadPlace('/Trash:0')).toBeNull()
   })
 
   it('answers a path the app has no view for with HTTP 404', () => {
     expect(loadPlace('/Synapse:syn123/files')).toMatchObject({
       init: { status: 404 },
     })
+  })
+
+  function revalidates(
+    from: string,
+    to: string,
+    defaultShouldRevalidate = true,
+  ) {
+    return placeShouldRevalidate({
+      currentUrl: new URL(`https://www.synapse.org${from}`),
+      nextUrl: new URL(`https://www.synapse.org${to}`),
+      defaultShouldRevalidate,
+    } as ShouldRevalidateFunctionArgs)
+  }
+
+  it("keeps a page's answer while the page changes its search parameters", () => {
+    expect(revalidates('/SearchV2:default', '/SearchV2:default?query=x')).toBe(
+      false,
+    )
+  })
+
+  it("keeps a page's answer while its view moves to another token", () => {
+    expect(
+      revalidates('/TrustCenter:Cookies', '/TrustCenter:PrivacyPolicy'),
+    ).toBe(false)
+  })
+
+  it("leaves any other navigation to React Router's default", () => {
+    for (const defaultShouldRevalidate of [true, false]) {
+      expect(
+        revalidates('/SearchV2:default', '/Trash:0', defaultShouldRevalidate),
+      ).toBe(defaultShouldRevalidate)
+      // A place with no view yet answers each token on its own
+      expect(
+        revalidates('/Synapse:syn1', '/Synapse:syn2', defaultShouldRevalidate),
+      ).toBe(defaultShouldRevalidate)
+    }
+  })
+
+  it('gives a view the token it moves to without asking the loader again', async () => {
+    mockSignedOut()
+    server.use(
+      http.get(
+        'https://cdn.jsdelivr.net/gh/Sage-Bionetworks/Sage-Governance-Documents@:tag/:file',
+        ({ params }) => HttpResponse.text(`# The document in ${params.file}`),
+      ),
+    )
+    const router = createMemoryRouter(
+      [
+        {
+          Component: Root,
+          loader: rootLoader,
+          children: [
+            {
+              path: '*',
+              Component: PlacePage,
+              loader: placeLoader,
+              shouldRevalidate: placeShouldRevalidate,
+            },
+          ],
+        },
+      ],
+      { initialEntries: ['/TrustCenter:Cookies'] },
+    )
+    render(<RouterProvider router={router} />)
+    expect(await screen.findByText('The document in cookies.md')).toBeVisible()
+
+    await router.navigate('/TrustCenter:PrivacyPolicy')
+
+    expect(await screen.findByText('The document in privacy.md')).toBeVisible()
   })
 
   it('forwards a SynapseWebClient alias', () => {
