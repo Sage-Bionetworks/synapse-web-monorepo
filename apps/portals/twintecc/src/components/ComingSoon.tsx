@@ -11,7 +11,7 @@ export type ComingSoonProps = {
 export default function ComingSoon({ title }: ComingSoonProps) {
   return (
     <Box component="section" className={styles.comingSoon}>
-      <Illustrations.UnderConstruction
+      <Illustrations.GenericUnderConstruction
         aria-hidden
         className={styles.illustration}
       />
