@@ -12,6 +12,23 @@ import {
   SYNAPSE_BACKEND_STAGING_URL,
 } from '../SynapseConstants'
 
+/**
+ * The appId that names synapse.org's web client to OneSage, which brands its pages for the app, from the host the
+ * client is served from.
+ */
+export function getSynapseWebClientOneSageAppId(hostname: string): string {
+  switch (hostname) {
+    case 'staging.synapse.org':
+    case 'dev.synapse.org':
+      return hostname
+    case 'localhost':
+    case '127.0.0.1':
+      return 'localhost'
+    default:
+      return 'synapse.org'
+  }
+}
+
 export function getOneSageBaseUrl(
   currentHostname: string,
   currentBackendEndpoint: string,

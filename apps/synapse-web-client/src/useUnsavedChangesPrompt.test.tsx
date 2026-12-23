@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { createRoutesStub, Link, useNavigate } from 'react-router'
@@ -7,7 +7,7 @@ import {
   NAVIGATE_AWAY_CONFIRMATION_MESSAGE,
   useGlobalIsEditingContext,
 } from 'synapse-react-client/utils/context/GlobalIsEditingContext'
-import Root from './root'
+import Root, { loader as rootLoader } from './root'
 
 function Editor() {
   const { setIsEditing } = useGlobalIsEditingContext()
@@ -44,6 +44,7 @@ function Viewer() {
 const App = createRoutesStub([
   {
     Component: Root,
+    loader: rootLoader,
     children: [
       { path: '/editor', Component: Editor },
       { path: '/viewer', Component: Viewer },
@@ -110,7 +111,10 @@ describe('asking before leaving unsaved changes', () => {
     render(<App initialEntries={['/editor']} />)
     await screen.findByRole('heading', { name: 'Editor' })
 
-    expect(dispatchBeforeUnload().defaultPrevented).toBe(true)
+    // The editor reports its changes in an effect after it renders
+    await waitFor(() =>
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true),
+    )
 
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 

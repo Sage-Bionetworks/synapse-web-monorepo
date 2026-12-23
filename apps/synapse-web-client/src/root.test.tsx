@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
 import { createRoutesStub, Outlet } from 'react-router'
@@ -16,17 +17,21 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
-import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
+import {
+  ACCESS_TOKEN_COOKIE_KEY,
+  ONE_SAGE_APPID_QUERY_PARAM_KEY,
+} from 'synapse-react-client/utils/SynapseConstants'
 import AppShell, { handle as shellHandle } from './layouts/AppShell'
 import NotFoundPage, { loader as notFoundLoader } from './pages/NotFoundPage'
 import { NonceProvider } from './nonce'
-import Root, { ErrorBoundary, Layout } from './root'
+import Root, { ErrorBoundary, Layout, loader as rootLoader } from './root'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
 const App = createRoutesStub([
   {
     Component: Root,
+    loader: rootLoader,
     ErrorBoundary,
     children: [
       {
@@ -107,6 +112,26 @@ describe('the app shell', () => {
     expect(
       await screen.findByText(`repo: ${MOCK_SYNAPSE_VERSION.version}`),
     ).toBeInTheDocument()
+  })
+
+  it("names the app to OneSage in the user's account links", async () => {
+    document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+    mockSignedInNavDrawerRequests()
+    render(<App initialEntries={['/no/such/place']} />)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Your Account' }),
+    )
+
+    const accountSettings = new URL(
+      screen
+        .getByRole('link', { name: 'Account Settings' })
+        .getAttribute('href')!,
+    )
+    // The test app is served from localhost
+    expect(
+      accountSettings.searchParams.get(ONE_SAGE_APPID_QUERY_PARAM_KEY),
+    ).toBe('localhost')
   })
 
   it('offers a signed-out user sign-in from the nav drawer', async () => {

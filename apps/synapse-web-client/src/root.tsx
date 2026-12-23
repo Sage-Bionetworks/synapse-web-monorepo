@@ -1,13 +1,14 @@
 import { CssBaseline } from '@mui/material'
 import { environmentManager, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import type { MetaDescriptor, UIMatch } from 'react-router'
+import type { LoaderFunctionArgs, MetaDescriptor, UIMatch } from 'react-router'
 import {
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
   useMatches,
   useRouteError,
 } from 'react-router'
@@ -24,6 +25,7 @@ import {
   type IsEditingStore,
 } from 'synapse-react-client/utils/context/GlobalIsEditingContext'
 import { useConstant } from 'synapse-react-client/utils/hooks/useConstant'
+import { getSynapseWebClientOneSageAppId } from 'synapse-react-client/utils/hooks/useOneSageURL'
 import { createAppQueryClient } from './createAppQueryClient'
 import type { ShellHandle } from './layouts/AppShell'
 import { useNonce } from './nonce'
@@ -57,6 +59,19 @@ export function links() {
 // synapse-react-client reads the stack to call from this global; it must be set before any of its code runs in the
 // browser. entry.server sets it for server renders.
 const endpointConfigScript = `window.SRC_OVERRIDE_ENDPOINT_CONFIG = ${JSON.stringify(SYNAPSE_STACK)}`
+
+export function loader({ request }: LoaderFunctionArgs) {
+  return {
+    oneSageAppId: getSynapseWebClientOneSageAppId(
+      new URL(request.url).hostname,
+    ),
+  }
+}
+
+// The host, and so the appId, never changes while the app runs
+export function shouldRevalidate() {
+  return false
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const nonce = useNonce()
@@ -105,6 +120,7 @@ function UnsavedChangesPrompt({
 }
 
 export default function Root() {
+  const { oneSageAppId } = useLoaderData<typeof loader>()
   useGoogleAnalytics()
   const queryClient = useConstant(() =>
     createAppQueryClient(environmentManager.isServer()),
@@ -115,7 +131,10 @@ export default function Root() {
     <ThemeProvider>
       <CssBaseline />
       <QueryClientProvider client={queryClient}>
-        <ApplicationSessionManager downloadCartPageUrl="/DownloadCart:0">
+        <ApplicationSessionManager
+          downloadCartPageUrl="/DownloadCart:0"
+          appId={oneSageAppId}
+        >
           <GlobalIsEditingContextProvider {...isEditingStore}>
             <UnsavedChangesPrompt isEditingStore={isEditingStore} />
             <DocumentMetadataProvider defaultTitle={SYNAPSE_TITLE}>
