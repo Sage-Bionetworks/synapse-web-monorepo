@@ -1,4 +1,4 @@
-import { findIgnoringCase, splitPlaceToken } from './PlaceUrl'
+import { findIgnoringCase, getPlacePath, splitPlaceToken } from './PlaceUrl'
 
 /** The tabs of an entity page that a `Synapse:` place can name. */
 export const ENTITY_AREAS = [
@@ -60,4 +60,16 @@ export function parseSynapsePlaceToken(token: string): SynapsePlace {
     place.areaToken = rest.join('/')
   }
   return place
+}
+
+/**
+ * The path of a `Synapse:` place, the inverse of {@link parseSynapsePlaceToken}: `/Synapse:syn123[.<version>][/<area>/]`.
+ */
+export function getSynapsePlacePath(
+  place: Pick<SynapsePlace, 'entityId' | 'versionNumber' | 'area'>,
+): string {
+  const { entityId, versionNumber, area } = place
+  const version = versionNumber == null ? '' : `.${versionNumber}`
+  const areaPath = area == null ? '' : `/${area}/`
+  return getPlacePath('Synapse', `${entityId}${version}${areaPath}`)
 }
