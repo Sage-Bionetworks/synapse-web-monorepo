@@ -1,4 +1,5 @@
 import EntityTreeTable from '@/components/EntityTreeTable/EntityTreeTable'
+import { EntityActionConfigurationMap } from '@/components/entity/actions/entityActionNames'
 import {
   ENTITY_AREA_TITLES,
   getProjectListChildPath,
@@ -13,6 +14,8 @@ import ProjectAreaMenu from './ProjectAreaMenu'
 export type ProjectAreaListProps = {
   projectId: string
   area: ProjectListArea
+  /** Host-owned actions of the tab's menu */
+  hostActions?: EntityActionConfigurationMap
 }
 
 /**
@@ -22,9 +25,16 @@ export type ProjectAreaListProps = {
 export default function ProjectAreaList({
   projectId,
   area,
+  hostActions,
 }: ProjectAreaListProps) {
   const navigate = useNavigate()
-  const menu = <ProjectAreaMenu projectId={projectId} area={area} />
+  const menu = (
+    <ProjectAreaMenu
+      projectId={projectId}
+      area={area}
+      hostActions={hostActions}
+    />
+  )
   return (
     <Box className={styles.area}>
       {area === 'files' ? (

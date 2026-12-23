@@ -158,6 +158,30 @@ export function isContainerOnFilesTab(
   )
 }
 
+/** The actions that upload files to the entity shown */
+export type UploadActionName = Extract<
+  EntityActionStateName,
+  'UPLOAD_NEW_FILE' | 'UPLOAD_FILE'
+>
+
+/**
+ * The action that uploads to the entity on a tab, or undefined when the user may not upload to it there: a new
+ * version of a file, or files into a container whose files the tab lists
+ */
+export function getUploadActionName(
+  entityType: EntityType,
+  area: EntityArea | undefined,
+  canCertifiedUserEdit: boolean,
+): UploadActionName | undefined {
+  if (!canCertifiedUserEdit) {
+    return undefined
+  }
+  if (entityType === EntityType.file) {
+    return 'UPLOAD_NEW_FILE'
+  }
+  return isContainerOnFilesTab(entityType, area) ? 'UPLOAD_FILE' : undefined
+}
+
 /** Synapse only consults the open-data data type when deciding downloads of these entity types */
 const OPEN_DATA_ENTITY_TYPES: ReadonlySet<EntityType> = new Set([
   EntityType.file,
@@ -218,7 +242,12 @@ export function getEntityActionStates(
   const isEditCellValuesSupported =
     entityType === EntityType.table || entityType === EntityType.entityview
   const isContainerDownload = isContainerOnFilesTab(entityType, area)
-  const canUploadToContainer = isContainerDownload && canCertifiedUserEdit
+  const uploadActionName = getUploadActionName(
+    entityType,
+    area,
+    canCertifiedUserEdit,
+  )
+  const canUploadToContainer = uploadActionName === 'UPLOAD_FILE'
   const hasChallengeArea =
     isProject && canEdit && (!area || area === 'challenge')
   const showACTActions = isLoggedIn && !isProjectAreaMenu && isACT === true
@@ -288,7 +317,7 @@ export function getEntityActionStates(
     ),
     UPLOAD_NEW_FILE: state(
       'UPLOAD_NEW_FILE',
-      entityType === EntityType.file && canCertifiedUserEdit,
+      uploadActionName === 'UPLOAD_NEW_FILE',
     ),
     UPLOAD_FILE: state('UPLOAD_FILE', canUploadToContainer),
     CREATE_FOLDER: state('CREATE_FOLDER', canUploadToContainer),
