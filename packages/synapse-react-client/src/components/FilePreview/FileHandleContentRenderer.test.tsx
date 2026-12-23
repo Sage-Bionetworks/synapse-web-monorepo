@@ -15,14 +15,18 @@ import {
 import { render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { MockInstance } from 'vitest'
+import * as CodePreviewModule from './CodePreview'
+import * as DelimitedTextPreviewModule from './DelimitedTextPreview'
 import FileHandleContentRenderer from './FileHandleContentRenderer'
 import * as HtmlPreviewModule from './HtmlPreview/HtmlPreview'
+import * as MarkdownPreviewModule from './MarkdownPreview'
 import * as PdfPreviewModule from './PdfPreview'
 import {
   getHtmlPreviewTooLargeText,
   MAX_HTML_PREVIEW_SIZE,
 } from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
+import * as TextPreviewModule from './TextPreview'
 
 function mockRenderer(module: { default: unknown }, name: string) {
   return vi
@@ -31,6 +35,13 @@ function mockRenderer(module: { default: unknown }, name: string) {
 }
 
 const renderers = {
+  TextPreview: mockRenderer(TextPreviewModule, 'TextPreview'),
+  CodePreview: mockRenderer(CodePreviewModule, 'CodePreview'),
+  MarkdownPreview: mockRenderer(MarkdownPreviewModule, 'MarkdownPreview'),
+  DelimitedTextPreview: mockRenderer(
+    DelimitedTextPreviewModule,
+    'DelimitedTextPreview',
+  ),
   HtmlPreview: mockRenderer(HtmlPreviewModule, 'HtmlPreview'),
   PdfPreview: mockRenderer(PdfPreviewModule, 'PdfPreview'),
 } satisfies Record<string, MockInstance>
@@ -42,12 +53,18 @@ const expectedRenderers: Record<
   PreviewRendererType,
   { renderer: RendererName; extraProps?: object } | null
 > = {
-  [PreviewRendererType.PLAINTEXT]: null,
-  [PreviewRendererType.ZIP]: null,
-  [PreviewRendererType.CODE]: null,
-  [PreviewRendererType.MARKDOWN]: null,
-  [PreviewRendererType.CSV]: null,
-  [PreviewRendererType.TAB]: null,
+  [PreviewRendererType.PLAINTEXT]: { renderer: 'TextPreview' },
+  [PreviewRendererType.ZIP]: { renderer: 'TextPreview' },
+  [PreviewRendererType.CODE]: { renderer: 'CodePreview' },
+  [PreviewRendererType.MARKDOWN]: { renderer: 'MarkdownPreview' },
+  [PreviewRendererType.CSV]: {
+    renderer: 'DelimitedTextPreview',
+    extraProps: { delimiter: ',' },
+  },
+  [PreviewRendererType.TAB]: {
+    renderer: 'DelimitedTextPreview',
+    extraProps: { delimiter: '\t' },
+  },
   [PreviewRendererType.IMAGE]: null,
   [PreviewRendererType.TIFF]: null,
   [PreviewRendererType.VIDEO]: null,

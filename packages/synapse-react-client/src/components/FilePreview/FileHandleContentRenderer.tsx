@@ -3,8 +3,11 @@ import { Alert } from '@mui/material'
 import { BatchFileRequest } from '@sage-bionetworks/synapse-types'
 import { useMemo } from 'react'
 import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
+import CodePreview from './CodePreview'
+import DelimitedTextPreview from './DelimitedTextPreview'
 import { FilePreviewRendererProps } from './FilePreviewRendererProps'
 import HtmlPreview from './HtmlPreview/HtmlPreview'
+import MarkdownPreview from './MarkdownPreview'
 import PdfPreview from './PdfPreview'
 import {
   getHtmlPreviewTooLargeText,
@@ -12,6 +15,7 @@ import {
   MAX_HTML_PREVIEW_SIZE,
 } from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
+import TextPreview from './TextPreview'
 
 /**
  * Downloads a file handle's contents as text and renders it as sanitized HTML.
@@ -72,14 +76,19 @@ export default function FileHandleContentRenderer(
   const { previewType, ...rendererProps } = props
 
   switch (previewType) {
-    case PreviewRendererType.HTML:
-      return <HtmlPreviewLoader {...rendererProps} />
     case PreviewRendererType.PLAINTEXT:
     case PreviewRendererType.ZIP:
+      return <TextPreview {...rendererProps} />
     case PreviewRendererType.CODE:
+      return <CodePreview {...rendererProps} />
     case PreviewRendererType.MARKDOWN:
+      return <MarkdownPreview {...rendererProps} />
     case PreviewRendererType.CSV:
+      return <DelimitedTextPreview {...rendererProps} delimiter="," />
     case PreviewRendererType.TAB:
+      return <DelimitedTextPreview {...rendererProps} delimiter={'\t'} />
+    case PreviewRendererType.HTML:
+      return <HtmlPreviewLoader {...rendererProps} />
     case PreviewRendererType.IMAGE:
     case PreviewRendererType.VIDEO:
     case PreviewRendererType.TIFF:
