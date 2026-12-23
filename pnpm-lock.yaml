@@ -2212,6 +2212,9 @@ importers:
       '@aws-sdk/lib-storage':
         specifier: ^3.1064.0
         version: 3.1064.0(@aws-sdk/client-s3@3.1064.0)
+      '@aws-sdk/s3-request-presigner':
+        specifier: ^3.1064.0
+        version: 3.1064.0
       '@dnd-kit/collision':
         specifier: ^0.5.0
         version: 0.5.0
@@ -3002,6 +3005,10 @@ packages:
 
   '@aws-sdk/nested-clients@3.997.18':
     resolution: {integrity: sha512-xBWrodBvW5SHCZV11UZUJG0pSHkLCEREIBoNbff1C1sacOUCmxJnTCPE80sCGLCtqgXg98I2MQJe2z28tcZSsw==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/s3-request-presigner@3.1064.0':
+    resolution: {integrity: sha512-BYha6t2emy50ld7wvtLkrhMsibaGNlgg1TzMXrbkof3QP+9usjikabdOI429uGyhUzklC4amPnxWLzWxP+AjIw==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/signature-v4-multi-region@3.996.33':
@@ -11858,6 +11865,15 @@ snapshots:
       '@smithy/core': 3.24.6
       '@smithy/fetch-http-handler': 5.4.6
       '@smithy/node-http-handler': 4.7.7
+      '@smithy/types': 4.20.0
+      tslib: 2.9.1
+
+  '@aws-sdk/s3-request-presigner@3.1064.0':
+    dependencies:
+      '@aws-sdk/core': 3.974.19
+      '@aws-sdk/signature-v4-multi-region': 3.996.33
+      '@aws-sdk/types': 3.973.12
+      '@smithy/core': 3.24.6
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
