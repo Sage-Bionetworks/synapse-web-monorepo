@@ -1,19 +1,32 @@
-import SynapseClient from '@/synapse-client'
+import { allowNotFoundError } from '@/synapse-client/SynapseClientUtils'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
+import { Activity } from '@sage-bionetworks/synapse-client'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
-import { Activity } from '@sage-bionetworks/synapse-types'
 import { useQuery, UseQueryOptions } from '@tanstack/react-query'
 
+/**
+ * The activity that generated an entity version.
+ * @param versionNumber undefined for the current version
+ * @returns `null` when no activity generated the version
+ */
 export function useGetActivityForEntity(
   entityId: string,
-  versionNumber: number,
-  options?: Partial<UseQueryOptions<Activity, SynapseClientError>>,
+  versionNumber?: number,
+  options?: Partial<UseQueryOptions<Activity | null, SynapseClientError>>,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
+  const { synapseClient, keyFactory } = useSynapseContext()
   return useQuery({
     ...options,
     queryKey: keyFactory.getEntityActivityQueryKey(entityId, versionNumber),
     queryFn: () =>
-      SynapseClient.getActivityForEntity(entityId, versionNumber, accessToken),
+      allowNotFoundError(() =>
+        versionNumber == null
+          ? synapseClient.entityServicesClient.getRepoV1EntityIdGeneratedBy({
+              id: entityId,
+            })
+          : synapseClient.entityServicesClient.getRepoV1EntityIdVersionVersionNumberGeneratedBy(
+              { id: entityId, versionNumber },
+            ),
+      ),
   })
 }
