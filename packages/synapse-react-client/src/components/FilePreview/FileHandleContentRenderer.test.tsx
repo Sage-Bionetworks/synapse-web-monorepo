@@ -19,6 +19,7 @@ import * as CodePreviewModule from './CodePreview'
 import * as DelimitedTextPreviewModule from './DelimitedTextPreview'
 import FileHandleContentRenderer from './FileHandleContentRenderer'
 import * as HtmlPreviewModule from './HtmlPreview/HtmlPreview'
+import * as ImagePreviewModule from './ImagePreview'
 import * as MarkdownPreviewModule from './MarkdownPreview'
 import * as PdfPreviewModule from './PdfPreview'
 import {
@@ -27,6 +28,7 @@ import {
 } from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
 import * as TextPreviewModule from './TextPreview'
+import * as VideoPreviewModule from './VideoPreview'
 
 function mockRenderer(module: { default: unknown }, name: string) {
   return vi
@@ -42,6 +44,8 @@ const renderers = {
     DelimitedTextPreviewModule,
     'DelimitedTextPreview',
   ),
+  ImagePreview: mockRenderer(ImagePreviewModule, 'ImagePreview'),
+  VideoPreview: mockRenderer(VideoPreviewModule, 'VideoPreview'),
   HtmlPreview: mockRenderer(HtmlPreviewModule, 'HtmlPreview'),
   PdfPreview: mockRenderer(PdfPreviewModule, 'PdfPreview'),
 } satisfies Record<string, MockInstance>
@@ -65,9 +69,9 @@ const expectedRenderers: Record<
     renderer: 'DelimitedTextPreview',
     extraProps: { delimiter: '\t' },
   },
-  [PreviewRendererType.IMAGE]: null,
+  [PreviewRendererType.IMAGE]: { renderer: 'ImagePreview' },
   [PreviewRendererType.TIFF]: null,
-  [PreviewRendererType.VIDEO]: null,
+  [PreviewRendererType.VIDEO]: { renderer: 'VideoPreview' },
   // HTML is downloaded by the dispatcher, then rendered by HtmlPreview
   [PreviewRendererType.HTML]: { renderer: 'HtmlPreview' },
   [PreviewRendererType.IPYNB]: null,

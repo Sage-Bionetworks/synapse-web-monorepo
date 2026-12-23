@@ -9,6 +9,7 @@ import {
   FileHandleAssociation,
 } from '@sage-bionetworks/synapse-types'
 import { useEffect, useState } from 'react'
+import SynapseVideoElement from './SynapseVideoElement'
 
 export type SynapseVideoProps = {
   params: {
@@ -129,19 +130,12 @@ export default function SynapseVideo({ params }: SynapseVideoProps) {
   }
   if (synapseVideoPresignedUrl) {
     return (
-      <video
-        controls
+      <SynapseVideoElement
+        src={synapseVideoPresignedUrl}
+        subtitlesSrc={synapseVideoVttPresignedUrl}
         width={videoWidth}
         height={videoHeight}
-        data-testid="synapse-video-url"
-        crossOrigin="anonymous"
-      >
-        <source src={synapseVideoPresignedUrl} />
-        {synapseVideoVttPresignedUrl && (
-          <track src={synapseVideoVttPresignedUrl} kind="subtitles" default />
-        )}
-        It does not support the HTML5 Video element.
-      </video>
+      />
     )
   } else if (externalVideoUrl) {
     return (

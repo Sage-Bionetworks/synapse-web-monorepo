@@ -40,7 +40,7 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
     source: 'blob:',
     directives: ['img-src', 'frame-src'],
     purpose:
-      'Synapse files fetched into object URLs: avatars and PDF previews',
+      'Synapse files fetched into object URLs: avatars, image previews, and PDF previews',
     owner: SAGE,
   },
   {
