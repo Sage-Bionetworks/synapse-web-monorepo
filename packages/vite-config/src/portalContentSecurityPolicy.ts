@@ -14,6 +14,7 @@ import {
   STAGING_SYNAPSE_ENDPOINTS,
   STYLE_AND_FONT_SOURCES,
   getCspReportUrl,
+  getNbConvertSource,
   getSynapseSources,
   WIKI_MARKDOWN_SOURCES,
 } from './contentSecurityPolicy.js'
@@ -59,8 +60,10 @@ export const SHARED_ALLOWED_SOURCES: AllowedSource[] = [
     owner: SAGE,
   },
   ...getSynapseSources(PRODUCTION_SYNAPSE_ENDPOINTS),
+  getNbConvertSource(PRODUCTION_SYNAPSE_ENDPOINTS.repo),
   // Lets a developer test a portal build against the staging stack by setting SRC_OVERRIDE_ENDPOINT_CONFIG
   ...getSynapseSources(STAGING_SYNAPSE_ENDPOINTS),
+  getNbConvertSource(STAGING_SYNAPSE_ENDPOINTS.repo),
   {
     source: 'https://s3.amazonaws.com',
     directives: ['connect-src'],

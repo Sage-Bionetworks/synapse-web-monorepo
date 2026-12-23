@@ -6,11 +6,11 @@ Every page of the data portals, SageAccountWeb (accounts.synapse.org), synapse-o
 
 The allowlists in `src/` are the only place the policies are defined. Each entry records the directives it is allowed in, the feature that needs it, and who operates it:
 
-- `contentSecurityPolicy.ts`: sources shared by every app (the app's own build, MUI styling, Google Fonts, Google Analytics), the Bootstrap stylesheet for the apps that load it (`BOOTSTRAP_SOURCES`), sources shared by the apps that show file previews (the `HtmlPreview` height reporter's hash, `HTML_PREVIEW_HEIGHT_REPORTER_SOURCE`, and presigned URLs for files in external S3 and Google Cloud storage locations, `EXTERNAL_STORAGE_SOURCES`), and how sources become a policy.
+- `contentSecurityPolicy.ts`: sources shared by every app (the app's own build, MUI styling, Google Fonts, Google Analytics), the Bootstrap stylesheet for the apps that load it (`BOOTSTRAP_SOURCES`), sources shared by the apps that show file previews (the `HtmlPreview` height reporter's hash, the stack's nbconvert service for notebook previews, `getNbConvertSource`, and presigned URLs for files in external S3 and Google Cloud storage locations, `EXTERNAL_STORAGE_SOURCES`), and how sources become a policy.
 - `portalContentSecurityPolicy.ts`: the portals.
   - `SHARED_ALLOWED_SOURCES`: needed by every portal.
   - `PORTAL_ALLOWED_SOURCES`: needed by one portal, keyed by its `VITE_PORTAL_KEY`. Examples are a portal's news feed, the challenges map, and the cancercomplexity help widget.
-  - The portals always use the production stack, but they also allow the staging stack's Synapse origins, so a portal build can be tested against staging with the commented-out `SRC_OVERRIDE_ENDPOINT_CONFIG` snippet in its `index.html`.
+  - The portals always use the production stack, but they also allow the staging stack's Synapse origins and nbconvert service, so a portal build can be tested against staging with the commented-out `SRC_OVERRIDE_ENDPOINT_CONFIG` snippet in its `index.html`.
 - `accountAppsContentSecurityPolicy.ts`: SageAccountWeb and synapse-oauth-signin. These apps are built once per Synapse stack, so their Synapse origins come from the build's `VITE_SYNAPSE_REPO_ENDPOINT` and `VITE_SYNAPSE_PORTAL_ENDPOINT`; a production build allows no staging or development hosts.
 - `synapseWebClientContentSecurityPolicy.ts`: synapse-web-client. Like the account apps, it is built once per Synapse stack and takes its Synapse origins from the same two variables. It also allows the script hosts that the Tag Manager container loads only on synapse.org (Google Ads, the Contentsquare/Hotjar survey). While pages move from the GWT web client, the GWT client's `ContentSecurityPolicy.ALLOWED_SOURCES` is the reference for the sources a ported page needs.
 
@@ -33,7 +33,7 @@ Inline scripts are allowed only by SHA-256 hash, except in synapse-web-client, w
 
 ### Known limitation: scripts in trusted HTML previews (portals and synapse-web-client)
 
-synapse-react-client's `HtmlPreview` (HTML file previews, including the wiki `preview` widget) renders the file in a sandboxed `<iframe srcdoc>`, and a `srcdoc` document inherits the embedding page's policy whatever its `sandbox` flags. On the portals and synapse-web-client:
+synapse-react-client's `HtmlPreview` (HTML and notebook file previews, including the wiki `preview` widget) renders the file in a sandboxed `<iframe srcdoc>`, and a `srcdoc` document inherits the embedding page's policy whatever its `sandbox` flags. On the portals and synapse-web-client:
 
 - The height reporter that `HtmlPreview` prepends to every preview is allowed by its hash (`HTML_PREVIEW_HEIGHT_REPORTER_SOURCE`), so frames still size to their content. `HtmlPreview`'s tests fail if the script and the allowlisted hash diverge in either policy.
 - HTML from the trusted HTML users team loses its inline scripts and event handlers. Its external scripts load only from hosts in the page's `script-src`, and its requests are limited to the page's `connect-src`. Static HTML and CSS render normally.

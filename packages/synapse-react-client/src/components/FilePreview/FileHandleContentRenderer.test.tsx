@@ -21,6 +21,7 @@ import FileHandleContentRenderer from './FileHandleContentRenderer'
 import * as HtmlPreviewModule from './HtmlPreview/HtmlPreview'
 import * as ImagePreviewModule from './ImagePreview'
 import * as MarkdownPreviewModule from './MarkdownPreview'
+import * as NotebookPreviewModule from './NotebookPreview'
 import * as PdfPreviewModule from './PdfPreview'
 import {
   getHtmlPreviewTooLargeText,
@@ -49,6 +50,7 @@ const renderers = {
   TiffPreview: mockRenderer(TiffPreviewModule, 'TiffPreview'),
   VideoPreview: mockRenderer(VideoPreviewModule, 'VideoPreview'),
   HtmlPreview: mockRenderer(HtmlPreviewModule, 'HtmlPreview'),
+  NotebookPreview: mockRenderer(NotebookPreviewModule, 'NotebookPreview'),
   PdfPreview: mockRenderer(PdfPreviewModule, 'PdfPreview'),
 } satisfies Record<string, MockInstance>
 
@@ -76,7 +78,7 @@ const expectedRenderers: Record<
   [PreviewRendererType.VIDEO]: { renderer: 'VideoPreview' },
   // HTML is downloaded by the dispatcher, then rendered by HtmlPreview
   [PreviewRendererType.HTML]: { renderer: 'HtmlPreview' },
-  [PreviewRendererType.IPYNB]: null,
+  [PreviewRendererType.IPYNB]: { renderer: 'NotebookPreview' },
   [PreviewRendererType.PDF]: { renderer: 'PdfPreview' },
   [PreviewRendererType.NONE]: null,
 }

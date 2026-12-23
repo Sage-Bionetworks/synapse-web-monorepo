@@ -1,4 +1,9 @@
 import {
+  getNbConvertUrl,
+  getNotebookRetrievalErrorMessage,
+  NOTEBOOK_ACCEPT_HEADER,
+} from '@/components/FilePreview/nbconvert'
+import {
   MAX_PREVIEW_TEXT_BYTES,
   PREVIEW_IMAGE_GC_TIME_MS,
   truncatePreviewText,
@@ -7,6 +12,10 @@ import {
   decodeFirstTiffImage,
   toPngBlob,
 } from '@/components/FilePreview/tiffImage'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import SynapseClient from '@/synapse-client'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { fetchBlob, useCreateUrlForData } from '@/utils/hooks'
@@ -306,6 +315,45 @@ export function useGetTiffPreviewPng(
     height: data?.height,
     queryResult,
   }
+}
+
+/**
+ * Get a Jupyter notebook (.ipynb) converted to HTML by the stack's nbconvert service.
+ */
+export function useGetNotebookPreviewHtml(
+  fileHandleAssociation: FileHandleAssociation,
+  options?: Partial<
+    Omit<UseQueryOptions<string, Error>, 'staleTime' | 'queryKey' | 'queryFn'>
+  >,
+): UseQueryResult<string, Error> {
+  const { accessToken, synapseClient, keyFactory } = useSynapseContext()
+  return useQuery<string, Error>({
+    ...options,
+    queryKey: keyFactory.getNotebookPreviewHtmlQueryKey(fileHandleAssociation),
+    queryFn: async () => {
+      const presignedUrl = await getPresignedFileUrl(
+        synapseClient,
+        fileHandleAssociation,
+      )
+      const response = await fetch(
+        getNbConvertUrl(
+          getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+          presignedUrl,
+        ),
+        {
+          headers: {
+            Accept: NOTEBOOK_ACCEPT_HEADER,
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+        },
+      )
+      if (!response.ok) {
+        throw new Error(getNotebookRetrievalErrorMessage(response.statusText))
+      }
+      return response.text()
+    },
+    staleTime: Infinity,
+  })
 }
 
 /**

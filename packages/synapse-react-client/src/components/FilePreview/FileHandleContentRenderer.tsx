@@ -1,7 +1,7 @@
 import { useGetPresignedUrlContent } from '@/synapse-queries/file/useFiles'
 import { Alert } from '@mui/material'
 import { BatchFileRequest } from '@sage-bionetworks/synapse-types'
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { SynapseSpinner } from '../LoadingScreen/LoadingScreen'
 import CodePreview from './CodePreview'
 import DelimitedTextPreview from './DelimitedTextPreview'
@@ -19,6 +19,9 @@ import { PreviewRendererType } from './PreviewRendererType'
 import TextPreview from './TextPreview'
 import TiffPreview from './TiffPreview'
 import VideoPreview from './VideoPreview'
+
+// Loaded on first use so the notebook stylesheet stays out of the chunks of every other preview
+const NotebookPreview = lazy(() => import('./NotebookPreview'))
 
 /**
  * Downloads a file handle's contents as text and renders it as sanitized HTML.
@@ -99,7 +102,11 @@ export default function FileHandleContentRenderer(
     case PreviewRendererType.HTML:
       return <HtmlPreviewLoader {...rendererProps} />
     case PreviewRendererType.IPYNB:
-      return null
+      return (
+        <Suspense fallback={<SynapseSpinner />}>
+          <NotebookPreview {...rendererProps} />
+        </Suspense>
+      )
     case PreviewRendererType.PDF:
       return <PdfPreview {...rendererProps} />
     case PreviewRendererType.NONE:
