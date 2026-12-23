@@ -22,11 +22,15 @@ import { SynapseLinksColumn } from './SynapseLinksColumn'
 import LogoutTwoTone from '@mui/icons-material/LogoutTwoTone'
 import { SYNAPSE_REALM } from '@/utils/SynapseConstants'
 import { useGetCurrentRealm } from '@/synapse-queries/realm/useRealmPrincipals'
+import { useGetSynapseVersion } from '@/synapse-queries/version/useGetSynapseVersion'
+
+export const UNKNOWN_REPO_VERSION = 'unknown'
 
 export type SynapseFooterProps = {
   portalVersion: string
   srcVersion: string
-  repoVersion: string
+  /** The repository services version. If omitted, the footer fetches it from the repository it talks to. */
+  repoVersion?: string
   gotoPlace: (href: string) => void
   /** Called after the user saves their Experimental Features choices; SWC reloads the page */
   onExperimentalFeaturesSaved: () => void
@@ -42,6 +46,12 @@ export function SynapseFooter({
 }: SynapseFooterProps) {
   const { isAuthenticated, clearSession } = useApplicationSessionContext()
   const { data: realm } = useGetCurrentRealm()
+  const { data: synapseVersion, isError: isSynapseVersionError } =
+    useGetSynapseVersion({ enabled: repoVersion === undefined })
+  const shownRepoVersion =
+    repoVersion ??
+    synapseVersion?.version ??
+    (isSynapseVersionError ? UNKNOWN_REPO_VERSION : '')
 
   const registrationUrl = useOneSageURL('/register1')
   const sageResourcesUrl = useOneSageURL('/sageresources')
@@ -316,7 +326,7 @@ export function SynapseFooter({
               fontSize: '14px',
             }}
           >
-            repo: {repoVersion}
+            repo: {shownRepoVersion}
           </Typography>
           {realm && (
             <Stack
