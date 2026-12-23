@@ -17,6 +17,7 @@ import {
 } from './previewLimits'
 import { PreviewRendererType } from './PreviewRendererType'
 import TextPreview from './TextPreview'
+import TiffPreview from './TiffPreview'
 import VideoPreview from './VideoPreview'
 
 /**
@@ -91,11 +92,12 @@ export default function FileHandleContentRenderer(
       return <DelimitedTextPreview {...rendererProps} delimiter={'\t'} />
     case PreviewRendererType.IMAGE:
       return <ImagePreview {...rendererProps} />
+    case PreviewRendererType.TIFF:
+      return <TiffPreview {...rendererProps} />
     case PreviewRendererType.VIDEO:
       return <VideoPreview {...rendererProps} />
     case PreviewRendererType.HTML:
       return <HtmlPreviewLoader {...rendererProps} />
-    case PreviewRendererType.TIFF:
     case PreviewRendererType.IPYNB:
       return null
     case PreviewRendererType.PDF:

@@ -1,7 +1,12 @@
 import {
   MAX_PREVIEW_TEXT_BYTES,
+  PREVIEW_IMAGE_GC_TIME_MS,
   truncatePreviewText,
 } from '@/components/FilePreview/previewLimits'
+import {
+  decodeFirstTiffImage,
+  toPngBlob,
+} from '@/components/FilePreview/tiffImage'
 import SynapseClient from '@/synapse-client'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { fetchBlob, useCreateUrlForData } from '@/utils/hooks'
@@ -244,6 +249,63 @@ export function useGetPreviewText(
       ),
     staleTime: Infinity,
   })
+}
+
+export type TiffPreviewPng = {
+  png: Blob
+  width: number
+  height: number
+}
+
+export type TiffPreviewPngResult = {
+  /** An object URL of the PNG, released when the caller unmounts */
+  pngUrl?: string
+  width?: number
+  height?: number
+  queryResult: UseQueryResult<TiffPreviewPng, Error>
+}
+
+/**
+ * Get the first image of a TIFF file, which browsers cannot show natively, as a PNG. The PNG is cached for
+ * PREVIEW_IMAGE_GC_TIME_MS once no caller uses it.
+ */
+export function useGetTiffPreviewPng(
+  fileHandleAssociation: FileHandleAssociation,
+  options?: Partial<
+    Omit<
+      UseQueryOptions<TiffPreviewPng, Error>,
+      'staleTime' | 'queryKey' | 'queryFn'
+    >
+  >,
+): TiffPreviewPngResult {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  const queryResult = useQuery<TiffPreviewPng, Error>({
+    gcTime: PREVIEW_IMAGE_GC_TIME_MS,
+    ...options,
+    queryKey: keyFactory.getTiffPreviewPngQueryKey(fileHandleAssociation),
+    queryFn: async () => {
+      const response = await fetch(
+        await getPresignedFileUrl(synapseClient, fileHandleAssociation),
+      )
+      if (!response.ok) {
+        throw new Error(response.statusText)
+      }
+      const image = await decodeFirstTiffImage(await response.arrayBuffer())
+      return {
+        png: await toPngBlob(image),
+        width: image.width,
+        height: image.height,
+      }
+    },
+    staleTime: Infinity,
+  })
+  const { data } = queryResult
+  return {
+    pngUrl: useCreateUrlForData(data?.png),
+    width: data?.width,
+    height: data?.height,
+    queryResult,
+  }
 }
 
 /**
