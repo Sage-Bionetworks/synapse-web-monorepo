@@ -61,6 +61,7 @@ import {
   ViewColumnModelRequest,
   WikiPageKey,
 } from '@sage-bionetworks/synapse-types'
+import type { WikiOwnerType, WikiPageReference } from './wiki/WikiPageReference'
 import { SearchIndexQuery } from '@sage-bionetworks/synapse-client'
 import { QueryKey } from '@tanstack/react-query'
 
@@ -446,6 +447,51 @@ export class KeyFactory {
       wikiPageKey.ownerObjectId,
       wikiPageKey.wikiPageId,
       'attachments',
+    )
+  }
+
+  public getWikiHeaderTreeQueryKey(
+    ownerObjectType: WikiOwnerType,
+    ownerObjectId: string,
+  ) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      ownerObjectType,
+      ownerObjectId,
+      'headerTree',
+    )
+  }
+
+  public getWikiOrderHintQueryKey(entityId: string) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      ObjectType.ENTITY,
+      entityId,
+      'orderHint',
+    )
+  }
+
+  public getWikiHistoryQueryKey(wikiPage: WikiPageReference) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      wikiPage.ownerObjectType,
+      wikiPage.ownerObjectId,
+      wikiPage.wikiPageId,
+      'history',
+    )
+  }
+
+  public getWikiPageVersionQueryKey(
+    wikiPage: WikiPageReference,
+    wikiVersion: number,
+  ) {
+    return this.getKey(
+      WIKI_PAGE_QUERY_KEY,
+      wikiPage.ownerObjectType,
+      wikiPage.ownerObjectId,
+      wikiPage.wikiPageId,
+      'version',
+      wikiVersion,
     )
   }
 
