@@ -7,6 +7,10 @@ import { SearchQueryWrapperPlotNavProps } from 'synapse-react-client/components/
 
 export const newSql = `${initiativesSql} order by ROW_ID desc limit 3`
 const rgbIndex = 8
+export const exploreInitiativesInitQueryRequest: SearchQueryWrapperPlotNavProps['initQueryRequest'] =
+  {
+    query: { sort: [{ column: 'initiative', direction: 'ASC' }] },
+  }
 
 export const initiativeCardConfiguration: CardConfiguration = {
   type: SynapseConstants.GENERIC_CARD,
