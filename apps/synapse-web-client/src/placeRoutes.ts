@@ -179,8 +179,14 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       ),
     },
   },
-  DataAccessManagement: {},
-  RequestHistory: {},
+  DataAccessManagement: {
+    view: {
+      Component: lazy(() => import('./places/DataAccessManagementPage')),
+    },
+  },
+  RequestHistory: {
+    view: { Component: lazy(() => import('./places/RequestHistoryPage')) },
+  },
   OAuthClientEditor: {
     view: { Component: lazy(() => import('./places/OAuthClientEditorPage')) },
   },
