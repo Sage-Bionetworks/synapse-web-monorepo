@@ -1,13 +1,16 @@
 import EntityTreeTable from '@/components/EntityTreeTable/EntityTreeTable'
 import { SynapseErrorBoundary } from '@/components/error/ErrorBanner'
 import FileEntityPreview from '@/components/FilePreview/FileEntityPreview'
+import ForumTable from '@/components/Forum/ForumTable'
 import { isContainerType } from '@/utils/functions/EntityTypeUtils'
 import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
-import { Grid } from '@mui/material'
+import { Grid, Typography } from '@mui/material'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { useNavigate } from 'react-router'
+import { getDiscussionThreadPath } from './DiscussionArea'
 import EntityAreaLayout from './EntityAreaLayout'
 import { EntityAreaProps } from './EntityAreaProps'
+import styles from './EntityAreas.module.scss'
 import EntityProvenance from './EntityProvenance'
 import EntityWiki from './EntityWiki'
 import ExpandableSection from './ExpandableSection'
@@ -17,11 +20,18 @@ export const PREVIEW_TITLE = 'Preview'
 export const FILE_PROVENANCE_TITLE = 'File Provenance'
 export const FILE_PROVENANCE_HEIGHT = '200px'
 export const EXPANDED_FILE_PROVENANCE_HEIGHT = '600px'
+export const DISCUSSION_THREADS_LIMIT = 20
 
-/** A file's preview (when the user can see its file) and provenance */
+export function getDiscussionAboutTitle(name: string): string {
+  return `Discussion about ${name}`
+}
+
+/** A file's preview (when the user can see its file), provenance, and the discussion threads that mention it */
 function FileContent({ target }: EntityAreaProps) {
   const { bundle, isCurrentVersion, project } = target
+  const navigate = useNavigate()
   const projectId = project.id
+  const discussionTitle = getDiscussionAboutTitle(bundle.entity.name)
   return (
     <>
       <EntityWiki bundle={bundle} />
@@ -56,13 +66,33 @@ function FileContent({ target }: EntityAreaProps) {
           </ExpandableSection>
         </Grid>
       </Grid>
+      <section className={styles.section} aria-label={discussionTitle}>
+        <Typography variant="headline3" component="h4">
+          {discussionTitle}
+        </Typography>
+        <ForumTable
+          entityId={bundle.entity.id!}
+          limit={DISCUSSION_THREADS_LIMIT}
+          noBackgroundColor
+          onClickLink={(threadId, threadProjectId) =>
+            void navigate(
+              getDiscussionThreadPath(threadProjectId ?? projectId, threadId),
+            )
+          }
+          onViewForumClicked={() =>
+            void navigate(
+              getSynapsePlacePath({ entityId: projectId, area: 'discussion' }),
+            )
+          }
+        />
+      </section>
     </>
   )
 }
 
 /**
- * The Files tab: a project's files and folders, or a folder (its wiki and contents) or file (its wiki, preview and
- * provenance) below its header.
+ * The Files tab: a project's files and folders, or a folder (its wiki and contents) or file (its wiki, preview,
+ * provenance and discussion) below its header.
  */
 export default function FilesArea({ target }: EntityAreaProps) {
   const { bundle, project } = target
