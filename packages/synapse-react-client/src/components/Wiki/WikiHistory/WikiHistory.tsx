@@ -17,7 +17,8 @@ import {
 } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { RestoreWikiVersion } from './RestoreWikiVersion'
 
 export const WIKI_HISTORY_CURRENT_LABEL = '(Current Wiki)'
 
@@ -29,13 +30,25 @@ export type WikiHistoryProps = {
   selectedVersion?: string
   /** Called with the version to preview. */
   onSelectVersion: (version: string) => void
+  /** Whether the reader may edit the wiki, and so restore an old version. */
+  canEdit?: boolean
+  /** Called once an old version has been restored, which makes it the current version. */
+  onRestored?: () => void
 }
 
 /**
- * The versions of a wiki page, newest first, each of which but the current one can be previewed.
+ * The versions of a wiki page, newest first, each of which but the current one can be previewed, and for editors
+ * restored.
  */
 export function WikiHistory(props: WikiHistoryProps) {
-  const { wikiPage, selectedVersion, onSelectVersion } = props
+  const {
+    wikiPage,
+    selectedVersion,
+    onSelectVersion,
+    canEdit = false,
+    onRestored,
+  } = props
+  const [versionToRestore, setVersionToRestore] = useState<string>()
   const {
     data,
     isLoading,
@@ -91,6 +104,7 @@ export function WikiHistory(props: WikiHistoryProps) {
               <TableCell>Modified By</TableCell>
               <TableCell>Modified On</TableCell>
               <TableCell>Preview</TableCell>
+              {canEdit && <TableCell>Restore</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -113,24 +127,48 @@ export function WikiHistory(props: WikiHistoryProps) {
                   <TableCell>
                     {modifiedOn && formatDate(dayjs(modifiedOn))}
                   </TableCell>
-                  <TableCell>
-                    {version === currentVersion ? (
-                      WIKI_HISTORY_CURRENT_LABEL
-                    ) : (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => version && onSelectVersion(version)}
-                      >
-                        Preview
-                      </Button>
-                    )}
-                  </TableCell>
+                  {version === currentVersion ? (
+                    // The current version can be neither previewed nor restored
+                    <TableCell colSpan={canEdit ? 2 : 1}>
+                      {WIKI_HISTORY_CURRENT_LABEL}
+                    </TableCell>
+                  ) : (
+                    <>
+                      <TableCell>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => version && onSelectVersion(version)}
+                        >
+                          Preview
+                        </Button>
+                      </TableCell>
+                      {canEdit && (
+                        <TableCell>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => setVersionToRestore(version)}
+                          >
+                            Restore
+                          </Button>
+                        </TableCell>
+                      )}
+                    </>
+                  )}
                 </TableRow>
               )
             })}
           </TableBody>
         </Table>
+      )}
+      {canEdit && (
+        <RestoreWikiVersion
+          wikiPage={wikiPage}
+          version={versionToRestore}
+          onClose={() => setVersionToRestore(undefined)}
+          onRestored={() => onRestored?.()}
+        />
       )}
       {error && <ErrorBanner error={error} />}
       {hasNextPage && (

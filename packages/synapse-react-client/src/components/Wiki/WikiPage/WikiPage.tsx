@@ -33,6 +33,8 @@ export type WikiPageProps = {
   getWikiPagePath: (wikiPageId: string) => string
   /** When the page doesn't exist, say so and show the owner's root page instead, as an entity's Wiki tab does */
   fallsBackToRootPage?: boolean
+  /** Whether the reader may edit the wiki, which lets them restore an old version of a page */
+  canEdit?: boolean
 }
 
 /**
@@ -40,7 +42,12 @@ export type WikiPageProps = {
  * title (subpages only), its content, and when it was created and last modified, with its revision history.
  */
 export default function WikiPage(props: WikiPageProps) {
-  const { wikiPage, getWikiPagePath, fallsBackToRootPage = false } = props
+  const {
+    wikiPage,
+    getWikiPagePath,
+    fallsBackToRootPage = false,
+    canEdit = false,
+  } = props
   const { ownerObjectType, ownerObjectId } = wikiPage
   const isEntityWiki = ownerObjectType === ObjectType.ENTITY
   // The tree loads alongside the page, and stays mounted while the reader moves between pages
@@ -99,6 +106,7 @@ export default function WikiPage(props: WikiPageProps) {
             ownerObjectId,
             wikiPageId: currentWikiPageId,
           }}
+          canEdit={canEdit}
         />
       </>
     )
@@ -135,7 +143,13 @@ export default function WikiPage(props: WikiPageProps) {
   )
 }
 
-function WikiPageBody({ wikiPage }: { wikiPage: WikiPageReference }) {
+function WikiPageBody({
+  wikiPage,
+  canEdit,
+}: {
+  wikiPage: WikiPageReference
+  canEdit: boolean
+}) {
   const { ownerObjectType, ownerObjectId, wikiPageId } = wikiPage
   const reference = useMemo(
     () => ({ ownerObjectType, ownerObjectId, wikiPageId }),
@@ -162,6 +176,7 @@ function WikiPageBody({ wikiPage }: { wikiPage: WikiPageReference }) {
       title={page.parentWikiId ? page.title : undefined}
       createdOn={page.createdOn}
       modifiedOn={page.modifiedOn}
+      canEdit={canEdit}
     />
   )
 }
@@ -172,10 +187,11 @@ type WikiPageContentProps = {
   title?: string
   createdOn: string
   modifiedOn: string
+  canEdit: boolean
 }
 
 function WikiPageContent(props: WikiPageContentProps) {
-  const { reference, title, createdOn, modifiedOn } = props
+  const { reference, title, createdOn, modifiedOn, canEdit } = props
   const [selectedVersion, setSelectedVersion] = useState<string>()
   const isShowingOlderVersion = selectedVersion !== undefined
   const { data: olderPage, error: olderPageError } = useGetWikiPageVersion(
@@ -193,7 +209,9 @@ function WikiPageContent(props: WikiPageContentProps) {
       )}
       {isShowingOlderVersion && (
         <OldWikiVersionAlert
+          wikiPage={reference}
           version={selectedVersion}
+          canEdit={canEdit}
           onViewCurrent={() => setSelectedVersion(undefined)}
         />
       )}
@@ -219,6 +237,8 @@ function WikiPageContent(props: WikiPageContentProps) {
         wikiPage={reference}
         selectedVersion={selectedVersion}
         onSelectVersion={setSelectedVersion}
+        canEdit={canEdit}
+        onRestored={() => setSelectedVersion(undefined)}
       />
     </Box>
   )
