@@ -135,6 +135,39 @@ export const WIKI_MARKDOWN_SOURCES: AllowedSource[] = [
   },
 ]
 
+/**
+ * The height reporter that synapse-react-client's `HtmlPreview` writes into its sandboxed `srcdoc` frame, which
+ * inherits the embedding page's policy. `HtmlPreview`'s tests fail if the script no longer matches this hash.
+ */
+export const HTML_PREVIEW_HEIGHT_REPORTER_SOURCE: AllowedSource = {
+  source: "'sha256-LzqK46qqX2MczBUDxYikB3KB+vC59oHr/pgueXg5jqk='",
+  directives: ['script-src'],
+  purpose:
+    "Height reporter that synapse-react-client's HtmlPreview writes into its sandboxed srcdoc frame, which inherits the page's policy",
+  owner: SAGE,
+}
+
+/**
+ * Presigned URLs for files in external S3 and Google Cloud storage locations, for the apps that preview, download, or
+ * upload such files. SWC-8209 tracks the regional S3 hosts these patterns do not match.
+ */
+export const EXTERNAL_STORAGE_SOURCES: AllowedSource[] = [
+  {
+    source: 'https://*.s3.amazonaws.com',
+    directives: ['connect-src'],
+    purpose:
+      'Presigned URLs for files in external S3 storage locations, which are named per bucket: previews, downloads and uploads',
+    owner: 'Amazon Web Services (bucket owners registered in Synapse)',
+  },
+  {
+    source: 'https://storage.googleapis.com',
+    directives: ['connect-src'],
+    purpose:
+      'Presigned URLs for files in Google Cloud storage locations: previews, downloads and uploads',
+    owner: 'Google Cloud (bucket owners registered in Synapse)',
+  },
+]
+
 /** Google Tag Manager and the tags in the Sage container, loaded once the user allows analytics cookies. */
 export const GOOGLE_ANALYTICS_SOURCES: AllowedSource[] = [
   {

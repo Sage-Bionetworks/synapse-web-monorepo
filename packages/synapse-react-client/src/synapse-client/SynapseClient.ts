@@ -2575,13 +2575,11 @@ export const getFileHandleContent = (
   return new Promise((resolve, reject) => {
     // sanity check!  must be less than 5MB (unless overridden)
     if (fileHandle.contentSize < maxFileSizeBytes) {
+      // No Content-Type header: GCS signs it into the URL, so sending one fails the request with a 403 (SWC-5014)
       fetch(presignedUrl, {
         method: 'GET',
         mode: 'cors',
         cache: 'no-cache',
-        headers: {
-          'Content-Type': fileHandle.contentType,
-        },
       })
         // the response is always decoded using UTF-8
         .then(response => response.text())

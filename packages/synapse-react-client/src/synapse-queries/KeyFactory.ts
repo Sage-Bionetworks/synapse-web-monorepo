@@ -807,6 +807,10 @@ export class KeyFactory {
     }
   }
 
+  public getPreviewTextQueryKey(fileHandleAssociation: FileHandleAssociation) {
+    return this.getKey('previewText', fileHandleAssociation)
+  }
+
   public getPresignedUrlFromFHAJsonContentQueryKey(
     fileHandleAssociation: FileHandleAssociation,
     forceAnonymous: boolean,
