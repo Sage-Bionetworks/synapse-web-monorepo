@@ -37,6 +37,19 @@ describe('getPortalAllowedSources', () => {
     expect(policy.get('worker-src')).toEqual(["'none'"])
   })
 
+  it.each(portalKeys)(
+    'allows the Bootstrap stylesheet and fonts that portal %s loads',
+    portalKey => {
+      const policy = getPortalPolicy(portalKey)
+      expect(policy.get('style-src')).toContain(
+        'https://maxcdn.bootstrapcdn.com',
+      )
+      expect(policy.get('font-src')).toContain(
+        'https://maxcdn.bootstrapcdn.com',
+      )
+    },
+  )
+
   it("adds a portal's own sources only to that portal", () => {
     expect(getPortalPolicy('challenges').get('script-src')).toContain(
       'https://maps.googleapis.com',

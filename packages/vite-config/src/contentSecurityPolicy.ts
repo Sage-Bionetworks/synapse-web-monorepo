@@ -47,7 +47,23 @@ const GOOGLE_ANALYTICS =
 const GOOGLE_ADS =
   'Google (Google Ads accounts linked to GA4 property G-CEKFPZDZX7)'
 
-/** MUI styling, Bootstrap 3, and Google Fonts, used by every app. */
+/** The app's own origin, for an app that serves its build: JavaScript and CSS bundles, fonts, images. */
+export const APP_BUILD_SOURCE: AllowedSource = {
+  source: "'self'",
+  directives: [
+    'script-src',
+    'style-src',
+    'font-src',
+    'img-src',
+    'connect-src',
+    'base-uri',
+    'form-action',
+  ],
+  purpose: 'The app build: JavaScript and CSS bundles, fonts, images',
+  owner: SAGE,
+}
+
+/** MUI styling and Google Fonts, used by every app. */
 export const STYLE_AND_FONT_SOURCES: AllowedSource[] = [
   {
     source: "'unsafe-inline'",
@@ -63,13 +79,6 @@ export const STYLE_AND_FONT_SOURCES: AllowedSource[] = [
     owner: SAGE,
   },
   {
-    source: 'https://maxcdn.bootstrapcdn.com',
-    directives: ['style-src', 'font-src'],
-    purpose:
-      'Bootstrap 3.3.7 stylesheet (loaded with Subresource Integrity) and its glyphicon fonts',
-    owner: 'BootstrapCDN',
-  },
-  {
     source: 'https://fonts.googleapis.com',
     directives: ['style-src'],
     purpose: 'Google Fonts stylesheets (DM Sans, Merriweather, Lato)',
@@ -80,6 +89,17 @@ export const STYLE_AND_FONT_SOURCES: AllowedSource[] = [
     directives: ['font-src'],
     purpose: 'Google Fonts font files',
     owner: 'Google',
+  },
+]
+
+/** The Bootstrap 3 stylesheet that the portals and account apps load from BootstrapCDN. */
+export const BOOTSTRAP_SOURCES: AllowedSource[] = [
+  {
+    source: 'https://maxcdn.bootstrapcdn.com',
+    directives: ['style-src', 'font-src'],
+    purpose:
+      'Bootstrap 3.3.7 stylesheet (loaded with Subresource Integrity) and its glyphicon fonts',
+    owner: 'BootstrapCDN',
   },
 ]
 
@@ -164,6 +184,24 @@ export const STAGING_SYNAPSE_ENDPOINTS: SynapseEndpoints = {
 /** The Synapse web client's CSP violation report endpoint (CSPReportServlet), which logs reports to CloudWatch. */
 export function getCspReportUrl(endpoints: SynapseEndpoints): string {
   return new URL('/Portal/csp-report', endpoints.portal).href
+}
+
+/**
+ * Reads the Synapse endpoints from the environment of an app that is built once per Synapse stack.
+ *
+ * @throws if either endpoint variable is missing
+ */
+export function getSynapseEndpointsFromEnv(
+  env: Record<string, string | undefined>,
+): SynapseEndpoints {
+  const repo = env.VITE_SYNAPSE_REPO_ENDPOINT
+  const portal = env.VITE_SYNAPSE_PORTAL_ENDPOINT
+  if (!repo || !portal) {
+    throw new Error(
+      'VITE_SYNAPSE_REPO_ENDPOINT and VITE_SYNAPSE_PORTAL_ENDPOINT are required for the Content-Security-Policy',
+    )
+  }
+  return { repo, portal }
 }
 
 // Host of the presigned URLs that each stack's repo returns for Synapse-managed files. Stacks not listed (e.g. a
