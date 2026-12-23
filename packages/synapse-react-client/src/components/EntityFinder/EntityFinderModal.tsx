@@ -1,6 +1,6 @@
 import React from 'react'
 import { hasDifference } from '@/utils/functions/ArrayUtils'
-import { Box, Typography } from '@mui/material'
+import { Box, ButtonProps, Typography } from '@mui/material'
 import { Reference } from '@sage-bionetworks/synapse-types'
 import { useEffect, useMemo, useState } from 'react'
 import { ConfirmationDialog } from '../ConfirmationDialog'
@@ -17,6 +17,8 @@ export type EntityFinderModalProps = {
   titleHelpPopoverProps?: HelpPopoverProps
   onConfirm: (selected: Reference[]) => void
   confirmButtonCopy: string
+  /** Extra props for the confirm button, e.g. `loading` while the confirmed action runs */
+  confirmButtonProps?: Omit<ButtonProps, 'onClick' | 'children'>
   onCancel: () => void
   promptCopy?: string
   initialSelected?: Reference[]
@@ -62,7 +64,10 @@ export const EntityFinderModal = (
         fullWidth={false}
         maxWidth="xl"
         titleHelpPopoverProps={props.titleHelpPopoverProps}
-        confirmButtonProps={{ children: props.confirmButtonCopy }}
+        confirmButtonProps={{
+          ...props.confirmButtonProps,
+          children: props.confirmButtonCopy,
+        }}
         onConfirm={() => {
           props.onConfirm(selected)
         }}
