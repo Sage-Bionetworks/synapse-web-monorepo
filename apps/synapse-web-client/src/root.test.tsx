@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { http, HttpHandler, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
 import { createRoutesStub, LoaderFunctionArgs, Outlet } from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
@@ -19,6 +19,11 @@ import {
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import {
+  getPlacePath,
+  PLACE_PREFIXES,
+  PlacePrefix,
+} from 'synapse-react-client/utils/places/PlaceUrl'
+import {
   ACCESS_TOKEN_COOKIE_KEY,
   ONE_SAGE_APPID_QUERY_PARAM_KEY,
 } from 'synapse-react-client/utils/SynapseConstants'
@@ -26,6 +31,7 @@ import AppShell, { handle as shellHandle } from './layouts/AppShell'
 import PlacePage, { loader as placeLoader } from './pages/PlacePage'
 import { NonceProvider } from './nonce'
 import Root, { ErrorBoundary, Layout, loader as rootLoader } from './root'
+import { PLACE_ROUTES } from './placeRoutes'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
@@ -82,6 +88,62 @@ function mockSignedInNavDrawerRequests() {
       HttpResponse.json({ page: [] }),
     ),
   )
+}
+
+const PLACES_WITH_VIEWS = PLACE_PREFIXES.filter(
+  prefix => PLACE_ROUTES[prefix].view,
+)
+
+/** What each place's page shows a signed-in user, and the requests it makes that the default handlers don't answer. */
+const SIGNED_IN_PAGES: Partial<
+  Record<
+    PlacePrefix,
+    { title: string; content: string; handlers: HttpHandler[] }
+  >
+> = {
+  Trash: {
+    title: 'Trash Can',
+    content: 'Your trash can is currently empty.',
+    handlers: [
+      http.get(`${REPO}/repo/v1/trashcan/view`, () =>
+        HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
+      ),
+    ],
+  },
+  Quiz: {
+    title: 'Certification Quiz',
+    // The mock user is certified, so the quiz shows the result of the test they passed
+    content: 'Quiz Passed',
+    handlers: [
+      http.get(`${REPO}/repo/v1//user/:id/certifiedUserPassingRecord`, () =>
+        HttpResponse.json({
+          quizId: 1,
+          passed: true,
+          passedOn: '2026-01-01T00:00:00.000Z',
+          score: 30,
+          corrections: [],
+        }),
+      ),
+      http.get(`${REPO}/repo/v1/certifiedUserTest`, () =>
+        HttpResponse.json({ id: 1, header: '', questions: [] }),
+      ),
+    ],
+  },
+  OAuthClientEditor: {
+    title: 'OAuth Client Manager',
+    content: 'Client',
+    handlers: [
+      http.get(`${REPO}/auth/v1/oauth2/client`, () =>
+        HttpResponse.json({ results: [] }),
+      ),
+    ],
+  },
+  Following: { title: 'Following', content: 'Project Forums', handlers: [] },
+  DownloadCart: {
+    title: 'Your Download List',
+    content: 'No actions are currently required.',
+    handlers: [],
+  },
 }
 
 describe('the app shell', () => {
@@ -151,16 +213,64 @@ describe('the app shell', () => {
     ).toBeInTheDocument()
   })
 
+  // A page's code loads on first use, and the larger pages take a while to transform in a cold test run
+  const PAGE_LOAD_WAIT = { timeout: 4000 }
+
+  it.each(PLACES_WITH_VIEWS)(
+    'shows a signed-in user the %s page at its SynapseWebClient URL',
+    async prefix => {
+      const page = SIGNED_IN_PAGES[prefix]
+      if (!page) {
+        throw new Error(`Add what the ${prefix} page shows to SIGNED_IN_PAGES`)
+      }
+      document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=${MOCK_ACCESS_TOKEN}; path=/`
+      mockSignedInNavDrawerRequests()
+      server.use(...page.handlers)
+      render(<App initialEntries={[getPlacePath(prefix, '0')]} />)
+
+      expect(
+        await screen.findByRole(
+          'heading',
+          { name: page.title },
+          PAGE_LOAD_WAIT,
+        ),
+      ).toBeVisible()
+      expect(
+        await screen.findByText(page.content, undefined, PAGE_LOAD_WAIT),
+      ).toBeVisible()
+    },
+    2 * PAGE_LOAD_WAIT.timeout,
+  )
+
+  it('asks a signed-out user to sign in before showing a page that needs it', async () => {
+    server.use(
+      http.post(`${REPO}/auth/v1/oauth2/introspect`, () =>
+        HttpResponse.json({
+          active: true,
+          sub: MOCK_REALM_PRINCIPAL.anonymousUser,
+        }),
+      ),
+    )
+    render(<App initialEntries={['/Trash:0']} />)
+
+    expect(await screen.findByText('Redirecting to sign in...')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Trash Can' })).toBeNull()
+  })
+
   function loadPlace(path: string) {
     return placeLoader({
       request: new Request(`https://www.synapse.org${path}`),
     } as LoaderFunctionArgs)
   }
 
-  it('answers a path with no page yet with HTTP 404', () => {
-    for (const path of ['/Synapse:syn123/files', '/Unknown:1', '/files']) {
-      expect(loadPlace(path)).toMatchObject({ init: { status: 404 } })
-    }
+  it('gives a place with a view to the page', () => {
+    expect(loadPlace('/Trash:0')).toEqual({ prefix: 'Trash', token: '0' })
+  })
+
+  it('answers a path the app has no view for with HTTP 404', () => {
+    expect(loadPlace('/Synapse:syn123/files')).toMatchObject({
+      init: { status: 404 },
+    })
   })
 
   it('forwards a SynapseWebClient alias', () => {

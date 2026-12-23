@@ -13,7 +13,7 @@ import {
   ONE_SAGE_RESET_PASSWORD_PATH,
   ONE_SAGE_STAGING_URL,
 } from 'synapse-react-client/utils/SynapseConstants'
-import { getPlaceRedirect } from './placeRoutes'
+import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from './placeRoutes'
 
 const PRODUCTION = 'https://www.synapse.org'
 const STAGING = 'https://staging.synapse.org'
@@ -48,6 +48,70 @@ const REDIRECTING_PLACES: Partial<Record<PlacePrefix, true>> = {
   TwoFactorAuth: true,
   Search: true,
 }
+
+/** The places SynapseWebClient showed without asking the user to sign in (AppActivityMapper.openAccessPlaces). */
+const OPEN_PLACES: Partial<Record<PlacePrefix, true>> = {
+  Home: true,
+  Error: true,
+  LoginPlace: true,
+  PasswordReset: true,
+  RegisterAccount: true,
+  Synapse: true,
+  Wiki: true,
+  ComingSoon: true,
+  Governance: true,
+  Challenges: true,
+  Help: true,
+  SearchV2: true,
+  Search: true,
+  Team: true,
+  Map: true,
+  TeamSearch: true,
+  PeopleSearch: true,
+  Profile: true,
+  StandaloneWiki: true,
+  SignedToken: true,
+  PasswordResetSignedToken: true,
+  SynapseForum: true,
+  EmailInvitation: true,
+  AccessRequirements: true,
+  AccessRequirement: true,
+  TrustCenter: true,
+  Plans: true,
+  DataCatalog: true,
+}
+
+describe('PLACE_ROUTES', () => {
+  const placesWithViews = PLACE_PREFIXES.filter(
+    prefix => PLACE_ROUTES[prefix].view,
+  )
+
+  it.each(placesWithViews)(
+    'asks for sign-in to show the %s page only where SynapseWebClient did',
+    prefix => {
+      expect(PLACE_ROUTES[prefix].view?.isOpenToAnyone ?? false).toBe(
+        OPEN_PLACES[prefix] ?? false,
+      )
+    },
+  )
+})
+
+describe('findPlaceView', () => {
+  it('finds the view of a place with its token, still URL-encoded', () => {
+    expect(findPlaceView('/Trash:a%20b')).toEqual({
+      place: { prefix: 'Trash', token: 'a%20b' },
+      view: PLACE_ROUTES.Trash.view,
+    })
+  })
+
+  it.each([
+    ['a place with no view yet', '/Synapse:syn123/files'],
+    ['an unknown place', '/Unknown:1'],
+    ['a path that names no place', '/files'],
+  ])('finds no view for %s', (_, path) => {
+    expect(findPlaceView(path)).toBeNull()
+  })
+})
 
 describe('getPlaceRedirect', () => {
   it.each(PLACE_PREFIXES)(

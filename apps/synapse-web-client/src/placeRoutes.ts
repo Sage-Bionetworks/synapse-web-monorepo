@@ -1,3 +1,4 @@
+import { ComponentType, lazy } from 'react'
 import { SYNAPSE_ENTITY_ID_REGEX } from 'synapse-react-client/utils/functions/RegularExpressions'
 import {
   getOneSageUrl,
@@ -8,6 +9,7 @@ import {
   parseParameterizedPlaceToken,
   parsePlaceUrl,
   PlacePrefix,
+  PlaceUrl,
 } from 'synapse-react-client/utils/places/PlaceUrl'
 import { parseProfilePlaceToken } from 'synapse-react-client/utils/places/ProfilePlaceToken'
 import {
@@ -24,10 +26,24 @@ export type PlaceRequest = {
   repoEndpoint: string
 }
 
-/** How the app answers a SynapseWebClient place. */
+/** What the view of a place receives. */
+export type PlaceViewProps = {
+  /** The place's token, still URL-encoded */
+  token: string
+}
+
+/** The page that shows a place. */
+export type PlaceView = {
+  Component: ComponentType<PlaceViewProps>
+  /** SynapseWebClient showed the place to anyone; other views ask the user to sign in first. */
+  isOpenToAnyone?: true
+}
+
+/** How the app answers a SynapseWebClient place. A place with neither a redirect nor a view yet answers 404. */
 export type PlaceRoute = {
-  /** Where the place goes instead, or `null` to show the place. A place with no page yet answers 404. */
+  /** Where the place goes instead, or `null` to show the place */
   redirect?: (token: string, request: PlaceRequest) => string | null
+  view?: PlaceView
 }
 
 /** Paths SynapseWebClient's server forwarded to a place or another site. */
@@ -135,10 +151,10 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   Map: {},
   TeamSearch: {},
   PeopleSearch: {},
-  Quiz: {},
+  Quiz: { view: { Component: lazy(() => import('./places/QuizPage')) } },
   Account: {},
   ChangeUsername: {},
-  Trash: {},
+  Trash: { view: { Component: lazy(() => import('./places/TrashPage')) } },
   StandaloneWiki: {},
   SignedToken: {},
   Error: {},
@@ -156,12 +172,24 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   PersonalAccessTokens: {
     redirect: toOneSage(ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH),
   },
-  DownloadCart: {},
+  DownloadCart: {
+    // The download list renders its own page header
+    view: {
+      Component: lazy(
+        () =>
+          import('synapse-react-client/components/DownloadCart/DownloadCartPage'),
+      ),
+    },
+  },
   DataAccessManagement: {},
   RequestHistory: {},
-  OAuthClientEditor: {},
+  OAuthClientEditor: {
+    view: { Component: lazy(() => import('./places/OAuthClientEditorPage')) },
+  },
   TwoFactorAuth: { redirect: toOneSage(ONE_SAGE_ACCOUNT_SETTINGS_PATH) },
-  Following: {},
+  Following: {
+    view: { Component: lazy(() => import('./places/FollowingPage')) },
+  },
   TrustCenter: {},
   Chat: {},
   Plans: {},
@@ -187,4 +215,13 @@ export function getPlaceRedirect(request: PlaceRequest): string | null {
     return null
   }
   return PLACE_ROUTES[place.prefix].redirect?.(place.token, request) ?? null
+}
+
+/** The place a path names and the view that shows it, or `null` if the app has no view for it. */
+export function findPlaceView(
+  pathname: string,
+): { place: PlaceUrl; view: PlaceView } | null {
+  const place = parsePlaceUrl(pathname)
+  const view = place && PLACE_ROUTES[place.prefix].view
+  return place && view ? { place, view } : null
 }
