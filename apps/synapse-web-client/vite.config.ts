@@ -31,7 +31,13 @@ export default mergeConfig(
       __SRC_VERSION__: JSON.stringify(srcPackageJson.version),
     },
     ssr: {
-      noExternal: [/^@mui\//, /^@emotion\//, 'use-deep-compare-effect'],
+      noExternal: [
+        /^@mui\//,
+        /^@emotion\//,
+        'use-deep-compare-effect',
+        // entry.server builds the Content Security Policy from it at runtime; it is a build-time package otherwise
+        'vite-config',
+      ],
       optimizeDeps: {
         include: ['@emotion/*', '@mui/*'],
       },

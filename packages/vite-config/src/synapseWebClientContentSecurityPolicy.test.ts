@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import { serializeContentSecurityPolicy } from './contentSecurityPolicy.js'
+import { getSynapseWebClientContentSecurityPolicy } from './synapseWebClientContentSecurityPolicy.js'
+import { parseContentSecurityPolicy as parse } from './testUtils/parseContentSecurityPolicy.js'
+
+// The endpoints in synapse-web-client's .env.<mode> files
+const STACKS = {
+  production: {
+    repo: 'https://repo-prod.prod.sagebase.org',
+    portal: 'https://www.synapse.org',
+    fileDownloads: 'https://data.prod.sagebase.org',
+  },
+  staging: {
+    repo: 'https://repo-staging.prod.sagebase.org',
+    portal: 'https://staging.synapse.org',
+    fileDownloads: 'https://data.prod.sagebase.org',
+  },
+  development: {
+    repo: 'https://repo-dev.dev.sagebase.org',
+    portal: 'https://dev.synapse.org',
+    fileDownloads: 'https://data.dev.sagebase.org',
+  },
+}
+
+const stacks = Object.entries(STACKS).map(([stack, endpoints]) => ({
+  stack,
+  ...endpoints,
+}))
+
+function getPolicy(endpoints: { repo: string; portal: string }) {
+  const { allowedSources, reportUrl } =
+    getSynapseWebClientContentSecurityPolicy({
+      VITE_SYNAPSE_REPO_ENDPOINT: endpoints.repo,
+      VITE_SYNAPSE_PORTAL_ENDPOINT: endpoints.portal,
+    })
+  return {
+    policy: parse(serializeContentSecurityPolicy(allowedSources)),
+    reportUrl,
+  }
+}
+
+describe('getSynapseWebClientContentSecurityPolicy', () => {
+  it.each(stacks)(
+    'allows no eval, inline, or wildcard scripts on $stack',
+    endpoints => {
+      const { policy } = getPolicy(endpoints)
+      expect(policy.get('script-src')).toContain("'self'")
+      for (const source of policy.get('script-src')!) {
+        expect(source).not.toMatch(/^'unsafe-|^(https?:|\*|data:|blob:)$|\*/)
+      }
+      expect(policy.get('default-src')).toEqual(["'none'"])
+      expect(policy.get('object-src')).toEqual(["'none'"])
+    },
+  )
+
+  it.each(stacks)(
+    "connects to the $stack stack's repository, web client, and file downloads, and reports to its web client",
+    ({ repo, portal, fileDownloads }) => {
+      const { policy, reportUrl } = getPolicy({ repo, portal })
+      expect(policy.get('connect-src')).toEqual(
+        expect.arrayContaining([repo, portal, fileDownloads]),
+      )
+      expect(reportUrl).toBe(`${portal}/Portal/csp-report`)
+    },
+  )
+
+  it('connects to no other Synapse stack from a production build', () => {
+    const connectSrc = getPolicy(STACKS.production).policy.get('connect-src')!
+    expect(connectSrc.join(' ')).not.toMatch(/staging|dev\.|localhost/)
+  })
+
+  it('allows no Bootstrap stylesheet, which the web client does not load', () => {
+    const { policy } = getPolicy(STACKS.production)
+    expect(policy.get('style-src')).not.toContain(
+      'https://maxcdn.bootstrapcdn.com',
+    )
+    expect(policy.get('font-src')).not.toContain(
+      'https://maxcdn.bootstrapcdn.com',
+    )
+  })
+
+  it('allows the scripts the Tag Manager container loads on synapse.org', () => {
+    expect(getPolicy(STACKS.production).policy.get('script-src')).toEqual(
+      expect.arrayContaining([
+        'https://www.googletagmanager.com',
+        'https://www.google.com',
+        'https://www.googleadservices.com',
+        'https://t.contentsquare.net',
+        'https://script.hj.contentsquare.net',
+      ]),
+    )
+  })
+
+  it('refuses a build without the Synapse endpoints', () => {
+    expect(() =>
+      getSynapseWebClientContentSecurityPolicy({
+        VITE_SYNAPSE_PORTAL_ENDPOINT: STACKS.staging.portal,
+      }),
+    ).toThrow(/VITE_SYNAPSE_REPO_ENDPOINT/)
+  })
+})

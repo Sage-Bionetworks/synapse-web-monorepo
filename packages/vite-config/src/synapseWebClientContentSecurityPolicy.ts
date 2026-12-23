@@ -1,0 +1,94 @@
+/**
+ * Content Security Policy for synapse-web-client, the React Synapse web client: the documented list of origins that may
+ * supply script, frames, and other content to it (NIST SP 800-53 SC-18, SWC-8037). It is sent as a response header
+ * (`contentSecurityPolicyHeader.ts`).
+ *
+ * Like the account apps, it is built once per Synapse stack, so its Synapse origins come from the build's
+ * `VITE_SYNAPSE_REPO_ENDPOINT` and `VITE_SYNAPSE_PORTAL_ENDPOINT`. While pages move from the GWT web client, the GWT
+ * client's `ContentSecurityPolicy.ALLOWED_SOURCES` is the reference for the sources a ported page needs.
+ */
+import {
+  type AllowedSource,
+  type ContentSecurityPolicyConfig,
+  APP_BUILD_SOURCE,
+  GOOGLE_ADS,
+  GOOGLE_ANALYTICS_SOURCES,
+  SAGE,
+  STYLE_AND_FONT_SOURCES,
+  getCspReportUrl,
+  getSynapseEndpointsFromEnv,
+  getSynapseSources,
+} from './contentSecurityPolicy.js'
+
+const CONTENTSQUARE = 'Contentsquare (Hotjar)'
+
+const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
+  APP_BUILD_SOURCE,
+  {
+    source: 'data:',
+    directives: ['img-src'],
+    purpose: 'Images inlined by the build',
+    owner: SAGE,
+  },
+  {
+    source: 'blob:',
+    directives: ['img-src'],
+    purpose: 'Synapse files fetched into object URLs: avatars',
+    owner: SAGE,
+  },
+  {
+    // A path-scoped source: images from this one bucket, not from any S3 bucket
+    source: 'https://s3.amazonaws.com/static.synapse.org/',
+    directives: ['img-src'],
+    purpose: 'Illustrations and spinners in the static.synapse.org bucket',
+    owner: 'Amazon Web Services (Sage-owned bucket)',
+  },
+  ...STYLE_AND_FONT_SOURCES,
+  ...GOOGLE_ANALYTICS_SOURCES,
+  // The Tag Manager container loads these tags only on synapse.org
+  {
+    source: 'https://www.google.com',
+    directives: ['script-src'],
+    purpose: 'Google Ads tags loaded by the Tag Manager container',
+    owner: GOOGLE_ADS,
+  },
+  {
+    source: 'https://www.googleadservices.com',
+    directives: ['script-src'],
+    purpose:
+      'Google Ads conversion tags loaded by the Tag Manager container (SWC-7749)',
+    owner: GOOGLE_ADS,
+  },
+  {
+    source: 'https://t.contentsquare.net',
+    directives: ['script-src'],
+    purpose:
+      'Contentsquare tag loader and runtime for the Hotjar NPS survey, loaded by the Tag Manager container (SWC-7749)',
+    owner: CONTENTSQUARE,
+  },
+  {
+    source: 'https://script.hj.contentsquare.net',
+    directives: ['script-src', 'font-src'],
+    purpose: 'Hotjar NPS survey widget script and fonts (SWC-7749)',
+    owner: CONTENTSQUARE,
+  },
+]
+
+/**
+ * The web client's policy for the Synapse stack in the build's environment. Violations are reported to that stack's
+ * web client.
+ *
+ * @throws if `VITE_SYNAPSE_REPO_ENDPOINT` or `VITE_SYNAPSE_PORTAL_ENDPOINT` is missing
+ */
+export function getSynapseWebClientContentSecurityPolicy(
+  env: Record<string, string | undefined>,
+): ContentSecurityPolicyConfig {
+  const endpoints = getSynapseEndpointsFromEnv(env)
+  return {
+    allowedSources: [
+      ...SYNAPSE_WEB_CLIENT_SOURCES,
+      ...getSynapseSources(endpoints),
+    ],
+    reportUrl: getCspReportUrl(endpoints),
+  }
+}
