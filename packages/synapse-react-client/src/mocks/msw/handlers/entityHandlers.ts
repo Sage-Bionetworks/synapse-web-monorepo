@@ -494,3 +494,24 @@ export function getEntityVersionsHandler(
       HttpResponse.json(getVersionsPage(request, versions, pageSize)),
   )
 }
+
+/** Handles `DELETE /entity/:id/version/:versionNumber`, or fails it with `reason` when `status` is 400 or more. */
+export function getDeleteEntityVersionHandler(
+  backendOrigin: string,
+  options: {
+    onRequest?: (entityId: string, versionNumber: number) => void
+    status?: number
+    reason?: string
+  } = {},
+) {
+  const { onRequest, status = 200, reason } = options
+  return http.delete<{ entityId: string; versionNumber: string }>(
+    `${backendOrigin}${ENTITY_ID_VERSION(':entityId', ':versionNumber')}`,
+    ({ params }) => {
+      onRequest?.(params.entityId, Number(params.versionNumber))
+      return status >= 400
+        ? HttpResponse.json({ reason }, { status })
+        : new HttpResponse(null, { status })
+    },
+  )
+}
