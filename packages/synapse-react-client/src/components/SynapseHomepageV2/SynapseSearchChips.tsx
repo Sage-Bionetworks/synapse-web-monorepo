@@ -1,4 +1,5 @@
 import { Chip, Typography } from '@mui/material'
+import { useNavigate } from 'react-router'
 import { SearchQuery, KeyValue } from '@sage-bionetworks/synapse-types'
 import { DEFAULT_SEARCH_QUERY } from '@/utils/searchDefaults'
 
@@ -19,11 +20,8 @@ const projectKeyValue: KeyValue = {
   not: false,
 }
 
-export type SynapseSearchChipsProps = {
-  gotoPlace: (href: string) => void
-}
-
-export function SynapseSearchChips({ gotoPlace }: SynapseSearchChipsProps) {
+export function SynapseSearchChips() {
+  const navigate = useNavigate()
   return (
     <>
       {searchValues.map(value => {
@@ -50,7 +48,7 @@ export function SynapseSearchChips({ gotoPlace }: SynapseSearchChipsProps) {
                 queryTerm: [value],
                 booleanQuery: value == 'Cancer' ? [projectKeyValue] : undefined,
               }
-              gotoPlace(
+              void navigate(
                 `/SearchV2:default?query=${encodeURIComponent(
                   JSON.stringify(searchQuery),
                 )}`,

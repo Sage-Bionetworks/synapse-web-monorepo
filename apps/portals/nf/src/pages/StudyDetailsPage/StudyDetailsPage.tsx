@@ -71,7 +71,7 @@ function StudyDetailsPage() {
   const { studyId } = useParams<{ studyId: string }>()
 
   if (!studyId) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

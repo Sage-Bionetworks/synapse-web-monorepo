@@ -153,7 +153,7 @@ function TaskTab() {
       />
     )
   }
-  return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+  return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
 }
 
 export default TaskTab

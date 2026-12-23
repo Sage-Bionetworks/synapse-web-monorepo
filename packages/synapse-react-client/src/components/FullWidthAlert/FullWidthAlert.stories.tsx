@@ -50,15 +50,11 @@ export const SynapseNavDrawerIsShowing: Story = {
   },
   render: args => (
     <>
-      <SynapseNavDrawer
-        initIsOpen={false}
-        gotoPlace={(href: string) => {
-          window.alert(`Nav bar calling back to change route to ${href}`)
-        }}
-      />
+      <SynapseNavDrawer initIsOpen={false} />
       <FullWidthAlert {...args} />
     </>
   ),
+  parameters: { withRouter: true },
   decorators: [
     Story => {
       useEffect(() => {

@@ -1,13 +1,10 @@
 import { Meta, StoryObj } from '@storybook/react-vite'
-import { fn } from 'storybook/test'
 import ErrorPage, { ErrorPageProps, SynapseErrorType } from './ErrorPage'
 import { DoiObjectType } from '@sage-bionetworks/synapse-client'
 
 const meta: Meta<ErrorPageProps> = {
   title: 'Synapse/ErrorPage',
-  args: {
-    gotoPlace: fn(),
-  },
+  parameters: { withRouter: true },
   component: ErrorPage,
 } satisfies Meta
 export default meta

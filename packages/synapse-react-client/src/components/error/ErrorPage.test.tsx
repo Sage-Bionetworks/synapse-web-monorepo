@@ -3,6 +3,7 @@ import { MOCK_DOI } from '@/mocks/doi/MockDoi'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import ErrorPage, {
   ACCESS_DENIED_ANONYMOUS_ACTION_DESCRIPTION,
   ACCESS_DENIED_ANONYMOUS_MESSAGE,
@@ -18,14 +19,13 @@ import ErrorPage, {
 } from './ErrorPage'
 import { DoiObjectType } from '@sage-bionetworks/synapse-client'
 
-const mockGotoPlace = vi.fn()
-
 function renderComponent(props: ErrorPageProps, isAuthenticated: boolean) {
-  const component = render(<ErrorPage {...props} />, {
-    wrapper: createWrapper({
-      isAuthenticated,
-    }),
-  })
+  const component = render(
+    <MemoryRouter>
+      <ErrorPage {...props} />
+    </MemoryRouter>,
+    { wrapper: createWrapper({ isAuthenticated }) },
+  )
   return { component }
 }
 
@@ -52,7 +52,6 @@ describe('ErrorPage: basic functionality', () => {
       type: SynapseErrorType.ACCESS_DENIED,
       id: 'syn123',
       objectType: DoiObjectType.ENTITY,
-      gotoPlace: mockGotoPlace,
     }
     const { user } = await setUp(props, true)
     expect(screen.getByRole('img').getAttribute('title')).toBe(
@@ -92,23 +91,19 @@ describe('ErrorPage: basic functionality', () => {
       type: SynapseErrorType.ACCESS_DENIED,
       id: 'syn123',
       objectType: DoiObjectType.ENTITY,
-      gotoPlace: mockGotoPlace,
     }
-    const { user } = await setUp(props, false)
+    await setUp(props, false)
 
     await screen.findByText(ACCESS_DENIED_ANONYMOUS_MESSAGE)
     await screen.findByText(ACCESS_DENIED_ANONYMOUS_ACTION_DESCRIPTION)
 
-    const logInLink = screen.getByText(LOG_IN_LINK_TEXT)
-    await user.click(logInLink)
-    await waitFor(() =>
-      expect(mockGotoPlace).toHaveBeenLastCalledWith('/LoginPlace:0'),
-    )
+    expect(
+      screen.getByRole('link', { name: LOG_IN_LINK_TEXT }),
+    ).toHaveAttribute('href', '/LoginPlace:0')
   })
   it('404 error page', async () => {
     const props: ErrorPageProps = {
       type: SynapseErrorType.NOT_FOUND,
-      gotoPlace: mockGotoPlace,
     }
     await setUp(props, false)
     await screen.findByText(NOT_FOUND_TITLE)
@@ -117,7 +112,6 @@ describe('ErrorPage: basic functionality', () => {
   it('Synapse Down error page', async () => {
     const props: ErrorPageProps = {
       type: SynapseErrorType.DOWN,
-      gotoPlace: mockGotoPlace,
     }
     await setUp(props, false)
     await screen.findByText(SYNAPSE_DOWN_TITLE)

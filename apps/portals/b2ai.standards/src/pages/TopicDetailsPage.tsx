@@ -75,7 +75,7 @@ export default function TopicDetailsPage() {
     return <ErrorBanner error={error} />
   }
   if (!id) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
   if (isLoading) {
     return <LinearProgress />
@@ -83,7 +83,7 @@ export default function TopicDetailsPage() {
 
   const current = topics.find(t => t[T.ID] === id)
   if (!current) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   const relatedTopics = parseJsonLinks(current[T.RELATED_TOPICS_JSON])

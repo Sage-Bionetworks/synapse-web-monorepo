@@ -131,12 +131,8 @@ const SynapseComponents = {
     () =>
       import('./components/EntityViewScopeEditor/EntityViewScopeEditorModal'),
   ),
-  CreateProjectModal: lazy(() =>
-    import('./components/CreateProjectModal/CreateProjectModal').then(m => ({
-      default: m.CreateProjectModal,
-    })),
-  ),
-  ErrorPage: lazy(() => import('./components/error/ErrorPage')),
+  CreateProjectModal: lazy(() => import('./swc/features/CreateProjectModal')),
+  ErrorPage: lazy(() => import('./swc/features/ErrorPage')),
   EvaluationCard: lazy(() => import('./components/Evaluation/EvaluationCard')),
   EvaluationEditorPage: lazy(
     () => import('./components/Evaluation/EvaluationEditorPage'),
@@ -210,16 +206,10 @@ const SynapseComponents = {
   SubscriptionPage: lazy(() => import('./components/SubscriptionPage')),
   SynapseChat: lazy(() => import('./components/SynapseChat/SynapseChat')),
   SynapseGrid: lazy(() => import('./components/DataGrid/SynapseGrid')),
-  SynapseFooter: lazy(() => import('./components/SynapseFooter/SynapseFooter')),
-  SynapseHomepageV2: lazy(
-    () => import('./components/SynapseHomepageV2/SynapseHomepageV2'),
-  ),
-  SynapseNavDrawer: lazy(
-    () => import('./components/SynapseNavDrawer/SynapseNavDrawer'),
-  ),
-  SynapsePlansPage: lazy(
-    () => import('./components/SynapseHomepageV2/SynapsePlansPage'),
-  ),
+  SynapseFooter: lazy(() => import('./swc/features/SynapseFooter')),
+  SynapseHomepageV2: lazy(() => import('./swc/features/SynapseHomepageV2')),
+  SynapseNavDrawer: lazy(() => import('./swc/features/SynapseNavDrawer')),
+  SynapsePlansPage: lazy(() => import('./swc/features/SynapsePlansPage')),
   SynapsePortalBanners: lazy(
     () => import('./components/SynapsePortalBanners/SynapsePortalBanners'),
   ),

@@ -120,7 +120,7 @@ function DatasetDetailsPage() {
   const { id } = useParams<{ id: string }>()
 
   if (!id) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

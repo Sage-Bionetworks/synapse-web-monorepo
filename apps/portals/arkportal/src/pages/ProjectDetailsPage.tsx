@@ -38,7 +38,7 @@ function ProjectDetailsPage() {
   const { Project } = useParams<{ Project: string }>()
 
   if (!Project) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

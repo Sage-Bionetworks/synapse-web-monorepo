@@ -50,7 +50,7 @@ function ToolDetailsPage() {
   const { resourceId } = useParams<{ resourceId: string }>()
 
   if (!resourceId) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (
