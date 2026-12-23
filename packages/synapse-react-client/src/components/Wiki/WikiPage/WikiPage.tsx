@@ -6,6 +6,7 @@ import MarkdownSynapse, {
 import OldWikiVersionAlert from '@/components/Wiki/WikiHistory/OldWikiVersionAlert'
 import WikiModifiedFooter from '@/components/Wiki/WikiHistory/WikiModifiedFooter'
 import { useWikiPageTree } from '@/components/Wiki/WikiPageTree/useWikiPageTree'
+import WikiPageOrderEditor from '@/components/Wiki/WikiPageTree/WikiPageOrderEditor'
 import WikiPageTree from '@/components/Wiki/WikiPageTree/WikiPageTree'
 import { useGetEntityHeader } from '@/synapse-queries/entity/useGetEntityHeaders'
 import {
@@ -35,6 +36,10 @@ export type WikiPageProps = {
   fallsBackToRootPage?: boolean
   /** Whether the reader may edit the wiki, which lets them restore an old version of a page */
   canEdit?: boolean
+  /** Shows the page order editor in place of an entity wiki's page tree */
+  isReorderingPages?: boolean
+  /** Called when the user finishes reordering the pages */
+  onReorderDone?: () => void
 }
 
 /**
@@ -47,6 +52,8 @@ export default function WikiPage(props: WikiPageProps) {
     getWikiPagePath,
     fallsBackToRootPage = false,
     canEdit = false,
+    isReorderingPages = false,
+    onReorderDone,
   } = props
   const { ownerObjectType, ownerObjectId } = wikiPage
   const isEntityWiki = ownerObjectType === ObjectType.ENTITY
@@ -77,10 +84,13 @@ export default function WikiPage(props: WikiPageProps) {
     rootWikiPageKey.data?.wikiPageId
   // SynapseWebClient showed the page tree only for an entity wiki with subpages
   const hasPageTree = isEntityWiki && (tree.root?.children.length ?? 0) > 0
+  const isShowingOrderEditor = isEntityWiki && isReorderingPages
+  const hasSidePanel = hasPageTree || isShowingOrderEditor
   // The tree's root is labelled with the entity's name
   const { data: entityHeader } = useGetEntityHeader(
-    hasPageTree ? ownerObjectId : undefined,
+    hasSidePanel ? ownerObjectId : undefined,
   )
+  const rootTitle = entityHeader?.name ?? ownerObjectId
   const [isTreeShowing, setIsTreeShowing] = useState(true)
 
   let body = <SynapseSpinner />
@@ -113,20 +123,32 @@ export default function WikiPage(props: WikiPageProps) {
   }
 
   return (
-    <Box className={hasPageTree ? styles.layout : undefined}>
+    <Box className={hasSidePanel ? styles.layout : undefined}>
+      {isShowingOrderEditor && (
+        <Box className={styles.tree}>
+          <WikiPageOrderEditor
+            entityId={ownerObjectId}
+            rootTitle={rootTitle}
+            onDone={() => onReorderDone?.()}
+          />
+        </Box>
+      )}
       {hasPageTree && (
         // Hidden rather than removed, so the pages the reader expanded stay expanded
-        <Box className={styles.tree} hidden={!isTreeShowing}>
+        <Box
+          className={styles.tree}
+          hidden={!isTreeShowing || isShowingOrderEditor}
+        >
           <WikiPageTree
             root={tree.root!}
             currentWikiPageId={currentWikiPageId}
-            rootTitle={entityHeader?.name ?? ownerObjectId}
+            rootTitle={rootTitle}
             getWikiPagePath={getWikiPagePath}
           />
         </Box>
       )}
       <Box className={styles.content}>
-        {hasPageTree && (
+        {hasPageTree && !isShowingOrderEditor && (
           <Button
             size="small"
             variant="text"
