@@ -7,6 +7,7 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
+import { useIsHydrated } from 'synapse-react-client/utils/hooks/useIsHydrated'
 import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
 import NotFoundPage from './NotFoundPage'
 
@@ -29,14 +30,19 @@ export function loader({ request }: LoaderFunctionArgs) {
 
 export default function PlacePage() {
   const place = useLoaderData<typeof loader>()
+  const isHydrated = useIsHydrated()
   const view = place && PLACE_ROUTES[place.prefix].view
   if (!place || !view) {
     return <NotFoundPage />
   }
-  const content = (
+  // The server doesn't know the user's session: a view rendered there would query Synapse as an anonymous user, and
+  // the browser would then render different content. Views render once the page runs in the browser.
+  const content = isHydrated ? (
     <Suspense fallback={<SynapseSpinner />}>
       <view.Component token={place.token} />
     </Suspense>
+  ) : (
+    <SynapseSpinner />
   )
   return view.isOpenToAnyone ? (
     content
