@@ -1,0 +1,44 @@
+.layout {
+  display: flex;
+  gap: 30px;
+  align-items: flex-start;
+}
+
+.tree {
+  flex: 0 0 25%;
+  min-width: 200px;
+}
+
+.content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.treeToggle {
+  margin-bottom: 10px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.title {
+  margin: 0;
+}
+
+.notice {
+  margin-bottom: 15px;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .tree {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
