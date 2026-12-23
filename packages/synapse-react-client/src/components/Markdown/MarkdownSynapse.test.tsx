@@ -435,7 +435,7 @@ describe('MarkdownSynapse tests', () => {
       })
       expect(container).toMatchSnapshot()
     })
-    it('supports bootstrap rows and columns', () => {
+    it('lays out bootstrap rows and columns with MUI Grid instead of Bootstrap classes', () => {
       const { container } = renderComponent({
         markdown:
           '{row}\n' +
@@ -450,7 +450,27 @@ describe('MarkdownSynapse tests', () => {
           ' {column}\n' +
           '{row}',
       })
-      expect(container).toMatchSnapshot()
+      // Hosts style the container by its class
+      const row = container.querySelector(
+        '.container-fluid > .MuiGrid-container',
+      )
+      const columns = [...row!.children]
+      expect(columns.map(column => column.textContent?.trim())).toEqual([
+        'Left',
+        'Center',
+        'Right',
+      ])
+      for (const column of columns) {
+        expect(column).toHaveClass('MuiGrid-grid-xs-12', 'MuiGrid-grid-sm-4')
+      }
+      expect(container.querySelector('.row, [class*="col-sm-"]')).toBeNull()
+    })
+
+    it('leaves a column outside a row as ordinary markup', () => {
+      renderComponent({ markdown: '<div class="col-sm-6">Alone</div>' })
+      const column = screen.getByText('Alone')
+      expect(column).toHaveClass('col-sm-6')
+      expect(column).not.toHaveClass('MuiGrid-root')
     })
 
     it('should not warn when a plot widget is a direct child of a paragraph', () => {
