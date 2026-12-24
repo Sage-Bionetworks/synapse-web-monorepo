@@ -1,4 +1,5 @@
 import SynapseClient, { deleteMemberFromTeam } from '@/synapse-client'
+import { KeyFactory } from '@/synapse-queries/KeyFactory'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
   Count,
@@ -15,6 +16,7 @@ import {
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-types'
 import {
+  QueryClient,
   queryOptions,
   useMutation,
   UseMutationOptions,
@@ -208,23 +210,61 @@ export function useInviteUserToTeam(
   })
 }
 
+export type TeamMembershipParam = {
+  teamId: string
+  userId: string
+}
+
+/** Invalidates every query that changes when the user joins the team */
+export function invalidateTeamMembershipQueries(
+  queryClient: QueryClient,
+  keyFactory: KeyFactory,
+  { teamId, userId }: TeamMembershipParam,
+) {
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getAllOpenMembershipInvitationsQueryKey(),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getMembershipStatusQueryKey(teamId, userId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getIsUserMemberOfTeamQueryKey(teamId, userId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getTeamMembersQueryKey(teamId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getAllSubmissionTeamsQueryKeys(),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getAllUserTeamsQueryKey(),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getTeamMemberCountQueryKey(teamId),
+    }),
+    // Adding a user who asked to join accepts their request
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getTeamOpenRequestsQueryKey(teamId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getTeamOpenRequestCountQueryKey(teamId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: keyFactory.getOpenMembershipRequestCountQueryKey(),
+    }),
+  ])
+}
+
 export function useAddMemberToTeam(
   options?: Partial<
-    UseMutationOptions<
-      void,
-      SynapseClientError,
-      { teamId: string; userId: string }
-    >
+    UseMutationOptions<void, SynapseClientError, TeamMembershipParam>
   >,
 ) {
   const queryClient = useQueryClient()
   const { accessToken, keyFactory } = useSynapseContext()
 
-  return useMutation<
-    void,
-    SynapseClientError,
-    { teamId: string; userId: string }
-  >({
+  return useMutation<void, SynapseClientError, TeamMembershipParam>({
     ...options,
     mutationFn: ({ teamId, userId }) =>
       SynapseClient.addTeamMemberAsAuthenticatedUserOrAdmin(
@@ -236,32 +276,7 @@ export function useAddMemberToTeam(
       if (options?.onSuccess) {
         options.onSuccess(data, variables, ctx, ...rest)
       }
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getAllOpenMembershipInvitationsQueryKey(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getMembershipStatusQueryKey(
-            variables.teamId,
-            variables.userId,
-          ),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getIsUserMemberOfTeamQueryKey(
-            variables.teamId,
-            variables.userId,
-          ),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getTeamMembersQueryKey(variables.teamId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getAllSubmissionTeamsQueryKeys(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getAllUserTeamsQueryKey(),
-        }),
-      ])
+      await invalidateTeamMembershipQueries(queryClient, keyFactory, variables)
     },
   })
 }
@@ -347,11 +362,6 @@ export function useDeleteMembershipInvitation(
       }
     },
   })
-}
-
-export type TeamMembershipParam = {
-  teamId: string
-  userId: string
 }
 
 export function useDeleteTeamMembership(
