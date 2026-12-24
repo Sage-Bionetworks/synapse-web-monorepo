@@ -5,6 +5,7 @@ import {
   PaginatedTeamIds,
 } from '@sage-bionetworks/synapse-client'
 import {
+  AccessControlList,
   CreateMembershipRequestRequest,
   CreateTeamRequest,
   ListWrapper,
@@ -17,6 +18,7 @@ import {
 import { cloneDeep, uniqueId } from 'lodash-es'
 import { http, HttpResponse } from 'msw'
 import {
+  mockTeamAcl,
   mockTeamMembershipInvitations,
   mockTeamMembershipStatuses,
   mockTeamOpenRequests,
@@ -36,6 +38,10 @@ function createMockTeamState() {
     }),
     statuses: new BasicMockedCrudService<TeamMembershipStatus>({
       initialData: mockTeamMembershipStatuses as TeamMembershipStatus[],
+    }),
+    acls: new BasicMockedCrudService<AccessControlList, 'id'>({
+      initialData: [mockTeamAcl as AccessControlList],
+      idField: 'id',
     }),
     openRequests: cloneDeep(mockTeamOpenRequests) as MembershipRequest[],
   }
@@ -80,7 +86,7 @@ const defaultInvitationStore = createInvitationStore(
 )
 
 /**
- * Restores the mock teams, statuses, open requests and invitations to their fixtures, undoing what
+ * Restores the mock teams, statuses, ACLs, open requests and invitations to their fixtures, undoing what
  * earlier requests changed. `server.ts` calls it after every test, and Storybook's preview before every story.
  */
 export function resetMockTeamData() {
@@ -443,6 +449,63 @@ export function getSearchTeamsHandler(backendOrigin: string) {
   })
 }
 
+/** Serves `PUT /team`: saves the team with a new etag */
+export function getUpdateTeamHandler(backendOrigin: string) {
+  return http.put<never, Team>(
+    `${backendOrigin}/repo/v1/team`,
+    async ({ request }) => {
+      const team = await request.json()
+      if (!mockTeamState.teams.getOneById(team.id)) {
+        return notFound(`Team id: '${team.id}' does not exist`)
+      }
+      const updatedTeam = mockTeamState.teams.update(team.id, {
+        ...team,
+        etag: uniqueId('etag'),
+        modifiedOn: new Date().toISOString(),
+      })
+      return HttpResponse.json(updatedTeam, { status: 200 })
+    },
+  )
+}
+
+/** Serves `DELETE /team/:id` */
+export function getDeleteTeamHandler(backendOrigin: string) {
+  return http.delete(`${backendOrigin}/repo/v1/team/:teamId`, ({ params }) => {
+    const teamId = params.teamId as string
+    if (!mockTeamState.teams.getOneById(teamId)) {
+      return notFound(`Team id: '${teamId}' does not exist`)
+    }
+    mockTeamState.teams.delete(teamId)
+    return new HttpResponse(null, { status: 204 })
+  })
+}
+
+/** Serves `GET /team/:id/acl` and `PUT /team/acl` */
+export function getTeamAclHandlers(backendOrigin: string) {
+  return [
+    http.get(`${backendOrigin}/repo/v1/team/:teamId/acl`, ({ params }) => {
+      const acl = mockTeamState.acls.getOneById(params.teamId as string)
+      if (!acl) {
+        return notFound(`No ACL for team ${params.teamId}`)
+      }
+      return HttpResponse.json(acl, { status: 200 })
+    }),
+    http.put<never, AccessControlList>(
+      `${backendOrigin}/repo/v1/team/acl`,
+      async ({ request }) => {
+        const acl = await request.json()
+        const savedAcl = { ...acl, etag: uniqueId('acl-etag') }
+        if (mockTeamState.acls.getOneById(acl.id)) {
+          mockTeamState.acls.update(acl.id, savedAcl)
+        } else {
+          mockTeamState.acls.create(savedAcl)
+        }
+        return HttpResponse.json(savedAcl, { status: 200 })
+      },
+    ),
+  ]
+}
+
 /**
  * The mock team services. They share the mock team state; the invitations are `initialInvitations` when given,
  * otherwise the default mock invitations. {@link resetMockTeamData} restores both.
@@ -459,6 +522,9 @@ export default function getAllTeamHandlers(
     getTeamHandler(backendOrigin),
     getTeamListHandler(backendOrigin),
     getCreateTeamHandler(backendOrigin),
+    getUpdateTeamHandler(backendOrigin),
+    getDeleteTeamHandler(backendOrigin),
+    ...getTeamAclHandlers(backendOrigin),
     getSearchTeamsHandler(backendOrigin),
     getTeamMembershipStatusHandler(backendOrigin),
     getUpdateTeamMembershipStatusHandler(backendOrigin, invitations),
