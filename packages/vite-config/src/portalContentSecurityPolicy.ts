@@ -8,6 +8,7 @@ import {
   BOOTSTRAP_SOURCES,
   EXTERNAL_STORAGE_SOURCES,
   GOOGLE_ANALYTICS_SOURCES,
+  GOOGLE_MAPS_SOURCE,
   HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   PRODUCTION_SYNAPSE_ENDPOINTS,
   SAGE,
@@ -170,14 +171,8 @@ export const PORTAL_ALLOWED_SOURCES: Record<string, AllowedSource[]> = {
     ...jiraServiceDeskWidget,
     shortLinks,
   ],
-  challenges: [
-    {
-      source: 'https://maps.googleapis.com',
-      directives: ['script-src', 'connect-src'],
-      purpose: 'Google Maps JavaScript API for the challenge participant map',
-      owner: 'Google',
-    },
-  ],
+  // The challenge participant map
+  challenges: [GOOGLE_MAPS_SOURCE],
   classic: [newsFeed('https://sclasportnews.wpenginepowered.com')],
   eliteportal: [newsFeed('https://news.eliteportal.org')],
   namhub: [newsFeed('https://nhdcc.wpenginepowered.com')],
