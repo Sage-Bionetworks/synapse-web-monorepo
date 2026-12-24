@@ -1,8 +1,11 @@
+import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
 import { getAllOfPaginatedService } from '@/synapse-client/SynapseClient'
 import { SynapseClientError, useSynapseContext } from '@/utils'
 import { AccessRequirementSubject } from '@/utils/places/AccessRequirementPlaceToken'
 import {
   AccessRequirement,
+  AccessRequirementPermissions,
+  BatchAccessApprovalInfoResponse,
   PaginatedResultsOfAccessRequirement,
   RestrictableObjectType,
   SynapseClient,
@@ -74,5 +77,55 @@ export function useGetSubjectAccessRequirements(
     ...options,
     queryKey: keyFactory.getSubjectAccessRequirementsQueryKey(subject),
     queryFn: () => getAllSubjectAccessRequirements(synapseClient, subject),
+  })
+}
+
+/** Whether the current user has an approval for each access requirement; runs only when signed in */
+export function useGetAccessApprovalInfo(
+  accessRequirementIds: string[],
+  options?: Partial<
+    UseQueryOptions<BatchAccessApprovalInfoResponse, SynapseClientError>
+  >,
+) {
+  const { accessToken, keyFactory, synapseClient } = useSynapseContext()
+  const isSignedIn = accessToken != null
+  const { data: currentUserProfile } = useGetCurrentUserProfile({
+    enabled: isSignedIn,
+  })
+  const userId = currentUserProfile?.ownerId
+  return useQuery({
+    ...options,
+    enabled: isSignedIn && userId != null && (options?.enabled ?? true),
+    queryKey: keyFactory.getAccessApprovalInfoQueryKey(
+      userId ?? '',
+      accessRequirementIds,
+    ),
+    queryFn: () =>
+      synapseClient.accessApprovalServicesClient.postRepoV1AccessApprovalInformation(
+        {
+          batchAccessApprovalInfoRequest: {
+            userId,
+            accessRequirementIds,
+          },
+        },
+      ),
+  })
+}
+
+export function useGetAccessRequirementPermissions(
+  accessRequirementId: string,
+  options?: Partial<
+    UseQueryOptions<AccessRequirementPermissions, SynapseClientError>
+  >,
+) {
+  const { keyFactory, synapseClient } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey:
+      keyFactory.getAccessRequirementPermissionsQueryKey(accessRequirementId),
+    queryFn: () =>
+      synapseClient.accessRequirementServicesClient.getRepoV1AccessRequirementRequirementIdPermissions(
+        { requirementId: accessRequirementId },
+      ),
   })
 }
