@@ -29,6 +29,7 @@ import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 's
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
 import { mockUserBundle } from 'synapse-react-client/mocks/user/mock_user_profile'
 import { mockPaginatedEntityHeaders } from 'synapse-react-client/mocks/entity/mockEntity'
+import { encodeSignedToken } from 'synapse-react-client/mocks/team/mockSignedToken'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
 import { FILE_PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/FilesArea'
 import {
@@ -204,6 +205,19 @@ const PLACE_PAGES = {
     handlers: [
       http.get(`${REPO}/repo/v1/teams`, () =>
         HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
+      ),
+    ],
+  },
+  EmailInvitation: {
+    token: encodeSignedToken({
+      concreteType: 'org.sagebionetworks.repo.model.MembershipInvtnSignedToken',
+      membershipInvitationId: '77',
+    }),
+    // A signed-in user's valid invitation only redirects, so the page shows why a missing one can't be accepted
+    content: 'Invitation not found',
+    handlers: [
+      http.post(`${REPO}/repo/v1/membershipInvitation/:id`, () =>
+        HttpResponse.json({ reason: 'Invitation not found' }, { status: 404 }),
       ),
     ],
   },
