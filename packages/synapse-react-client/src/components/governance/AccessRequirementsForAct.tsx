@@ -1,3 +1,4 @@
+import { CreateOrUpdateAccessRequirementWizard } from '@/components/CreateOrUpdateAccessRequirementWizard/CreateOrUpdateAccessRequirementWizard'
 import { EntityLink } from '@/components/EntityLink'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import PlacePageLayout from '@/components/layout/PlacePageLayout'
@@ -5,20 +6,28 @@ import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import {
   useGetAccessApprovalInfo,
   useGetSubjectAccessRequirements,
+  useInvalidateAccessRequirementQueries,
 } from '@/synapse-queries/dataaccess/useAccessRequirementManagement'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
-import { AccessRequirementSubject } from '@/utils/places/AccessRequirementPlaceToken'
-import { Stack, Typography } from '@mui/material'
+import {
+  AccessRequirementSubject,
+  getAccessRequirementPath,
+} from '@/utils/places/AccessRequirementPlaceToken'
+import Add from '@mui/icons-material/Add'
+import { Box, Button, Stack, Typography } from '@mui/material'
 import {
   AccessRequirement,
   BatchAccessApprovalInfoResponse,
   RestrictableObjectType,
 } from '@sage-bionetworks/synapse-client'
-import { useMemo } from 'react'
+import { RestrictableObjectType as LegacyRestrictableObjectType } from '@sage-bionetworks/synapse-types'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
 import AccessRequirementCard from './AccessRequirementCard'
 import TeamPlaceLink from './TeamPlaceLink'
 
 export const ALL_CONDITIONS_FOR_TEXT = 'All conditions for'
+export const CREATE_AR_BUTTON_TEXT = 'Create New Access Requirement'
 export const NO_ACCESS_REQUIREMENTS_TEXT = 'No access requirements found'
 
 export type AccessRequirementsForActProps = {
@@ -48,6 +57,10 @@ export default function AccessRequirementsForAct({
   subject,
 }: AccessRequirementsForActProps) {
   const { isAuthenticated } = useSynapseContext()
+  const invalidateAccessRequirementQueries =
+    useInvalidateAccessRequirementQueries()
+  const navigate = useNavigate()
+  const [isCreating, setIsCreating] = useState(false)
   const {
     data: accessRequirements,
     isLoading: isLoadingAccessRequirements,
@@ -67,6 +80,13 @@ export default function AccessRequirementsForAct({
   const sortedAccessRequirements = useMemo(
     () => sortUnmetBeforeMet(accessRequirements ?? [], approvalInfo),
     [accessRequirements, approvalInfo],
+  )
+  const wizardSubject = useMemo(
+    () => ({
+      id: subject.id,
+      type: subject.type as LegacyRestrictableObjectType,
+    }),
+    [subject],
   )
   const error = accessRequirementsError ?? approvalInfoError
   const isLoading =
@@ -110,7 +130,35 @@ export default function AccessRequirementsForAct({
         ),
       }}
     >
+      <Box sx={{ mb: 2 }}>
+        <Button
+          variant="contained"
+          size="large"
+          startIcon={<Add />}
+          onClick={() => setIsCreating(true)}
+        >
+          {CREATE_AR_BUTTON_TEXT}
+        </Button>
+      </Box>
       {content}
+      {isCreating && (
+        <CreateOrUpdateAccessRequirementWizard
+          open
+          subject={wizardSubject}
+          onCancel={() => {
+            setIsCreating(false)
+            // An AR saved before the wizard was cancelled belongs in the list
+            void invalidateAccessRequirementQueries()
+          }}
+          onComplete={accessRequirementId => {
+            setIsCreating(false)
+            void invalidateAccessRequirementQueries()
+            if (accessRequirementId) {
+              void navigate(getAccessRequirementPath(accessRequirementId))
+            }
+          }}
+        />
+      )}
     </PlacePageLayout>
   )
 }
