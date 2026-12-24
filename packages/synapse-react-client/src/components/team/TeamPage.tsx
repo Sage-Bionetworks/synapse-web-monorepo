@@ -8,7 +8,10 @@ import {
   useGetIsUserMemberOfTeam,
   useGetMembershipStatus,
 } from '@/synapse-queries/team/useTeamMembers'
-import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
+import {
+  useGetCurrentUserProfile,
+  useIsCurrentUserACTMember,
+} from '@/synapse-queries/user/useUserBundle'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { Alert, Box, Link, Stack, Typography } from '@mui/material'
@@ -20,11 +23,17 @@ import {
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-client'
 import { useState } from 'react'
+import DeleteTeamDialog from './DeleteTeamDialog'
+import EditTeamDialog from './EditTeamDialog'
+import InviteToTeamDialog from './InviteToTeamDialog'
+import LeaveTeamDialog from './LeaveTeamDialog'
+import TeamActionsMenu from './TeamActionsMenu'
 import TeamHeaderBadge from './TeamHeaderBadge'
 import TeamMapDialog from './TeamMapDialog'
 import TeamMemberList from './TeamMemberList'
 import TeamOpenInvitations from './TeamOpenInvitations'
 import TeamOpenRequests from './TeamOpenRequests'
+import TeamProjectsDialog from './TeamProjectsDialog'
 
 export type TeamPageProps = { teamId: string }
 
@@ -87,7 +96,7 @@ export function getTeamViewerState({
   }
 }
 
-type TeamDialog = 'map'
+type TeamDialog = 'invite' | 'edit' | 'delete' | 'leave' | 'projects' | 'map'
 
 /**
  * A team's page at a `Team:` place: its badge, the viewer's way to join, its managers and members, and for managers its
@@ -107,6 +116,9 @@ export default function TeamPage({ teamId }: TeamPageProps) {
   const { data: teamMember } = useGetIsUserMemberOfTeam(teamId, userId, {
     enabled: Boolean(userId),
   })
+  const { data: isACT = false } = useIsCurrentUserACTMember({
+    enabled: isSignedIn,
+  })
   const [openDialog, setOpenDialog] = useState<TeamDialog | null>(null)
   const [memberSearchText, setMemberSearchText] = useState('')
   const [memberFragment, setMemberFragment] = useState('')
@@ -118,13 +130,35 @@ export default function TeamPage({ teamId }: TeamPageProps) {
   if (!team) {
     return <SynapseSpinner />
   }
-  const { isAdmin, isLockedDown, showJoin, showTeamEmail } = getTeamViewerState(
-    { team, isSignedIn, status, teamMember },
-  )
+  const { isMember, isAdmin, isLockedDown, showJoin, showTeamEmail } =
+    getTeamViewerState({ team, isSignedIn, status, teamMember })
   const closeDialog = () => setOpenDialog(null)
+  const dialogProps = { team, onClose: closeDialog }
 
   return (
-    <PlacePageLayout header={{ title: team.name }}>
+    <PlacePageLayout
+      header={{
+        title: (
+          <Stack
+            direction="row"
+            sx={{ justifyContent: 'space-between', alignItems: 'center' }}
+          >
+            {team.name}
+            <TeamActionsMenu
+              team={team}
+              isMember={isMember}
+              isAdmin={isAdmin}
+              isACT={isACT}
+              onInvite={() => setOpenDialog('invite')}
+              onEdit={() => setOpenDialog('edit')}
+              onDelete={() => setOpenDialog('delete')}
+              onLeave={() => setOpenDialog('leave')}
+              onShowProjects={() => setOpenDialog('projects')}
+            />
+          </Stack>
+        ),
+      }}
+    >
       <Stack sx={{ gap: 2.5 }}>
         <TeamHeaderBadge team={team} showTeamEmail={showTeamEmail} />
         {team.canPublicJoin && (
@@ -195,6 +229,11 @@ export default function TeamPage({ teamId }: TeamPageProps) {
         open={openDialog === 'map'}
         onClose={closeDialog}
       />
+      <InviteToTeamDialog {...dialogProps} open={openDialog === 'invite'} />
+      <EditTeamDialog {...dialogProps} open={openDialog === 'edit'} />
+      <DeleteTeamDialog {...dialogProps} open={openDialog === 'delete'} />
+      <LeaveTeamDialog {...dialogProps} open={openDialog === 'leave'} />
+      <TeamProjectsDialog {...dialogProps} open={openDialog === 'projects'} />
     </PlacePageLayout>
   )
 }
