@@ -4,6 +4,7 @@ import {
 } from '@/mocks/accessRequirement/mockAccessRequirements'
 import { MOCK_FILE_ENTITY_ID } from '@/mocks/entity/mockFileEntity'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { STACK_MAP } from '@/utils/functions/getEndpoint'
 import {
   AccessRequirementStatus,
   RestrictableObjectType,
@@ -93,7 +94,12 @@ async function testInstructionsShownWithoutToggle() {
 }
 
 describe('UnmanagedACTAccessRequirement tests', () => {
-  it('Opens the AR page on accept', async () => {
+  afterEach(() => {
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = undefined
+  })
+
+  it('Opens the AR page on the current stack on accept', async () => {
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = STACK_MAP.staging
     mockGetAccessRequirementStatus.mockResolvedValue(unapprovedStatus)
     renderComponent(defaultProps)
 
@@ -104,9 +110,9 @@ describe('UnmanagedACTAccessRequirement tests', () => {
     await userEvent.click(requestAccessButton)
 
     expect(window.open).toHaveBeenLastCalledWith(
-      expect.stringContaining(
-        `AccessRequirement:AR_ID=${mockACTAccessRequirement.id}&TYPE=${RestrictableObjectType.ENTITY}&ID=${MOCK_FILE_ENTITY_ID}`,
-      ),
+      `https://staging.synapse.org/AccessRequirement:AR_ID=${mockACTAccessRequirement.id}&TYPE=${RestrictableObjectType.ENTITY}&ID=${MOCK_FILE_ENTITY_ID}`,
+      '_blank',
+      'noopener,noreferrer',
     )
 
     expect(mockOnHide).toHaveBeenCalled()
