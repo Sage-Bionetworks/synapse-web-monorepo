@@ -148,7 +148,7 @@ function UserAccessRequestHistoryBreadcrumbLayout() {
   )
 }
 
-/** The routes of the user's access request history and their submission pages. SWC mounts them at `/RequestHistory:default`. */
+/** The routes of the user's access request history and their submission pages. SWC and synapse-web-client mount them at `/RequestHistory:default`. */
 export const userAccessRequestHistoryRoutes: RouteObject[] = [
   {
     element: <UserAccessRequestHistoryPageLayout />,

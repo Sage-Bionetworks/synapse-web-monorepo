@@ -209,6 +209,13 @@ export const PRIVACY_POLICY_LINK =
 export const CHILD_MINOR_ADDENDUM_LINK =
   'https://www.synapse.org/TrustCenter:ChildMinorAddendum'
 
+/** Sage's privacy, security and compliance help desk, where violations are reported */
+export const REPORT_VIOLATION_URL =
+  'https://sagebionetworks.jira.com/servicedesk/customer/portal/20'
+
+/** Short.io's public key for Sage's short links to shared pages */
+export const SHORT_IO_PUBLIC_API_KEY = 'pk_y4sPMLrxonM7kNQV'
+
 export const SYNAPSE_BACKEND_PRODUCTION_URL =
   'https://repo-prod.prod.sagebase.org'
 export const SYNAPSE_BACKEND_STAGING_URL =
@@ -219,6 +226,12 @@ export const ONE_SAGE_PRODUCTION_URL = 'https://accounts.synapse.org'
 export const ONE_SAGE_STAGING_URL = 'https://staging.accounts.synapse.org'
 export const ONE_SAGE_DEV_URL = 'https://dev.accounts.synapse.org'
 export const ONE_SAGE_APPID_QUERY_PARAM_KEY = 'appId'
+// OneSage page paths
+export const ONE_SAGE_ACCOUNT_SETTINGS_PATH = '/authenticated/myaccount'
+export const ONE_SAGE_RESET_PASSWORD_PATH = '/resetPassword'
+export const ONE_SAGE_REGISTER_PATH = '/register1'
+export const ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH =
+  '/authenticated/personalaccesstokens'
 
 export const SAGE_OFFERINGS_HELP_URL =
   'https://help.synapse.org/docs/Sage-Offerings.2965078125.html'

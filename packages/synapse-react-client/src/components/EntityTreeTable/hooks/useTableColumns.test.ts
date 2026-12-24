@@ -1,6 +1,11 @@
 import { renderHook } from '@testing-library/react'
 import { useTheme, useMediaQuery } from '@mui/material'
 import { useTableColumns } from './useTableColumns'
+import {
+  CREATED_BY_COLUMN_TITLE,
+  ITEM_COUNT_COLUMN_TITLE,
+  TYPE_COLUMN_TITLE,
+} from '../entityTreeTypes'
 
 // Mock MUI hooks
 vi.mock('@mui/material', async () => {
@@ -151,5 +156,90 @@ describe('useTableColumns', () => {
 
     const columnIds = result.current.map(col => col.id)
     expect(columnIds).not.toContain('select')
+  })
+
+  describe('column sets', () => {
+    const FILE_COLUMN_IDS = [
+      'name',
+      'badges',
+      'id',
+      'createdOn',
+      'modifiedOn',
+      'modifiedBy',
+      'size',
+      'md5',
+      'download',
+    ]
+
+    beforeEach(() => {
+      mockUseMediaQuery.mockReturnValue(true)
+    })
+
+    it('shows the facts of files by default and for the files set', () => {
+      const { result: byDefault } = renderHook(() => useTableColumns(true))
+      const { result: files } = renderHook(() =>
+        useTableColumns(true, false, 'files'),
+      )
+
+      expect(byDefault.current.map(col => col.id)).toEqual(FILE_COLUMN_IDS)
+      expect(files.current.map(col => col.id)).toEqual(FILE_COLUMN_IDS)
+    })
+
+    it("shows each table's type and creator, without file facts or item counts", () => {
+      const { result } = renderHook(() =>
+        useTableColumns(true, false, 'tables'),
+      )
+
+      expect(result.current.map(col => col.id)).toEqual([
+        'name',
+        'badges',
+        'type',
+        'createdBy',
+        'modifiedBy',
+        'modifiedOn',
+        'createdOn',
+        'id',
+      ])
+      expect(result.current.find(col => col.id === 'type')?.header).toBe(
+        TYPE_COLUMN_TITLE,
+      )
+      expect(result.current.find(col => col.id === 'createdBy')?.header).toBe(
+        CREATED_BY_COLUMN_TITLE,
+      )
+      expect(
+        result.current.find(col => col.id === 'createdOn')?.enableSorting,
+      ).toBe(true)
+    })
+
+    it('also shows the item count of each dataset', () => {
+      const { result } = renderHook(() =>
+        useTableColumns(true, false, 'datasets'),
+      )
+
+      expect(result.current.map(col => col.id)).toEqual([
+        'name',
+        'badges',
+        'type',
+        'itemCount',
+        'createdBy',
+        'modifiedBy',
+        'modifiedOn',
+        'createdOn',
+        'id',
+      ])
+      expect(result.current.find(col => col.id === 'itemCount')?.header).toBe(
+        ITEM_COUNT_COLUMN_TITLE,
+      )
+    })
+
+    it('shows only the names of tables on small screens', () => {
+      mockUseMediaQuery.mockReturnValue(false)
+
+      const { result } = renderHook(() =>
+        useTableColumns(true, false, 'datasets'),
+      )
+
+      expect(result.current.map(col => col.id)).toEqual(['name'])
+    })
   })
 })

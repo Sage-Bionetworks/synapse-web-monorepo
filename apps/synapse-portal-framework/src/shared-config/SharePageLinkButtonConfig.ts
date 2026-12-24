@@ -1,7 +1,6 @@
 import { ShareThisPageProps } from 'synapse-react-client/components/ShareThisPage/index'
-
-const shortIoPublicApiKey = 'pk_y4sPMLrxonM7kNQV'
+import { SHORT_IO_PUBLIC_API_KEY } from 'synapse-react-client/utils/SynapseConstants'
 
 export const sharePageLinkButtonDetailPageProps: ShareThisPageProps = {
-  shortIoPublicApiKey,
+  shortIoPublicApiKey: SHORT_IO_PUBLIC_API_KEY,
 }

@@ -44,16 +44,19 @@ export default function SynapseSearchPage() {
     }
   }, [parsedSynId])
 
-  // Store the whole SearchQuery object as JSON in URL
+  // Store the whole SearchQuery object as JSON in URL. Refining a search keeps the page where it was scrolled to.
   const handleQueryChange = (newQuery: SearchQuery) => {
-    setSearchParams(prev => {
-      if (newQuery?.queryTerm && newQuery.queryTerm.length > 0) {
-        prev.set(SEARCH_PAGE_QUERY_PARAM, JSON.stringify(newQuery))
-      } else {
-        prev.delete(SEARCH_PAGE_QUERY_PARAM)
-      }
-      return prev
-    })
+    setSearchParams(
+      prev => {
+        if (newQuery?.queryTerm && newQuery.queryTerm.length > 0) {
+          prev.set(SEARCH_PAGE_QUERY_PARAM, JSON.stringify(newQuery))
+        } else {
+          prev.delete(SEARCH_PAGE_QUERY_PARAM)
+        }
+        return prev
+      },
+      { preventScrollReset: true },
+    )
   }
 
   if (parsedSynId) {

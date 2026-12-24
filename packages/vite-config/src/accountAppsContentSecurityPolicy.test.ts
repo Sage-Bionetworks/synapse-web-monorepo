@@ -58,6 +58,19 @@ describe('getAccountAppAllowedSources', () => {
   )
 
   it.each(ACCOUNT_APPS)(
+    'allows the Bootstrap stylesheet and fonts that %s loads',
+    app => {
+      const policy = getPolicy(app, STACKS.production)
+      expect(policy.get('style-src')).toContain(
+        'https://maxcdn.bootstrapcdn.com',
+      )
+      expect(policy.get('font-src')).toContain(
+        'https://maxcdn.bootstrapcdn.com',
+      )
+    },
+  )
+
+  it.each(ACCOUNT_APPS)(
     'connects only to the Synapse stack the %s build is configured for',
     app => {
       const production = getPolicy(app, STACKS.production).get('connect-src')!

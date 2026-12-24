@@ -3,11 +3,6 @@
  */
 
 import { ObjectType } from '@sage-bionetworks/synapse-types'
-import { getEndpoint, BackendDestinationEnum } from './functions/getEndpoint'
-
-export const BACKEND_ENDPOINT = `${getEndpoint(
-  BackendDestinationEnum.REPO_ENDPOINT,
-)}`
 
 export const REPO = `/repo/v1`
 export const AUTH = `/auth/v1`

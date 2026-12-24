@@ -19,8 +19,11 @@ import {
   convertToEntityType,
   entityTypeToFriendlyName,
   getVersionDisplay,
+  hasDefiningSqlType,
   hasFilesInView,
   isContainerType,
+  isEntityRefCollectionViewType,
+  isFileBackedType,
   isFileView,
   isVersionableEntityType,
   normalizeSynPrefix,
@@ -243,5 +246,32 @@ describe('EntityTypeUtils tests', () => {
         expect(isFileView(viewWithMask(mask))).toBe(expectedIsFileView)
       },
     )
+  })
+})
+
+describe('model interface type checks', () => {
+  // [isEntityRefCollectionViewType, hasDefiningSqlType, isFileBackedType]
+  const expected: Record<EntityType, [boolean, boolean, boolean]> = {
+    [EntityType.project]: [false, false, false],
+    [EntityType.folder]: [false, false, false],
+    [EntityType.link]: [false, false, false],
+    [EntityType.dockerrepo]: [false, false, false],
+    [EntityType.file]: [false, false, true],
+    [EntityType.recordset]: [false, false, true],
+    [EntityType.table]: [false, false, false],
+    [EntityType.entityview]: [false, false, false],
+    [EntityType.submissionview]: [false, false, false],
+    [EntityType.dataset]: [true, false, false],
+    [EntityType.datasetcollection]: [true, false, false],
+    [EntityType.materializedview]: [false, true, false],
+    [EntityType.virtualtable]: [false, true, false],
+    [EntityType.searchindex]: [false, true, false],
+  }
+  it.each(Object.values(EntityType))('classifies %s', type => {
+    expect([
+      isEntityRefCollectionViewType(type),
+      hasDefiningSqlType(type),
+      isFileBackedType(type),
+    ]).toEqual(expected[type])
   })
 })

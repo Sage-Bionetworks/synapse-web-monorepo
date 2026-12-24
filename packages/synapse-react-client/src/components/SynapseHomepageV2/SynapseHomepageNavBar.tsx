@@ -1,6 +1,7 @@
 import SynapseFullLogo from '@/assets/icons/SynapseFullLogo'
 import { useSynapseContext } from '@/utils'
 import { useOneSageURL } from '@/utils/hooks'
+import { ONE_SAGE_REGISTER_PATH } from '@/utils/SynapseConstants'
 import Close from '@mui/icons-material/Close'
 import MenuOutlined from '@mui/icons-material/MenuOutlined'
 import {
@@ -20,9 +21,11 @@ import { MouseEvent, useState } from 'react'
 import SageResourcesPopover from '../SageResourcesPopover'
 
 const LOGIN_LINK = '/LoginPlace:0'
-const HOMEPAGE_LINK = '/Home:x'
+/** The home page, which a signed-in user sees instead of being sent to their projects */
+export const HOMEPAGE_LINK = '/Home:x'
 export const PLANS_LINK = '/Plans:0'
-const DASHBOARD_LINK = '/Profile:v/projects/all'
+/** A signed-in user's projects */
+export const DASHBOARD_LINK = '/Profile:v/projects/all'
 
 const navTextButtonSx: SxProps = {
   fontSize: '18px',
@@ -65,7 +68,7 @@ export function SynapseHomepageNavBar({
   gotoPlace,
 }: SynapseHomepageNavBarProps) {
   const { isAuthenticated } = useSynapseContext()
-  const registrationLink = useOneSageURL('/register1')
+  const registrationLink = useOneSageURL(ONE_SAGE_REGISTER_PATH)
   const theme = useTheme()
   const isSmallView = useMediaQuery(theme.breakpoints.down('md'))
   const sageResourcesURL = useOneSageURL('/sageresources')

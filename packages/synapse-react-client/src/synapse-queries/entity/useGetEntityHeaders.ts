@@ -8,19 +8,24 @@ import {
   ReferenceList,
 } from '@sage-bionetworks/synapse-types'
 import {
+  QueryClient,
+  queryOptions,
   useQuery,
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query'
+import { KeyFactory } from '@/synapse-queries/KeyFactory'
 
-export function useGetEntityHeaders(
+/**
+ * The query of a batch of entity headers, for {@link useGetEntityHeaders} and for those that fetch them through the
+ * query client. Its result also fills the cache of each header in the batch.
+ */
+export function getEntityHeadersQueryOptions(
+  queryClient: QueryClient,
+  keyFactory: KeyFactory,
+  accessToken: string | undefined,
   references: ReferenceList,
-  options?: Partial<
-    UseQueryOptions<PaginatedResults<EntityHeader>, SynapseClientError>
-  >,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
-  const queryClient = useQueryClient()
   references = references.map(ref => ({
     ...ref,
     targetId: normalizeSynPrefix(ref.targetId),
@@ -77,10 +82,28 @@ export function useGetEntityHeaders(
     return response
   }
 
-  return useQuery<PaginatedResults<EntityHeader>, SynapseClientError>({
-    ...options,
+  return queryOptions<PaginatedResults<EntityHeader>, SynapseClientError>({
     queryKey: keyFactory.getEntityHeadersQueryKey(references),
     queryFn,
+  })
+}
+
+export function useGetEntityHeaders(
+  references: ReferenceList,
+  options?: Partial<
+    UseQueryOptions<PaginatedResults<EntityHeader>, SynapseClientError>
+  >,
+) {
+  const { accessToken, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
+  return useQuery({
+    ...options,
+    ...getEntityHeadersQueryOptions(
+      queryClient,
+      keyFactory,
+      accessToken,
+      references,
+    ),
   })
 }
 

@@ -1,9 +1,6 @@
-import { useGetThread } from '@/synapse-queries/forum/useThread'
+import { useGetThreadBundle } from '@/synapse-queries/forum/useThread'
 import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from '@/utils/functions/getEndpoint'
+import { getDiscussionPath } from '@/utils/places/DiscussionPlaceToken'
 import {
   Subscription,
   SubscriptionObjectType,
@@ -17,18 +14,17 @@ export type SubscriptionItemProps = {
 export default function SubscriptionItem(props: SubscriptionItemProps) {
   const { subscription } = props
 
-  const { threadData } = useGetThread(subscription.objectId)
+  const { data: threadData } = useGetThreadBundle(subscription.objectId)
   const { isSubscribed, isLoading, toggleSubscribed } = useSubscription(
     subscription.objectId,
     SubscriptionObjectType.THREAD,
   )
 
-  let href: string | undefined
-  if (threadData) {
-    href = `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}Synapse:${
-      threadData.projectId
-    }/discussion/threadId=${subscription.objectId}`
-  }
+  const href = threadData
+    ? getDiscussionPath(threadData.projectId, {
+        threadId: subscription.objectId,
+      })
+    : undefined
 
   return (
     <Topic
