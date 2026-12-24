@@ -13,18 +13,21 @@ import {
   MembershipRequest,
   PaginatedResults,
   Team,
+  TeamMember,
   TeamMembershipStatus,
+  UserGroupHeader,
 } from '@sage-bionetworks/synapse-types'
 import { cloneDeep, uniqueId } from 'lodash-es'
 import { http, HttpResponse } from 'msw'
 import {
   mockTeamAcl,
+  mockTeamMembers,
   mockTeamMembershipInvitations,
   mockTeamMembershipStatuses,
   mockTeamOpenRequests,
   mockTeams,
 } from '../../team/mockTeam'
-import { MOCK_USER_ID } from '../../user/mock_user_profile'
+import { MOCK_USER_ID, mockUserData } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
 import BasicMockedCrudService from '../util/BasicMockedCrudService'
 import { getPage, notFound } from '../util/mockResponses'
@@ -39,6 +42,7 @@ function createMockTeamState() {
     statuses: new BasicMockedCrudService<TeamMembershipStatus>({
       initialData: mockTeamMembershipStatuses as TeamMembershipStatus[],
     }),
+    members: cloneDeep(mockTeamMembers) as TeamMember[],
     acls: new BasicMockedCrudService<AccessControlList, 'id'>({
       initialData: [mockTeamAcl as AccessControlList],
       idField: 'id',
@@ -86,7 +90,7 @@ const defaultInvitationStore = createInvitationStore(
 )
 
 /**
- * Restores the mock teams, statuses, ACLs, open requests and invitations to their fixtures, undoing what
+ * Restores the mock teams, members, statuses, ACLs, open requests and invitations to their fixtures, undoing what
  * earlier requests changed. `server.ts` calls it after every test, and Storybook's preview before every story.
  */
 export function resetMockTeamData() {
@@ -102,6 +106,36 @@ function getTeamMembershipStatusByTeamIdMemberId(
     membership =>
       membership.teamId === teamId && membership.userId === memberId,
   )
+}
+
+function findTeamMember(
+  teamId: string,
+  principalId: string,
+): TeamMember | undefined {
+  return mockTeamState.members.find(
+    member => member.teamId === teamId && member.member.ownerId === principalId,
+  )
+}
+
+function getUserGroupHeader(principalId: string): UserGroupHeader {
+  return (
+    mockUserData.find(user => String(user.id) === principalId)
+      ?.userGroupHeader ?? {
+      ownerId: principalId,
+      userName: `user${principalId}`,
+      isIndividual: true,
+    }
+  )
+}
+
+function addTeamMember(teamId: string, principalId: string) {
+  if (!findTeamMember(teamId, principalId)) {
+    mockTeamState.members.push({
+      teamId,
+      member: getUserGroupHeader(principalId),
+      isAdmin: false,
+    })
+  }
 }
 
 export function getTeamHandler(backendOrigin: string) {
@@ -238,6 +272,7 @@ export function getUpdateTeamMembershipStatusHandler(
           canSendEmail: false,
         })
       }
+      addTeamMember(teamId, memberId)
       // Remove any open invitation for this user/team so subsequent GET reflects the accepted state
       const invitation = invitations.service.getOneByPredicate(
         inv => inv.teamId === teamId && inv.inviteeId === memberId,
@@ -433,6 +468,95 @@ export function getOpenMembershipRequestCountHandler(
   )
 }
 
+/** Serves `GET /team/:id/member/:principalId`: the member, or 404 when the principal is not in the team */
+export function getTeamMemberHandler(backendOrigin: string) {
+  return http.get(
+    `${backendOrigin}/repo/v1/team/:teamId/member/:memberId`,
+    ({ params }) => {
+      const teamMember = findTeamMember(
+        params.teamId as string,
+        params.memberId as string,
+      )
+      if (!teamMember) {
+        return notFound(
+          `${params.memberId} is not a member of team ${params.teamId}`,
+        )
+      }
+      return HttpResponse.json(teamMember, { status: 200 })
+    },
+  )
+}
+
+function isTeamMemberMatch(
+  teamMember: TeamMember,
+  teamId: string,
+  searchParams: URLSearchParams,
+) {
+  const memberType = searchParams.get('memberType') ?? 'ALL'
+  const fragment = searchParams.get('fragment')?.toLowerCase()
+  const { member, isAdmin } = teamMember
+  return (
+    teamMember.teamId === teamId &&
+    (memberType === 'ALL' || isAdmin === (memberType === 'ADMIN')) &&
+    (!fragment ||
+      [member.userName, member.firstName, member.lastName].some(name =>
+        name?.toLowerCase().startsWith(fragment),
+      ))
+  )
+}
+
+/** Serves `GET /teamMembers/:id`: the team's members of `memberType` whose name starts with `fragment`, by offset and limit */
+export function getTeamMembersHandler(backendOrigin: string) {
+  return http.get(
+    `${backendOrigin}/repo/v1/teamMembers/:teamId`,
+    ({ params, request }) => {
+      const searchParams = new URL(request.url).searchParams
+      const members = mockTeamState.members.filter(member =>
+        isTeamMemberMatch(member, params.teamId as string, searchParams),
+      )
+      const response: SynapseApiResponse<PaginatedResults<TeamMember>> =
+        getPage(members, searchParams)
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+/** Serves `GET /teamMembers/count/:id`: the number of the team's members whose name starts with `fragment` */
+export function getTeamMemberCountHandler(backendOrigin: string) {
+  return http.get(
+    `${backendOrigin}/repo/v1/teamMembers/count/:teamId`,
+    ({ params, request }) => {
+      const searchParams = new URL(request.url).searchParams
+      const response: SynapseApiResponse<Count> = {
+        count: mockTeamState.members.filter(member =>
+          isTeamMemberMatch(member, params.teamId as string, searchParams),
+        ).length,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+/** Serves `DELETE /team/:id/member/:principalId`: removes the member from the team */
+export function getDeleteTeamMemberHandler(backendOrigin: string) {
+  return http.delete(
+    `${backendOrigin}/repo/v1/team/:teamId/member/:memberId`,
+    ({ params }) => {
+      const teamId = params.teamId as string
+      const memberId = params.memberId as string
+      const teamMember = findTeamMember(teamId, memberId)
+      mockTeamState.members = mockTeamState.members.filter(
+        member => member !== teamMember,
+      )
+      const status = getTeamMembershipStatusByTeamIdMemberId(teamId, memberId)
+      if (status) {
+        status.isMember = false
+      }
+      return new HttpResponse(null, { status: 200 })
+    },
+  )
+}
+
 /** Serves `GET /teams`: the mock teams whose name contains `fragment`, by offset and limit */
 export function getSearchTeamsHandler(backendOrigin: string) {
   return http.get(`${backendOrigin}/repo/v1/teams`, ({ request }) => {
@@ -527,7 +651,11 @@ export default function getAllTeamHandlers(
     ...getTeamAclHandlers(backendOrigin),
     getSearchTeamsHandler(backendOrigin),
     getTeamMembershipStatusHandler(backendOrigin),
+    getTeamMemberHandler(backendOrigin),
     getUpdateTeamMembershipStatusHandler(backendOrigin, invitations),
+    getDeleteTeamMemberHandler(backendOrigin),
+    getTeamMembersHandler(backendOrigin),
+    getTeamMemberCountHandler(backendOrigin),
     getCreateTeamMembershipRequestHandler(backendOrigin),
     getOpenInvitationsForUserHandler(backendOrigin, invitations),
     getDeleteMembershipInvitationHandler(backendOrigin, invitations),

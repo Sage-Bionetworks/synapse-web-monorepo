@@ -1,8 +1,9 @@
 import SynapseClient, { deleteMemberFromTeam } from '@/synapse-client'
-import { SynapseClientError, useSynapseContext } from '@/utils'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
   Count,
   MembershipInvitation as MembershipInvitationGenerated,
+  SynapseClientError,
 } from '@sage-bionetworks/synapse-client'
 import {
   CreateMembershipInvitationRequest,
@@ -378,6 +379,19 @@ export function useDeleteTeamMembership(
             variables.teamId,
             variables.userId,
           ),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getTeamMembersQueryKey(variables.teamId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getTeamMemberCountQueryKey(variables.teamId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllUserTeamsQueryKey(),
+        }),
+        // Synapse keeps a team's managers in its ACL, so removing one changes it
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getTeamAclQueryKey(variables.teamId),
         }),
       ])
       if (options?.onSuccess) {

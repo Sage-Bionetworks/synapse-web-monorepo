@@ -7,9 +7,14 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
+import { QueryClient } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { http } from 'msw'
-import { useAddMemberToTeam, useRequestToJoinTeam } from './useTeamMembers'
+import {
+  useAddMemberToTeam,
+  useDeleteTeamMembership,
+  useRequestToJoinTeam,
+} from './useTeamMembers'
 
 const backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const { keyFactory } = MOCK_CONTEXT_VALUE
@@ -25,6 +30,13 @@ function recordSearchParams(method: 'put' | 'post', path: string) {
     }),
   )
   return onRequest
+}
+
+function markQueriesValid(
+  queryClient: QueryClient,
+  queryKeys: readonly (readonly unknown[])[],
+) {
+  queryKeys.forEach(queryKey => queryClient.setQueryData(queryKey, {}))
 }
 
 describe('team membership email endpoints', () => {
@@ -109,5 +121,37 @@ describe('useAddMemberToTeam', () => {
       undefined,
       expect.anything(),
     )
+  })
+})
+
+describe('useDeleteTeamMembership', () => {
+  it("invalidates the team's members, count and ACL and the user's teams", async () => {
+    const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+    const queryKeys = [
+      keyFactory.getTeamMembersInfiniteQueryKey(mockTeamData.id, {
+        memberType: 'MEMBER',
+      }),
+      keyFactory.getTeamMemberCountQueryKey(mockTeamData.id),
+      keyFactory.getUserTeamsQueryKey(String(MOCK_USER_ID_2)),
+      // Synapse keeps a team's managers in its ACL
+      keyFactory.getTeamAclQueryKey(mockTeamData.id),
+    ]
+    markQueriesValid(queryClient, queryKeys)
+    const onSuccess = vi.fn()
+
+    const { result } = renderHook(
+      () => useDeleteTeamMembership({ onSuccess }),
+      { wrapper: wrapperFn },
+    )
+    result.current.mutate({
+      teamId: mockTeamData.id,
+      userId: String(MOCK_USER_ID_2),
+    })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    queryKeys.forEach(queryKey =>
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true),
+    )
+    expect(onSuccess).toHaveBeenCalled()
   })
 })
