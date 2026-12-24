@@ -1,6 +1,7 @@
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import ProfileSearchBar from '@/components/profile/ProfileSearchBar'
 import JoinTeamButton from '@/features/team/components/JoinTeamButton'
 import { useGetTeam } from '@/synapse-queries/team/useTeam'
 import {
@@ -15,11 +16,13 @@ import Place from '@mui/icons-material/Place'
 import {
   Team,
   TeamMember,
+  TeamMemberTypeFilterOptions,
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-client'
 import { useState } from 'react'
 import TeamHeaderBadge from './TeamHeaderBadge'
 import TeamMapDialog from './TeamMapDialog'
+import TeamMemberList from './TeamMemberList'
 
 export type TeamPageProps = { teamId: string }
 
@@ -27,6 +30,10 @@ export const TEAM_CLOSED_TEXT = 'This team is closed to membership requests.'
 export const PUBLIC_JOIN_TEXT =
   'Can be joined without team manager authorization'
 export const SHOW_MAP_TEXT = 'Show map'
+export const MANAGERS_TITLE = 'Managers'
+export const MEMBERS_TITLE = 'Members'
+export const FIND_MEMBERS_PLACEHOLDER = 'Find team members'
+export const SEARCH_MEMBERS_TEXT = 'Search'
 
 /** A team no one can join or ask to join: new members must be invited */
 export function isTeamLockedDown(
@@ -81,7 +88,7 @@ export function getTeamViewerState({
 type TeamDialog = 'map'
 
 /**
- * A team's page at a `Team:` place: its badge and the viewer's way to join.
+ * A team's page at a `Team:` place: its badge, the viewer's way to join, and its managers and members.
  */
 export default function TeamPage({ teamId }: TeamPageProps) {
   const { isAuthenticated: isSignedIn } = useSynapseContext()
@@ -98,6 +105,8 @@ export default function TeamPage({ teamId }: TeamPageProps) {
     enabled: Boolean(userId),
   })
   const [openDialog, setOpenDialog] = useState<TeamDialog | null>(null)
+  const [memberSearchText, setMemberSearchText] = useState('')
+  const [memberFragment, setMemberFragment] = useState('')
   useDocumentMetadata({ title: team?.name })
 
   if (teamError) {
@@ -106,12 +115,9 @@ export default function TeamPage({ teamId }: TeamPageProps) {
   if (!team) {
     return <SynapseSpinner />
   }
-  const { isLockedDown, showJoin, showTeamEmail } = getTeamViewerState({
-    team,
-    isSignedIn,
-    status,
-    teamMember,
-  })
+  const { isAdmin, isLockedDown, showJoin, showTeamEmail } = getTeamViewerState(
+    { team, isSignedIn, status, teamMember },
+  )
   const closeDialog = () => setOpenDialog(null)
 
   return (
@@ -139,6 +145,40 @@ export default function TeamPage({ teamId }: TeamPageProps) {
           </Box>
         )}
         {isLockedDown && <Alert severity="info">{TEAM_CLOSED_TEXT}</Alert>}
+        <Typography variant="headline3" component="h3">
+          {MANAGERS_TITLE}
+        </Typography>
+        <TeamMemberList
+          teamId={teamId}
+          memberType={TeamMemberTypeFilterOptions.ADMIN}
+          isAdmin={isAdmin}
+        />
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 1,
+          }}
+        >
+          <Typography variant="headline3" component="h3">
+            {MEMBERS_TITLE}
+          </Typography>
+          <ProfileSearchBar
+            label={FIND_MEMBERS_PLACEHOLDER}
+            buttonText={SEARCH_MEMBERS_TEXT}
+            value={memberSearchText}
+            onChange={setMemberSearchText}
+            onSearch={setMemberFragment}
+          />
+        </Stack>
+        <TeamMemberList
+          teamId={teamId}
+          memberType={TeamMemberTypeFilterOptions.MEMBER}
+          isAdmin={isAdmin}
+          fragment={memberFragment}
+        />
       </Stack>
       <TeamMapDialog
         teamId={teamId}

@@ -11,13 +11,18 @@ import {
   TeamMember,
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
+import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { TEAM_EMAIL_LABEL } from './TeamHeaderBadge'
+import { TEAM_MANAGER_LABEL } from './TeamMemberList'
 import TeamPage, {
+  FIND_MEMBERS_PLACEHOLDER,
   getTeamViewerState,
+  MANAGERS_TITLE,
+  MEMBERS_TITLE,
   PUBLIC_JOIN_TEXT,
   SHOW_MAP_TEXT,
   TEAM_CLOSED_TEXT,
@@ -199,6 +204,21 @@ function renderPage({ signedIn = true } = {}) {
   return { queryClient }
 }
 
+/** Records each bulk profile request and never answers it */
+function holdProfileRequests() {
+  server.use(
+    http.post(`${REPO}/userProfile`, async ({ request }) => {
+      const { list } = (await request.json()) as { list: string[] }
+      onProfilesRequest(list.map(String))
+      await delay('infinite')
+    }),
+  )
+}
+
+async function findMemberSection(title: string) {
+  return screen.findByRole('heading', { name: title })
+}
+
 describe('TeamPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -231,6 +251,60 @@ describe('TeamPage', () => {
     expect(await screen.findByRole('link', { name: 'syn123' })).toBeVisible()
   })
 
+  it("loads each page of members' profiles in one request, and no card asks for its own profile or picture", async () => {
+    usePageHandlers()
+    renderPage({ signedIn: false })
+
+    expect(await screen.findByText(userName(NO_PICTURE_ID))).toBeVisible()
+    expect(await screen.findByText(userName(MANAGER_ID))).toBeVisible()
+    expect(onProfilesRequest).toHaveBeenCalledWith([MANAGER_ID])
+    expect(onProfilesRequest).toHaveBeenCalledWith(['7001', NO_PICTURE_ID])
+    expect(onSingleProfileRequest).not.toHaveBeenCalled()
+  })
+
+  it("shows a page as loading until its members' profiles arrive", async () => {
+    usePageHandlers()
+    holdProfileRequests()
+    renderPage({ signedIn: false })
+
+    // Both lists have their members, so only their profiles are loading
+    await waitFor(() => expect(onProfilesRequest).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(screen.getAllByRole('progressbar')).toHaveLength(2),
+    )
+    expect(screen.queryByText(userName('7001'))).not.toBeInTheDocument()
+  })
+
+  it("shows why a page's members' profiles failed to load", async () => {
+    usePageHandlers()
+    server.use(
+      http.post(`${REPO}/userProfile`, () =>
+        HttpResponse.json({ reason: 'Profiles unavailable' }, { status: 500 }),
+      ),
+    )
+    renderPage({ signedIn: false })
+
+    await waitFor(() =>
+      expect(screen.getAllByText('Profiles unavailable')).toHaveLength(2),
+    )
+  })
+
+  it('keeps showing the members while a changed page loads its profiles', async () => {
+    const { members } = usePageHandlers()
+    const { queryClient } = renderPage({ signedIn: false })
+    expect(await screen.findByText(userName('7001'))).toBeVisible()
+
+    holdProfileRequests()
+    members.push(teamMember('7003', false))
+    void queryClient.invalidateQueries()
+
+    await waitFor(() =>
+      expect(onProfilesRequest).toHaveBeenCalledWith(['7001', '7002', '7003']),
+    )
+    expect(screen.getByText(userName('7001'))).toBeVisible()
+    expect(screen.queryByText(userName('7003'))).not.toBeInTheDocument()
+  })
+
   it('shows the team members on a map', async () => {
     usePageHandlers()
     server.use(
@@ -247,7 +321,7 @@ describe('TeamPage', () => {
     expect(await screen.findByRole('dialog', { name: TEAM.name })).toBeVisible()
   })
 
-  it('shows an anonymous user the team and a way to join', async () => {
+  it('shows an anonymous user the team, its managers and members, and a way to join', async () => {
     usePageHandlers()
     renderPage({ signedIn: false })
 
@@ -256,10 +330,32 @@ describe('TeamPage', () => {
     ).toHaveAttribute('href', `/Team:${TEAM_ID}`)
     expect(await screen.findByText(TEAM.description!)).toBeVisible()
     expect(await screen.findByText('3')).toBeVisible()
+    expect(await findMemberSection(MANAGERS_TITLE)).toBeVisible()
+    expect(await findMemberSection(MEMBERS_TITLE)).toBeVisible()
+    expect(await screen.findByText(userName(MANAGER_ID))).toBeVisible()
+    expect(await screen.findByText(userName('7001'))).toBeVisible()
     expect(await screen.findByRole('button', { name: 'Join' })).toBeVisible()
     expect(screen.queryByText(TEAM_EMAIL_LABEL)).not.toBeInTheDocument()
     expect(screen.queryByText(PUBLIC_JOIN_TEXT)).not.toBeInTheDocument()
     expect(screen.queryByText(TEAM_CLOSED_TEXT)).not.toBeInTheDocument()
+  })
+
+  it('labels each manager card', async () => {
+    usePageHandlers()
+    renderPage({ signedIn: false })
+
+    const managerCard = (await screen.findByText(userName(MANAGER_ID))).closest(
+      'li',
+    )!
+    expect(
+      await within(managerCard).findByText(TEAM_MANAGER_LABEL),
+    ).toBeVisible()
+    const memberCard = (await screen.findByText(userName('7001'))).closest(
+      'li',
+    )!
+    expect(
+      within(memberCard).queryByText(TEAM_MANAGER_LABEL),
+    ).not.toBeInTheDocument()
   })
 
   it('says a team can be joined without approval', async () => {
@@ -274,6 +370,7 @@ describe('TeamPage', () => {
     renderPage()
 
     expect(await screen.findByText(TEAM_CLOSED_TEXT)).toBeVisible()
+    await screen.findByText(userName('7001'))
     expect(
       screen.queryByRole('button', { name: 'Join' }),
     ).not.toBeInTheDocument()
@@ -306,6 +403,56 @@ describe('TeamPage', () => {
     renderPage()
 
     expect(await screen.findByRole('button', { name: 'Join' })).toBeVisible()
+  })
+
+  it('searches only the members, not the managers', async () => {
+    usePageHandlers({ memberIds: ['7001', '8001'] })
+    renderPage()
+
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: FIND_MEMBERS_PLACEHOLDER }),
+      'user8{Enter}',
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByText(userName('7001'))).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText(userName('8001'))).toBeVisible()
+    expect(screen.getByText(userName(MANAGER_ID))).toBeVisible()
+    expect(onMembersRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ memberType: 'MEMBER', fragment: 'user8' }),
+    )
+    expect(onMembersRequest).not.toHaveBeenCalledWith(
+      expect.objectContaining({ memberType: 'ADMIN', fragment: 'user8' }),
+    )
+  })
+
+  it('loads the next page of members when the end of the list is in view', async () => {
+    const memberIds = Array.from(
+      { length: TEAM_MEMBERS_PAGE_SIZE + 1 },
+      (_, i) => String(8000 + i),
+    )
+    usePageHandlers({ memberIds })
+    renderPage()
+
+    expect(await screen.findByText(userName(memberIds[0]))).toBeVisible()
+    expect(
+      screen.queryByText(userName(memberIds[TEAM_MEMBERS_PAGE_SIZE])),
+    ).not.toBeInTheDocument()
+
+    // The list observes its end only once its first page is in; keep scrolling it into view until the next page is asked for
+    await waitFor(() => {
+      mockAllIsIntersecting(true)
+      expect(onMembersRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          memberType: 'MEMBER',
+          offset: String(TEAM_MEMBERS_PAGE_SIZE),
+        }),
+      )
+    })
+    expect(
+      await screen.findByText(userName(memberIds[TEAM_MEMBERS_PAGE_SIZE])),
+    ).toBeVisible()
   })
 })
 
