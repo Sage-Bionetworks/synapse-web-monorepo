@@ -1,18 +1,95 @@
-import '@/mocks/msw/server'
+import { server } from '@/mocks/msw/server'
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { mockTeamData } from '@/mocks/team/mockTeam'
-import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
+import { MOCK_USER_ID, MOCK_USER_ID_2 } from '@/mocks/user/mock_user_profile'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { renderHook, waitFor } from '@testing-library/react'
-import { useAddMemberToTeam } from './useTeamMembers'
+import { http } from 'msw'
+import { useAddMemberToTeam, useRequestToJoinTeam } from './useTeamMembers'
+
+const backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const { keyFactory } = MOCK_CONTEXT_VALUE
+const STAGING_PORTAL = 'https://staging.synapse.org/'
+
+/** Records the search parameters of each request to the path, then lets the default handler answer it */
+function recordSearchParams(method: 'put' | 'post', path: string) {
+  const onRequest = vi.fn<(searchParams: URLSearchParams) => void>()
+  server.use(
+    http[method](`${backendOrigin}${path}`, ({ request }) => {
+      onRequest(new URL(request.url).searchParams)
+      return undefined
+    }),
+  )
+  return onRequest
+}
+
+describe('team membership email endpoints', () => {
+  beforeEach(() => {
+    // The repository stays the one the mock handlers serve; only the portal the emails link to changes
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = {
+      REPO: backendOrigin,
+      PORTAL: STAGING_PORTAL,
+    }
+  })
+  afterEach(() => {
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = undefined
+  })
+
+  it("useAddMemberToTeam makes the team's emails link to this portal", async () => {
+    const onRequest = recordSearchParams(
+      'put',
+      '/repo/v1/team/:teamId/member/:memberId',
+    )
+    const { wrapperFn } = createWrapperAndQueryClient()
+    const { result } = renderHook(() => useAddMemberToTeam(), {
+      wrapper: wrapperFn,
+    })
+    result.current.mutate({
+      teamId: mockTeamData.id,
+      userId: String(MOCK_USER_ID),
+    })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const searchParams = onRequest.mock.lastCall![0]
+    expect(searchParams.get('teamEndpoint')).toBe(`${STAGING_PORTAL}Team:`)
+    expect(searchParams.get('notificationUnsubscribeEndpoint')).toBe(
+      `${STAGING_PORTAL}SignedToken:`,
+    )
+  })
+
+  it('useRequestToJoinTeam makes the request email link to this portal', async () => {
+    const onRequest = recordSearchParams('post', '/repo/v1/membershipRequest')
+    const { wrapperFn } = createWrapperAndQueryClient()
+    const { result } = renderHook(() => useRequestToJoinTeam({}), {
+      wrapper: wrapperFn,
+    })
+    result.current.mutate({
+      teamId: mockTeamData.id,
+      userId: String(MOCK_USER_ID_2),
+      message: 'Let me in',
+    })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const searchParams = onRequest.mock.lastCall![0]
+    expect(searchParams.get('acceptRequestEndpoint')).toBe(
+      `${STAGING_PORTAL}SignedToken:`,
+    )
+    expect(searchParams.get('notificationUnsubscribeEndpoint')).toBe(
+      `${STAGING_PORTAL}SignedToken:`,
+    )
+  })
+})
 
 describe('useAddMemberToTeam', () => {
   it("invalidates the user's team lists, which the joined team is now in, and calls the caller's onSuccess", async () => {
     const { wrapperFn, queryClient } = createWrapperAndQueryClient()
-    const userTeamsQueryKey =
-      MOCK_CONTEXT_VALUE.keyFactory.getUserTeamsByNameQueryKey(
-        String(MOCK_USER_ID),
-      )
+    const userTeamsQueryKey = keyFactory.getUserTeamsByNameQueryKey(
+      String(MOCK_USER_ID),
+    )
     queryClient.setQueryData(userTeamsQueryKey, { pages: [], pageParams: [] })
     const onSuccess = vi.fn()
     const variables = { teamId: mockTeamData.id, userId: String(MOCK_USER_ID) }
