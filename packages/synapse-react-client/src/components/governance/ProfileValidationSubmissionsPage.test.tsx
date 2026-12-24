@@ -17,6 +17,7 @@ import { YOU_ARE_NOT_AUTHORIZED_MESSAGE } from '@/components/error/ErrorBanner'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import {
   HISTORY_COLUMNS,
@@ -264,6 +265,74 @@ describe('ProfileValidationSubmissionsPage', () => {
       }),
     )
     expect(dialog.queryByRole('button', { name: 'evidence2.pdf' })).toBeNull()
+  })
+
+  it('loads the next page when the end is in view and stops after a short page', async () => {
+    const submissions = Array.from(
+      { length: VERIFICATION_SUBMISSIONS_PAGE_SIZE + 5 },
+      (_, i) =>
+        makeSubmission(100 + i, VerificationStateEnum.APPROVED, {
+          createdBy: String(5000 + i),
+        }),
+    )
+    serveSubmissions(submissions)
+    const { queryClient } = renderPage()
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('row')).toHaveLength(
+        VERIFICATION_SUBMISSIONS_PAGE_SIZE + 1,
+      ),
+    )
+
+    mockAllIsIntersecting(true)
+    await waitFor(() =>
+      expect(screen.getAllByRole('row')).toHaveLength(submissions.length + 1),
+    )
+    expect(listRequests[1].get('offset')).toBe(
+      String(VERIFICATION_SUBMISSIONS_PAGE_SIZE),
+    )
+
+    // The second page was short: the end coming into view again must not request a third
+    mockAllIsIntersecting(false)
+    mockAllIsIntersecting(true)
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(listRequests).toHaveLength(2)
+  })
+
+  it('keeps the loaded submissions and shows the error when the next page fails', async () => {
+    const submissions = Array.from(
+      { length: VERIFICATION_SUBMISSIONS_PAGE_SIZE },
+      (_, i) =>
+        makeSubmission(100 + i, VerificationStateEnum.APPROVED, {
+          createdBy: String(5000 + i),
+        }),
+    )
+    const nextPageReason = 'The next page failed'
+    server.use(
+      http.get(`${REPO}/verificationSubmission`, ({ request }) => {
+        const params = new URL(request.url).searchParams
+        if (Number(params.get('offset') ?? 0) === 0) {
+          return HttpResponse.json({
+            results: submissions,
+            totalNumberOfResults: submissions.length + 1,
+          })
+        }
+        return HttpResponse.json({ reason: nextPageReason }, { status: 500 })
+      }),
+    )
+    renderPage()
+    await waitFor(() =>
+      expect(screen.getAllByRole('row')).toHaveLength(
+        VERIFICATION_SUBMISSIONS_PAGE_SIZE + 1,
+      ),
+    )
+
+    mockAllIsIntersecting(true)
+
+    expect(await screen.findByText(nextPageReason)).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(
+      VERIFICATION_SUBMISSIONS_PAGE_SIZE + 1,
+    )
   })
 
   it("shows the server's error, such as a non-ACT user's 403", async () => {

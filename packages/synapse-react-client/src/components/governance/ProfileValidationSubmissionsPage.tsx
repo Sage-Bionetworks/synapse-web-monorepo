@@ -3,8 +3,10 @@ import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import { useListVerificationSubmissionsInfinite } from '@/synapse-queries/verificationSubmission/useVerificationSubmission'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
+import { useFetchNextPageWhenInView } from '@/utils/hooks/useFetchNextPageWhenInView'
 import { ProfileValidationFilters } from '@/utils/places/ActPlaceToken'
 import {
+  Box,
   Stack,
   Table,
   TableBody,
@@ -49,8 +51,19 @@ export default function ProfileValidationSubmissionsPage({
 }: ProfileValidationSubmissionsPageProps) {
   useDocumentMetadata({ title: PROFILE_VALIDATION_SUBMISSIONS_TITLE })
 
-  const { data, isLoading, error } =
-    useListVerificationSubmissionsInfinite(filters)
+  const {
+    data,
+    isLoading,
+    error,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useListVerificationSubmissionsInfinite(filters)
+  const loadMoreRef = useFetchNextPageWhenInView({
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  })
   const submissions = data?.pages.flatMap(page => page.results ?? []) ?? []
 
   return (
@@ -89,6 +102,12 @@ export default function ProfileValidationSubmissionsPage({
               </TableContainer>
             )}
             {error && <ErrorBanner error={error} />}
+            {/* Without the error check, a failing next page would be requested again each time the previous request settles, for as long as the sentinel stays in view. */}
+            {hasNextPage && !error && (
+              <Box ref={loadMoreRef}>
+                {isFetchingNextPage && <SynapseSpinner />}
+              </Box>
+            )}
           </>
         )}
       </Stack>
