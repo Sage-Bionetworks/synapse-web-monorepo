@@ -4,7 +4,10 @@ import type { WikiPageActionName } from '@/components/Wiki/WikiPageActions/wikiP
 import { useUpdateCurrentEntity } from '@/synapse-queries/entity/useEntity'
 import { isVersionableEntity } from '@/utils/functions/EntityTypeUtils'
 import { REPORT_VIOLATION_URL } from '@/utils/SynapseConstants'
-import { EntityType } from '@sage-bionetworks/synapse-client'
+import {
+  EntityType,
+  RestrictableObjectType,
+} from '@sage-bionetworks/synapse-client'
 import {
   EntityBundle,
   FileHandle,
@@ -17,7 +20,7 @@ import EntityActionDialogs, {
 } from './EntityActionDialogs'
 import { EntityActionHost } from './EntityActionHost'
 import { ENTITY_ACTION_GUARDS, GuardedActionName } from './entityActionGuards'
-import { getAccessRequirementsPath } from './entityActionPaths'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
 import {
   EntityActionStateName,
   getStaleVersionErrorMessage,
@@ -143,7 +146,12 @@ export function useEntityActionHandlers(
         }),
       ),
     },
-    MANAGE_ACCESS_REQUIREMENTS: linkTo(getAccessRequirementsPath(entityId)),
+    MANAGE_ACCESS_REQUIREMENTS: linkTo(
+      getAccessRequirementsPath({
+        id: entityId,
+        type: RestrictableObjectType.ENTITY,
+      }),
+    ),
     REPORT_VIOLATION: {
       href: REPORT_VIOLATION_URL,
       onClick: (e?: MouseEvent) => {
