@@ -1,5 +1,6 @@
 import { EntityLink } from '@/components/EntityLink'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
+import AccessRequirementCard from '@/components/governance/AccessRequirementCard'
 import { getSubjectIds } from '@/components/governance/AccessRequirementSubjectsCovered'
 import AccessRequirementSubmissionRow from '@/components/governance/AccessRequirementSubmissionRow'
 import AccessRequirementTeamSubjectsList from '@/components/governance/AccessRequirementTeamSubjectsList'
@@ -7,12 +8,15 @@ import {
   ACCESSOR_FILTER_LABEL,
   ACT_DASHBOARD_LINK_TEXT,
   getWrongTypeText,
+  HIDE_AR_TEXT,
   INVALID_AR_ID_TEXT,
   LOAD_MORE_TEXT,
+  SHOW_AR_TEXT,
   STATE_FILTER_LABEL,
   STATE_FILTER_PLACEHOLDER,
   USER_FILTER_PLACEHOLDER,
 } from '@/components/governance/governanceTexts'
+import ManagedAccessRequirementSummary from '@/components/governance/ManagedAccessRequirementSummary'
 import ProjectedExpirationDate from '@/components/governance/ProjectedExpirationDate'
 import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
@@ -119,6 +123,7 @@ function AccessRequirementSubmissions({
   filters,
 }: SubmissionsProps) {
   const navigate = useNavigate()
+  const [isArVisible, setIsArVisible] = useState(false)
   const [isAscending, setIsAscending] = useState(false)
   const request = useMemo<Omit<SubmissionPageRequest, 'nextPageToken'>>(
     () => ({
@@ -146,6 +151,22 @@ function AccessRequirementSubmissions({
 
   return (
     <Stack sx={{ gap: 2 }}>
+      <Box sx={{ alignSelf: 'flex-end' }}>
+        <Button variant="outlined" onClick={() => setIsArVisible(v => !v)}>
+          {isArVisible ? HIDE_AR_TEXT : SHOW_AR_TEXT}
+        </Button>
+      </Box>
+      {isArVisible && (
+        <>
+          <AccessRequirementCard
+            accessRequirement={accessRequirement}
+            hideReviewRequests
+          />
+          <ManagedAccessRequirementSummary
+            accessRequirement={accessRequirement}
+          />
+        </>
+      )}
       <ProjectedExpirationDate
         expirationPeriod={accessRequirement.expirationPeriod}
       />
@@ -270,7 +291,7 @@ function AccessRequirementSubmissionsContent({
 
 /**
  * The `ACTDataAccessSubmissions:` place: a managed access requirement's data access submissions, filtered by state and
- * accessor, for ACT to review. The sort order is kept when `filters` change.
+ * accessor, for ACT to review. The sort order and the access requirement toggle are kept when `filters` change.
  */
 export default function AccessRequirementSubmissionsPage({
   filters,
