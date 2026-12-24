@@ -196,7 +196,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  SignedToken: {},
+  SignedToken: {
+    view: {
+      Component: lazy(() => import('./places/SignedTokenPage')),
+      isOpenToAnyone: true,
+    },
+  },
   Error: {},
   ACT: {},
   SynapseForum: {
