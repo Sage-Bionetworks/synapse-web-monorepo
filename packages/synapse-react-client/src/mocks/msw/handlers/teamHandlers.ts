@@ -14,7 +14,7 @@ import {
   Team,
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-types'
-import { uniqueId } from 'lodash-es'
+import { cloneDeep, uniqueId } from 'lodash-es'
 import { http, HttpResponse } from 'msw'
 import {
   mockTeamMembershipInvitations,
@@ -25,23 +25,74 @@ import {
 import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
 import BasicMockedCrudService from '../util/BasicMockedCrudService'
+import { getPage, notFound } from '../util/mockResponses'
 
-const mockedTeamService = new BasicMockedCrudService<Team, 'id'>({
-  initialData: mockTeams as Team[],
-  idField: 'id',
-  autoGenerateId: true,
-})
+function createMockTeamState() {
+  return {
+    teams: new BasicMockedCrudService<Team, 'id'>({
+      initialData: mockTeams as Team[],
+      idField: 'id',
+      autoGenerateId: true,
+    }),
+    statuses: new BasicMockedCrudService<TeamMembershipStatus>({
+      initialData: mockTeamMembershipStatuses as TeamMembershipStatus[],
+    }),
+    openRequests: cloneDeep(mockTeamOpenRequests) as MembershipRequest[],
+  }
+}
 
-const mockedTeamMembershipService =
-  new BasicMockedCrudService<TeamMembershipStatus>({
-    initialData: mockTeamMembershipStatuses as TeamMembershipStatus[],
-  })
+let mockTeamState = createMockTeamState()
+
+/** The mock membership invitations of one set of team handlers; {@link resetMockTeamData} restores its fixtures */
+export class MockInvitationStore {
+  private readonly initialInvitations: readonly MembershipInvitation[]
+  service: BasicMockedCrudService<MembershipInvitation, 'id'>
+
+  constructor(initialInvitations: readonly MembershipInvitation[]) {
+    this.initialInvitations = initialInvitations
+    this.service = this.createService()
+  }
+
+  private createService() {
+    return new BasicMockedCrudService<MembershipInvitation, 'id'>({
+      initialData: [...this.initialInvitations],
+      idField: 'id',
+    })
+  }
+
+  reset() {
+    this.service = this.createService()
+  }
+}
+
+const invitationStores: MockInvitationStore[] = []
+
+function createInvitationStore(
+  initialInvitations: readonly MembershipInvitation[],
+) {
+  const store = new MockInvitationStore(initialInvitations)
+  invitationStores.push(store)
+  return store
+}
+
+const defaultInvitationStore = createInvitationStore(
+  mockTeamMembershipInvitations,
+)
+
+/**
+ * Restores the mock teams, statuses, open requests and invitations to their fixtures, undoing what
+ * earlier requests changed. `server.ts` calls it after every test, and Storybook's preview before every story.
+ */
+export function resetMockTeamData() {
+  mockTeamState = createMockTeamState()
+  invitationStores.forEach(store => store.reset())
+}
 
 function getTeamMembershipStatusByTeamIdMemberId(
   teamId: string,
   memberId: string,
 ): TeamMembershipStatus | undefined {
-  return mockedTeamMembershipService.getOneByPredicate(
+  return mockTeamState.statuses.getOneByPredicate(
     membership =>
       membership.teamId === teamId && membership.userId === memberId,
   )
@@ -49,17 +100,11 @@ function getTeamMembershipStatusByTeamIdMemberId(
 
 export function getTeamHandler(backendOrigin: string) {
   return http.get(`${backendOrigin}/repo/v1/team/:teamId`, ({ params }) => {
-    const team = mockedTeamService.getOneById(params.teamId as string)
-
+    const team = mockTeamState.teams.getOneById(params.teamId as string)
     if (team) {
       return HttpResponse.json(team, { status: 200 })
     }
-
-    const errorResponse: SynapseApiResponse<ListWrapper<Team>> = {
-      concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-      reason: `Team id: '${params.teamId}' does not exist`,
-    }
-    return HttpResponse.json(errorResponse, { status: 404 })
+    return notFound(`Team id: '${params.teamId}' does not exist`)
   })
 }
 
@@ -70,13 +115,9 @@ export function getTeamListHandler(backendOrigin: string) {
       const requestBody = await request.json()
       const teams: Team[] = []
       for (const teamId of requestBody.list!) {
-        const team = mockedTeamService.getOneById(teamId.toString())
+        const team = mockTeamState.teams.getOneById(teamId.toString())
         if (!team) {
-          const errorResponse: SynapseApiResponse<ListWrapper<Team>> = {
-            concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-            reason: `Team with id ${teamId} not found`,
-          }
-          return HttpResponse.json(errorResponse, { status: 404 })
+          return notFound(`Team with id ${teamId} not found`)
         }
         teams.push(team)
       }
@@ -97,7 +138,7 @@ export function getCreateTeamHandler(backendOrigin: string) {
     async ({ request }) => {
       const requestBody: CreateTeamRequest = await request.json()
 
-      const createdTeam = mockedTeamService.create({
+      const createdTeam = mockTeamState.teams.create({
         ...requestBody,
         createdBy: String(MOCK_USER_ID),
         createdOn: new Date().toISOString(),
@@ -106,7 +147,7 @@ export function getCreateTeamHandler(backendOrigin: string) {
         modifiedOn: new Date().toISOString(),
       })
 
-      mockedTeamMembershipService.create({
+      mockTeamState.statuses.create({
         teamId: createdTeam.id,
         userId: String(MOCK_USER_ID),
         isMember: true,
@@ -132,81 +173,73 @@ export function getTeamMembershipStatusHandler(backendOrigin: string) {
     ({ params }) => {
       const teamId = params.teamId as string
       const memberId = params.memberId as string
-      let response: SynapseApiResponse<TeamMembershipStatus>
-      let status: number
-
-      const team = mockedTeamService.getOneById(teamId)
-      if (!team) {
-        response = {
-          concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-          reason: `getTeamMembershipStatusHandler could not locate a team with ID ${teamId}`,
-        }
-        status = 404
-      } else {
-        const membershipStatus: TeamMembershipStatus =
-          getTeamMembershipStatusByTeamIdMemberId(teamId, memberId) ?? {
-            teamId: teamId,
-            userId: memberId,
-            isMember: false,
-            hasOpenInvitation: false, // TODO
-            hasOpenRequest: false, // TODO
-            canJoin: true, // TODO
-            membershipApprovalRequired: false, // TODO
-            hasUnmetAccessRequirement: false, // TODO
-            canSendEmail: false, // TODO
-          }
-
-        response = membershipStatus
-        status = 200
+      if (!mockTeamState.teams.getOneById(teamId)) {
+        return notFound(
+          `getTeamMembershipStatusHandler could not locate a team with ID ${teamId}`,
+        )
       }
-      return HttpResponse.json(response, { status })
+      const membershipStatus: TeamMembershipStatus =
+        getTeamMembershipStatusByTeamIdMemberId(teamId, memberId) ?? {
+          teamId: teamId,
+          userId: memberId,
+          isMember: false,
+          hasOpenInvitation: false,
+          hasOpenRequest: false,
+          canJoin: true,
+          membershipApprovalRequired: false,
+          hasUnmetAccessRequirement: false,
+          canSendEmail: false,
+        }
+      return HttpResponse.json(membershipStatus, { status: 200 })
     },
   )
 }
 
 export function getUpdateTeamMembershipStatusHandler(
   backendOrigin: string,
-  mockedInvitationService: BasicMockedCrudService<MembershipInvitation, 'id'>,
+  invitations: MockInvitationStore,
 ) {
   return http.put(
     `${backendOrigin}/repo/v1/team/:teamId/member/:memberId`,
     ({ params }) => {
       const teamId = params.teamId as string
       const memberId = params.memberId as string
-      let response: SynapseApiResponse<void> | ''
-      let status: number
-
-      const team = mockedTeamService.getOneById(teamId)
-      if (!team) {
-        response = {
-          concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-          reason: `getTeamMembershipStatusHandler could not locate a team with ID ${teamId}`,
-        }
-        status = 404
+      if (!mockTeamState.teams.getOneById(teamId)) {
+        return notFound(
+          `getTeamMembershipStatusHandler could not locate a team with ID ${teamId}`,
+        )
+      }
+      const existingStatus = getTeamMembershipStatusByTeamIdMemberId(
+        teamId,
+        memberId,
+      )
+      if (existingStatus) {
+        Object.assign(existingStatus, {
+          isMember: true,
+          hasOpenInvitation: false,
+          hasOpenRequest: false,
+        })
       } else {
-        const membershipStatus: TeamMembershipStatus = {
+        mockTeamState.statuses.create({
           teamId: teamId,
           userId: memberId,
           isMember: true,
-          hasOpenInvitation: false, // TODO
-          hasOpenRequest: false, // TODO
-          canJoin: true, // TODO
-          membershipApprovalRequired: false, // TODO
-          hasUnmetAccessRequirement: false, // TODO
-          canSendEmail: false, // TODO
-        }
-        mockedTeamMembershipService.create(membershipStatus)
-        // Remove any open invitation for this user/team so subsequent GET reflects the accepted state
-        const invitation = mockedInvitationService.getOneByPredicate(
-          inv => inv.teamId === teamId && inv.inviteeId === memberId,
-        )
-        if (invitation?.id) {
-          mockedInvitationService.delete(invitation.id)
-        }
-        response = ''
-        status = 201
+          hasOpenInvitation: false,
+          hasOpenRequest: false,
+          canJoin: true,
+          membershipApprovalRequired: false,
+          hasUnmetAccessRequirement: false,
+          canSendEmail: false,
+        })
       }
-      return HttpResponse.json(response, { status })
+      // Remove any open invitation for this user/team so subsequent GET reflects the accepted state
+      const invitation = invitations.service.getOneByPredicate(
+        inv => inv.teamId === teamId && inv.inviteeId === memberId,
+      )
+      if (invitation?.id) {
+        invitations.service.delete(invitation.id)
+      }
+      return HttpResponse.json('', { status: 201 })
     },
   )
 }
@@ -230,12 +263,12 @@ export function getCreateTeamMembershipRequestHandler(backendOrigin: string) {
 
 export function getOpenInvitationsForUserHandler(
   backendOrigin: string,
-  mockedInvitationService: BasicMockedCrudService<MembershipInvitation, 'id'>,
+  invitations: MockInvitationStore,
 ) {
   return http.get(
     `${backendOrigin}/repo/v1/user/:userId/openInvitation`,
     ({ params }) => {
-      const userInvitations = mockedInvitationService.getMany(
+      const userInvitations = invitations.service.getMany(
         inv => String(inv.inviteeId) === String(params.userId),
       )
       const response: SynapseApiResponse<
@@ -251,21 +284,18 @@ export function getOpenInvitationsForUserHandler(
 
 export function getDeleteMembershipInvitationHandler(
   backendOrigin: string,
-  mockedInvitationService: BasicMockedCrudService<MembershipInvitation, 'id'>,
+  invitations: MockInvitationStore,
 ) {
   return http.delete(
     `${backendOrigin}/repo/v1/membershipInvitation/:invitationId`,
     ({ params }) => {
       const invitationId = params.invitationId as string
-      const invitation = mockedInvitationService.getOneById(invitationId)
-      if (!invitation) {
-        const errorResponse: SynapseApiResponse<void> = {
-          concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-          reason: `Membership invitation with ID ${invitationId} not found`,
-        }
-        return HttpResponse.json(errorResponse, { status: 404 })
+      if (!invitations.service.getOneById(invitationId)) {
+        return notFound(
+          `Membership invitation with ID ${invitationId} not found`,
+        )
       }
-      mockedInvitationService.delete(invitationId)
+      invitations.service.delete(invitationId)
       return new HttpResponse(null, { status: 204 })
     },
   )
@@ -276,10 +306,10 @@ export const MOCK_USER_TEAM_IDS_PAGE_SIZE = 10
 
 /** The mock teams a user is a member of, sorted by name when `sortByName` */
 function getUserTeams(userId: string, sortByName: boolean): Team[] {
-  const teams = mockedTeamMembershipService
+  const teams = mockTeamState.statuses
     .getMany(membership => membership.isMember && membership.userId === userId)
     .flatMap(
-      membership => mockedTeamService.getOneById(membership.teamId) ?? [],
+      membership => mockTeamState.teams.getOneById(membership.teamId) ?? [],
     )
   return sortByName
     ? teams.toSorted((a, b) => a.name.localeCompare(b.name))
@@ -350,88 +380,74 @@ export function getUserTeamsHandler(backendOrigin: string) {
   return http.get(
     `${backendOrigin}/repo/v1/user/:userId/team`,
     ({ params, request }) => {
-      const searchParams = new URL(request.url).searchParams
-      const offset = Number(searchParams.get('offset') ?? 0)
-      const limit = Number(searchParams.get('limit') ?? 10)
       const teams = getUserTeams(params.userId as string, false)
-      const response: SynapseApiResponse<PaginatedResults<Team>> = {
-        results: teams.slice(offset, offset + limit),
-        totalNumberOfResults: teams.length,
-      }
+      const response: SynapseApiResponse<PaginatedResults<Team>> = getPage(
+        teams,
+        new URL(request.url).searchParams,
+      )
       return HttpResponse.json(response, { status: 200 })
     },
   )
 }
 
-/** Serves `GET /team/:id/openRequest`: the team's requests among `openRequests`, by offset and limit */
+/**
+ * Serves `GET /team/:id/openRequest`: the team's requests among `openRequests` (by default the mock team state's), by
+ * offset and limit
+ */
 export function getTeamOpenRequestsHandler(
   backendOrigin: string,
-  openRequests: readonly MembershipRequest[] = mockTeamOpenRequests,
+  openRequests?: readonly MembershipRequest[],
 ) {
   return http.get(
     `${backendOrigin}/repo/v1/team/:teamId/openRequest`,
     ({ params, request }) => {
-      const searchParams = new URL(request.url).searchParams
-      const offset = Number(searchParams.get('offset') ?? 0)
-      const limit = Number(searchParams.get('limit') ?? 10)
-      const teamRequests = openRequests.filter(
+      const teamRequests = (openRequests ?? mockTeamState.openRequests).filter(
         openRequest => openRequest.teamId === params.teamId,
       )
       const response: SynapseApiResponse<PaginatedResults<MembershipRequest>> =
-        {
-          results: teamRequests.slice(offset, offset + limit),
-          totalNumberOfResults: teamRequests.length,
-        }
+        getPage(teamRequests, new URL(request.url).searchParams)
       return HttpResponse.json(response, { status: 200 })
     },
   )
 }
 
-/** Serves `GET /membershipRequest/openRequestCount`: the number of `openRequests` */
+/** Serves `GET /membershipRequest/openRequestCount`: the number of `openRequests` (by default the mock team state's) */
 export function getOpenMembershipRequestCountHandler(
   backendOrigin: string,
-  openRequests: readonly MembershipRequest[] = mockTeamOpenRequests,
+  openRequests?: readonly MembershipRequest[],
 ) {
   return http.get(
     `${backendOrigin}/repo/v1/membershipRequest/openRequestCount`,
     () => {
       const response: SynapseApiResponse<Count> = {
-        count: openRequests.length,
+        count: (openRequests ?? mockTeamState.openRequests).length,
       }
       return HttpResponse.json(response, { status: 200 })
     },
   )
 }
 
+/**
+ * The mock team services. They share the mock team state; the invitations are `initialInvitations` when given,
+ * otherwise the default mock invitations. {@link resetMockTeamData} restores both.
+ */
 export default function getAllTeamHandlers(
   backendOrigin: string,
-  initialInvitations: MembershipInvitation[] = [
-    ...mockTeamMembershipInvitations,
-  ],
+  initialInvitations?: readonly MembershipInvitation[],
 ) {
-  const mockedInvitationService = new BasicMockedCrudService<
-    MembershipInvitation,
-    'id'
-  >({
-    initialData: initialInvitations,
-    idField: 'id',
-  })
+  const invitations = initialInvitations
+    ? createInvitationStore(initialInvitations)
+    : defaultInvitationStore
 
   return [
     getTeamHandler(backendOrigin),
     getTeamListHandler(backendOrigin),
     getCreateTeamHandler(backendOrigin),
     getTeamMembershipStatusHandler(backendOrigin),
-    getUpdateTeamMembershipStatusHandler(
-      backendOrigin,
-      mockedInvitationService,
-    ),
+    getUpdateTeamMembershipStatusHandler(backendOrigin, invitations),
     getCreateTeamMembershipRequestHandler(backendOrigin),
-    getOpenInvitationsForUserHandler(backendOrigin, mockedInvitationService),
-    getDeleteMembershipInvitationHandler(
-      backendOrigin,
-      mockedInvitationService,
-    ),
+    getOpenInvitationsForUserHandler(backendOrigin, invitations),
+    getDeleteMembershipInvitationHandler(backendOrigin, invitations),
     getUserTeamIdsHandler(backendOrigin),
     getUserTeamsHandler(backendOrigin),
     getTeamOpenRequestsHandler(backendOrigin),
