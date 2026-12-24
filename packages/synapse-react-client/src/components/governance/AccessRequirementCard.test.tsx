@@ -2,7 +2,9 @@ import { mockAccessRequirementsByType } from '@/mocks/governance/mockAccessRequi
 import { server } from '@/mocks/msw/server'
 import { MOCK_TEAM_ID } from '@/mocks/team/mockTeam'
 import { mockUserBundle } from '@/mocks/user/mock_user_profile'
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
+import { QueryClient } from '@tanstack/react-query'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -31,6 +33,7 @@ import AccessRequirementCard, {
 import {
   AccessRequirementCardAction,
   AR_ACTIONS_LABEL,
+  EDIT_AR_TEXT,
   GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT,
   GENERATE_IDU_REPORT_TEXT,
   REVIEW_DATA_REQUESTORS_TEXT,
@@ -51,21 +54,26 @@ const EXPECTED_ACT_ACTIONS: Record<ConcreteType, string[] | null> = {
   'org.sagebionetworks.repo.model.ManagedACTAccessRequirement': [
     REVIEW_REQUESTS_TEXT,
     REVIEW_DATA_REQUESTORS_TEXT,
+    EDIT_AR_TEXT,
     GENERATE_IDU_REPORT_TEXT,
   ],
   'org.sagebionetworks.repo.model.JsonSchemaAccessRequirement': [
     REVIEW_REQUESTS_TEXT,
     REVIEW_DATA_REQUESTORS_TEXT,
+    EDIT_AR_TEXT,
     GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT,
   ],
   'org.sagebionetworks.repo.model.ACTAccessRequirement': [
     REVIEW_DATA_REQUESTORS_TEXT,
+    EDIT_AR_TEXT,
   ],
   'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement': [
     REVIEW_DATA_REQUESTORS_TEXT,
+    EDIT_AR_TEXT,
   ],
   'org.sagebionetworks.repo.model.SelfSignAccessRequirement': [
     REVIEW_DATA_REQUESTORS_TEXT,
+    EDIT_AR_TEXT,
   ],
   'org.sagebionetworks.repo.model.LockAccessRequirement': [],
   'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
@@ -79,31 +87,69 @@ const EXPECTED_ACTION_IDS: Record<
   'org.sagebionetworks.repo.model.ManagedACTAccessRequirement': [
     'reviewRequests',
     'reviewDataRequestors',
+    'edit',
     'iduReport',
   ],
   'org.sagebionetworks.repo.model.JsonSchemaAccessRequirement': [
     'reviewRequests',
     'reviewDataRequestors',
+    'edit',
     'iduReport',
   ],
   'org.sagebionetworks.repo.model.ACTAccessRequirement': [
     'reviewDataRequestors',
+    'edit',
   ],
   'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement': [
     'reviewDataRequestors',
+    'edit',
   ],
   'org.sagebionetworks.repo.model.SelfSignAccessRequirement': [
     'reviewDataRequestors',
+    'edit',
   ],
   'org.sagebionetworks.repo.model.LockAccessRequirement': [],
   'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
 }
 
 const REJECT_TERMS_TEXT = 'I do not accept'
+const WIZARD_COMPLETE_TEXT = 'Complete wizard'
+const WIZARD_CANCEL_TEXT = 'Cancel wizard'
+
+vi.mock(
+  import('@/components/CreateOrUpdateAccessRequirementWizard/CreateOrUpdateAccessRequirementWizard'),
+  () => ({
+    CreateOrUpdateAccessRequirementWizard: ({
+      onComplete,
+      onCancel,
+    }: {
+      onComplete: (id?: string) => void
+      onCancel: () => void
+    }) => (
+      <div role="dialog" aria-label="Access requirement wizard">
+        <button onClick={() => onComplete('1000')}>
+          {WIZARD_COMPLETE_TEXT}
+        </button>
+        <button onClick={onCancel}>{WIZARD_CANCEL_TEXT}</button>
+      </div>
+    ),
+  }),
+)
 
 const CLICK_WRAP_TYPES: Partial<Record<ConcreteType, true>> = {
   'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement': true,
   'org.sagebionetworks.repo.model.SelfSignAccessRequirement': true,
+}
+
+// A cached subject list the card's changes must mark stale
+const SUBJECT_LIST_KEY =
+  MOCK_CONTEXT_VALUE.keyFactory.getSubjectAccessRequirementsQueryKey({
+    id: 'syn12664802',
+    type: RestrictableObjectType.ENTITY,
+  })
+
+function isSubjectListInvalidated(queryClient: QueryClient) {
+  return queryClient.getQueryState(SUBJECT_LIST_KEY)?.isInvalidated
 }
 
 const ALL_TYPES = Object.keys(EXPECTED_ACT_ACTIONS) as ConcreteType[]
@@ -201,7 +247,7 @@ describe('getAccessRequirementCardActions', () => {
         'org.sagebionetworks.repo.model.ManagedACTAccessRequirement',
         { hideReviewRequests: true },
       ),
-    ).toEqual(['reviewDataRequestors', 'iduReport'])
+    ).toEqual(['reviewDataRequestors', 'edit', 'iduReport'])
   })
 })
 
@@ -280,6 +326,7 @@ describe('AccessRequirementCard', () => {
     renderCard(MANAGED, { hideReviewRequests: true })
     expect(await getActionNames()).toEqual([
       REVIEW_DATA_REQUESTORS_TEXT,
+      EDIT_AR_TEXT,
       GENERATE_IDU_REPORT_TEXT,
     ])
   })
@@ -402,5 +449,39 @@ describe('AccessRequirementCard', () => {
     expect(
       within(dialog).getAllByRole('button', { name: 'Request access' }),
     ).toHaveLength(1)
+  })
+
+  describe('Edit', () => {
+    it('refreshes the requirement lists once the wizard completes', async () => {
+      serveCardHandlers({ isACT: true })
+      const { queryClient } = renderCard(MANAGED)
+      queryClient.setQueryData(SUBJECT_LIST_KEY, [MANAGED])
+      await userEvent.click(
+        await screen.findByRole('button', { name: EDIT_AR_TEXT }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: WIZARD_COMPLETE_TEXT }),
+      )
+      expect(
+        screen.queryByRole('button', { name: WIZARD_COMPLETE_TEXT }),
+      ).not.toBeInTheDocument()
+      expect(isSubjectListInvalidated(queryClient)).toBe(true)
+    })
+
+    it('closes the wizard on cancel and refreshes the lists, as its first step may have saved', async () => {
+      serveCardHandlers({ isACT: true })
+      const { queryClient } = renderCard(MANAGED)
+      queryClient.setQueryData(SUBJECT_LIST_KEY, [MANAGED])
+      await userEvent.click(
+        await screen.findByRole('button', { name: EDIT_AR_TEXT }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: WIZARD_CANCEL_TEXT }),
+      )
+      expect(
+        screen.queryByRole('button', { name: WIZARD_CANCEL_TEXT }),
+      ).not.toBeInTheDocument()
+      expect(isSubjectListInvalidated(queryClient)).toBe(true)
+    })
   })
 })
