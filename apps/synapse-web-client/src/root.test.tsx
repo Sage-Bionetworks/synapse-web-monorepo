@@ -1,5 +1,5 @@
 import { runInNewContext } from 'node:vm'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpHandler, HttpResponse } from 'msw'
 import { renderToString } from 'react-dom/server'
@@ -35,8 +35,18 @@ import { mockPaginatedEntityHeaders } from 'synapse-react-client/mocks/entity/mo
 import { MOCK_TEAM_ID } from 'synapse-react-client/mocks/team/mockTeam'
 import { encodeSignedToken } from 'synapse-react-client/mocks/team/mockSignedToken'
 import { MANAGERS_TITLE } from 'synapse-react-client/components/team/TeamPage'
+import {
+  getWrongTypeText,
+  SHOW_AR_TEXT,
+} from 'synapse-react-client/components/governance/governanceTexts'
 import { mockToUAccessRequirement } from 'synapse-react-client/mocks/accessRequirement/mockAccessRequirements'
 import { ACCESS_REQUIREMENT_TITLE } from 'synapse-react-client/components/governance/AccessRequirementPage'
+import { REVIEW_CURRENT_ACCESS_TITLE } from 'synapse-react-client/components/governance/AccessorGroupsPage'
+import { OPEN_SUBMISSIONS_TITLE } from 'synapse-react-client/components/governance/OpenSubmissionsPage'
+import {
+  CLEAR_STATE_FILTER_LABEL,
+  PROFILE_VALIDATION_SUBMISSIONS_TITLE,
+} from 'synapse-react-client/components/governance/ProfileValidationSubmissionsPage'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
 import { FILE_PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/FilesArea'
 import {
@@ -201,6 +211,8 @@ type PageExpectation = {
   title?: string
   /** Text the page shows, for pages whose title alone doesn't show what the token named */
   content?: string
+  /** The name of a button the page shows, for pages whose title and text don't show what the token named */
+  button?: string
   handlers: HttpHandler[]
 }
 
@@ -230,6 +242,28 @@ const PLACE_PAGES = {
   AccessRequirement: {
     token: `AR_ID=${mockToUAccessRequirement.id}`,
     title: `${ACCESS_REQUIREMENT_TITLE}: ${mockToUAccessRequirement.name}`,
+    handlers: [],
+  },
+  ACT: {
+    token: 'state=SUBMITTED',
+    title: PROFILE_VALIDATION_SUBMISSIONS_TITLE,
+    button: CLEAR_STATE_FILTER_LABEL,
+    handlers: [],
+  },
+  // A Terms of Use requirement has no submissions, so the page names its type without listing any
+  ACTDataAccessSubmissions: {
+    token: `AR_ID=${mockToUAccessRequirement.id}`,
+    content: getWrongTypeText(mockToUAccessRequirement.concreteType),
+    handlers: [],
+  },
+  ACTDataAccessSubmissionDashboard: {
+    token: 'default',
+    content: OPEN_SUBMISSIONS_TITLE,
+    handlers: [],
+  },
+  ACTAccessApprovals: {
+    token: `AR_ID=${mockToUAccessRequirement.id}&ACCESSOR_USER_ID=${MOCK_USER_ID}`,
+    content: SHOW_AR_TEXT,
     handlers: [],
   },
   SignedToken: {
@@ -526,6 +560,15 @@ describe('the app shell', () => {
       if (page.content) {
         expect(
           await screen.findByText(page.content, undefined, PAGE_LOAD_WAIT),
+        ).toBeVisible()
+      }
+      if (page.button) {
+        expect(
+          await screen.findByRole(
+            'button',
+            { name: page.button },
+            PAGE_LOAD_WAIT,
+          ),
         ).toBeVisible()
       }
     },
@@ -881,6 +924,58 @@ describe('the app shell', () => {
 
     expect(await screen.findByText('The document in privacy.md')).toBeVisible()
   })
+
+  // These pages keep what the user opened or typed while their filters follow the URL
+  it.each([
+    [
+      'ACT',
+      'state=SUBMITTED',
+      'state=APPROVED',
+      PROFILE_VALIDATION_SUBMISSIONS_TITLE,
+    ],
+    [
+      'ACTDataAccessSubmissions',
+      `AR_ID=${mockToUAccessRequirement.id}`,
+      `AR_ID=${mockToUAccessRequirement.id}&STATE=APPROVED`,
+      getWrongTypeText(mockToUAccessRequirement.concreteType),
+    ],
+    [
+      'ACTAccessApprovals',
+      `AR_ID=${mockToUAccessRequirement.id}`,
+      `AR_ID=${mockToUAccessRequirement.id}&ACCESSOR_USER_ID=${MOCK_USER_ID}`,
+      REVIEW_CURRENT_ACCESS_TITLE,
+    ],
+  ] as const)(
+    'keeps the %s page mounted when its token changes',
+    async (prefix, fromToken, toToken, text) => {
+      mockSignedIn()
+      const router = createMemoryRouter(
+        [
+          {
+            Component: Root,
+            loader: rootLoader,
+            children: [
+              {
+                path: '*',
+                Component: PlacePage,
+                loader: placeLoader,
+                shouldRevalidate: placeShouldRevalidate,
+              },
+            ],
+          },
+        ],
+        { initialEntries: [getPlacePath(prefix, fromToken)] },
+      )
+      render(<RouterProvider router={router} />)
+      const shown = await screen.findByText(text, undefined, PAGE_LOAD_WAIT)
+
+      await act(() => router.navigate(getPlacePath(prefix, toToken)))
+
+      // A remounted page would replace its elements, dropping their state
+      expect(screen.getByText(text)).toBe(shown)
+    },
+    2 * PAGE_LOAD_WAIT.timeout,
+  )
 
   it('forwards a SynapseWebClient alias', () => {
     const response = loadPlace('/Governance:0')
