@@ -3,7 +3,6 @@ import {
   mockDiscussionReplyBundle,
   mockDiscussionReplyBundle2,
 } from '@/mocks/discussion/mock_discussion'
-import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
@@ -51,10 +50,6 @@ async function findMessage(reply: DiscussionReplyBundle) {
 }
 
 describe('DiscussionReply', () => {
-  afterEach(() => {
-    resetDiscussionMockData()
-  })
-
   it('copies the link to the reply', async () => {
     const { user } = renderReply(OTHERS_REPLY)
 
