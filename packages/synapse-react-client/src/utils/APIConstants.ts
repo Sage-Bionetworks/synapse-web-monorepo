@@ -132,8 +132,10 @@ export const FAVORITES = `${REPO}/favorite`
 export const USER_GROUP_HEADERS = `${REPO}/userGroupHeaders`
 export const USER_GROUP_HEADERS_BATCH = `${REPO}/userGroupHeaders/batch`
 
+export const DATA_ACCESS_SUBMISSION = `${REPO}/dataAccessSubmission`
+
 export const DATA_ACCESS_SUBMISSION_BY_ID = (id: string | number) =>
-  `${REPO}/dataAccessSubmission/${id}`
+  `${DATA_ACCESS_SUBMISSION}/${id}`
 
 export const PROFILE_IMAGE_PREVIEW = (userId: string) =>
   `${REPO}/userProfile/${userId}/image/preview`
