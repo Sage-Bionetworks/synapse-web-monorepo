@@ -262,7 +262,11 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
         new URLSearchParams({ passwordResetToken: token }),
       ),
   },
-  DataAccessApprovalToken: {},
+  DataAccessApprovalToken: {
+    view: {
+      Component: lazy(() => import('./places/DataAccessApprovalTokenPage')),
+    },
+  },
   PersonalAccessTokens: {
     redirect: toOneSage(ONE_SAGE_PERSONAL_ACCESS_TOKENS_PATH),
   },

@@ -42,6 +42,10 @@ import {
 import { mockToUAccessRequirement } from 'synapse-react-client/mocks/accessRequirement/mockAccessRequirements'
 import { ACCESS_REQUIREMENT_TITLE } from 'synapse-react-client/components/governance/AccessRequirementPage'
 import { REVIEW_CURRENT_ACCESS_TITLE } from 'synapse-react-client/components/governance/AccessorGroupsPage'
+import {
+  DATA_ACCESS_TOKEN_SUBTEXT,
+  DATA_ACCESS_TOKEN_TITLE,
+} from 'synapse-react-client/components/governance/DataAccessApprovalTokenPage'
 import { OPEN_SUBMISSIONS_TITLE } from 'synapse-react-client/components/governance/OpenSubmissionsPage'
 import {
   CLEAR_STATE_FILTER_LABEL,
@@ -264,6 +268,11 @@ const PLACE_PAGES = {
   ACTAccessApprovals: {
     token: `AR_ID=${mockToUAccessRequirement.id}&ACCESSOR_USER_ID=${MOCK_USER_ID}`,
     content: SHOW_AR_TEXT,
+    handlers: [],
+  },
+  DataAccessApprovalToken: {
+    token: 'default',
+    content: DATA_ACCESS_TOKEN_TITLE,
     handlers: [],
   },
   SignedToken: {
@@ -571,6 +580,30 @@ describe('the app shell', () => {
           ),
         ).toBeVisible()
       }
+    },
+    2 * PAGE_LOAD_WAIT.timeout,
+  )
+
+  it.each([
+    ['a%7Cb', 'a|b'],
+    ['DEFAULT', ''],
+  ])(
+    'prefills the data access approval token of the DataAccessApprovalToken:%s place with %j',
+    async (token, prefill) => {
+      mockSignedIn()
+      render(
+        <App
+          initialEntries={[getPlacePath('DataAccessApprovalToken', token)]}
+        />,
+      )
+
+      expect(
+        await screen.findByRole(
+          'textbox',
+          { name: DATA_ACCESS_TOKEN_SUBTEXT },
+          PAGE_LOAD_WAIT,
+        ),
+      ).toHaveValue(prefill)
     },
     2 * PAGE_LOAD_WAIT.timeout,
   )
