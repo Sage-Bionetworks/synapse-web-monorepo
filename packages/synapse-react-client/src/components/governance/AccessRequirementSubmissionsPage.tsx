@@ -1,5 +1,8 @@
+import { EntityLink } from '@/components/EntityLink'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
+import { getSubjectIds } from '@/components/governance/AccessRequirementSubjectsCovered'
 import AccessRequirementSubmissionRow from '@/components/governance/AccessRequirementSubmissionRow'
+import AccessRequirementTeamSubjectsList from '@/components/governance/AccessRequirementTeamSubjectsList'
 import {
   ACT_DASHBOARD_LINK_TEXT,
   getWrongTypeText,
@@ -11,6 +14,7 @@ import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import { useGetGeneratedAccessRequirement } from '@/synapse-queries/dataaccess/useAccessRequirementManagement'
 import { useGetAccessRequirementSubmissionsInfinite } from '@/synapse-queries/dataaccess/useActReview'
+import { useGetEntityHeaders } from '@/synapse-queries/entity/useGetEntityHeaders'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import {
   ACT_DATA_ACCESS_SUBMISSION_DASHBOARD_PATH,
@@ -27,9 +31,11 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
+  Typography,
 } from '@mui/material'
 import {
   ManagedACTAccessRequirement,
+  RestrictableObjectType,
   SubmissionPageRequest,
   SubmissionPageRequestOrderByEnum,
   instanceOfManagedACTAccessRequirement,
@@ -43,6 +49,50 @@ export type AccessRequirementSubmissionsPageProps = {
 
 export const REVIEW_REQUESTS_TITLE = 'Review Requests For Access'
 export const SUBMITTED_ON_TEXT = 'Submitted On'
+
+function AccessRequirementSubjects({
+  accessRequirement,
+}: {
+  accessRequirement: ManagedACTAccessRequirement
+}) {
+  const teamIds = getSubjectIds(accessRequirement, RestrictableObjectType.TEAM)
+  const entityIds = useMemo(
+    () => getSubjectIds(accessRequirement, RestrictableObjectType.ENTITY),
+    [accessRequirement],
+  )
+  const references = useMemo(
+    () => entityIds.map(targetId => ({ targetId })),
+    [entityIds],
+  )
+  const { data: entityHeaders } = useGetEntityHeaders(references, {
+    enabled: references.length > 0,
+  })
+  const headersById = useMemo(
+    () => new Map(entityHeaders?.results.map(header => [header.id, header])),
+    [entityHeaders],
+  )
+  return (
+    <Typography
+      variant="h5"
+      component="div"
+      sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}
+    >
+      {teamIds.length > 0 && (
+        <AccessRequirementTeamSubjectsList teamIds={teamIds} />
+      )}
+      {entityHeaders &&
+        entityIds.map(entityId => {
+          // Synapse leaves out the headers of entities the reviewer can't read or that were deleted
+          const header = headersById.get(entityId)
+          return header ? (
+            <EntityLink key={entityId} entity={header} />
+          ) : (
+            <span key={entityId}>{entityId}</span>
+          )
+        })}
+    </Typography>
+  )
+}
 
 type SubmissionsProps = {
   accessRequirement: ManagedACTAccessRequirement
@@ -78,6 +128,7 @@ function AccessRequirementSubmissions({
       <ProjectedExpirationDate
         expirationPeriod={accessRequirement.expirationPeriod}
       />
+      <AccessRequirementSubjects accessRequirement={accessRequirement} />
       <Table>
         <TableHead>
           <TableRow>
