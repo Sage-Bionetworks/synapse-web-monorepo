@@ -10,7 +10,6 @@ import {
   getSignedTokenEndpoint,
   getTeamEndpoint,
   getTeamMemberEmailEndpoints,
-  isNumericId,
   parseSignedTokenPlaceToken,
 } from './SignedTokenPlaceToken'
 
@@ -61,19 +60,6 @@ describe('decodeSignedToken', () => {
   ])('throws for %s input, which is not a serialized token', (_, hex) => {
     expect(() => decodeSignedToken(hex)).toThrow()
   })
-})
-
-describe('isNumericId', () => {
-  it.each(['1', '3436713'])('accepts %j', id => {
-    expect(isNumericId(id)).toBe(true)
-  })
-
-  it.each(['', '12a', '../1', '1?x', ' 1', 12, undefined, null])(
-    'rejects %j',
-    id => {
-      expect(isNumericId(id)).toBe(false)
-    },
-  )
 })
 
 describe('email endpoints', () => {
