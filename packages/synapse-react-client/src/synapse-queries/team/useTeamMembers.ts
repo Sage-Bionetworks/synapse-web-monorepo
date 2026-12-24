@@ -154,18 +154,32 @@ export function useGetIsPrincipalIdUserOrMemberOfTeam(
   })
 }
 
+/** The user's membership status in the team, for `useQuery` or an imperative `queryClient.fetchQuery` */
+export function getMembershipStatusQueryOptions(
+  teamId: string,
+  userId: string,
+  {
+    accessToken,
+    keyFactory,
+  }: Pick<SynapseQueriesContext, 'accessToken' | 'keyFactory'>,
+) {
+  return queryOptions<TeamMembershipStatus, SynapseClientError>({
+    queryKey: keyFactory.getMembershipStatusQueryKey(teamId, userId),
+    queryFn: () =>
+      SynapseClient.getMembershipStatus(teamId, userId, accessToken),
+  })
+}
+
 export function useGetMembershipStatus(
   teamId: string,
   userId: string,
   options?: Partial<UseQueryOptions<TeamMembershipStatus, SynapseClientError>>,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
+  const synapseContext = useSynapseContext()
 
   return useQuery({
     ...options,
-    queryKey: keyFactory.getMembershipStatusQueryKey(teamId, userId),
-    queryFn: () =>
-      SynapseClient.getMembershipStatus(teamId, userId, accessToken),
+    ...getMembershipStatusQueryOptions(teamId, userId, synapseContext),
   })
 }
 
