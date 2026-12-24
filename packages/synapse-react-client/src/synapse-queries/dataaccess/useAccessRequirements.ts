@@ -38,6 +38,7 @@ import {
 import { KeyFactory } from '../KeyFactory'
 import { getAllActionsRequiredQueryFilters } from '../QueryFilterUtils'
 import { SynapseQueriesContext } from '../types'
+import { useInvalidateAccessRequirementQueries } from './useAccessRequirementManagement'
 
 export function useGetAccessRequirements<T extends AccessRequirement>(
   accessRequirementId: string | number,
@@ -287,8 +288,8 @@ export function useCreateLockAccessRequirement(
   >,
 ) {
   const { accessToken } = useSynapseContext()
-  const queryClient = useQueryClient()
-  const { keyFactory } = useSynapseContext()
+  const invalidateAccessRequirementQueries =
+    useInvalidateAccessRequirementQueries()
 
   return useMutation<AccessRequirement, SynapseClientError, string>({
     ...options,
@@ -296,20 +297,8 @@ export function useCreateLockAccessRequirement(
       SynapseClient.createLockAccessRequirement(entityId, accessToken),
     mutationKey: ['createLockAccessRequirement'],
     onSuccess: async (data, variables, ctx, ...rest) => {
-      await Promise.all([
-        // Invalidate all access requirement queries
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getAccessRequirementQueryKey(),
-        }),
-        // Invalidate all entity queries (not just the current entity because the new AR may apply to this entity's children)
-        // this also invalidates entity actions required
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getAllEntityDataQueryKey(),
-        }),
-        ...getAllActionsRequiredQueryFilters(keyFactory).map(filter =>
-          queryClient.invalidateQueries(filter),
-        ),
-      ])
+      // All entity data, not just the locked entity's, because the new AR may apply to its children
+      await invalidateAccessRequirementQueries()
       if (options?.onSuccess) {
         return options.onSuccess(data, variables, ctx, ...rest)
       }
