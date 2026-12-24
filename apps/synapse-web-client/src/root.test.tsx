@@ -197,6 +197,16 @@ type PageExpectation = {
 
 /** What each place's page shows, and the requests it makes that the default handlers don't answer. */
 const PLACE_PAGES = {
+  TeamSearch: {
+    token: 'Team',
+    title: 'Team Search',
+    content: 'No teams found.',
+    handlers: [
+      http.get(`${REPO}/repo/v1/teams`, () =>
+        HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
+      ),
+    ],
+  },
   Trash: {
     title: 'Trash Can',
     content: 'Your trash can is currently empty.',
