@@ -12,6 +12,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { http } from 'msw'
 import {
   useAddMemberToTeam,
+  useDeleteMembershipInvitation,
   useDeleteTeamMembership,
   useRequestToJoinTeam,
 } from './useTeamMembers'
@@ -177,5 +178,27 @@ describe('useDeleteTeamMembership', () => {
       expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true),
     )
     expect(onSuccess).toHaveBeenCalled()
+  })
+})
+
+describe('useDeleteMembershipInvitation', () => {
+  it("invalidates the team's open invitations", async () => {
+    const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+    const queryKey = keyFactory.getTeamOpenInvitationsQueryKey(mockTeamData.id)
+    markQueriesValid(queryClient, [queryKey])
+
+    const { result } = renderHook(() => useDeleteMembershipInvitation(), {
+      wrapper: wrapperFn,
+    })
+    result.current.mutate({
+      membershipInvitation: {
+        id: '8002',
+        teamId: mockTeamData.id,
+        inviteeEmail: 'invitee@example.com',
+      },
+    })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true)
   })
 })
