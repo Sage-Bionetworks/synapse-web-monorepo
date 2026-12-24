@@ -1,13 +1,10 @@
-import {
-  useCreateTeam,
-  useInviteUserToTeam,
-  useRegisterTeamForChallenge,
-} from '@/synapse-queries'
+import { useCreateTeam, useRegisterTeamForChallenge } from '@/synapse-queries'
+import { useCreateMembershipInvitation } from '@/synapse-queries/team/useTeamRequestsAndInvitations'
+import { MembershipInvitation } from '@sage-bionetworks/synapse-client'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import {
   ChallengeTeam,
   CreateTeamRequest,
-  MembershipInvitation,
   Team,
 } from '@sage-bionetworks/synapse-types'
 import { useCallback, useMemo } from 'react'
@@ -28,7 +25,7 @@ export default function useCreateAndRegisterChallengeTeam() {
     mutateAsync: inviteUserToTeam,
     isPending: invitationIsPending,
     error: invitationError,
-  } = useInviteUserToTeam()
+  } = useCreateMembershipInvitation()
   const {
     mutateAsync: registerTeamForChallenge,
     isPending: challengeRegistrationIsPending,
