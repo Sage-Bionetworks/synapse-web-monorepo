@@ -175,7 +175,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
     },
   },
   Governance: { redirect: () => DEFAULT_PLACE_PATH },
-  Team: {},
+  Team: {
+    view: {
+      Component: lazy(() => import('./places/TeamPage')),
+      isOpenToAnyone: true,
+    },
+  },
   Map: {},
   TeamSearch: {
     redirect: token =>
