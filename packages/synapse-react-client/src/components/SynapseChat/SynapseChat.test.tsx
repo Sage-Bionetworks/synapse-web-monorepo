@@ -9,6 +9,7 @@ import {
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
 import { server } from '@/mocks/msw/server'
+import { createFileDragEventInit } from '@/testutils/FileDragTestUtils'
 import {
   createWrapper,
   createWrapperAndQueryClient,
@@ -17,6 +18,7 @@ import {
   AGENT_CHAT_TRACE,
   AGENT_SESSION,
   ASYNCHRONOUS_JOB_TOKEN,
+  FILE,
   UPDATE_AGENT_SESSION,
 } from '@/utils/APIConstants'
 import {
@@ -31,15 +33,28 @@ import {
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { AgentAccessLevel } from '@sage-bionetworks/synapse-types'
 import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { createRef } from 'react'
 import {
   AddFilesDialog,
   AddFilesDialogProps,
 } from './components/AddFilesDialog/AddFilesDialog'
 import { UPLOAD_SUPPORTING_DOCUMENTS_LABEL } from './components/ChatWelcome/ChatWelcome'
-import { CURIE_GREETING, SynapseChat, SynapseChatProps } from './SynapseChat'
+import {
+  CURIE_GREETING,
+  SynapseChat,
+  SynapseChatHandle,
+  SynapseChatProps,
+} from './SynapseChat'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './utils/constants'
 import { ChatAttachmentPolicy, ChatEmptyState } from './utils/types'
 
@@ -47,6 +62,11 @@ vi.mock('@/components/SynapseChat/useChatState')
 vi.mock('./components/AddFilesDialog/AddFilesDialog', () => ({
   AddFilesDialog: vi.fn(),
 }))
+
+const { AddFilesDialog: ActualAddFilesDialog, ADD_FILES_DIALOG_TITLE } =
+  await vi.importActual<
+    typeof import('./components/AddFilesDialog/AddFilesDialog')
+  >('./components/AddFilesDialog/AddFilesDialog')
 
 const repoOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const mockUseChatState = vi.mocked(useChatState)
@@ -475,6 +495,165 @@ describe('SynapseChat - allowAttachments', () => {
   })
 })
 
+/** Holds every file upload in progress until `releaseUploads` is called */
+function holdUploads() {
+  const { promise: uploadsReleased, resolve: releaseUploads } =
+    Promise.withResolvers<void>()
+  server.use(
+    // Returning nothing passes the request on to the default handler, which completes the upload
+    http.post(`${repoOrigin}${FILE}/file/multipart`, async () => {
+      await uploadsReleased
+    }),
+  )
+  return { releaseUploads }
+}
+
+async function uploadInAddFilesDialog(
+  user: ReturnType<typeof userEvent.setup>,
+  fileName: string,
+) {
+  await user.click(screen.getByRole('button', { name: 'Add files' }))
+  const dialog = await screen.findByRole('dialog', {
+    name: ADD_FILES_DIALOG_TITLE,
+  })
+  // The file input has no accessible name to query it by
+  const fileInput =
+    dialog.querySelector<HTMLInputElement>('input[type="file"]')!
+  await user.upload(
+    fileInput,
+    new File(['contents'], fileName, { type: 'application/pdf' }),
+  )
+  return dialog
+}
+
+async function closeAddFilesDialog(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+) {
+  await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+  // The dialog finishes its exit transition before the rest of the page is accessible again
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  )
+}
+
+describe('SynapseChat - Add files dialog', () => {
+  beforeAll(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn()
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseChatState.mockReturnValue(defaultMockChatState)
+    mockAddFilesDialog.mockImplementation(ActualAddFilesDialog)
+  })
+
+  it('attaches an upload that finishes after the dialog is closed, and then enables Send', async () => {
+    const { releaseUploads } = holdUploads()
+    const { user } = renderComponent({ allowAttachments: true })
+    await user.type(screen.getByRole('textbox'), 'hello')
+    const sendButton = screen.getByRole('button', { name: 'Send message' })
+
+    const dialog = await uploadInAddFilesDialog(user, 'report.pdf')
+    await waitFor(() => expect(sendButton).toBeDisabled())
+    await closeAddFilesDialog(user, dialog)
+    releaseUploads()
+
+    expect(
+      await screen.findByRole('button', { name: 'Remove report.pdf' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(sendButton).toBeEnabled())
+  })
+
+  it.each([
+    {
+      sentWith: 'the Send button',
+      refreshedDesign: false,
+      send: async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.type(screen.getByRole('textbox'), 'hello')
+        await user.click(screen.getByRole('button', { name: 'Send message' }))
+      },
+    },
+    {
+      sentWith: 'a prompt',
+      // Only the refreshed design sends a clicked prompt
+      refreshedDesign: true,
+      send: async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(screen.getByRole('button', { name: mockPrompts[0] }))
+      },
+    },
+  ])(
+    'does not list the uploads of a message sent with $sentWith when the dialog opens again',
+    async ({ refreshedDesign, send }) => {
+      if (refreshedDesign) {
+        enableRefreshedDesign()
+      }
+      const { user, queryClient } = renderComponent({
+        allowAttachments: true,
+        ...withPrompts(mockPrompts),
+      })
+      await waitForFeatureFlags(queryClient)
+
+      const dialog = await uploadInAddFilesDialog(user, 'report.pdf')
+      expect(
+        await within(dialog).findByText('Uploaded 1 Item'),
+      ).toBeInTheDocument()
+      await closeAddFilesDialog(user, dialog)
+      await send(user)
+      expect(mockSendChat).toHaveBeenCalledTimes(1)
+      await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+      const reopenedDialog = await screen.findByRole('dialog', {
+        name: ADD_FILES_DIALOG_TITLE,
+      })
+      expect(
+        within(reopenedDialog).queryByText('Uploaded 1 Item'),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  it('opens the dialog from the ref with the given title, and with its own title from the Add files button', async () => {
+    const chatRef = createRef<SynapseChatHandle>()
+    const { user } = renderComponent({ allowAttachments: true, ref: chatRef })
+
+    act(() =>
+      chatRef.current!.openAddFilesDialog({ title: 'Send Files to Curie' }),
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Send Files to Curie',
+    })
+    await closeAddFilesDialog(user, dialog)
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+    expect(
+      await screen.findByRole('dialog', { name: ADD_FILES_DIALOG_TITLE }),
+    ).toBeInTheDocument()
+  })
+
+  it('opens no dialog from the ref when allowAttachments is off', () => {
+    const chatRef = createRef<SynapseChatHandle>()
+    renderComponent({ ref: chatRef })
+
+    act(() => chatRef.current!.openAddFilesDialog())
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('attaches files dropped on fileDropTarget once they upload', async () => {
+    renderComponent({ allowAttachments: true, fileDropTarget: document.body })
+    const drag = createFileDragEventInit([
+      new File(['contents'], 'report.pdf', { type: 'application/pdf' }),
+    ])
+
+    fireEvent.dragEnter(document.body, drag)
+    fireEvent.drop(document.body, drag)
+
+    expect(
+      await screen.findByRole('button', { name: 'Remove report.pdf' }),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('SynapseChat - creating the agent session', () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn()
@@ -613,7 +792,7 @@ describe('SynapseChat - creating the agent session', () => {
     expect(mockSendChat).not.toHaveBeenCalled()
   })
 
-  it('does not let attachments be removed while their message waits for its session', async () => {
+  it('does not let attachments be added or removed while their message waits for its session', async () => {
     const { user, sessionRequests, release } = renderWithoutSession(
       { allowAttachments: true },
       { holdResponse: true },
@@ -629,6 +808,7 @@ describe('SynapseChat - creating the agent session', () => {
     await sendMessage(user)
     await waitFor(() => expect(sessionRequests).toHaveLength(1))
 
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeDisabled()
     expect(
       screen.queryByRole('button', { name: 'Remove report.pdf' }),
     ).not.toBeInTheDocument()
@@ -662,36 +842,44 @@ describe('SynapseChat - creating the agent session', () => {
     expect(screen.getByRole('textbox')).toHaveValue('hello again')
   })
 
-  it('disables the prompts and the access level menu while the session is being created, and enables them once it exists', async () => {
-    const { user, sessionRequests, release } = renderWithoutSession(
-      { ...withPrompts(mockPrompts), showAccessLevelMenu: true },
-      { holdResponse: true },
-    )
-    const accessLevelMenu = screen.getByRole('button', {
-      name: 'Access Level Menu',
-    })
-    expect(accessLevelMenu).toBeEnabled()
+  it.each([false, true])(
+    'disables the prompts and the access level menu while the session is being created, and enables them once it exists, when GRID_AGENT_SIDEBAR is %s',
+    async isRefreshedDesign => {
+      if (isRefreshedDesign) {
+        enableRefreshedDesign()
+      }
+      const { user, queryClient, sessionRequests, release } =
+        renderWithoutSession(
+          { ...withPrompts(mockPrompts), showAccessLevelMenu: true },
+          { holdResponse: true },
+        )
+      await waitForFeatureFlags(queryClient)
+      const accessLevelMenu = screen.getByRole('button', {
+        name: 'Access Level Menu',
+      })
+      expect(accessLevelMenu).toBeEnabled()
 
-    await sendMessage(user)
-    await waitFor(() => expect(sessionRequests).toHaveLength(1))
+      await sendMessage(user)
+      await waitFor(() => expect(sessionRequests).toHaveLength(1))
 
-    expect(accessLevelMenu).toBeDisabled()
-    mockPrompts.forEach(prompt => {
-      expect(screen.getByRole('button', { name: prompt })).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      )
-    })
+      expect(accessLevelMenu).toBeDisabled()
+      mockPrompts.forEach(prompt => {
+        expect(screen.getByRole('button', { name: prompt })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        )
+      })
 
-    release()
+      release()
 
-    await waitFor(() => expect(accessLevelMenu).toBeEnabled())
-    mockPrompts.forEach(prompt => {
-      expect(screen.getByRole('button', { name: prompt })).not.toHaveAttribute(
-        'aria-disabled',
-      )
-    })
-  })
+      await waitFor(() => expect(accessLevelMenu).toBeEnabled())
+      mockPrompts.forEach(prompt => {
+        expect(
+          screen.getByRole('button', { name: prompt }),
+        ).not.toHaveAttribute('aria-disabled')
+      })
+    },
+  )
 
   it('creates the session with the access level chosen before it exists', async () => {
     const { user, sessionRequests } = renderWithoutSession({
@@ -1168,6 +1356,23 @@ describe('SynapseChat - refreshed design', () => {
         'true',
       )
     })
+  })
+
+  it('fills in the composer with a clicked prompt while an attachment is uploading, while GRID_AGENT_SIDEBAR is off', async () => {
+    const { user, queryClient } = renderComponent({
+      allowAttachments: true,
+      ...withPrompts(mockPrompts),
+    })
+    await waitForFeatureFlags(queryClient)
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Simulate upload started' }),
+    )
+
+    await user.click(screen.getByRole('button', { name: mockPrompts[0] }))
+
+    expect(screen.getByRole('textbox')).toHaveValue(mockPrompts[0])
+    expect(mockSendChat).not.toHaveBeenCalled()
   })
 
   it('keeps the original chips and icons while GRID_AGENT_SIDEBAR is off', async () => {
