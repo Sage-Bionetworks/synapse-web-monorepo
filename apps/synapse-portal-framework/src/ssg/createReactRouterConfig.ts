@@ -117,6 +117,10 @@ export function createReactRouterConfig(
         // handles them client-side with the full URL (including query) intact.
         //
         // The same applies to `/doi?objectId=X`, which resolves portal DOIs.
+        //
+        // TODO: Only S3 website hosting does this redirect. Once IT-5424 moves
+        // the remaining portals off it, check that these URLs keep their query
+        // string when prerendered, then remove this filter.
         const staticPaths = getStaticPaths().filter(
           p => !p.includes('/DetailsPage') && p !== '/doi',
         )
