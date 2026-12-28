@@ -1,5 +1,10 @@
 import { ReactComponent as CurieAvatarHead } from '@/assets/illustrations/curie_avatar_head.svg'
 import GridAgentSidebar from '@/components/DataGrid/components/GridAgentSidebar/GridAgentSidebar'
+import { GridSize } from '@/components/DataGrid/utils/gridCellUsage'
+import {
+  getGridUploadSizeWarning,
+  GRID_CELL_LIMIT_ADVICE,
+} from '@/components/DataGrid/utils/gridUploadSizeWarning'
 import DraggableDialog from '@/components/DraggableDialog/DraggableDialog'
 import SynapseChat, {
   CURIE_EMPTY_STATE_AVATAR,
@@ -8,7 +13,10 @@ import SynapseChat, {
 } from '@/components/SynapseChat/SynapseChat'
 import { useChatState } from '@/components/SynapseChat/useChatState'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '@/components/SynapseChat/utils/constants'
-import { ChatAttachmentPolicy } from '@/components/SynapseChat/utils/types'
+import {
+  ChatAttachmentAdvice,
+  ChatAttachmentPolicy,
+} from '@/components/SynapseChat/utils/types'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import {
@@ -29,6 +37,24 @@ export const GRID_AGENT_ATTACHMENT_POLICY: ChatAttachmentPolicy = {
     'text/tab-separated-values',
     'text/plain',
   ],
+}
+
+/** The cell limit, and a warning about message files that could take a grid of `gridSize` past it */
+export function getGridAgentAttachmentAdvice(
+  gridSize: GridSize,
+): ChatAttachmentAdvice {
+  return {
+    notes: [GRID_CELL_LIMIT_ADVICE],
+    getWarning: files =>
+      getGridUploadSizeWarning(
+        gridSize,
+        files.map(file => ({
+          name: file.fileName,
+          type: file.contentType,
+          size: file.sizeBytes,
+        })),
+      ),
+  }
 }
 
 export const CURIE_SUGGESTED_PROMPTS = [
@@ -78,6 +104,8 @@ const DIALOG_TEXTBOX_POSITION_OFFSET = '16px'
 export type GridAgentChatProps = {
   gridSessionId: string
   usersReplicaId: number
+  /** The grid's size, from `getGridSize`, to warn about files that could make it too large */
+  gridSize: GridSize
   /**
    * The agent's name, shown in the chat's greeting or placeholder and in its disclaimer, and as the
    * title of the dialog variant. The sidebar variant is titled "AI Assistant".
@@ -116,6 +144,7 @@ export type GridAgentChatProps = {
 export const GridAgentChat = memo(function GridAgentChat({
   gridSessionId,
   usersReplicaId,
+  gridSize,
   chatbotName = 'Grid Assistant',
   initialMessage,
   open,
@@ -152,6 +181,11 @@ export const GridAgentChat = memo(function GridAgentChat({
     [isRefreshedDesign, chatbotName],
   )
 
+  const attachmentAdvice = useMemo(
+    () => getGridAgentAttachmentAdvice(gridSize),
+    [gridSize],
+  )
+
   const isSidebar = variant === 'sidebar'
   const [sidebarElement, setSidebarElement] = useState<HTMLElement | null>(null)
   const chat = (
@@ -174,6 +208,7 @@ export const GridAgentChat = memo(function GridAgentChat({
       externalChatState={chatState}
       allowAttachments={true}
       attachmentPolicy={GRID_AGENT_ATTACHMENT_POLICY}
+      attachmentAdvice={attachmentAdvice}
       // Files dropped anywhere on the open sidebar are attached; a closed one takes no drops
       fileDropTarget={isSidebar && open ? sidebarElement : null}
       textboxPositionOffset={

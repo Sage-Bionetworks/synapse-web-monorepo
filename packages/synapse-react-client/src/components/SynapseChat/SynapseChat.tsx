@@ -28,6 +28,7 @@ import AccessLevelMenu from './AccessLevelMenu'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from './utils/constants'
 import {
   ChatAttachment,
+  ChatAttachmentAdvice,
   ChatAttachmentPolicy,
   ChatEmptyState,
 } from './utils/types'
@@ -159,6 +160,12 @@ export type SynapseChatProps = {
    */
   attachmentPolicy?: ChatAttachmentPolicy
   /**
+   * Advice about attachments from the context the chat is in, shown in the Add files dialog when
+   * `allowAttachments` is on: notes beside the limitations, and a warning about the files being
+   * uploaded
+   */
+  attachmentAdvice?: ChatAttachmentAdvice
+  /**
    * While set and `allowAttachments` is on, files dragged anywhere over the page cover the chat with
    * a drop zone, and files dropped on this element are attached to the message. While unset or
    * null, dragging files over the page does nothing.
@@ -218,6 +225,7 @@ export function SynapseChat({
   emptyState,
   allowAttachments = false,
   attachmentPolicy = DEFAULT_CHAT_ATTACHMENT_POLICY,
+  attachmentAdvice,
   fileDropTarget = null,
   onSessionCreationUnauthenticated,
   inputPlaceholder,
@@ -668,6 +676,7 @@ export function SynapseChat({
             disabled={isComposerDisabled}
             allowAttachments={allowAttachments}
             attachmentPolicy={attachmentPolicy}
+            attachmentAdvice={attachmentAdvice}
             onUploadingChange={setIsUploadingAttachments}
             refreshedDesign={refreshedDesign}
           />

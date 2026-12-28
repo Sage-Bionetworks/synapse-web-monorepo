@@ -1,4 +1,5 @@
 import SynapseGridLayout from '@/components/DataGrid/components/SynapseGridLayout'
+import { GRID_CELL_LIMIT } from '@/components/DataGrid/utils/gridCellUsage'
 import { mockWideTableAgentChatResponse } from '@/mocks/chat/mockChat'
 import { getChatbotHandlers } from '@/mocks/msw/handlers/chatHandlers'
 import { getFeatureFlagsOverride } from '@/mocks/msw/handlers/featureFlagHandlers'
@@ -24,16 +25,24 @@ const handlers: Record<string, HttpHandler[]> = {
   ],
 }
 
-type GridAgentChatDemoProps = Pick<GridAgentChatProps, 'variant'> & {
+type GridAgentChatDemoProps = Pick<
+  GridAgentChatProps,
+  'variant' | 'gridSize'
+> & {
   /** Height of the stand-in for the grid, in pixels */
   gridHeight: number
 }
 
-function GridAgentChatDemo({ variant, gridHeight }: GridAgentChatDemoProps) {
+function GridAgentChatDemo({
+  variant,
+  gridSize,
+  gridHeight,
+}: GridAgentChatDemoProps) {
   const [open, setOpen] = useState(true)
   const chatProps = {
     gridSessionId: 'mock-grid-session',
     usersReplicaId: 1,
+    gridSize,
     chatbotName: 'Curie',
     open,
     onClose: () => setOpen(false),
@@ -84,6 +93,7 @@ const meta = {
   },
   args: {
     variant: 'sidebar',
+    gridSize: { rowCount: 100, columnCount: 9 },
     gridHeight: 1200,
   },
 } satisfies Meta<typeof GridAgentChatDemo>
@@ -94,6 +104,13 @@ type Story = StoryObj<typeof meta>
 
 /** Docked in the AI Assistant sidebar, used when the GRID_AGENT_SIDEBAR feature flag is on */
 export const Sidebar: Story = {}
+
+/** A grid at the cell limit, so the Add files dialog warns about any CSV or TSV file */
+export const AtCellLimit: Story = {
+  args: {
+    gridSize: { rowCount: GRID_CELL_LIMIT, columnCount: 1 },
+  },
+}
 
 /** The agent replies with a table wider than the sidebar */
 export const WideResponse: Story = {

@@ -2,13 +2,23 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 import { fn, userEvent, expect, within } from 'storybook/test'
 import { AddFilesDialog } from './AddFilesDialog'
 import { DEFAULT_CHAT_ATTACHMENT_POLICY } from '../../utils/constants'
+import { ChatAttachment } from '../../utils/types'
+
+function createAttachment(index: number): ChatAttachment {
+  return {
+    fileHandleId: String(index),
+    fileName: `table-${index}.csv`,
+    contentType: 'text/csv',
+    sizeBytes: 1000,
+  }
+}
 
 const meta = {
   title: 'Synapse/Chat/AddFilesDialog',
   component: AddFilesDialog,
   args: {
     open: true,
-    currentAttachmentCount: 0,
+    attachments: [],
     attachmentPolicy: DEFAULT_CHAT_ATTACHMENT_POLICY,
     onClose: fn(),
     onAttachmentUploaded: fn(),
@@ -26,7 +36,24 @@ export const Empty: Story = {}
 
 export const AtAttachmentLimit: Story = {
   args: {
-    currentAttachmentCount: DEFAULT_CHAT_ATTACHMENT_POLICY.maxAttachments,
+    attachments: Array.from(
+      { length: DEFAULT_CHAT_ATTACHMENT_POLICY.maxAttachments },
+      (_, index) => createAttachment(index),
+    ),
+  },
+}
+
+/** Advice from the chat's context: a note with the limitations, and a warning about an attached file */
+export const WithAttachmentAdvice: Story = {
+  args: {
+    attachments: [createAttachment(1)],
+    attachmentAdvice: {
+      notes: ['Grids work best under 1 million total cells.'],
+      getWarning: files =>
+        files.length > 0
+          ? `${files[0].fileName} could make the grid too large.`
+          : undefined,
+    },
   },
 }
 

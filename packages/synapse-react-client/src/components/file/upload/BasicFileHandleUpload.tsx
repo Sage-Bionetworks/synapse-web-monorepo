@@ -8,8 +8,19 @@ import {
   UploaderState,
   useUploadFiles,
 } from '@/utils/hooks/useUploadFileEntity/useUploadFiles'
+import getUploadingFiles from '@/utils/hooks/useUploadFileEntity/getUploadingFiles'
 import { noop } from 'lodash-es'
-import { ForwardedRef, forwardRef, useEffect, useImperativeHandle } from 'react'
+import {
+  ForwardedRef,
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+} from 'react'
+
+function haveSameFiles(a: readonly File[], b: readonly File[]) {
+  return a.length === b.length && a.every((file, index) => file === b[index])
+}
 
 export type BasicFileHandleUploadProps = {
   /**
@@ -32,6 +43,12 @@ export type BasicFileHandleUploadProps = {
   onStateChange?: (state: UploaderState) => void
   /** Callback that is invoked when component is ready to upload */
   onUploadReady?: () => void
+  /**
+   * Invoked with the files still uploading (being prepared, uploading, or paused) each time that
+   * list changes, whether they were chosen in the file picker or passed to `handleUploads`. A file
+   * leaves the list once its upload completes, fails, or is cancelled or removed.
+   */
+  onUploadingFilesChange?: (files: File[]) => void
   /** Callback that is invoked when an individual upload is complete */
   onFileUploadComplete?: (fileHandleId: string, file: File) => void
   /**
@@ -78,6 +95,7 @@ export const BasicFileHandleUpload = forwardRef(function FileHandleUpload(
     disableFolderUpload = false,
     onStateChange = noop,
     onUploadReady = noop,
+    onUploadingFilesChange = noop,
     onFileUploadComplete = noop,
     acceptedContentTypes,
     maxFileSizeBytes,
@@ -101,13 +119,21 @@ export const BasicFileHandleUpload = forwardRef(function FileHandleUpload(
     onUploadReady()
   }, [onUploadReady])
 
+  // `uploadProgress` changes with every progress report, so the files are reported only when they
+  // change
+  const reportedUploadingFilesRef = useRef<File[] | null>(null)
+  useEffect(() => {
+    const uploadingFiles = getUploadingFiles(uploadProgress)
+    const reported = reportedUploadingFilesRef.current
+    if (reported && haveSameFiles(reported, uploadingFiles)) {
+      return
+    }
+    reportedUploadingFilesRef.current = uploadingFiles
+    onUploadingFilesChange(uploadingFiles)
+  }, [uploadProgress, onUploadingFilesChange])
+
   function uploadFileList(fileList: ArrayLike<File>) {
-    const args = Array.from(fileList).map(file => {
-      return {
-        file,
-      }
-    })
-    startUpload(...args)
+    startUpload(...Array.from(fileList).map(file => ({ file })))
   }
 
   useImperativeHandle(ref, () => ({

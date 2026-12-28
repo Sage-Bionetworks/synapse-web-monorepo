@@ -13,7 +13,12 @@ import {
   getAttachmentErrorMessage,
   getAttachmentLimitations,
 } from '../../utils/attachmentLabels'
-import { ChatAttachment, ChatAttachmentPolicy } from '../../utils/types'
+import {
+  ChatAttachment,
+  ChatAttachmentAdvice,
+  ChatAttachmentPolicy,
+  ChatMessageFile,
+} from '../../utils/types'
 
 export const ADD_FILES_DIALOG_TITLE = 'Add files'
 
@@ -28,9 +33,14 @@ export type AddFilesDialogProps = {
    * attachment is done via its chip's own remove control in the strip, not through this dialog.
    */
   onClose: () => void
-  /** The number of attachments already attached, used to enforce the max attachment count cumulatively. */
-  currentAttachmentCount: number
+  /**
+   * The message's attachments. They count toward the policy's maximum, and the advice's warning
+   * covers them along with the files still uploading.
+   */
+  attachments: readonly ChatAttachment[]
   attachmentPolicy: ChatAttachmentPolicy
+  /** Notes shown with the policy's limitations, and a warning about the message's files */
+  attachmentAdvice?: ChatAttachmentAdvice
   /** Invoked once per file, in upload-completion order, as each upload finishes. */
   onAttachmentUploaded: (attachment: ChatAttachment) => void
   /** Invoked whenever the uploader's state changes, so the caller can disable Send while uploading. */
@@ -43,17 +53,23 @@ export type AddFilesDialogProps = {
   ref?: Ref<FileUploadHandle>
 }
 
+function toMessageFile(file: File): ChatMessageFile {
+  return { fileName: file.name, contentType: file.type, sizeBytes: file.size }
+}
+
 /**
  * Modal for attaching local files to a Curie chat message. Files are uploaded immediately on
  * selection (see BasicFileHandleUpload); this dialog is a thin wrapper that applies the chat
- * attachment limits and surfaces validation errors inline.
+ * attachment limits, surfaces validation errors inline, and shows the chat's attachment advice:
+ * notes with the limitations, and a warning about the message's files.
  */
 export function AddFilesDialog({
   open,
   title = ADD_FILES_DIALOG_TITLE,
   onClose,
-  currentAttachmentCount,
+  attachments,
   attachmentPolicy,
+  attachmentAdvice,
   onAttachmentUploaded,
   onUploadStateChange,
   ref,
@@ -63,6 +79,12 @@ export function AddFilesDialog({
   const validationErrorMessage =
     validationError &&
     getAttachmentErrorMessage(validationError.reason, attachmentPolicy)
+
+  const [uploadingFiles, setUploadingFiles] = useState<readonly File[]>([])
+  const uploadWarning = attachmentAdvice?.getWarning([
+    ...attachments,
+    ...uploadingFiles.map(toMessageFile),
+  ])
 
   return (
     <DialogBase
@@ -80,23 +102,32 @@ export function AddFilesDialog({
             allowMultipleUpload={true}
             disableFolderUpload={true}
             disableDragAndDrop={true}
-            {...getAttachmentConstraints(
-              attachmentPolicy,
-              currentAttachmentCount,
-            )}
+            {...getAttachmentConstraints(attachmentPolicy, attachments.length)}
             onValidationError={setValidationError}
             onStateChange={onUploadStateChange}
+            onUploadingFilesChange={setUploadingFiles}
             onFileUploadComplete={(fileHandleId, file) => {
+              // The uploader reports the file as done only after this callback, but it is an
+              // attachment from here on, so it would otherwise be counted twice
+              setUploadingFiles(previous =>
+                previous.filter(uploadingFile => uploadingFile !== file),
+              )
               onAttachmentUploaded({
                 fileHandleId,
-                fileName: file.name,
-                contentType: file.type,
-                sizeBytes: file.size,
+                ...toMessageFile(file),
               })
             }}
           />
+          {uploadWarning && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              {uploadWarning}
+            </Alert>
+          )}
           <UploadLimitations
-            limitations={getAttachmentLimitations(attachmentPolicy)}
+            limitations={[
+              ...getAttachmentLimitations(attachmentPolicy),
+              ...(attachmentAdvice?.notes ?? []),
+            ]}
           />
           {validationErrorMessage && (
             <Alert severity="error" sx={{ mt: 2 }}>
