@@ -8,6 +8,7 @@ import {
   UseReorderColumnsActionOptions,
 } from '@/components/DataGrid/hooks/useReorderColumnsAction'
 import SyncGridWithSourceButton from '@/components/DataGrid/SyncGridWithSourceButton'
+import { GridSize } from '@/components/DataGrid/utils/gridCellUsage'
 import DownloadTwoTone from '@mui/icons-material/DownloadTwoTone'
 import RedoIcon from '@mui/icons-material/Redo'
 import UndoIcon from '@mui/icons-material/Undo'
@@ -21,6 +22,8 @@ export const OPEN_CURIE_LABEL = 'Open Curie'
 
 export type SynapseGridToolbarProps = {
   gridSession: GridSession
+  /** The grid's size, from `getGridSize`, so Upload can warn about a CSV that could make it too large */
+  gridSize: GridSize
   isSyncing: boolean
   /** Shown beside the help link, such as the validation error summary */
   startContent?: ReactNode
@@ -43,6 +46,7 @@ export type SynapseGridToolbarProps = {
  */
 export function SynapseGridToolbar({
   gridSession,
+  gridSize,
   isSyncing,
   startContent,
   canUndo,
@@ -122,6 +126,7 @@ export function SynapseGridToolbar({
             <>
               <UploadToGridButton
                 gridSessionId={sessionId}
+                gridSize={gridSize}
                 sourceEntityId={sourceEntityId}
                 onSendFilesToCurie={onSendFilesToCurie}
               />

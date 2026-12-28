@@ -1,3 +1,8 @@
+import { GridSize } from '@/components/DataGrid/utils/gridCellUsage'
+import {
+  getGridCsvImportSizeWarning,
+  GRID_CELL_LIMIT_ADVICE,
+} from '@/components/DataGrid/utils/gridUploadSizeWarning'
 import { DialogBase } from '@/components/DialogBase'
 import { UploadLimitations } from '@/components/file/upload/UploadLimitations'
 import CsvPreviewDialog from '@/components/table/CsvPreview/CsvPreviewDialog'
@@ -13,6 +18,7 @@ export const UPLOAD_CSV_DIALOG_TITLE = 'Upload a CSV'
 export const CSV_UPLOAD_LIMITATIONS = [
   '1 file maximum',
   'Allowed file type: csv',
+  GRID_CELL_LIMIT_ADVICE,
 ]
 export const CSV_IMPORT_PROGRESS_TITLE = 'Updating your sheet'
 export const CSV_IMPORT_PROGRESS_MESSAGE =
@@ -21,6 +27,8 @@ export const CSV_IMPORT_ERROR_TITLE = 'We couldn’t update your sheet'
 
 type UploadCsvToGridDialogProps = {
   gridSessionId: string
+  /** The grid's size, from `getGridSize`, to warn about a CSV that could make it too large */
+  gridSize: GridSize
   open: boolean
   onClose: () => void
   onComplete: () => void
@@ -70,7 +78,7 @@ function CsvImportProgressDialog({ open }: { open: boolean }) {
 export default function UploadCsvToGridDialog(
   props: UploadCsvToGridDialogProps,
 ) {
-  const { gridSessionId, open, onClose, onComplete } = props
+  const { gridSessionId, gridSize, open, onClose, onComplete } = props
 
   const {
     mutate: importCsvIntoGrid,
@@ -92,6 +100,9 @@ export default function UploadCsvToGridDialog(
         title={UPLOAD_CSV_DIALOG_TITLE}
         uploadInstructions={
           <UploadLimitations limitations={CSV_UPLOAD_LIMITATIONS} />
+        }
+        getFileWarning={(file, columnCount) =>
+          getGridCsvImportSizeWarning(gridSize, file, columnCount)
         }
         onClose={onClose}
         onConfirm={(fileHandleId, schema, csvDescriptor) => {

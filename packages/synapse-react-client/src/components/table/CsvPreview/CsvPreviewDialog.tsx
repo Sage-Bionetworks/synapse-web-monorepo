@@ -19,6 +19,12 @@ export type CsvPreviewDialogProps = {
   title?: string
   /** Shown below the file picker, until a file is uploaded */
   uploadInstructions?: ReactNode
+  /**
+   * A warning about a chosen CSV, or `undefined` for none. It is asked about each file from when it
+   * starts uploading through its preview, where the user confirms, and with the file's column
+   * count once the preview has it.
+   */
+  getFileWarning?: (file: File, columnCount?: number) => string | undefined
   /** Callback when the dialog is closed */
   onClose: () => void
   /** Whether the confirm action is pending */
@@ -43,6 +49,7 @@ export default function CsvPreviewDialog(props: CsvPreviewDialogProps) {
     open,
     title = 'Upload CSV',
     uploadInstructions,
+    getFileWarning,
     onClose,
     onConfirm,
     confirmIsPending,
@@ -51,6 +58,11 @@ export default function CsvPreviewDialog(props: CsvPreviewDialogProps) {
   } = props
 
   const csvUploadPreviewWorkflow = useCsvUploadPreview()
+  const { csvFiles, csvPreviewData } = csvUploadPreviewWorkflow
+  const columnCount = csvPreviewData?.suggestedColumns?.length
+  const fileWarning = csvFiles
+    .map(file => getFileWarning?.(file, columnCount))
+    .find(warning => warning != null)
 
   const handlePreviewConfirm = useCallback(() => {
     const suggestedColumns =
@@ -88,6 +100,11 @@ export default function CsvPreviewDialog(props: CsvPreviewDialogProps) {
             </Alert>
           )}
           <CsvUploadPreviewContent workflow={csvUploadPreviewWorkflow} />
+          {fileWarning && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              {fileWarning}
+            </Alert>
+          )}
           {csvUploadPreviewWorkflow.step === CsvUploadPreviewStep.UPLOAD_CSV &&
             uploadInstructions}
         </>

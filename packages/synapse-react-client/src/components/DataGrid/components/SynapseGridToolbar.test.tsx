@@ -1,3 +1,4 @@
+import { MOCK_GRID_SIZE } from '@/mocks/grid/mockGridSize'
 import { useCollapseToFit } from '@/utils/hooks/useCollapseToFit'
 import { GRID_TOOLBAR_OVERFLOW_MENU_LABEL } from '@/components/DataGrid/components/GridToolbar/GridToolbarOverflowMenu'
 import { UPLOAD_BUTTON_LABEL } from '@/components/DataGrid/components/UploadToGridButton/UploadToGridButton'
@@ -59,6 +60,7 @@ function createProps(
 ): SynapseGridToolbarProps {
   return {
     gridSession: mockGridSession,
+    gridSize: MOCK_GRID_SIZE,
     isSyncing: false,
     canUndo: true,
     onUndo: vi.fn(),

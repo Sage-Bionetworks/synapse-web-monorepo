@@ -23,6 +23,7 @@ export default function CsvUploadPreviewContent({
   const {
     step,
     uploadedFileHandleId,
+    onUploadingFilesChange,
     onFileUploaded,
     csvTableDescriptor,
     setCsvTableDescriptor,
@@ -38,6 +39,7 @@ export default function CsvUploadPreviewContent({
       <BasicFileHandleUpload
         ref={uploadRef}
         allowMultipleUpload={false}
+        onUploadingFilesChange={onUploadingFilesChange}
         onFileUploadComplete={onFileUploaded}
         disableDragAndDrop={true}
       />

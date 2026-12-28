@@ -25,15 +25,17 @@ export default function useCsvUploadPreview() {
   const [step, setStep] = useState(CsvUploadPreviewStep.UPLOAD_CSV)
   const [csvTableDescriptor, setCsvTableDescriptor] =
     useState<CsvTableDescriptor>(DEFAULT_CSV_TABLE_DESCRIPTOR)
-  const [uploadedFileHandleId, setUploadedFileHandleId] = useState<
-    string | null
-  >(null)
+  const [uploaded, setUploaded] = useState<{
+    fileHandleId: string
+    file: File
+  } | null>(null)
   const [csvPreviewData, setCsvPreviewData] =
     useState<UploadToTablePreviewResult | null>(null)
   const [isLoadingPreview, setIsLoadingPreview] = useState(false)
+  const [uploadingFiles, setUploadingFiles] = useState<readonly File[]>([])
 
-  const onFileUploaded = useCallback((fileHandleId: string) => {
-    setUploadedFileHandleId(fileHandleId)
+  const onFileUploaded = useCallback((fileHandleId: string, file: File) => {
+    setUploaded({ fileHandleId, file })
     setStep(CsvUploadPreviewStep.COLUMN_PREVIEW)
   }, [])
 
@@ -42,11 +44,14 @@ export default function useCsvUploadPreview() {
     setStep,
     csvTableDescriptor,
     setCsvTableDescriptor,
-    uploadedFileHandleId,
+    uploadedFileHandleId: uploaded?.fileHandleId ?? null,
+    /** The files still uploading, or once one is uploaded, the one being previewed */
+    csvFiles: uploaded ? [uploaded.file] : uploadingFiles,
     csvPreviewData,
     setCsvPreviewData,
     isLoadingPreview,
     setIsLoadingPreview,
+    onUploadingFilesChange: setUploadingFiles,
     onFileUploaded,
   }
 }

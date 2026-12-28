@@ -1,4 +1,8 @@
 import {
+  MOCK_GRID_SIZE,
+  MOCK_GRID_SIZE_AT_CELL_LIMIT,
+} from '@/mocks/grid/mockGridSize'
+import {
   DISMISS_DROP_ERROR_LABEL,
   FILE_DROP_ZONE_LABEL,
 } from '@/components/SynapseChat/components/ChatFileDropZone/ChatFileDropZone'
@@ -30,6 +34,10 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import {
+  getGridUploadSizeWarning,
+  GRID_CELL_LIMIT_ADVICE,
+} from '../../utils/gridUploadSizeWarning'
 import { GRID_AGENT_SIDEBAR_TITLE } from '../GridAgentSidebar/GridAgentSidebar'
 import {
   CURIE_INPUT_PLACEHOLDER,
@@ -51,6 +59,7 @@ type DialogChatProps = Extract<GridAgentChatProps, { variant?: 'dialog' }>
 const defaultProps: Omit<DialogChatProps, 'onClose'> = {
   gridSessionId: 'test-grid-session',
   usersReplicaId: 7,
+  gridSize: MOCK_GRID_SIZE,
   open: true,
 }
 
@@ -301,6 +310,92 @@ describe('GridAgentChat', () => {
     expect(fileInput?.accept.split(',')).toContain('application/json')
   })
 
+  describe('with a grid at the cell limit', () => {
+    const GRID_AT_LIMIT = MOCK_GRID_SIZE_AT_CELL_LIMIT
+    const csvFile = () =>
+      new File(['name,age\nAda,36'], 'people.csv', { type: 'text/csv' })
+    const SIZE_WARNING = getGridUploadSizeWarning(GRID_AT_LIMIT, [csvFile()])!
+
+    async function openAddFiles(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: 'Add files' }))
+      return screen.findByRole('dialog', { name: 'Add files' })
+    }
+
+    async function uploadCsv(
+      user: ReturnType<typeof userEvent.setup>,
+      addFilesDialog: HTMLElement,
+    ) {
+      // The file input has no accessible name to query it by
+      await user.upload(
+        addFilesDialog.querySelector<HTMLInputElement>('input[type="file"]')!,
+        csvFile(),
+      )
+    }
+
+    async function attachCsv(user: ReturnType<typeof userEvent.setup>) {
+      await uploadCsv(user, await openAddFiles(user))
+    }
+
+    async function closeAddFiles(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Add files' }),
+        ).not.toBeInTheDocument(),
+      )
+    }
+
+    it('notes the cell limit in the Add files dialog, and warns about a CSV that could take the grid past it', async () => {
+      expect(SIZE_WARNING).toBeDefined()
+      const { user } = renderChat({ gridSize: GRID_AT_LIMIT })
+      const addFilesDialog = await openAddFiles(user)
+      expect(
+        within(addFilesDialog).getByText(GRID_CELL_LIMIT_ADVICE),
+      ).toBeInTheDocument()
+      expect(
+        within(addFilesDialog).queryByRole('alert'),
+      ).not.toBeInTheDocument()
+
+      await uploadCsv(user, addFilesDialog)
+
+      expect(
+        await within(addFilesDialog).findByRole('alert'),
+      ).toHaveTextContent(SIZE_WARNING)
+    })
+
+    it('stops warning about a CSV once it is removed from the message', async () => {
+      const { user } = renderChat({ gridSize: GRID_AT_LIMIT })
+      await attachCsv(user)
+      await closeAddFiles(user)
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Remove people.csv' }),
+      )
+
+      const addFilesDialog = await openAddFiles(user)
+      expect(
+        within(addFilesDialog).queryByRole('alert'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('stops warning about a CSV once it is sent', async () => {
+      const { releaseSession } = registerChatHandlers()
+      releaseSession()
+      const { user } = renderChat({ gridSize: GRID_AT_LIMIT })
+      await attachCsv(user)
+      await closeAddFiles(user)
+      await screen.findByRole('button', { name: 'Remove people.csv' })
+
+      await sendMessage(user)
+      await screen.findByText(RESPONSE)
+
+      const addFilesDialog = await openAddFiles(user)
+      expect(
+        within(addFilesDialog).queryByRole('alert'),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   describe('dragging files from the desktop', () => {
     const fileDrag = createFileDragEventInit
     const pdfFile = (name: string) =>
@@ -365,6 +460,23 @@ describe('GridAgentChat', () => {
       expect(queryDropZone()).not.toBeInTheDocument()
       expect(await findAttachment('report.pdf')).toBeInTheDocument()
       expect(await findAttachment('notes.pdf')).toBeInTheDocument()
+    })
+
+    it('warns about a CSV dropped on the sidebar of a grid at the cell limit, once Add files is open', async () => {
+      const gridSize = MOCK_GRID_SIZE_AT_CELL_LIMIT
+      const csvFile = new File(['a,b'], 'people.csv', { type: 'text/csv' })
+      const user = renderSidebarChat({ gridSize })
+
+      dropOn(getSidebar(), [csvFile])
+      expect(await findAttachment('people.csv')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Add files' }))
+
+      const addFilesDialog = await screen.findByRole('dialog', {
+        name: 'Add files',
+      })
+      expect(within(addFilesDialog).getByRole('alert')).toHaveTextContent(
+        getGridUploadSizeWarning(gridSize, [csvFile])!,
+      )
     })
 
     it('shows an invalid file format error while a file of a type Curie does not accept is dragged', () => {

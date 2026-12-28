@@ -1,3 +1,7 @@
+import {
+  MOCK_GRID_SIZE,
+  MOCK_GRID_SIZE_AT_CELL_LIMIT,
+} from '@/mocks/grid/mockGridSize'
 import { MOCK_FILE_VIEW_ENTITY_ID } from '@/mocks/entity/mockFileView'
 import { AsyncJobFailure } from '@/mocks/msw/handlers/asyncJobHandlers'
 import {
@@ -36,6 +40,7 @@ const meta = {
   component: UploadToGridButton,
   args: {
     gridSessionId: 'mock-grid-session',
+    gridSize: MOCK_GRID_SIZE,
     onSendFilesToCurie: fn(),
   },
   decorators: [
@@ -67,6 +72,15 @@ export const FileBasedGrid: Story = {
 /** Without Curie, Upload opens the CSV upload directly */
 export const RecordSetGridWithoutCurie: Story = {
   args: { sourceEntityId: mockRecordSet.id, onSendFilesToCurie: undefined },
+}
+
+/** A grid at the cell limit, so the CSV upload warns about any CSV */
+export const RecordSetGridAtCellLimit: Story = {
+  args: {
+    sourceEntityId: mockRecordSet.id,
+    onSendFilesToCurie: undefined,
+    gridSize: MOCK_GRID_SIZE_AT_CELL_LIMIT,
+  },
 }
 
 /** The CSV upload returns to its preview with an error */
