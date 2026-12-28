@@ -113,7 +113,7 @@ describe('createReactRouterConfig', () => {
     await expect(paths({ getStaticPaths })).resolves.toEqual(['/'])
   })
 
-  it('excludes the DOI redirect path but not paths that contain it', async () => {
+  it('excludes the /doi redirect path but not other paths that start with /doi', async () => {
     const paths = getPrerenderPaths(
       createReactRouterConfig({
         sitemapConfig: { detailPages: [] },
