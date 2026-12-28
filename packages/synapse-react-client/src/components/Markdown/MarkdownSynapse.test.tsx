@@ -21,6 +21,7 @@ import MarkdownSynapseImage from './widget/MarkdownSynapseImage'
 import MarkdownSynapsePlot from './widget/MarkdownSynapsePlot'
 import { MemoryRouter } from 'react-router'
 import * as MarkdownUtils from './MarkdownUtils'
+import * as SanitizeHtmlUtils from '@/utils/functions/SanitizeHtmlUtils'
 
 vi.mock('./widget/MarkdownSynapseImage')
 vi.mock('./widget/MarkdownSynapsePlot')
@@ -306,6 +307,37 @@ describe('MarkdownSynapse tests', () => {
     await waitFor(() =>
       expect(container.querySelector('a#ref1')).toBeInTheDocument(),
     )
+  })
+
+  it('keeps disallowed markup in widget parameters from being rendered in browsers that serialize attributes without escaping < and >', () => {
+    const { sanitize } = SanitizeHtmlUtils
+    const sanitizeSpy = vi
+      .spyOn(SanitizeHtmlUtils, 'sanitize')
+      .mockImplementation(html =>
+        sanitize(html).replaceAll(/="[^"]*"/g, attributeValue =>
+          attributeValue.replaceAll('&lt;', '<').replaceAll('&gt;', '>'),
+        ),
+      )
+
+    const { container } = renderComponent({
+      markdown:
+        '<span id="wikiReference1"></span><span data-widgetparams="x span><iframe srcdoc=text>"></span>',
+    })
+
+    expect(container.querySelector('a#ref1')).toBeInTheDocument()
+    expect(container.querySelector('iframe')).not.toBeInTheDocument()
+    sanitizeSpy.mockRestore()
+  })
+
+  it('links table of contents entries to their headings', async () => {
+    const { container } = renderComponent({
+      markdown: '${toc}\n\n# First heading\n\n## Second heading',
+    })
+
+    const link = await screen.findByRole('link', { name: 'Second heading' })
+    const heading = screen.getByRole('heading', { name: 'Second heading' })
+    expect(heading).toHaveAttribute('id', link.dataset.anchor)
+    expect(container.querySelectorAll('[data-anchor]')).toHaveLength(2)
   })
 
   it('renders a bookmark', async () => {

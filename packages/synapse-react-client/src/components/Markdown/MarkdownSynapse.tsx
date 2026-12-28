@@ -299,7 +299,8 @@ function RenderMarkdown(props: {
     // process table of contents widgets
     markup = addIdsToTocWidgets(markup)
 
-    return markup
+    // The steps above edit the HTML as text, which can turn attribute values into elements, so sanitize the result
+    return sanitize(markup)
   }, [markdown, renderInline])
 
   // Parse the markup into React elements. This uses html-react-parser, which
