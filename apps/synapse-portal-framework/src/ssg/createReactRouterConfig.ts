@@ -41,10 +41,11 @@ function encodePathSegment(id: string): string {
  * Builds a React Router framework-mode `Config` for an SSG portal.
  *
  * Encapsulates the portal-agnostic prerender pipeline: enumerate detail-page
- * record IDs, hydrate metadata caches in production, and exclude legacy
- * `/DetailsPage` paths (their prerendered directory output causes S3 to drop
- * the redirect query string). After prerendering, every HTML file gets the
- * portal Content Security Policy with hashes of that page's inline scripts.
+ * record IDs, hydrate metadata caches in production, and exclude the legacy
+ * `/DetailsPage` and `/doi` redirect paths (their prerendered directory output
+ * causes S3 to drop the redirect query string). After prerendering, every HTML
+ * file gets the portal Content Security Policy with hashes of that page's
+ * inline scripts.
  */
 export function createReactRouterConfig(
   options: CreateReactRouterConfigOptions,
@@ -114,8 +115,10 @@ export function createReactRouterConfig(
         // while dropping the query string, breaking the client-side redirect.
         // CloudFront serves __spa-fallback.html for these 404s, so React Router
         // handles them client-side with the full URL (including query) intact.
+        //
+        // The same applies to `/doi?objectId=X`, which resolves portal DOIs.
         const staticPaths = getStaticPaths().filter(
-          p => !p.includes('/DetailsPage'),
+          p => !p.includes('/DetailsPage') && p !== '/doi',
         )
 
         return [...staticPaths, ...dynamicRoutes]

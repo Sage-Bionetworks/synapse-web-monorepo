@@ -113,6 +113,18 @@ describe('createReactRouterConfig', () => {
     await expect(paths({ getStaticPaths })).resolves.toEqual(['/'])
   })
 
+  it('excludes the DOI redirect path but not paths that contain it', async () => {
+    const paths = getPrerenderPaths(
+      createReactRouterConfig({
+        sitemapConfig: { detailPages: [] },
+        metadataConfigs: [],
+      }),
+    )
+    const getStaticPaths = () => ['/', '/doi', '/doi-help']
+
+    await expect(paths({ getStaticPaths })).resolves.toEqual(['/', '/doi-help'])
+  })
+
   it("adds the portal's Content Security Policy to the prerendered pages after the build", async () => {
     const buildDirectory = await mkdtemp(path.join(tmpdir(), 'ssg-csp-'))
     try {
