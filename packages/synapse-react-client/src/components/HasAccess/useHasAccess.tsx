@@ -21,7 +21,9 @@ import SynapseClient from '@/synapse-client'
 import AccessRequirementList, {
   checkHasUnsupportedRequirement,
 } from '../AccessRequirementList/AccessRequirementList'
-import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { getPortalPlaceUrl } from '@/utils/places/PlaceUrl'
+import { RestrictableObjectType as GeneratedRestrictableObjectType } from '@sage-bionetworks/synapse-client'
 import { UseQueryOptions } from '@tanstack/react-query'
 import { SxProps, Theme } from '@mui/material'
 
@@ -176,9 +178,12 @@ export function useHasAccess(
       requirements => {
         if (checkHasUnsupportedRequirement(requirements)) {
           window.open(
-            `${getEndpoint(
-              BackendDestinationEnum.PORTAL_ENDPOINT,
-            )}AccessRequirements:ID=${entityId}&TYPE=ENTITY`,
+            getPortalPlaceUrl(
+              getAccessRequirementsPath({
+                id: entityId,
+                type: GeneratedRestrictableObjectType.ENTITY,
+              }),
+            ),
             '_blank',
           )
         } else {

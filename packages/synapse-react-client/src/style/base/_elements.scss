@@ -1,0 +1,208 @@
+// -----------------------------------------------------------------------------
+// Default look of bare HTML elements: headings, paragraphs, lists, code, quotes,
+// tables and form labels. Wiki markdown and some components render these without
+// classes and were designed against SynapseWebClient's Bootstrap 3 theme, whose
+// values these follow.
+//
+// The rules sit in a cascade layer so that any unlayered stylesheet wins over them
+// regardless of order or specificity: a host that still loads Bootstrap keeps its
+// own element styles, and MUI and the rest of this library override them. That
+// holds only for properties Bootstrap 3 sets too, so add no others here. Fonts and
+// sizes of `code`, `pre` and `small` are left to the library's normalize.
+// -----------------------------------------------------------------------------
+
+@use 'sass:math';
+
+$heading-sizes: (
+  h1: 36px,
+  h2: 30px,
+  h3: 23px,
+  h4: 17px,
+  h5: 14px,
+  h6: 11px,
+);
+// The theme's line height at its 14px base size, used for vertical rhythm.
+$line-gap: 21px;
+$half-line-gap: math.div($line-gap, 2);
+$quiet-border-color: var(--synapse-gray-300);
+$quiet-border: 1px solid $quiet-border-color;
+
+@layer synapse-element-defaults {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: inherit;
+    font-weight: 500;
+    line-height: 1.1;
+    color: inherit;
+
+    small {
+      font-weight: 400;
+      line-height: 1;
+      color: var(--synapse-gray-700);
+    }
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin-top: 10px;
+    margin-bottom: $half-line-gap;
+  }
+
+  h4,
+  h5,
+  h6 {
+    margin-top: $half-line-gap;
+    margin-bottom: $half-line-gap;
+  }
+
+  @each $heading, $size in $heading-sizes {
+    #{$heading} {
+      font-size: $size;
+    }
+  }
+
+  p {
+    margin: 0 0 $half-line-gap;
+  }
+
+  ul,
+  ol {
+    margin-top: 0;
+    margin-bottom: $half-line-gap;
+
+    ul,
+    ol {
+      margin-bottom: 0;
+    }
+  }
+
+  dl {
+    margin-top: 0;
+    margin-bottom: $line-gap;
+  }
+
+  dt {
+    font-weight: 700;
+  }
+
+  dd {
+    margin-left: 0;
+  }
+
+  hr {
+    margin-top: $line-gap;
+    margin-bottom: $line-gap;
+    border: 0;
+    border-top: $quiet-border;
+  }
+
+  img {
+    vertical-align: middle;
+  }
+
+  blockquote {
+    padding: $half-line-gap $line-gap;
+    margin: 0 0 $line-gap;
+    font-size: 17.5px;
+    border-left: 5px solid $quiet-border-color;
+
+    p,
+    ul,
+    ol {
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+  }
+
+  code,
+  kbd {
+    padding: 2px 4px;
+    border-radius: 3px;
+  }
+
+  code {
+    color: #c7254e;
+    background-color: #f9f2f4;
+  }
+
+  kbd {
+    color: var(--synapse-white);
+    background-color: var(--synapse-gray-1000);
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  }
+
+  pre {
+    display: block;
+    padding: 10px;
+    margin: 0 0 $half-line-gap;
+    line-height: 1.5;
+    word-break: break-all;
+    overflow-wrap: break-word;
+    background-color: var(--synapse-gray-200);
+    border: 1px solid var(--synapse-gray-500);
+    border-radius: 3px;
+
+    code {
+      padding: 0;
+      font-size: inherit;
+      color: inherit;
+      white-space: pre-wrap;
+      background-color: transparent;
+      border-radius: 0;
+    }
+  }
+
+  table {
+    border-collapse: collapse;
+    border-spacing: 0;
+  }
+
+  th {
+    text-align: left;
+  }
+
+  caption {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    color: var(--synapse-gray-700);
+    text-align: left;
+  }
+
+  fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  legend {
+    width: 100%;
+    margin-bottom: $line-gap;
+    font-size: 21px;
+    line-height: inherit;
+    border: 0;
+    border-bottom: $quiet-border;
+  }
+
+  label {
+    display: inline-block;
+    max-width: 100%;
+    margin-bottom: 5px;
+    font-weight: 700;
+  }
+
+  input,
+  button,
+  select,
+  textarea {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+}

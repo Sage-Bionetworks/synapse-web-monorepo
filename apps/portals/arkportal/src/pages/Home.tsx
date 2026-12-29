@@ -1,7 +1,7 @@
 import ARKWelcomePage from '@sage-bionetworks/synapse-portal-framework/components/arkportal/ARKWelcomePage'
 import { SectionLayout } from '@sage-bionetworks/synapse-portal-framework/components/SectionLayout'
 import { useLoaderData, type MetaArgs, type MetaDescriptor } from 'react-router'
-import { mergeMeta } from '@sage-bionetworks/synapse-portal-framework/utils/mergeMeta'
+import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 import { createQueryClientForLoader } from '@sage-bionetworks/synapse-portal-framework/utils/createQueryClientForLoader'
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query'
 import {

@@ -49,10 +49,10 @@ function getButtonOnFacet(
   }
 }
 
-function init(props?: PlotsContainerProps) {
+function init(props?: PlotsContainerProps, defaultShowPlots?: boolean) {
   render(
     <QueryWrapper initQueryRequest={lastQueryRequest}>
-      <QueryVisualizationWrapper>
+      <QueryVisualizationWrapper defaultShowPlots={defaultShowPlots}>
         <PlotsContainer {...props} />
       </QueryVisualizationWrapper>
     </QueryWrapper>,
@@ -151,5 +151,13 @@ describe('facets display hide/show', () => {
       screen.getByRole('button', { name: CLOSE_BUTTON_LABEL }),
     )
     await waitFor(() => expect(screen.getAllByRole('figure')).toHaveLength(2))
+  })
+
+  it('hides the plots while plot visualization is off', async () => {
+    init(undefined, false)
+    const figures = await screen.findAllByRole('figure', { hidden: true })
+    for (const figure of figures) {
+      expect(figure).not.toBeVisible()
+    }
   })
 })

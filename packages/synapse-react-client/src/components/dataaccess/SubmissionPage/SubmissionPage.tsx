@@ -38,7 +38,7 @@ import dayjs from 'dayjs'
 import duration from 'dayjs/plugin/duration'
 import { isEmpty } from 'lodash-es'
 import { Fragment, ReactNode, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { SynapseErrorBoundary } from '../../error/ErrorBanner'
 import MarkdownSynapse from '../../Markdown/MarkdownSynapse'
 import UserOrTeamBadge from '../../UserOrTeamBadge/UserOrTeamBadge'
@@ -47,7 +47,7 @@ import { SubmissionDetails } from './SubmissionDetails'
 import { SubmissionSchemaAnswers } from './SubmissionSchemaAnswers'
 import styles from './SubmissionPage.module.scss'
 import RejectDataAccessRequestModal from '../RejectDataAccessRequestModal'
-import { DiscussionThread } from '@/components/Forum'
+import DiscussionThread from '@/components/Forum/DiscussionThread'
 
 dayjs.extend(duration)
 
@@ -59,6 +59,8 @@ export type SubmissionPageProps = {
 }
 
 export const SUBMISSION_PRINT_TITLE = 'Data Access Request'
+/** The query parameter naming the reply of the submission's thread that the page shows */
+export const REPLY_ID_SEARCH_PARAMETER = 'replyid'
 
 const THREAD_BODY =
   'Use this thread to communicate with the reviewers about this access request.'
@@ -175,6 +177,8 @@ export default function SubmissionPage(props: SubmissionPageProps) {
     useState(false)
 
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const replyId = searchParams.get(REPLY_ID_SEARCH_PARAMETER) ?? undefined
 
   const reviewerIds = acl?.resourceAccess
     .filter(ra => ra.accessType.includes(ACCESS_TYPE.REVIEW_SUBMISSIONS))
@@ -552,6 +556,19 @@ export default function SubmissionPage(props: SubmissionPageProps) {
                 threadId={thread.id}
                 limit={25}
                 emptyBodyContent={THREAD_BODY}
+                replyId={replyId}
+                getReplyUrl={id =>
+                  `${window.location.origin}${window.location.pathname}?${REPLY_ID_SEARCH_PARAMETER}=${id}`
+                }
+                onShowAllReplies={() =>
+                  setSearchParams(
+                    params => {
+                      params.delete(REPLY_ID_SEARCH_PARAMETER)
+                      return params
+                    },
+                    { replace: true },
+                  )
+                }
               />
             </div>
           )}

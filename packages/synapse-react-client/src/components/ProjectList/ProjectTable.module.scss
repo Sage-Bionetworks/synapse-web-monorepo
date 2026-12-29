@@ -1,0 +1,15 @@
+// A compact list: one line per project, headers at body size with their sort icons always shown
+.table :global(.MuiTableCell-head) {
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.table :global(.MuiTableCell-body) {
+  font-size: 16px;
+}
+
+.table
+  :global(.MuiTableSortLabel-root:not(.Mui-active) .MuiTableSortLabel-icon) {
+  opacity: 0.4;
+}

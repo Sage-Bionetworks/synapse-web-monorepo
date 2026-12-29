@@ -1,4 +1,4 @@
-import { mergeMeta } from '@sage-bionetworks/synapse-portal-framework/utils/mergeMeta'
+import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 import type { MetaArgs, MetaDescriptor } from 'react-router'
 import HomeHero from '@/components/HomeHero'
 import SupportedByArpaH from '@/components/SupportedByArpaH'

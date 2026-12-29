@@ -1,0 +1,10 @@
+// SynapseWebClient's wiki places sat in a 10px margin under the global header
+.page {
+  composes: pageContent from global;
+  margin-top: 10px;
+}
+
+// A standalone wiki is only its content, set as far below the header as any place's content by PlacePageLayout's class
+.standalone {
+  min-height: 400px;
+}

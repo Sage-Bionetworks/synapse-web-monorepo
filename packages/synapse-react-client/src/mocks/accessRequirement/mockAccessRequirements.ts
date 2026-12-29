@@ -17,6 +17,7 @@ import {
   TERMS_OF_USE_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
   TermsOfUseAccessRequirement,
   WikiPageKey,
+  EntityHeader,
 } from '@sage-bionetworks/synapse-types'
 import mockProjectData from '../entity/mockProject'
 import { mockDucTemplateFileHandle } from '../mock_file_handle'
@@ -33,6 +34,22 @@ export const MOCK_NEWLY_CREATED_AR_ID = 1000
 export const MOCK_ACCESS_REQUIREMENT_WITHOUT_ACL_ID = 1234567
 export const MOCK_AR_ETAG = 'mock-ar-etag'
 const MOCK_PROJECT_ID = mockProjectData.id
+const MOCK_AR_SUBJECT_ID = 'syn12664802'
+
+/** The header of the folder the mock access requirements cover, which is not one of the mock entities */
+export const mockAccessRequirementSubjectHeader: EntityHeader = {
+  id: MOCK_AR_SUBJECT_ID,
+  name: 'Controlled Access Data',
+  type: 'org.sagebionetworks.repo.model.Folder',
+  versionNumber: 1,
+  versionLabel: '1',
+  benefactorId: Number(MOCK_PROJECT_ID.replace('syn', '')),
+  isLatestVersion: true,
+  createdOn: '2019-02-06T21:17:25.790Z',
+  modifiedOn: '2020-07-24T18:11:35.323Z',
+  createdBy: '1981374',
+  modifiedBy: '1981374',
+}
 
 const defaultAccessRequirement = {
   id: 1,
@@ -43,7 +60,7 @@ const defaultAccessRequirement = {
   versionNumber: 1,
   subjectIds: [
     {
-      id: 'syn12664802',
+      id: MOCK_AR_SUBJECT_ID,
       type: RestrictableObjectType.ENTITY,
     },
   ],

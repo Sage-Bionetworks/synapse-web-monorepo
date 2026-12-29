@@ -1,13 +1,21 @@
 import { ACT_TEAM_ID } from '@/utils/SynapseConstants'
 import {
+  ACCESS_TYPE,
+  AccessControlList,
   MembershipInvitation,
+  MembershipRequest,
   Team,
+  TeamMember,
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-types'
 import { uniqueId } from 'lodash-es'
 import {
   MOCK_USER_ID,
   MOCK_USER_ID_2,
+  MOCK_USER_ID_3,
+  mockUserGroupHeader,
+  mockUserGroupHeader2,
+  mockUserGroupHeader3,
   MockUserOrTeamData,
 } from '../user/mock_user_profile'
 
@@ -205,4 +213,63 @@ export const mockTeamMembershipInvitations: readonly Readonly<MembershipInvitati
       message:
         'Come join my cool team so we can submit to the challenge together!',
     },
+    {
+      id: '8001',
+      createdOn: '2024-02-01T21:11:59.000Z',
+      createdBy: String(MOCK_USER_ID),
+      teamId: mockTeamData.id,
+      inviteeId: String(MOCK_USER_ID_2),
+      message: 'Please join Mock Team',
+    },
+    {
+      id: '8002',
+      createdOn: '2024-02-02T21:11:59.000Z',
+      createdBy: String(MOCK_USER_ID),
+      teamId: mockTeamData.id,
+      inviteeEmail: 'invitee@example.com',
+    },
   ]
+
+/** Requests to join {@link mockTeamData}, the team {@link MOCK_USER_ID} belongs to */
+export const mockTeamOpenRequests: readonly Readonly<MembershipRequest>[] = [
+  {
+    id: '7001',
+    teamId: mockTeamData.id,
+    userId: String(MOCK_USER_ID_2),
+    message: 'Please let me join',
+    createdOn: '2024-01-04T21:11:59.000Z',
+    createdBy: String(MOCK_USER_ID_2),
+  },
+  {
+    id: '7002',
+    teamId: mockTeamData.id,
+    userId: String(MOCK_USER_ID_3),
+    createdOn: '2024-01-05T21:11:59.000Z',
+    createdBy: String(MOCK_USER_ID_3),
+  },
+]
+
+/** The members of the mock teams: {@link MOCK_USER_ID} manages {@link mockTeamData}, the others are in {@link mockTeamData2} */
+export const mockTeamMembers: readonly Readonly<TeamMember>[] = [
+  { teamId: mockTeamData.id, member: mockUserGroupHeader, isAdmin: true },
+  { teamId: mockTeamData2.id, member: mockUserGroupHeader2, isAdmin: true },
+  { teamId: mockTeamData2.id, member: mockUserGroupHeader3, isAdmin: false },
+]
+
+/** The access control list of {@link mockTeamData}: its manager may do anything */
+export const mockTeamAcl: Readonly<AccessControlList> = {
+  id: mockTeamData.id,
+  etag: 'acl-etag',
+  resourceAccess: [
+    {
+      principalId: MOCK_USER_ID,
+      accessType: [
+        ACCESS_TYPE.READ,
+        ACCESS_TYPE.UPDATE,
+        ACCESS_TYPE.DELETE,
+        ACCESS_TYPE.TEAM_MEMBERSHIP_UPDATE,
+        ACCESS_TYPE.SEND_MESSAGE,
+      ],
+    },
+  ],
+}

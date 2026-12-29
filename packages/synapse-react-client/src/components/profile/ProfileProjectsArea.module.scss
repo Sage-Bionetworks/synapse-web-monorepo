@@ -1,0 +1,28 @@
+@use 'grayButton';
+
+// The filters are one compact segmented group, the chosen one filled with the primary color
+.filters {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+
+.filters :global(.MuiToggleButton-root) {
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  @include grayButton.gray-button;
+}
+
+.filters :global(.MuiToggleButton-root.Mui-selected),
+.filters :global(.MuiToggleButton-root.Mui-selected:hover) {
+  color: var(--synapse-white);
+  background-color: var(--synapse-primary-action-color);
+  border-color: var(--synapse-primary-action-color);
+}
+
+.filterIcon {
+  width: 16px;
+  height: 16px;
+}

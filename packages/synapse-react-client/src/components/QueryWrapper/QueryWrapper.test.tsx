@@ -232,6 +232,39 @@ describe('QueryWrapper', () => {
         )
       })
     })
+
+    it('reports the query that produced each result, even when a new query returns the same results', async () => {
+      const sameResultsQuery = {
+        ...initialQueryRequest.query,
+        sql: `${initialQueryRequest.query.sql} WHERE x = 1`,
+      }
+      registerTableQueryResult(sameResultsQuery, mockQueryResponseData)
+      const { mockOnQueryResultBundleChange } = renderComponent({
+        initQueryRequest: initialQueryRequest,
+      })
+
+      await waitFor(() =>
+        expect(mockOnQueryResultBundleChange).toHaveBeenCalledTimes(1),
+      )
+      const [initialBundleJson, initialQueryJson] =
+        mockOnQueryResultBundleChange.mock.lastCall!
+      expect(JSON.parse(initialQueryJson)).toEqual(initialQueryRequest.query)
+
+      act(() => {
+        providedContext!.executeQueryRequest({
+          ...initialQueryRequest,
+          query: sameResultsQuery,
+        })
+      })
+
+      await waitFor(() =>
+        expect(mockOnQueryResultBundleChange).toHaveBeenCalledTimes(2),
+      )
+      const [bundleJson, queryJson] =
+        mockOnQueryResultBundleChange.mock.lastCall!
+      expect(JSON.parse(queryJson)).toEqual(sameResultsQuery)
+      expect(JSON.parse(bundleJson)).toEqual(JSON.parse(initialBundleJson))
+    })
   })
 
   describe('deep linking', () => {

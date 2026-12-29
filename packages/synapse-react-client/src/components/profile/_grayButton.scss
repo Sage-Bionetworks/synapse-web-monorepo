@@ -1,0 +1,11 @@
+// SynapseWebClient's default button: gray, with its label as written
+@mixin gray-button {
+  text-transform: none;
+  border-color: var(--synapse-gray-500);
+  background-color: var(--synapse-gray-300);
+  color: var(--synapse-gray-1000);
+
+  &:hover {
+    background-color: var(--synapse-gray-400);
+  }
+}

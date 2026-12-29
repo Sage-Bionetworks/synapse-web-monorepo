@@ -28,11 +28,22 @@ const portalClientPermissionLevels = ['CAN_ADMINISTER_PORTAL'] as const
 export type PortalClientPermissionsLevel =
   (typeof portalClientPermissionLevels)[number]
 
+/** Evaluation queues also use `CAN_VIEW` (READ) */
+const evaluationPermissionLevels = [
+  'CAN_SUBMIT_EVALUATION',
+  'CAN_SCORE_EVALUATION',
+  'CAN_ADMINISTER_EVALUATION',
+] as const
+
+export type EvaluationPermissionsLevel =
+  (typeof evaluationPermissionLevels)[number]
+
 export type PermissionLevel =
   | EntityPermissionsLevel
   | AccessRequirementPermissionsLevel
   | OAuthClientPermissionsLevel
   | PortalClientPermissionsLevel
+  | EvaluationPermissionsLevel
 
 const permissionLevelToAccessType: Record<PermissionLevel, ACCESS_TYPE[]> = {
   // Entity
@@ -82,6 +93,25 @@ const permissionLevelToAccessType: Record<PermissionLevel, ACCESS_TYPE[]> = {
     ACCESS_TYPE.READ,
     ACCESS_TYPE.DELETE,
   ],
+
+  // Evaluation queue
+  CAN_SUBMIT_EVALUATION: [ACCESS_TYPE.READ, ACCESS_TYPE.SUBMIT],
+  CAN_SCORE_EVALUATION: [
+    ACCESS_TYPE.READ,
+    ACCESS_TYPE.READ_PRIVATE_SUBMISSION,
+    ACCESS_TYPE.UPDATE_SUBMISSION,
+  ],
+  CAN_ADMINISTER_EVALUATION: [
+    ACCESS_TYPE.CREATE,
+    ACCESS_TYPE.READ,
+    ACCESS_TYPE.SUBMIT,
+    ACCESS_TYPE.READ_PRIVATE_SUBMISSION,
+    ACCESS_TYPE.UPDATE_SUBMISSION,
+    ACCESS_TYPE.CHANGE_PERMISSIONS,
+    ACCESS_TYPE.UPDATE,
+    ACCESS_TYPE.DELETE,
+    ACCESS_TYPE.DELETE_SUBMISSION,
+  ],
 }
 
 const prepAccessTypeForComparison = (accessType: ACCESS_TYPE[]) => {
@@ -127,4 +157,9 @@ export const permissionLevelToLabel: Record<PermissionLevel, string> = {
 
   // Portal
   CAN_ADMINISTER_PORTAL: 'Administrator',
+
+  // Evaluation queue
+  CAN_SUBMIT_EVALUATION: 'Can submit',
+  CAN_SCORE_EVALUATION: 'Can score',
+  CAN_ADMINISTER_EVALUATION: 'Administrator',
 }

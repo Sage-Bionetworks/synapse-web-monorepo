@@ -20,8 +20,10 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
+import { PRODUCTION_SYNAPSE_ENDPOINTS } from 'vite-config/contentSecurityPolicy'
 import { getInlineScriptHashes } from 'vite-config/contentSecurityPolicyHtml'
 import { getPortalAllowedSources } from 'vite-config/portalContentSecurityPolicy'
+import { getSynapseWebClientContentSecurityPolicy } from 'vite-config/synapseWebClientContentSecurityPolicy'
 import HtmlPreview, {
   EXPORTED_FOR_UNIT_TESTING,
   HtmlPreviewProps,
@@ -214,15 +216,25 @@ describe('HTML Preview tests', () => {
     })
   })
 
-  it('Height reporter is allowed by the portal Content Security Policy that the srcdoc frame inherits', () => {
-    const portalScriptSources = getPortalAllowedSources()
-      .filter(allowed => allowed.directives.includes('script-src'))
-      .map(allowed => allowed.source)
-    const reporterHashes = getInlineScriptHashes(HEIGHT_REPORTER_SCRIPTS)
+  it.each([
+    ['portal', getPortalAllowedSources()],
+    [
+      'web client',
+      getSynapseWebClientContentSecurityPolicy(PRODUCTION_SYNAPSE_ENDPOINTS)
+        .allowedSources,
+    ],
+  ])(
+    'Height reporter is allowed by the %s Content Security Policy that the srcdoc frame inherits',
+    (_, allowedSources) => {
+      const scriptSources = allowedSources
+        .filter(allowed => allowed.directives.includes('script-src'))
+        .map(allowed => allowed.source)
+      const reporterHashes = getInlineScriptHashes(HEIGHT_REPORTER_SCRIPTS)
 
-    expect(reporterHashes).toHaveLength(1)
-    expect(portalScriptSources).toContain(reporterHashes[0])
-  })
+      expect(reporterHashes).toHaveLength(1)
+      expect(scriptSources).toContain(reporterHashes[0])
+    },
+  )
 
   it.each([
     ['trusted', MOCK_USER_ID],

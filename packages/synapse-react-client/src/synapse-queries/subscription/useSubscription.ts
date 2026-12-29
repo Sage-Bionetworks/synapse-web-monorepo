@@ -1,9 +1,12 @@
+import {
+  Subscription as SubscriptionGenerated,
+  SubscriberPagedResults as SubscriberPagedResultsGenerated,
+} from '@sage-bionetworks/synapse-client'
 import SynapseClient from '@/synapse-client'
 import { SynapseClientError, useSynapseContext } from '@/utils'
 import {
   Direction,
   SortByType,
-  SubscriberPagedResults,
   Subscription,
   SubscriptionObjectType,
   SubscriptionPagedResults,
@@ -25,23 +28,38 @@ import {
 import { isEmpty } from 'lodash-es'
 import { useCallback } from 'react'
 
-export function useGetSubscribers(
-  topic: Topic,
-  options?: Partial<
-    UseQueryOptions<SubscriberPagedResults, SynapseClientError>
-  >,
+/**
+ * The subscription with the ID; only its subscriber may read it. Its topic's subscription (`useGetSubscription`) is
+ * cached too, since the subscriber follows that topic.
+ */
+export function useGetSubscriptionById(
+  subscriptionId: string,
+  options?: Partial<UseQueryOptions<SubscriptionGenerated, SynapseClientError>>,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
+  const { synapseClient, keyFactory } = useSynapseContext()
   return useQuery({
     ...options,
-    queryKey: keyFactory.getSubscribersQueryKey(
-      topic.objectId,
-      topic.objectType,
-    ),
-    queryFn: () => SynapseClient.getSubscribers(accessToken, topic),
+    queryKey: keyFactory.getSubscriptionByIdQueryKey(subscriptionId),
+    queryFn: async () => {
+      const subscription =
+        await synapseClient.subscriptionServicesClient.getRepoV1SubscriptionId({
+          id: subscriptionId,
+        })
+      const topicSubscription = subscription as Subscription
+      queryClient.setQueryData<Subscription | null>(
+        keyFactory.getSubscriptionQueryKey(
+          topicSubscription.objectId,
+          topicSubscription.objectType,
+        ),
+        topicSubscription,
+      )
+      return subscription
+    },
   })
 }
 
+/** The user's subscription to the topic, or null if they don't follow it; not fetched for anonymous users */
 export function useGetSubscription(
   objectId: string,
   objectType: SubscriptionObjectType,
@@ -67,8 +85,65 @@ export function useGetSubscription(
   }
   return useQuery<Subscription | null, SynapseClientError>({
     ...options,
+    enabled: Boolean(accessToken) && (options?.enabled ?? true),
     queryKey: keyFactory.getSubscriptionQueryKey(objectId, objectType),
     queryFn,
+  })
+}
+
+export function useGetSubscriberCount(
+  topic: Topic,
+  options?: Partial<UseQueryOptions<number, SynapseClientError>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getSubscriberCountQueryKey(
+      topic.objectId,
+      topic.objectType,
+    ),
+    queryFn: async () =>
+      (
+        await synapseClient.subscriptionServicesClient.postRepoV1SubscriptionSubscribersCount(
+          { topic },
+        )
+      ).count ?? 0,
+  })
+}
+
+export function useGetSubscribersInfinite<
+  TData = InfiniteData<SubscriberPagedResultsGenerated>,
+>(
+  topic: Topic,
+  options?: Partial<
+    UseInfiniteQueryOptions<
+      SubscriberPagedResultsGenerated,
+      SynapseClientError,
+      TData,
+      QueryKey,
+      string | undefined
+    >
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useInfiniteQuery<
+    SubscriberPagedResultsGenerated,
+    SynapseClientError,
+    TData,
+    QueryKey,
+    string | undefined
+  >({
+    ...options,
+    queryKey: keyFactory.getSubscribersInfiniteQueryKey(
+      topic.objectId,
+      topic.objectType,
+    ),
+    queryFn: context =>
+      synapseClient.subscriptionServicesClient.postRepoV1SubscriptionSubscribers(
+        { topic, nextPageToken: context.pageParam },
+      ),
+    initialPageParam: undefined,
+    getNextPageParam: page => page.nextPageToken,
   })
 }
 
@@ -143,7 +218,11 @@ export function usePostSubscription(
     ...options,
     mutationFn: (topic: Topic) =>
       SynapseClient.postSubscription(accessToken, topic),
-    onSuccess: async (updatedSubscription, variables, ctx, ...rest) => {
+    onSuccess: async (newSubscription, variables, ctx, ...rest) => {
+      queryClient.setQueryData<SubscriptionGenerated>(
+        keyFactory.getSubscriptionByIdQueryKey(newSubscription.subscriptionId),
+        newSubscription,
+      )
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: keyFactory.getAllSubscriptionsQueryKey(),
@@ -163,7 +242,7 @@ export function usePostSubscription(
       ])
 
       if (options?.onSuccess) {
-        await options.onSuccess(updatedSubscription, variables, ctx, ...rest)
+        await options.onSuccess(newSubscription, variables, ctx, ...rest)
       }
     },
   })
@@ -208,18 +287,36 @@ export function useDeleteSubscription(
   })
 }
 
+export type UseSubscriptionOptions = {
+  /** Called with the new subscription once the user follows the topic */
+  onSubscribed?: (subscription: Subscription) => void
+  /** Called with the deleted subscription once the user no longer follows the topic */
+  onUnsubscribed?: (subscription: Subscription) => void
+}
+
 export const useSubscription = (
   objectId: string,
   objectType: SubscriptionObjectType,
+  { onSubscribed, onUnsubscribed }: UseSubscriptionOptions = {},
 ) => {
-  const { data: subscription, isLoading: isLoadingGet } = useGetSubscription(
-    objectId,
-    objectType,
-  )
-  const { mutate: postSubscription, isPending: isPendingCreate } =
-    usePostSubscription()
-  const { mutate: deleteSubscription, isPending: isPendingDelete } =
-    useDeleteSubscription()
+  const {
+    data: subscription,
+    isLoading: isLoadingGet,
+    error: getError,
+  } = useGetSubscription(objectId, objectType)
+  const {
+    mutate: postSubscription,
+    isPending: isPendingCreate,
+    error: createError,
+  } = usePostSubscription({ onSuccess: onSubscribed })
+  const {
+    mutate: deleteSubscription,
+    isPending: isPendingDelete,
+    error: deleteError,
+  } = useDeleteSubscription({
+    onSuccess: (_, deletedSubscription) =>
+      onUnsubscribed?.(deletedSubscription),
+  })
 
   const isLoading: boolean = isLoadingGet || isPendingCreate || isPendingDelete
   const toggleSubscribed = useCallback(() => {
@@ -235,5 +332,6 @@ export const useSubscription = (
     subscription,
     toggleSubscribed,
     isSubscribed: Boolean(subscription),
+    error: getError ?? createError ?? deleteError,
   }
 }

@@ -113,20 +113,12 @@ export function useGetEntities(
 }
 
 export function useCreateEntity(
-  options?: UseMutationOptions<
-    Entity,
-    SynapseClientError,
-    Pick<Entity, 'name' | 'description' | 'parentId' | 'concreteType'>
-  >,
+  options?: UseMutationOptions<Entity, SynapseClientError, Entity>,
 ) {
   const queryClient = useQueryClient()
   const { accessToken, keyFactory } = useSynapseContext()
 
-  return useMutation<
-    Entity,
-    SynapseClientError,
-    Pick<Entity, 'name' | 'description' | 'parentId' | 'concreteType'>
-  >({
+  return useMutation<Entity, SynapseClientError, Entity>({
     mutationFn: (entity: Entity) =>
       SynapseClient.createEntity(entity, accessToken),
     onSuccess: async (newEntity, variables, ctx, ...rest) => {
@@ -203,9 +195,88 @@ export function useDeleteEntity(
       if (parentId) {
         await invalidateAllQueriesForEntity(queryClient, keyFactory, parentId)
       }
+      // The deleted entity is now in the user's trash can
+      await queryClient.invalidateQueries({
+        queryKey: keyFactory.getTrashCanItemsQueryKey(),
+      })
+      // A deleted project leaves the user's project lists
+      await queryClient.invalidateQueries({
+        queryKey: keyFactory.getAllMyProjectsQueryKey(),
+      })
       if (options?.onSuccess) {
         await options.onSuccess(parentId, entityId, ctx, ...rest)
       }
+    },
+  })
+}
+
+export type UpdateCurrentEntityVariables<T extends Entity> = {
+  entityId: string
+  /** Returns the entity to save, given its current version */
+  change: (current: T) => T
+}
+export type UpdateCurrentEntityResult<T extends Entity> = {
+  previousEntity: T
+  updatedEntity: T
+}
+
+/**
+ * Saves a change to the current version of an entity, which may not be the version a page shows, and refreshes the
+ * entity and, when the change moves it, both parents.
+ */
+export function useUpdateCurrentEntity<T extends Entity>(
+  options?: Partial<
+    UseMutationOptions<
+      UpdateCurrentEntityResult<T>,
+      SynapseClientError,
+      UpdateCurrentEntityVariables<T>
+    >
+  >,
+) {
+  const queryClient = useQueryClient()
+  const { accessToken, keyFactory } = useSynapseContext()
+
+  return useMutation<
+    UpdateCurrentEntityResult<T>,
+    SynapseClientError,
+    UpdateCurrentEntityVariables<T>
+  >({
+    ...options,
+    mutationFn: async ({ entityId, change }) => {
+      const previousEntity = await SynapseClient.getEntity<T>(
+        accessToken,
+        entityId,
+      )
+      const updatedEntity = await SynapseClient.updateEntity<T>(
+        change(previousEntity),
+        accessToken,
+      )
+      return { previousEntity, updatedEntity }
+    },
+    onSuccess: async (result, variables, ctx, ...rest) => {
+      const entityDataQueryKey = keyFactory.getEntityQueryKey(
+        variables.entityId,
+      )
+      queryClient.setQueryData(entityDataQueryKey, result.updatedEntity)
+      const parentIds = new Set(
+        [result.previousEntity.parentId, result.updatedEntity.parentId].filter(
+          id => id != null,
+        ),
+      )
+      await invalidateAllQueriesForEntity(
+        queryClient,
+        keyFactory,
+        variables.entityId,
+        entityDataQueryKey,
+      )
+      if (parentIds.size > 1) {
+        await Promise.all(
+          [...parentIds].map(id =>
+            invalidateAllQueriesForEntity(queryClient, keyFactory, id),
+          ),
+        )
+      }
+      await options?.onSuccess?.(result, variables, ctx, ...rest)
     },
   })
 }
@@ -244,8 +315,9 @@ export function useGetVersionsInfinite<
       number | undefined
     >
   >,
+  /** The number of versions each page fetches */
+  pageSize = 200,
 ) {
-  const LIMIT = 200
   const { accessToken, keyFactory } = useSynapseContext()
   return useInfiniteQuery<
     PaginatedResults<VersionInfo>,
@@ -261,7 +333,7 @@ export function useGetVersionsInfinite<
         entityId,
         accessToken,
         context.pageParam,
-        LIMIT,
+        pageSize,
       )
     },
     initialPageParam: undefined,
@@ -407,7 +479,7 @@ export function useGetEntityEvaluations(
   const { accessToken, keyFactory } = useSynapseContext()
   return useQuery({
     ...options,
-    queryKey: keyFactory.getEntityEvaluationsQueryKey(entityId),
+    queryKey: keyFactory.getEntityEvaluationsQueryKey(entityId, params),
     queryFn: () =>
       SynapseClient.getAllEntityEvaluations(entityId, params, accessToken),
   })

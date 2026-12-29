@@ -19,6 +19,7 @@ import {
   FormTemplateTable,
   NEW_FORM_TEMPLATE_ROUTE,
 } from './FormTemplateTable'
+import { SUBMISSION_ROUTE, SUBMISSIONS_ROUTE } from './ReviewerDashboardPaths'
 import SubmissionPage from './SubmissionPage/SubmissionPage'
 
 function LinkTab(props: {
@@ -130,7 +131,7 @@ function SubmissionsPage() {
   )
 }
 
-/** The Data Access Management dashboard's routes. SWC mounts them at `/DataAccessManagement:default`. */
+/** The Data Access Management dashboard's routes. SWC and synapse-web-client mount them at `/DataAccessManagement:default`. */
 export const reviewerDashboardRoutes: RouteObject[] = [
   {
     element: <ReviewerDashboardLayout />,
@@ -177,7 +178,7 @@ export const reviewerDashboardRoutes: RouteObject[] = [
         ),
       },
       {
-        path: 'Submissions',
+        path: SUBMISSIONS_ROUTE,
         element: (
           <RequireAccess access="reviewer">
             <SubmissionsPage />
@@ -185,7 +186,7 @@ export const reviewerDashboardRoutes: RouteObject[] = [
         ),
       },
       {
-        path: 'Submissions/:id',
+        path: SUBMISSION_ROUTE,
         element: (
           <RequireAccess access="reviewer">
             <SubmissionPageRouteRenderer />

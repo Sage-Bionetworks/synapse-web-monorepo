@@ -25,10 +25,6 @@
     .EnumFacetFilter__checkboxContainer--forAll {
       transition: background-color 200ms ease-in-out;
       margin: 0px;
-      .checkbox,
-      .checkbox-focused {
-        margin: 5px 0px;
-      }
     }
 
     .EnumFacetFilter__checkboxContainer:hover {
@@ -104,11 +100,5 @@
 
   button {
     color: var(--synapse-primary-action-color);
-  }
-}
-
-.EnumFacetFilter.EnumFacetFilterSelect.dropdown {
-  button.dropdown-toggle {
-    width: 200px;
   }
 }

@@ -1,6 +1,7 @@
 import { useSearchAccessRequirementsInfinite } from '@/synapse-queries'
 import { formatDate } from '@/utils/functions/DateFormatter'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import { getAccessRequirementPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { getPortalPlaceUrl } from '@/utils/places/PlaceUrl'
 import { ACT_TEAM_ID } from '@/utils/SynapseConstants'
 import { Link, Typography } from '@mui/material'
 import {
@@ -82,11 +83,7 @@ const columns = [
   columnHelper.accessor('id', {
     header: props => <ColumnHeader {...props} title={'AR ID'} />,
     cell: ({ getValue }) => (
-      <Link
-        href={`${
-          PRODUCTION_ENDPOINT_CONFIG.PORTAL
-        }AccessRequirement:AR_ID=${getValue()}`}
-      >
+      <Link href={getPortalPlaceUrl(getAccessRequirementPath(getValue()))}>
         {getValue()}
       </Link>
     ),

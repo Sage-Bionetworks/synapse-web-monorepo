@@ -13,6 +13,9 @@ import { useGetEntityHeader } from '@/synapse-queries'
 import { useGetEntityChildren } from '@/synapse-queries/entity/useGetEntityChildren'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
+import { DEFAULT_ENTITY_TREE_TYPES } from '@/components/EntityTreeTable/entityTreeTypes'
+
+const NO_SORTING: SortingState = []
 
 export type TreeNode = {
   entityHeader: EntityHeader
@@ -22,20 +25,16 @@ export type TreeNode = {
   children?: TreeNode[]
 }
 
-const includeTypes: EntityType[] = [
-  EntityType.folder,
-  EntityType.file,
-  EntityType.link,
-  EntityType.recordset,
-]
-
 /**
  * Hook that manages all tree state and data initialization.
+ * @param defaultSorting the order of the children until the user sorts by a column; the server's (by name) when empty
  */
 export const useEntityTreeState = (
   rootId: string,
   expandRootByDefault: boolean,
   showRootNode: boolean,
+  includeTypes: readonly EntityType[] = DEFAULT_ENTITY_TREE_TYPES,
+  defaultSorting: SortingState = NO_SORTING,
 ) => {
   // Core state
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -48,7 +47,7 @@ export const useEntityTreeState = (
   const [loadingPageTokens, setLoadingPageTokens] = useState<
     Record<string, string | undefined>
   >({})
-  const [sorting, setSorting] = useState<SortingState>([])
+  const [sorting, setSorting] = useState<SortingState>(defaultSorting)
   const queryClient = useQueryClient()
   const { keyFactory } = useSynapseContext()
   const rootEntityQueryKey = useMemo(
@@ -86,13 +85,13 @@ export const useEntityTreeState = (
   const rootChildrenRequest: EntityChildrenRequest = useMemo(() => {
     const baseRequest: EntityChildrenRequest = {
       parentId: rootId,
-      includeTypes,
+      includeTypes: [...includeTypes],
       sortBy,
       sortDirection,
     }
 
     return baseRequest
-  }, [rootId, sortBy, sortDirection])
+  }, [rootId, includeTypes, sortBy, sortDirection])
 
   const rootChildrenQueryKey = useMemo(
     () => keyFactory.getEntityChildrenQueryKey(rootChildrenRequest, false),

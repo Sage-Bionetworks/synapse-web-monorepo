@@ -24,6 +24,7 @@ import {
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query'
+import { parseBooleanResult } from '../parseBooleanResult'
 
 /**
  * List the eDUC templates registered in DocuSign (all pages).
@@ -313,27 +314,6 @@ export function useInitiateDataAccessRequestSignature(
 }
 
 /**
- * Reads the precheck's answer out of whichever shape it arrives in. The generated client types this
- * endpoint as a bare `boolean` because that is what the OpenAPI spec declares, but neither the
- * declared type nor the runtime value can be trusted directly: the deployed service answers with a
- * `{ result }` wrapper, and the client falls back to handing back the raw response text whenever
- * the content type isn't JSON. Every shape is therefore compared explicitly -- a truthiness check
- * would read both the object `{ result: false }` and the string `"false"` as `true`.
- *
- * The spec is what is wrong here, not this endpoint: it declares a bare `boolean` for every
- * BooleanResult-returning service (`GET /entity/{id}/access` and `GET /evaluation/{evalId}/access`
- * are the others), so the generated types misdescribe all of them. Tracked by PLFM-10007 --
- * delete this shim and read the generated type directly once the spec is corrected.
- */
-function parseSignaturePrecheckResponse(response: unknown): boolean {
-  const answer =
-    typeof response === 'object' && response !== null && 'result' in response
-      ? (response as { result: unknown }).result
-      : response
-  return answer === true || answer === 'true'
-}
-
-/**
  * Ask the server whether the data access request's pending changes can be applied to the envelope
  * that is already in flight. The service owns every reason an envelope might be uncorrectable --
  * completed, voided, cancelled, declined -- so the answer is never inferred from its status here.
@@ -348,7 +328,7 @@ async function fetchSignaturePrecheck(
     await synapseClient.dataAccessServicesClient.getRepoV1DataAccessRequestRequestIdSignaturePrecheck(
       { requestId },
     )
-  return parseSignaturePrecheckResponse(response)
+  return parseBooleanResult(response)
 }
 
 /**

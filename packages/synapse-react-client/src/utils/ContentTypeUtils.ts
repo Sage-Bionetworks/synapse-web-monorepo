@@ -71,7 +71,7 @@ export function isRecognizedCodeFileName(fileName: string): boolean {
   return isCodeFile
 }
 
-function getExtension(fileName: string): string | null {
+export function getExtension(fileName: string): string | null {
   if (fileName != null) {
     const lastDot = fileName.lastIndexOf('.')
     if (lastDot > -1) {

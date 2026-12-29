@@ -1,0 +1,23 @@
+@use 'grayButton';
+
+// The search fills two thirds of the row; the create button sits at its right end
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.search {
+  display: flex;
+  flex: 0 1 66%;
+  min-width: 280px;
+}
+
+.toolbar .createButton {
+  flex: none;
+  border-width: 1px;
+  border-style: solid;
+  @include grayButton.gray-button;
+}

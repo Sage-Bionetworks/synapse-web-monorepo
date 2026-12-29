@@ -1,0 +1,36 @@
+@use 'grayButton';
+
+// The box and its button read as one control: the button is joined to the box's right edge
+.searchBar {
+  display: flex;
+  align-items: stretch;
+}
+
+.fullWidth {
+  flex: 1 1 auto;
+
+  .field {
+    flex: 1 1 auto;
+  }
+}
+
+.field :global(.MuiInputBase-root) {
+  height: 100%;
+  background-color: var(--synapse-white);
+  border: 1px solid var(--synapse-gray-500);
+  border-right: none;
+  border-radius: 3px 0 0 3px;
+}
+
+.field :global(.MuiInputBase-input) {
+  padding: 8px 12px;
+}
+
+.searchBar .button {
+  flex: none;
+  white-space: nowrap;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 0 3px 3px 0;
+  @include grayButton.gray-button;
+}

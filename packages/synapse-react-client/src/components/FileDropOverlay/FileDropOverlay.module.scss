@@ -1,0 +1,16 @@
+.dropZone {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background-color: var(--synapse-v2-gray-50);
+  border: 2px dashed var(--synapse-v2-gray-300);
+  border-radius: 4px;
+}
+
+.active {
+  border-color: var(--synapse-primary-action-color);
+}

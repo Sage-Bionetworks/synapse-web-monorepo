@@ -74,6 +74,35 @@ describe('PDF Preview tests', () => {
     })
   })
 
+  it('frames the file as a PDF even when its storage says it is HTML', async () => {
+    server.use(
+      http.get(PRESIGNED_URL, () => {
+        return new Response('<script>alert(document.domain)</script>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        })
+      }),
+    )
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL')
+    createObjectURL.mockClear()
+
+    const { container } = renderComponent({
+      fileHandle: mockFileHandle,
+      fileHandleAssociation: mockFHA,
+    })
+
+    await waitFor(() => {
+      expect(container.querySelector('iframe')).toHaveAttribute(
+        'src',
+        MOCK_OBJECT_URL,
+      )
+    })
+    const framedTypes = createObjectURL.mock.calls.map(
+      ([blob]) => (blob as Blob).type,
+    )
+    expect(new Set(framedTypes)).toEqual(new Set(['application/pdf']))
+  })
+
   it('PDF is not rendered if too large', async () => {
     renderComponent({
       fileHandle: { ...mockFileHandle, contentSize: maxPdfSize + 100 },

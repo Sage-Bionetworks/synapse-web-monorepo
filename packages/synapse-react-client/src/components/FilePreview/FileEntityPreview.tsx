@@ -1,20 +1,20 @@
+import { SmartLink } from '@/components/SmartLink/SmartLink'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
-  implementsCloudProviderFileHandleInterface,
-  isFileEntity,
-} from '@/utils/types/IsType'
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
+import { isFileEntity } from '@/utils/types/IsType'
 import { Alert } from '@mui/material'
-import {
-  EntityBundle,
-  FileHandleAssociateType,
-} from '@sage-bionetworks/synapse-types'
+import { EntityBundle } from '@sage-bionetworks/synapse-types'
 import { SignInPrompt } from '../error/ErrorBanner'
 import FileHandleContentRenderer from './FileHandleContentRenderer'
-import { PreviewRendererType } from './PreviewRendererType'
-import {
-  getOriginalFileHandleRenderer,
-  getPreviewFileHandleRenderer,
-} from './PreviewUtils'
+import { getFileEntityPreviewTarget } from './PreviewUtils'
+
+export const NO_PREVIEW_AVAILABLE_TEXT = 'No preview is available for'
+
+export const getPreviewUnavailableText = (name: string, id: string) =>
+  `Preview unavailable for "${name}" (${id})`
 
 export type FileEntityPreviewProps = {
   /** An entity bundle containing a FileEntity, and its fileHandles */
@@ -24,78 +24,52 @@ export type FileEntityPreviewProps = {
 /**
  * Given an entity bundle that contains a FileEntity, render a preview of the file. The rendered preview will be determined based on the
  * content type and file name of the file handle(s) associated with the FileEntity.
- * @param props
  */
 export default function FileEntityPreview(props: FileEntityPreviewProps) {
   const { bundle } = props
+  const { entity } = bundle
   const { isAuthenticated } = useSynapseContext()
 
-  if (!isFileEntity(bundle.entity)) {
-    throw new Error(`Entity ${bundle.entity.id!} is not a FileEntity`)
-  }
-
-  /**
-   * The dataFileHandle and the previewFileHandle may not have the same contentType.
-   *
-   * For example, ZIP files are assigned a CSV preview listing the ZIP file contents.
-   */
-  const dataFileHandleId = bundle.entity.dataFileHandleId
-  const dataFileHandle = bundle.fileHandles.find(
-    fh => fh.id === dataFileHandleId,
-  )
-
-  if (!dataFileHandle && !isAuthenticated) {
-    // We may be previewing a file handle that the anonymous user cannot see. Prompt the user to log in.
+  if (!isFileEntity(entity)) {
     return (
-      <Alert severity={'error'}>
-        <SignInPrompt />
+      <Alert severity="error">
+        {getPreviewUnavailableText(entity.name, entity.id!)}
       </Alert>
     )
   }
 
-  // If we can render the original file, do so:
-  if (dataFileHandle) {
-    const previewType = getOriginalFileHandleRenderer(dataFileHandle)
-    if (previewType !== PreviewRendererType.NONE) {
+  const target = getFileEntityPreviewTarget(bundle, isAuthenticated)
+  switch (target.status) {
+    case 'ready':
       return (
         <FileHandleContentRenderer
-          fileHandle={dataFileHandle}
-          fileHandleAssociation={{
-            fileHandleId: dataFileHandleId,
-            associateObjectId: bundle.entity.id!,
-            associateObjectType: FileHandleAssociateType.FileEntity,
-          }}
-          previewType={previewType}
+          fileHandle={target.fileHandle}
+          fileHandleAssociation={target.fileHandleAssociation}
+          previewType={target.previewType}
+          entityName={entity.name}
         />
+      )
+    case 'signInRequired':
+      return (
+        <Alert severity="error">
+          <SignInPrompt />
+        </Alert>
+      )
+    case 'none': {
+      const entityVersion =
+        entity.versionNumber == null
+          ? entity.id!
+          : `${entity.id!}.${entity.versionNumber}`
+      return (
+        <Alert severity="info">
+          {NO_PREVIEW_AVAILABLE_TEXT}{' '}
+          <SmartLink
+            href={`${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}Synapse:${entityVersion}`}
+          >
+            {entityVersion}
+          </SmartLink>
+        </Alert>
       )
     }
   }
-
-  // Otherwise, see if we can render the preview file handle that Synapse created
-  const previewFileHandle = bundle.fileHandles.find(
-    fh => implementsCloudProviderFileHandleInterface(fh) && fh.isPreview,
-  )
-
-  if (previewFileHandle && dataFileHandle) {
-    const previewType = getPreviewFileHandleRenderer(
-      previewFileHandle,
-      dataFileHandle,
-    )
-    if (previewType !== PreviewRendererType.NONE) {
-      return (
-        <FileHandleContentRenderer
-          fileHandle={previewFileHandle}
-          fileHandleAssociation={{
-            fileHandleId: previewFileHandle.id,
-            associateObjectId: bundle.entity.id!,
-            associateObjectType: FileHandleAssociateType.FileEntity,
-          }}
-          previewType={previewType}
-        />
-      )
-    }
-  }
-
-  // We can't render the file, so throw an Error so the ErrorBoundary will show an alert.
-  throw new Error(`Could not render a preview for entity: ${bundle.entity.id!}`)
 }

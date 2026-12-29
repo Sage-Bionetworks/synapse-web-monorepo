@@ -28,23 +28,16 @@ import { DropdownMenu, DropdownMenuItem } from '../menu/DropdownMenu'
 import { ModalDownload } from '../ModalDownload/ModalDownload'
 import { ProgrammaticInstructionsModal } from '../ProgrammaticInstructionsModal/ProgrammaticInstructionsModal'
 import { displayToast } from '../ToastMessage/index'
+import {
+  PYTHON_CLIENT_IMPORT_AND_LOGIN,
+  R_CLIENT_IMPORT_AND_LOGIN,
+} from '../ProgrammaticInstructionsModal/programmaticDownloadCode'
 
 // WIP
 // Per Nick Grosenbacher: For this to be reusable, I think we would also need to accept versionNumber as a prop. Where we would have the following behavior:
 // - If the version number is present, use it
 // - If the version number is null, do not use it,
 // - If the version number is undefined, then we would try to do the 'smart' thing-- get the latest version for datasets, otherwise don't use it.
-
-// Have to keep these consts outside of getProgrammaticAccessCode because
-// they are being called in ProgrammaticTableDownload.tsx
-// Python client import and login instructions
-export const PYTHON_CLIENT_IMPORT_AND_LOGIN = `import synapseclient
-syn = synapseclient.Synapse()
-syn.login(authToken="YOUR_TOKEN_HERE")`
-
-// R client import and login instructions
-export const R_CLIENT_IMPORT_AND_LOGIN = `library(synapser)
-synLogin(authToken="YOUR_TOKEN_HERE")`
 
 type ProgrammaticAccessCode = {
   cliCode: string | undefined
