@@ -1,5 +1,8 @@
 import { Meta, StoryObj } from '@storybook/react-vite'
 import EntityActionMenu from './EntityActionMenu'
+import { getDefaultActionConfigurations } from '@/components/entity/actions/defaultActionConfigurations'
+import { getEntityActionMenuLayout } from '@/components/entity/actions/entityActionMenuLayouts'
+import { EntityType } from '@sage-bionetworks/synapse-client'
 
 const meta = {
   title: 'Synapse/EntityPage/ActionMenu',
@@ -172,5 +175,37 @@ export const DisabledDownloadMenu: Story = {
       primaryMenuText: 'Tools Menu Text is Configurable',
       primaryMenuEndIcon: 'verticalEllipsis',
     },
+  },
+}
+
+const fileLayout = getEntityActionMenuLayout(EntityType.file)
+const fileLayoutActions = new Set(
+  [
+    ...fileLayout.buttonActions,
+    ...fileLayout.primaryMenuActions.flat(),
+    ...fileLayout.downloadMenuActions.flat(),
+  ].map(view => view.action),
+)
+
+/** A file's default layout with each of its actions shown with default text */
+export const FileDefaultLayout: Story = {
+  args: {
+    actionConfiguration: Object.fromEntries(
+      Object.entries(getDefaultActionConfigurations()).map(
+        ([action, config]) => [
+          action,
+          {
+            ...config,
+            visible: fileLayoutActions.has(action),
+            onClick: onClickHandler(action),
+          },
+        ],
+      ),
+    ),
+    menuConfiguration: {
+      DOWNLOAD: { visible: true },
+      PRIMARY: { visible: true },
+    },
+    layout: fileLayout,
   },
 }

@@ -2,6 +2,8 @@ import { ACCESS_TYPE } from '@sage-bionetworks/synapse-types'
 import {
   getAccessTypeFromPermissionLevel,
   getPermissionLevelFromAccessType,
+  PermissionLevel,
+  permissionLevelToLabel,
 } from './PermissionLevelToAccessType'
 
 describe('PermissionLevelToAccessType', () => {
@@ -168,4 +170,49 @@ describe('PermissionLevelToAccessType', () => {
       })
     })
   })
+})
+
+describe('Evaluation permission levels', () => {
+  const evaluationLevels: [PermissionLevel, ACCESS_TYPE[], string][] = [
+    ['CAN_VIEW', [ACCESS_TYPE.READ], 'Can view'],
+    [
+      'CAN_SUBMIT_EVALUATION',
+      [ACCESS_TYPE.SUBMIT, ACCESS_TYPE.READ],
+      'Can submit',
+    ],
+    [
+      'CAN_SCORE_EVALUATION',
+      [
+        ACCESS_TYPE.UPDATE_SUBMISSION,
+        ACCESS_TYPE.READ,
+        ACCESS_TYPE.READ_PRIVATE_SUBMISSION,
+      ],
+      'Can score',
+    ],
+    [
+      'CAN_ADMINISTER_EVALUATION',
+      [
+        ACCESS_TYPE.DELETE_SUBMISSION,
+        ACCESS_TYPE.CREATE,
+        ACCESS_TYPE.READ,
+        ACCESS_TYPE.SUBMIT,
+        ACCESS_TYPE.READ_PRIVATE_SUBMISSION,
+        ACCESS_TYPE.UPDATE_SUBMISSION,
+        ACCESS_TYPE.CHANGE_PERMISSIONS,
+        ACCESS_TYPE.UPDATE,
+        ACCESS_TYPE.DELETE,
+      ],
+      'Administrator',
+    ],
+  ]
+  test.each(evaluationLevels)(
+    '%s round-trips its access types and has its label',
+    (level, accessTypes, label) => {
+      expect(getPermissionLevelFromAccessType(accessTypes)).toEqual(level)
+      expect(getAccessTypeFromPermissionLevel(level).toSorted()).toEqual(
+        accessTypes.toSorted(),
+      )
+      expect(permissionLevelToLabel[level]).toEqual(label)
+    },
+  )
 })

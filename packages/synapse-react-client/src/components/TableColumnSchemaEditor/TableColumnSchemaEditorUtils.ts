@@ -62,6 +62,18 @@ export function getAllowedColumnTypes(
     })
 }
 
+/** The help page on tables, their schemas and queries */
+export const TABLES_HELP_URL =
+  'https://help.synapse.org/docs/Tables.2011038095.html'
+
+/** The name of each order a column's facet values can be sorted in, by its property and direction */
+export const FACET_SORT_NAMES = {
+  FREQUENCY_DESC: 'Frequency Descending',
+  FREQUENCY_ASC: 'Frequency Ascending',
+  VALUE_DESC: 'Value Descending',
+  VALUE_ASC: 'Value Ascending',
+} as const
+
 export function getFacetTypeFriendlyName(facetType: FacetType) {
   switch (facetType) {
     case 'enumeration':

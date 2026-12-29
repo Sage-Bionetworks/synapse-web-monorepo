@@ -13,20 +13,19 @@ export type AccountLevelBadgesProps = {
   userId: string
 }
 
-const CERTIFICATION_VERIFICATION_AND_USERPROFILE_BUNDLE_MASK =
+/** The bundle fields the badges read, plus ORCID so a profile showing the badges loads one bundle */
+export const ACCOUNT_LEVEL_BADGES_BUNDLE_MASK =
   SynapseConstants.USER_BUNDLE_MASK_IS_CERTIFIED |
   SynapseConstants.USER_BUNDLE_MASK_IS_VERIFIED |
-  SynapseConstants.USER_BUNDLE_MASK_USER_PROFILE
+  SynapseConstants.USER_BUNDLE_MASK_USER_PROFILE |
+  SynapseConstants.USER_BUNDLE_MASK_ORCID
 
 export function AccountLevelBadges({ userId }: AccountLevelBadgesProps) {
   const {
     data: userBundle,
     isLoading,
     error,
-  } = useGetUserBundle(
-    userId,
-    CERTIFICATION_VERIFICATION_AND_USERPROFILE_BUNDLE_MASK,
-  )
+  } = useGetUserBundle(userId, ACCOUNT_LEVEL_BADGES_BUNDLE_MASK)
 
   const badgeStatuses: Record<AccountLevelBadgeType, boolean> = {
     certified: userBundle?.isCertified || false,

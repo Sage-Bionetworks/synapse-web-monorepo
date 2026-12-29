@@ -13,6 +13,7 @@ import MarkdownSynapse, {
   MarkdownSynapseProps,
 } from '../Markdown/MarkdownSynapse'
 import WikiMarkdownEditor from '../WikiMarkdownEditor/WikiMarkdownEditor'
+import { WikiWidgetInsertMenu } from '../WikiMarkdownEditor/widgets/WikiWidgetInsertMenu'
 
 export const ERROR_LOADING_WIKI_FAILED = 'Failed to load the wiki page: '
 export const DEFAULT_BUTTON_TEXT = 'Edit Wiki Page'
@@ -187,6 +188,7 @@ export function WikiMarkdownEditorButton(props: WikiMarkdownEditorButtonProps) {
           ownerObjectType={ownerObjectType}
           ownerObjectId={ownerObjectId}
           wikiPage={wikiPage}
+          insertMenu={<WikiWidgetInsertMenu />}
           onSave={() => setOpen(false)}
           onCancel={() => setOpen(false)}
         />

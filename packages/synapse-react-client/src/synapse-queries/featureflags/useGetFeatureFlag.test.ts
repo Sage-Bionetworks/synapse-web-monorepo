@@ -103,7 +103,7 @@ describe('useGetFeatureFlag', () => {
     function setupHandlerWithoutFlag() {
       // Return a flags object that omits TEST_ONLY entirely
       server.use(
-        http.get(`${PORTAL_ENDPOINT}/Portal/featureflags`, () => {
+        http.get(`${PORTAL_ENDPOINT}Portal/featureflags`, () => {
           return HttpResponse.json({}, { status: 200 })
         }),
       )

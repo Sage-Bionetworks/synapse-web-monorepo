@@ -10,10 +10,6 @@ import { TWO_FACTOR_DOCS_LINK } from '../../Authentication/TwoFactorEnrollmentFo
 import { RequirementItemStatus } from '../AccessApprovalCheckMark'
 import RequirementItem, { RequirementItemProps } from './RequirementItem'
 
-const TWO_FACTOR_ENROLLMENT_LINK = `${getEndpoint(
-  BackendDestinationEnum.PORTAL_ENDPOINT,
-)}TwoFactorAuth:Enroll`
-
 function getState(
   isAuthenticated: boolean,
   isLoading: boolean,
@@ -51,7 +47,7 @@ export default function TwoFactorAuthEnabledRequirement() {
       ? [
           {
             variant: 'outlined',
-            href: TWO_FACTOR_ENROLLMENT_LINK,
+            href: `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}TwoFactorAuth:Enroll`,
             target: '_blank',
             rel: 'noopener noreferrer',
             children: 'Activate 2FA (opens a new tab)',

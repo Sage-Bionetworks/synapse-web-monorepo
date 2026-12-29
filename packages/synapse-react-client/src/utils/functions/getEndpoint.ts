@@ -2,6 +2,7 @@ import {
   SYNAPSE_BACKEND_DEV_URL,
   SYNAPSE_BACKEND_PRODUCTION_URL,
   SYNAPSE_BACKEND_STAGING_URL,
+  SYNAPSE_BACKEND_TST_URL,
 } from '../SynapseConstants'
 
 export enum BackendDestinationEnum {
@@ -13,6 +14,11 @@ export enum BackendDestinationEnum {
 export type EndpointObject = {
   REPO: string
   PORTAL: string
+}
+
+declare global {
+  /** The Synapse stack an app calls, if not production. Set by the app before any synapse-react-client code runs. */
+  var SRC_OVERRIDE_ENDPOINT_CONFIG: EndpointObject | undefined
 }
 
 export const KNOWN_SYNAPSE_ORG_URLS = [
@@ -42,16 +48,25 @@ export const PRODUCTION_ENDPOINT_CONFIG: EndpointObject = {
   },
 }
 
-// Given an endpoint will return the specific stack object
+let resolveEndpointConfig: (() => EndpointObject | undefined) | undefined
+
+/**
+ * Has {@link getEndpoint} ask `resolve` for the stack before it reads `SRC_OVERRIDE_ENDPOINT_CONFIG`, for a server that
+ * serves several stacks at once and so can't name one in a global: `resolve` answers with the stack of the request
+ * being handled, or undefined to fall back to the global. Pass undefined to remove the resolver.
+ */
+export function setEndpointConfigResolver(
+  resolve: (() => EndpointObject | undefined) | undefined,
+): void {
+  resolveEndpointConfig = resolve
+}
+
+// Given an endpoint will return the specific stack object: the resolver's, else the app's override, else production
 export const getEndpoint = (endpoint: BackendDestinationEnum): string => {
-  let endpoint_config = PRODUCTION_ENDPOINT_CONFIG
-  if (typeof window !== 'undefined') {
-    // @ts-expect-error if overriding endpoint config
-    if (window.SRC_OVERRIDE_ENDPOINT_CONFIG) {
-      // @ts-expect-error
-      endpoint_config = window.SRC_OVERRIDE_ENDPOINT_CONFIG
-    }
-  }
+  const endpoint_config =
+    resolveEndpointConfig?.() ??
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG ??
+    PRODUCTION_ENDPOINT_CONFIG
   const { PORTAL, REPO } = endpoint_config
   if (!PORTAL || !REPO) {
     throw new Error('Error failed to specify endpoints, cannot make call')
@@ -62,9 +77,21 @@ export const getEndpoint = (endpoint: BackendDestinationEnum): string => {
   return REPO
 }
 
+/**
+ * The portal endpoint as an absolute URL, for links that leave the page, such as the ones Synapse puts in emails. The
+ * portal endpoint is the current origin's root (`/`) on synapse.org hosts.
+ */
+export function getAbsolutePortalEndpoint(): string {
+  return new URL(
+    getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
+    globalThis.location?.origin,
+  ).href
+}
+
 export type SynapseStack =
   | 'production'
   | 'staging'
+  | 'tst'
   | 'development'
   | 'mock'
   | 'local'
@@ -82,6 +109,10 @@ export const STACK_MAP: Record<SynapseStack, EndpointObject> = {
   staging: {
     REPO: SYNAPSE_BACKEND_STAGING_URL,
     PORTAL: 'https://staging.synapse.org/',
+  },
+  tst: {
+    REPO: SYNAPSE_BACKEND_TST_URL,
+    PORTAL: 'https://tst.synapse.org/',
   },
   development: {
     REPO: SYNAPSE_BACKEND_DEV_URL,

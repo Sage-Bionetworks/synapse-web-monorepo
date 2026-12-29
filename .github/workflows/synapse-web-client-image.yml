@@ -1,0 +1,111 @@
+name: synapse-web-client image check
+
+# Builds the synapse-web-client production image as the publish workflow does (linux/arm64, no layer cache) and
+# checks that the container starts, answers /healthz, passes its own HEALTHCHECK and runs as the unprivileged user.
+# Nothing is pushed.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    branches: [main]
+    # The image builds the app and its workspace dependencies, so any of them can break it
+    paths:
+      - apps/synapse-web-client/**
+      - packages/**
+      - '!packages/**/*.stories.*'
+      - '!packages/**/*.test.*'
+      - package.json
+      - nx.json
+      - shared/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/synapse-web-client-image.yml
+  workflow_dispatch:
+
+env:
+  IMAGE_TAG: synapse-web-client:ci
+  CONTAINER_NAME: synapse-web-client-ci
+  # The image's PORT (3000), published on the runner's loopback only
+  APP_ORIGIN: http://127.0.0.1:3000
+  STARTUP_TIMEOUT_SECONDS: 60
+  # The HEALTHCHECK's first probe runs at the end of its 30 s interval
+  HEALTHCHECK_TIMEOUT_SECONDS: 120
+
+jobs:
+  image:
+    # Fargate runs the image on ARM64, so the check builds and runs the same architecture as the release
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # The app builds its workspace dependencies inside the image, so the context is the repository root
+          context: .
+          file: apps/synapse-web-client/Dockerfile
+          platforms: linux/arm64
+          tags: ${{ env.IMAGE_TAG }}
+          push: false
+          load: true
+          # No layer cache: a restored `pnpm fetch` layer comes without its cache-mounted pnpm store, so the
+          # offline install after it fails, and PR-sized cache exports would crowd the repo's cache quota
+          no-cache: true
+      - name: Start container
+        # No AWS credentials or stack variables: feature flags fall back to off. No proxy sits in front of the runner.
+        run: >-
+          docker run --detach --name "$CONTAINER_NAME"
+          --publish 127.0.0.1:3000:3000
+          --env TRUSTED_PROXY_COUNT=0
+          "$IMAGE_TAG"
+      - name: Wait for /healthz
+        run: |
+          deadline=$((SECONDS + STARTUP_TIMEOUT_SECONDS))
+          until body=$(curl --fail --silent --show-error --max-time 5 "$APP_ORIGIN/healthz"); do
+            if [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER_NAME")" != "true" ]; then
+              echo "::error::The container exited before /healthz answered"
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::/healthz did not answer within ${STARTUP_TIMEOUT_SECONDS}s"
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$body" != "ok" ]; then
+            echo "::error::/healthz answered '$body', expected 'ok'"
+            exit 1
+          fi
+      - name: Wait for the image HEALTHCHECK to report healthy
+        run: |
+          deadline=$((SECONDS + HEALTHCHECK_TIMEOUT_SECONDS))
+          until [ "$(docker inspect --format '{{.State.Health.Status}}' "$CONTAINER_NAME")" = "healthy" ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::The HEALTHCHECK did not report healthy within ${HEALTHCHECK_TIMEOUT_SECONDS}s"
+              docker inspect --format '{{json .State.Health}}' "$CONTAINER_NAME"
+              exit 1
+            fi
+            sleep 5
+          done
+      - name: Check the container runs as the unprivileged user
+        run: |
+          configured_user=$(docker inspect --format '{{.Config.User}}' "$IMAGE_TAG")
+          uid=$(docker exec "$CONTAINER_NAME" id -u)
+          echo "Image user: ${configured_user}, process uid: ${uid}"
+          if [ "$configured_user" != "node" ] || [ "$uid" = "0" ]; then
+            echo "::error::The container must run as the node user, not root"
+            exit 1
+          fi
+      - name: Container logs
+        if: failure()
+        run: docker logs "$CONTAINER_NAME"
+      - name: Remove container
+        if: always()
+        run: docker rm --force "$CONTAINER_NAME" || true

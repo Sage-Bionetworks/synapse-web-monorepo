@@ -5,6 +5,9 @@ import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { BackendDestinationEnum, getEndpoint } from '../functions/getEndpoint'
 import { FeatureFlagEnum } from '../featureflag/FeatureFlags'
 import { getEnabledExperimentalFeatures } from '../featureflag/experimentalFeatureCookies'
+import { getPeopleSearchPath } from '../places/PeopleSearchPlaceToken'
+
+const DEFAULT_PEOPLE_SEARCH_PAGE_URL = getPeopleSearchPath('')
 
 export type SynapseContextType = {
   /** The user's access token. If undefined, the user is not logged in */
@@ -40,7 +43,7 @@ const defaultContext = {
   withErrorBoundary: false,
   keyFactory: new KeyFactory(undefined),
   downloadCartPageUrl: '/DownloadCart',
-  peopleSearchPageUrl: '/PeopleSearch:',
+  peopleSearchPageUrl: DEFAULT_PEOPLE_SEARCH_PAGE_URL,
   appId: undefined,
   synapseClient: new SynapseClient(),
 } satisfies SynapseContextType
@@ -94,7 +97,7 @@ export function SynapseContextProvider(props: SynapseContextProviderProps) {
       downloadCartPageUrl:
         providedContext?.downloadCartPageUrl ?? '/DownloadCart',
       peopleSearchPageUrl:
-        providedContext?.peopleSearchPageUrl ?? '/PeopleSearch:',
+        providedContext?.peopleSearchPageUrl ?? DEFAULT_PEOPLE_SEARCH_PAGE_URL,
       keyFactory: providedContext?.keyFactory ?? queryKeyFactory,
       appId: providedContext?.appId,
       synapseClient: synapseApiClient,

@@ -32,6 +32,7 @@
     "@apidevtools/json-schema-ref-parser": "^14.2.1",
     "@aws-sdk/client-s3": "^3.1064.0",
     "@aws-sdk/lib-storage": "^3.1064.0",
+    "@aws-sdk/s3-request-presigner": "^3.1064.0",
     "@dnd-kit/collision": "^0.5.0",
     "@dnd-kit/helpers": "^0.5.0",
     "@dnd-kit/react": "^0.5.0",
@@ -127,6 +128,7 @@
     "tslib": "^2.8.1",
     "ua-parser-js": "^1.0.41",
     "use-deep-compare-effect": "^1.8.1",
+    "utif": "^3.1.0",
     "xss": "^1.0.15",
     "zod": "^4.6.7"
   },
@@ -184,6 +186,7 @@
     "@types/spark-md5": "^3.0.5",
     "@types/tinycolor2": "^1.4.6",
     "@types/ua-parser-js": "^0.7.39",
+    "@types/utif": "^3.0.6",
     "@types/xml2js": "^0.4.14",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "catalog:",

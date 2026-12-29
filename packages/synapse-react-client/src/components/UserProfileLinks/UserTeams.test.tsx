@@ -54,6 +54,10 @@ describe('UserTeams tests', () => {
     renderComponent()
 
     await screen.findByText('The first')
+    expect(screen.getByRole('link', { name: 'The first' })).toHaveAttribute(
+      'href',
+      '/Team:100',
+    )
     expect(screen.queryByText('The second')).toBeNull()
     expect(onRequest).toHaveBeenCalledTimes(1)
 

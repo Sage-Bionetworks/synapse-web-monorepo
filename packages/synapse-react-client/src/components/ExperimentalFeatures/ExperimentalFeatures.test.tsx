@@ -26,7 +26,7 @@ const FLAG = FeatureFlagEnum.TEST_ONLY_2
 const ACT_ONLY_FLAG = FeatureFlagEnum.TEST_ONLY_ACT_MEMBERS
 const FLAG_NAME = getFeatureFlagDisplayName(FLAG)
 const ACT_ONLY_FLAG_NAME = getFeatureFlagDisplayName(ACT_ONLY_FLAG)
-const FEATURE_FLAGS_URL = `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}/Portal/featureflags`
+const FEATURE_FLAGS_URL = `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}Portal/featureflags`
 
 function mockServerFlags(overrides: Partial<FeatureFlags> = {}) {
   server.use(

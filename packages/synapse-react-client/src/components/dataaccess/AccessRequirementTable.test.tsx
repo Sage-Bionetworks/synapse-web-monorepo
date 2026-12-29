@@ -14,6 +14,7 @@ import { MOCK_USER_NAME } from '@/mocks/user/mock_user_profile'
 import SynapseClient from '@/synapse-client'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import { formatDate } from '@/utils/functions/DateFormatter'
+import { STACK_MAP } from '@/utils/functions/getEndpoint'
 import {
   ACCESS_TYPE,
   ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_DISPLAY_VALUE,
@@ -61,6 +62,7 @@ function renderComponent(props: AccessRequirementTableProps) {
 describe('Access Requirement Table tests', () => {
   afterEach(() => {
     vi.clearAllMocks()
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = undefined
   })
 
   it('Passes along props to the search request', async () => {
@@ -133,6 +135,11 @@ describe('Access Requirement Table tests', () => {
   })
 
   it('Renders all headers and a row of data', async () => {
+    // Another stack's portal, so that a link to production's portal fails; the repo stays the mocked one
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = {
+      ...STACK_MAP.production,
+      PORTAL: STACK_MAP.staging.PORTAL,
+    }
     renderComponent({})
     await screen.findByRole('table')
     await waitFor(() =>
@@ -157,6 +164,14 @@ describe('Access Requirement Table tests', () => {
     within(row).getByRole('cell', {
       name: mockSearchResultsPageOne.results[0].id,
     })
+    expect(
+      within(row).getByRole('link', {
+        name: mockSearchResultsPageOne.results[0].id,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `https://staging.synapse.org/AccessRequirement:AR_ID=${mockSearchResultsPageOne.results[0].id}`,
+    )
     within(row).getByRole('cell', {
       name: mockSearchResultsPageOne.results[0].name,
     })

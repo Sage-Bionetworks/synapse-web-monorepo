@@ -16,6 +16,8 @@ import {
   getEndpoint,
 } from 'synapse-react-client/utils/functions/index'
 import { useOneSageURL } from 'synapse-react-client/utils/hooks/useOneSageURL'
+import { getPortalPlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
+import { getProfilePlacePath } from 'synapse-react-client/utils/places/ProfilePlaceToken'
 import ClientOnly from '../ClientOnly'
 import HeaderSearchBox from '../HeaderSearchBox'
 import NavLink from '../NavLink'
@@ -398,9 +400,12 @@ export default function Navbar({ layout: layoutProp }: NavbarProps = {}) {
                   className="user-loggedIn-mb" // mobile version, shows the user icon and name, no dropdown
                 >
                   <a
-                    href={`${getEndpoint(
-                      BackendDestinationEnum.PORTAL_ENDPOINT,
-                    )}/Profile:${userProfile.ownerId}/projects/all`}
+                    href={getPortalPlaceUrl(
+                      getProfilePlacePath({
+                        userId: userProfile.ownerId,
+                        area: 'projects',
+                      }),
+                    )}
                   >
                     <NavUserLink userProfile={userProfile} />
                   </a>

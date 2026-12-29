@@ -3,6 +3,8 @@ import { useTreeOperationsWithDirectFetch } from './useTreeOperationsWithDirectF
 import { TreeNode } from './useEntityTreeState'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
+import SynapseClient from '@/synapse-client'
+import { EntityType } from '@sage-bionetworks/synapse-client'
 
 // Mock dependencies
 vi.mock('@tanstack/react-query')
@@ -191,6 +193,59 @@ describe('useTreeOperationsWithDirectFetch', () => {
       expect(mockProps.setLoadingIds).toHaveBeenCalledWith(expect.any(Function))
 
       consoleErrorSpy.mockRestore()
+    })
+  })
+
+  describe('includeTypes', () => {
+    const fetchedRequest = () => {
+      const { queryFn } = mockQueryClient.fetchQuery.mock.calls[0][0] as {
+        queryFn: () => unknown
+      }
+      void queryFn()
+      return vi.mocked(SynapseClient.getEntityChildren).mock.calls[0][0]
+    }
+
+    it('fetches the given child types when expanding a node', async () => {
+      mockQueryClient.fetchQuery.mockResolvedValue({ page: [] })
+      const { result } = renderHook(() =>
+        useTreeOperationsWithDirectFetch({
+          ...mockProps,
+          includeTypes: [EntityType.table],
+        }),
+      )
+
+      await act(async () => {
+        await result.current.handleToggleExpanded('syn123')
+      })
+
+      expect(fetchedRequest()).toEqual(
+        expect.objectContaining({
+          parentId: 'syn123',
+          includeTypes: [EntityType.table],
+        }),
+      )
+    })
+
+    it('fetches the given child types when loading more children', async () => {
+      mockQueryClient.fetchQuery.mockResolvedValue({ page: [] })
+      const { result } = renderHook(() =>
+        useTreeOperationsWithDirectFetch({
+          ...mockProps,
+          includeTypes: [EntityType.dataset],
+        }),
+      )
+
+      await act(async () => {
+        await result.current.loadMoreChildren('syn123', 'page-token-456')
+      })
+
+      expect(fetchedRequest()).toEqual(
+        expect.objectContaining({
+          parentId: 'syn123',
+          includeTypes: [EntityType.dataset],
+          nextPageToken: 'page-token-456',
+        }),
+      )
     })
   })
 

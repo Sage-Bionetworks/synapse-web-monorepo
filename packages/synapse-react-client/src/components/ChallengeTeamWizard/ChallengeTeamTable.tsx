@@ -4,8 +4,8 @@ import {
   useGetCurrentUserProfile,
   useGetTeamList,
 } from '@/synapse-queries'
-import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import { formatDate } from '@/utils/functions/DateFormatter'
+import { getPlacePath, getPortalPlaceUrl } from '@/utils/places/PlaceUrl'
 import EmailTwoTone from '@mui/icons-material/EmailTwoTone'
 import { Box, Link, Radio, Tooltip } from '@mui/material'
 import { DataGrid, GridColDef } from '@mui/x-data-grid'
@@ -116,9 +116,7 @@ export default function ChallengeTeamTable(props: ChallengeTeamTableProps) {
         disableColumnMenu: true,
         renderCell: ({ row }) => (
           <Link
-            href={`${getEndpoint(
-              BackendDestinationEnum.PORTAL_ENDPOINT,
-            )}/Team:${row.id}`}
+            href={getPortalPlaceUrl(getPlacePath('Team', row.id))}
             target="_blank"
             underline={'hover'}
           >

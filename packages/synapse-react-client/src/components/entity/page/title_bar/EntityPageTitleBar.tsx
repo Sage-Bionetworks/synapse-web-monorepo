@@ -9,12 +9,17 @@ import EntityActionMenu, {
 } from '../action_menu/EntityActionMenu'
 import { EntityTitleBarVersionInfo } from './EntityTitleBarVersionInfo'
 import CopyToClipboardString from '@/components/CopyToClipboardString/CopyToClipboardString'
+import { ReactNode } from 'react'
 
 export type EntityPageTitleBarProps = {
   entityId: string
   versionNumber?: number
   /* Props that will be passed through to an EntityActionMenu component */
   entityActionMenuProps?: EntityActionMenuProps
+  /** The menu to show at the right; takes the place of the one built from `entityActionMenuProps` */
+  actionMenu?: ReactNode
+  /** Toggles the version history; takes the place of `entityActionMenuProps`' SHOW_VERSION_HISTORY click */
+  onToggleVersionHistory?: () => void
 }
 
 const TITLE_BAR_BACKGROUND_COLOR = '#EAF0F5'
@@ -25,9 +30,16 @@ const AVATAR_BACKGROUND_COLOR = '#497097'
  * provides controls to view and manipulate the Entity.
  */
 export default function EntityPageTitleBar(props: EntityPageTitleBarProps) {
-  const { entityId, versionNumber, entityActionMenuProps } = props
+  const {
+    entityId,
+    versionNumber,
+    entityActionMenuProps,
+    actionMenu,
+    onToggleVersionHistory,
+  } = props
 
   const toggleShowVersionHistory =
+    onToggleVersionHistory ??
     entityActionMenuProps?.actionConfiguration['SHOW_VERSION_HISTORY']?.onClick
 
   const { data: bundle, isLoading } = useGetEntityBundle(
@@ -135,9 +147,10 @@ export default function EntityPageTitleBar(props: EntityPageTitleBarProps) {
               />
             </Box>
           </Stack>
-          {entityActionMenuProps && (
-            <EntityActionMenu {...entityActionMenuProps} />
-          )}
+          {actionMenu ??
+            (entityActionMenuProps && (
+              <EntityActionMenu {...entityActionMenuProps} />
+            ))}
         </Stack>
       </Box>
     </div>

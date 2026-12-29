@@ -1,5 +1,6 @@
 import { UseLoginReturn } from '@/utils/hooks'
 import { useOneSageURL } from '@/utils/hooks/useOneSageURL'
+import { ONE_SAGE_RESET_PASSWORD_PATH } from '@/utils/SynapseConstants'
 import { Button, Link, Stack } from '@mui/material'
 import { SyntheticEvent, useState } from 'react'
 import TextField from '../TextField/TextField'
@@ -13,7 +14,7 @@ type UsernamePasswordFormProps = {
 }
 
 export default function UsernamePasswordForm(props: UsernamePasswordFormProps) {
-  const defaultResetPasswordUrl = useOneSageURL('/resetPassword')
+  const defaultResetPasswordUrl = useOneSageURL(ONE_SAGE_RESET_PASSWORD_PATH)
   const {
     resetPasswordUrl = defaultResetPasswordUrl.toString(),
     onSubmit,

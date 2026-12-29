@@ -1,5 +1,7 @@
+import { getEntityEvaluationsHandler } from '@/mocks/msw/handlers/evaluationHandlers'
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
+import { useGetShareableEvaluations } from '@/synapse-queries/entity/useGetShareableEvaluations'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { EVALUATION, EVALUATION_BY_ID } from '@/utils/APIConstants'
 import {
@@ -239,7 +241,9 @@ describe('test EvaluationEditor', () => {
       wrapper: createWrapper(),
     })
 
-    const dropdownToggle = await screen.findByRole('button', { name: '' })
+    const dropdownToggle = await screen.findByRole('button', {
+      name: 'Options',
+    })
     await user.click(dropdownToggle)
 
     // the warning modal for delete should not be instantiated at all
@@ -261,7 +265,9 @@ describe('test EvaluationEditor', () => {
 
     await screen.findByText('Edit Evaluation Queue')
 
-    const dropdownToggle = await screen.findByRole('button', { name: '' })
+    const dropdownToggle = await screen.findByRole('button', {
+      name: 'Options',
+    })
     await user.click(dropdownToggle)
 
     const dropdownItems = await screen.findAllByRole('menuitem')
@@ -289,6 +295,45 @@ describe('test EvaluationEditor', () => {
     await waitFor(() => expect(mockOnDeleteSuccess).toHaveBeenCalled())
   })
 
+  test("deleting refreshes the queue's project's shareable queues", async () => {
+    function ShareableQueueIds() {
+      const { data } = useGetShareableEvaluations(entityId)
+      return <p>Shareable: {data?.map(({ id }) => id).join(',')}</p>
+    }
+    server.use(
+      getEntityEvaluationsHandler(
+        getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+        [evaluation],
+      ),
+    )
+    render(
+      <>
+        <EvaluationEditor {...props} />
+        <ShareableQueueIds />
+      </>,
+      { wrapper: createWrapper() },
+    )
+    await screen.findByText(`Shareable: ${evaluationId}`)
+    await screen.findByText('Edit Evaluation Queue')
+
+    server.use(
+      getEntityEvaluationsHandler(
+        getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+        [],
+      ),
+    )
+    await user.click(screen.getByRole('button', { name: 'Options' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    const warningDialog = await screen.findByRole('dialog')
+    await user.click(within(warningDialog).getByRole('checkbox'))
+    await user.click(
+      within(warningDialog).getByRole('button', { name: 'Delete' }),
+    )
+
+    await screen.findByText('Shareable:')
+    expect(mockOnDeleteSuccess).toHaveBeenCalled()
+  })
+
   test('dropdown menu evaluation has id - delete failed', async () => {
     server.use(
       http.delete(
@@ -310,7 +355,9 @@ describe('test EvaluationEditor', () => {
 
     await screen.findByText('Edit Evaluation Queue')
 
-    const dropdownToggle = await screen.findByRole('button', { name: '' })
+    const dropdownToggle = await screen.findByRole('button', {
+      name: 'Options',
+    })
     await user.click(dropdownToggle)
 
     const dropdownItems = await screen.findAllByRole('menuitem')

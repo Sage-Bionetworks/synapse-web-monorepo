@@ -73,7 +73,7 @@ const avatarSizePx: Record<AvatarSize, number> = {
   LARGE: 80,
 }
 
-function TeamAvatarIcon({
+export function TeamAvatarIcon({
   ownerId,
   isPublicGroup,
   avatarSize = 'SMALL',

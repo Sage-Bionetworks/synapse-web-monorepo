@@ -126,7 +126,7 @@ function TermsAndConditions({
 
   return (
     <section className="terms-conditions">
-      <h3 className="page-header">Pledge</h3>
+      <h3 className="terms-heading">Pledge</h3>
       <form>
         <label>
           I affirm my commitment to Sage&apos;s{' '}

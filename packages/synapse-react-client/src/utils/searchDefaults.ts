@@ -1,3 +1,4 @@
+import { getPlacePath } from '@/utils/places/PlaceUrl'
 import {
   SearchQuery,
   SearchFieldName,
@@ -46,4 +47,16 @@ export const DEFAULT_SEARCH_QUERY: SearchQuery = {
   ],
   start: 0,
   size: 30,
+}
+
+/** The full-text search for projects matching the words of `text`, which are separated by spaces or commas */
+export function getProjectSearchPath(text: string): string {
+  const query: SearchQuery = {
+    ...DEFAULT_SEARCH_QUERY,
+    booleanQuery: [{ key: 'node_type', value: 'project', not: false }],
+    queryTerm: text.split(/[\s,]+/).filter(word => word !== ''),
+  }
+  return `${getPlacePath('SearchV2', 'default')}?query=${encodeURIComponent(
+    JSON.stringify(query),
+  )}`
 }

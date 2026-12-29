@@ -8,6 +8,10 @@ import {
 } from '@/mocks/team/mockTeam'
 import SynapseClient from '@/synapse-client'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
@@ -58,6 +62,19 @@ describe('ChallengeTeamWizard tests', () => {
     await within(dialog).findByRole('heading', {
       name: 'Challenge Registration (Step 2 of 2): Select Your Submission Team',
     })
+  })
+
+  it("links each team to its page on the portal, without doubling the portal endpoint's slash", async () => {
+    const { dialog } = renderComponent()
+
+    const teamsTable = await within(dialog).findByRole('grid')
+
+    expect(
+      await within(teamsTable).findByRole('link', { name: mockTeamData2.name }),
+    ).toHaveAttribute(
+      'href',
+      `${getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT)}Team:${mockTeamData2.id}`,
+    )
   })
 
   it('handles joining a team where canPublicJoin is true', async () => {

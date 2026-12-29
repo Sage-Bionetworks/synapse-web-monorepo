@@ -1,3 +1,4 @@
+import { Button } from '@mui/material'
 import { mockEntityRootWikiPage, mockEntityWikiPage } from '@/mocks/mockWiki'
 import {
   mockEntityRootWikiPageKey,
@@ -7,6 +8,7 @@ import { ObjectType } from '@sage-bionetworks/synapse-types'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { fn } from 'storybook/test'
 import { WikiMarkdownEditor } from './WikiMarkdownEditor'
+import { useWikiMarkdownEditorContext } from './WikiMarkdownEditorContext'
 
 const meta: Meta<typeof WikiMarkdownEditor> = {
   title: 'Synapse/WikiMarkdownEditor',
@@ -49,5 +51,22 @@ export const MockWikiSubpage: Story = {
     wikiPage: mockEntityWikiPage,
     onCancel: fn(),
     onSave: fn(),
+  },
+}
+
+function InsertTableOfContents() {
+  const { editor } = useWikiMarkdownEditorContext()
+  return (
+    <Button size="small" onClick={() => editor.insertAtCursor('${toc}')}>
+      Insert TOC
+    </Button>
+  )
+}
+
+export const WithDeleteAndInsertMenu: Story = {
+  args: {
+    ...MockWikiSubpage.args,
+    onDelete: fn(),
+    insertMenu: <InsertTableOfContents />,
   },
 }

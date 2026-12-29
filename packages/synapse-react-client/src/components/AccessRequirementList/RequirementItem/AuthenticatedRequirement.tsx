@@ -1,6 +1,7 @@
 import { useGetCurrentUserProfile } from '@/synapse-queries'
 import { SynapseConstants, useSynapseContext } from '@/utils'
 import { useOneSageURL } from '@/utils/hooks/useOneSageURL'
+import { ONE_SAGE_REGISTER_PATH } from '@/utils/SynapseConstants'
 import { Link, Typography } from '@mui/material'
 import { RequirementItemStatus } from '../AccessApprovalCheckMark'
 import RequirementItem from './RequirementItem'
@@ -12,7 +13,7 @@ export default function AuthenticatedRequirement() {
   const { isAuthenticated } = useSynapseContext()
   const { data: userProfile } = useGetCurrentUserProfile()
 
-  const registrationUrl = useOneSageURL('/register1')
+  const registrationUrl = useOneSageURL(ONE_SAGE_REGISTER_PATH)
 
   return (
     <RequirementItem

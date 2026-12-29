@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type AllowedSource,
   CSP_DIRECTIVES,
+  getSynapseFileDownloadOrigin,
   serializeContentSecurityPolicy,
 } from './contentSecurityPolicy.js'
 import { parseContentSecurityPolicy as parse } from './testUtils/parseContentSecurityPolicy.js'
@@ -48,5 +49,20 @@ describe('serializeContentSecurityPolicy', () => {
     )
     expect(policy.get('img-src')).toEqual(['https:', 'http://b.example'])
     expect(policy.get('connect-src')).toEqual(['https://a.example'])
+  })
+})
+
+describe('getSynapseFileDownloadOrigin', () => {
+  it.each([
+    ['https://repo-prod.prod.sagebase.org', 'https://data.prod.sagebase.org'],
+    [
+      'https://repo-staging.prod.sagebase.org/repo/v1',
+      'https://data.prod.sagebase.org',
+    ],
+    ['https://repo-tst.prod.sagebase.org', 'https://data.prod.sagebase.org'],
+    ['https://repo-dev.dev.sagebase.org/', 'https://data.dev.sagebase.org'],
+    ['https://localhost:8080', undefined],
+  ])('gives the repo at %s the file download origin %s', (repo, origin) => {
+    expect(getSynapseFileDownloadOrigin(repo)).toBe(origin)
   })
 })

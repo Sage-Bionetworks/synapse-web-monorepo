@@ -26,7 +26,7 @@ export function useGetUserSubmissionTeams(
 
   return useQuery({
     ...options,
-    queryKey: keyFactory.getSubmissionTeamsQueryKey(challengeId),
+    queryKey: keyFactory.getSubmissionTeamsQueryKey(challengeId, limit, offset),
     queryFn: () => {
       return SynapseClient.getSubmissionTeams(
         accessToken,

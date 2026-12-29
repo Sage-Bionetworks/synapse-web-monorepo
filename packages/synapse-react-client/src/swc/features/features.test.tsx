@@ -8,6 +8,7 @@ import { act, render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { ComponentType } from 'react'
 import CuratorDashboard from './CuratorDashboard'
+import EntityPageActionMenu from './EntityPageActionMenu'
 import GridPage from './GridPage'
 import MetadataTasksPage from './MetadataTasksPage'
 import ReviewerDashboard from './ReviewerDashboard'
@@ -26,6 +27,17 @@ const REPO_ENDPOINT = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 // react-router hooks throw outside any router.
 const features: [string, ComponentType<{ projectId: string }>, string][] = [
   ['CuratorDashboard', CuratorDashboard, '/CuratorDashboard:0'],
+  [
+    'EntityPageActionMenu',
+    ({ projectId }) => (
+      <EntityPageActionMenu
+        entityId={projectId}
+        area="files"
+        host={{ getWikiPagePath: () => `/Synapse:${projectId}/wiki/` }}
+      />
+    ),
+    '/Synapse:syn123/files/',
+  ],
   ['GridPage', GridPage, '/Grid:default?sessionId=abc'],
   ['MetadataTasksPage', MetadataTasksPage, '/Synapse:syn123/metadata'],
   ['ReviewerDashboard', ReviewerDashboard, '/DataAccessManagement:default'],

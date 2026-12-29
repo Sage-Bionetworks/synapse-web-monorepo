@@ -85,8 +85,8 @@ type QueryWrapperPlotNavOwnProps = {
   shouldDeepLink?: boolean
   /** If onQueryChange is set, the callback will be invoked when the Query changes */
   onQueryChange?: (newQueryJson: string) => void
-  /** If onQueryResultBundleChange is set, the callback will be invoked when the QueryResultBundle changes */
-  onQueryResultBundleChange?: (newQueryResultBundleJson: string) => void
+  /** If onQueryResultBundleChange is set, the callback will be invoked with the QueryResultBundle and the query that produced it whenever a query returns */
+  onQueryResultBundleChange?: QueryWrapperProps['onQueryResultBundleChange']
   /** If initQueryJson is set, it will be the Query used in the initial QueryBundleRequest */
   initQueryJson?: string
   tableConfiguration?: SynapseTableConfiguration

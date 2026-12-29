@@ -54,6 +54,7 @@ import {
   ResponseContext,
 } from './generated/runtime'
 import { NETWORK_UNAVAILABLE_MESSAGE } from './util/Constants'
+import { TeamMemberPermissionServicesApi } from './TeamMemberPermissionServicesApi'
 import { synapseFetchWithRetry } from './util/synapseClientFetch'
 import { SynapseClientError } from './util/SynapseClientError'
 
@@ -87,8 +88,11 @@ const DEFAULT_CONFIG_PARAMETERS: ConfigurationParameters = {
       },
       // Convert error objects to our SynapseClientError
       onError(context: ErrorContext): Promise<Response | void> {
-        const { response, error } = context
-        console.error(error)
+        const { response, error, init } = context
+        // A request its caller cancelled didn't fail, so it isn't logged
+        if (!init.signal?.aborted) {
+          console.error(error)
+        }
         throw new SynapseClientError(
           0,
           NETWORK_UNAVAILABLE_MESSAGE,
@@ -145,6 +149,8 @@ export class SynapseClient {
   public subscriptionServicesClient: SubscriptionServicesApi
   public tableServicesClient: TableServicesApi
   public teamServicesClient: TeamServicesApi
+  /** Hand-written until the OpenAPI spec has these calls (PLFM-10244) */
+  public teamMemberPermissionServicesClient: TeamMemberPermissionServicesApi
   public userGroupServicesClient: UserGroupServicesApi
   public userProfileServicesClient: UserProfileServicesApi
   public verificationServicesClient: VerificationServicesApi
@@ -230,6 +236,8 @@ export class SynapseClient {
     this.subscriptionServicesClient = new SubscriptionServicesApi(configuration)
     this.tableServicesClient = new TableServicesApi(configuration)
     this.teamServicesClient = new TeamServicesApi(configuration)
+    this.teamMemberPermissionServicesClient =
+      new TeamMemberPermissionServicesApi(configuration)
     this.userGroupServicesClient = new UserGroupServicesApi(configuration)
     this.userProfileServicesClient = new UserProfileServicesApi(configuration)
     this.verificationServicesClient = new VerificationServicesApi(configuration)

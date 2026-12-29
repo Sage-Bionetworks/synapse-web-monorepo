@@ -87,19 +87,6 @@
   }
 }
 
-.dropdown-menu.SRC-primary-color-hover-dropdown {
-  a.dropdown-item:hover:not(.disabled) {
-    background: var(--synapse-primary-action-color);
-    color: white !important;
-    text-decoration: none;
-  }
-  a.dropdown-item:hover:not(.disabled) * {
-    background: var(--synapse-primary-action-color);
-    color: white !important;
-    text-decoration: none;
-  }
-}
-
 .SRC-icon-fill {
   fill: var(--synapse-primary-action-color);
 }

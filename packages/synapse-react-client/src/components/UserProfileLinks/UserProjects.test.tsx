@@ -63,6 +63,10 @@ describe('UserProjects tests', () => {
     renderComponent()
     const item1 = await screen.findAllByText('The first')
     expect(item1).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'The first' })).toHaveAttribute(
+      'href',
+      '/Synapse:syn1',
+    )
     act(() => {
       mockAllIsIntersecting(true)
     })
