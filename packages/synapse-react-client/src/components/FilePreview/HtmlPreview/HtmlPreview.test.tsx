@@ -7,6 +7,10 @@ import {
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { TEAM_ID_MEMBER_ID } from '@/utils/APIConstants'
 import {
+  HTML_PREVIEW_RENDER_EVENT_NAME,
+  sendClientLog,
+} from '@/utils/functions/clientLog'
+import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
@@ -26,6 +30,11 @@ import HtmlPreview, {
   EXPORTED_FOR_UNIT_TESTING,
   HtmlPreviewProps,
 } from './HtmlPreview'
+
+vi.mock('@/utils/functions/clientLog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/functions/clientLog')>()),
+  sendClientLog: vi.fn(),
+}))
 
 const {
   useCleanHtml,
@@ -197,6 +206,62 @@ describe('HTML Preview tests', () => {
 
     // Verify that no alert is shown since the content was unchanged by sanitization
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  describe('render decision logging', () => {
+    const rawHtml = "<script>alert('hello')</script>"
+
+    beforeEach(() => {
+      vi.mocked(sendClientLog).mockClear()
+    })
+
+    it('logs a trusted render with the entity, version and creator', async () => {
+      renderComponent({
+        rawHtml,
+        createdByUserId: MOCK_USER_ID.toString(),
+        entityId: 'syn123',
+        versionNumber: 4,
+      })
+
+      await waitFor(() => expect(sendClientLog).toHaveBeenCalledTimes(1))
+      expect(sendClientLog).toHaveBeenCalledWith({
+        eventName: HTML_PREVIEW_RENDER_EVENT_NAME,
+        severityText: 'INFO',
+        message: 'HTML preview rendered trusted',
+        attributes: {
+          'html_preview.decision': 'trusted',
+          'html_preview.content_changed': false,
+          'synapse.entity.id': 'syn123',
+          'synapse.entity.version': 4,
+          'synapse.file.created_by': MOCK_USER_ID.toString(),
+        },
+      })
+    })
+
+    it('logs a sanitized render and whether sanitizing changed the content', async () => {
+      renderComponent({
+        rawHtml,
+        createdByUserId: MOCK_USER_ID_2.toString(),
+        entityId: 'syn123',
+      })
+
+      await waitFor(() => expect(sendClientLog).toHaveBeenCalledTimes(1))
+      expect(sendClientLog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attributes: expect.objectContaining({
+            'html_preview.decision': 'sanitized',
+            'html_preview.content_changed': true,
+          }),
+        }),
+      )
+    })
+
+    it('does not log while the trust check is loading', () => {
+      renderComponent({ rawHtml, createdByUserId: MOCK_USER_ID.toString() })
+
+      expect(screen.queryByTitle('HTML preview')).not.toBeInTheDocument()
+      expect(sendClientLog).not.toHaveBeenCalled()
+    })
   })
 
   it('Puts the height reporter before trusted HTML so an unclosed element cannot swallow it', async () => {

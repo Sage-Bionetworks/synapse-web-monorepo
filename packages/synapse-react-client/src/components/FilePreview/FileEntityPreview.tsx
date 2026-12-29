@@ -66,6 +66,7 @@ export default function FileEntityPreview(props: FileEntityPreviewProps) {
             associateObjectType: FileHandleAssociateType.FileEntity,
           }}
           previewType={previewType}
+          versionNumber={bundle.entity.versionNumber}
         />
       )
     }
@@ -91,6 +92,7 @@ export default function FileEntityPreview(props: FileEntityPreviewProps) {
             associateObjectType: FileHandleAssociateType.FileEntity,
           }}
           previewType={previewType}
+          versionNumber={bundle.entity.versionNumber}
         />
       )
     }

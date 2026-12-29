@@ -101,9 +101,16 @@ describe('FileHandleContentRenderer tests', () => {
       fileHandle,
       fileHandleAssociation,
       previewType: PreviewRendererType.HTML,
+      versionNumber: 3,
     })
 
     await screen.findByTestId('HtmlPreview')
+    expect(HtmlPreviewModule.default).toHaveBeenRenderedWithProps(
+      expect.objectContaining({
+        entityId: mockFileEntityData.id,
+        versionNumber: 3,
+      }),
+    )
   })
 
   it('Delegates fetching to PdfPreview rather than downloading the content itself', async () => {

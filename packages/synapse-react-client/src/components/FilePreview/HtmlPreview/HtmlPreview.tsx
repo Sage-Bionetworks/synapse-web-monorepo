@@ -1,4 +1,8 @@
 import { useGetIsUserMemberOfTeam } from '@/synapse-queries/team/useTeamMembers'
+import {
+  HTML_PREVIEW_RENDER_EVENT_NAME,
+  sendClientLog,
+} from '@/utils/functions/clientLog'
 import { sanitize } from '@/utils/functions/SanitizeHtmlUtils'
 import { TRUSTED_HTML_USERS_TEAM_ID } from '@/utils/SynapseConstants'
 import { Alert } from '@mui/material'
@@ -69,6 +73,10 @@ function useCleanHtml(options: {
 export type HtmlPreviewProps = {
   createdByUserId: string
   rawHtml: string
+  /** The entity being previewed, recorded in the render decision log */
+  entityId?: string
+  /** The version of the entity being previewed, recorded in the render decision log */
+  versionNumber?: number
 }
 
 /**
@@ -77,7 +85,7 @@ export type HtmlPreviewProps = {
  * @returns
  */
 export default function HtmlPreview(props: HtmlPreviewProps) {
-  const { createdByUserId, rawHtml } = props
+  const { createdByUserId, rawHtml, entityId, versionNumber } = props
   const frameEl = useRef<HTMLIFrameElement>(null)
   const [frameHeight, setFrameHeight] = useState(100)
 
@@ -125,6 +133,32 @@ export default function HtmlPreview(props: HtmlPreviewProps) {
     isLoading,
     isTrusted: htmlIsCreatedByTrustedUser,
   })
+
+  // Records whether each preview ran the creator's HTML as-is or sanitized it, so trusted-HTML use can be monitored
+  useEffect(() => {
+    if (isLoading || cleanHtml === undefined) return
+    const decision = htmlIsCreatedByTrustedUser ? 'trusted' : 'sanitized'
+    void sendClientLog({
+      eventName: HTML_PREVIEW_RENDER_EVENT_NAME,
+      severityText: 'INFO',
+      message: `HTML preview rendered ${decision}`,
+      attributes: {
+        'html_preview.decision': decision,
+        'html_preview.content_changed': rawHtml !== cleanHtml,
+        'synapse.entity.id': entityId,
+        'synapse.entity.version': versionNumber,
+        'synapse.file.created_by': createdByUserId,
+      },
+    })
+  }, [
+    isLoading,
+    cleanHtml,
+    rawHtml,
+    htmlIsCreatedByTrustedUser,
+    entityId,
+    versionNumber,
+    createdByUserId,
+  ])
 
   if (isLoading || cleanHtml === undefined) {
     return <SynapseSpinner />
