@@ -1,3 +1,4 @@
+import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import NoSearchResults from '@/assets/icons/NoSearchResults'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
@@ -77,50 +78,50 @@ export default function SearchPlacePage<TItem>({
   })
 
   return (
-    <Stack spacing={3} sx={{ py: 3 }}>
-      <Typography variant="headline1" component="h1">
-        {title}
-      </Typography>
-      <ProfileSearchBar
-        label={searchLabel}
-        buttonText="Search"
-        value={searchText}
-        onChange={setSearchText}
-        onSearch={text => {
-          void navigate(getSearchPath(text))
-        }}
-      />
-      {error && <ErrorBanner error={error} />}
-      {isLoading ? (
-        <SynapseSpinner />
-      ) : (
-        !error &&
-        (items.length === 0 ? (
-          <Stack sx={{ alignItems: 'center', gap: 2 }}>
-            <NoSearchResults sx={{ width: 300 }} />
-            <Typography>{noResultsText}</Typography>
-          </Stack>
+    <PlacePageLayout header={{ title }} hasCloseContent>
+      <Stack spacing={3}>
+        <ProfileSearchBar
+          fullWidth
+          label={searchLabel}
+          buttonText="Search"
+          value={searchText}
+          onChange={setSearchText}
+          onSearch={text => {
+            void navigate(getSearchPath(text))
+          }}
+        />
+        {error && <ErrorBanner error={error} />}
+        {isLoading ? (
+          <SynapseSpinner />
         ) : (
-          <>
-            <Box
-              component="ul"
-              sx={{
-                listStyle: 'none',
-                m: 0,
-                p: 0,
-                display: 'grid',
-                gap: 2,
-                gridTemplateColumns: `repeat(auto-fill, minmax(${minColumnWidth}px, 1fr))`,
-              }}
-            >
-              {items.map(item => renderItem(item))}
-            </Box>
-            {hasNextPage && (
-              <Box ref={ref}>{isFetchingNextPage && <SynapseSpinner />}</Box>
-            )}
-          </>
-        ))
-      )}
-    </Stack>
+          !error &&
+          (items.length === 0 ? (
+            <Stack sx={{ alignItems: 'center', gap: 2 }}>
+              <NoSearchResults sx={{ width: 300 }} />
+              <Typography>{noResultsText}</Typography>
+            </Stack>
+          ) : (
+            <>
+              <Box
+                component="ul"
+                sx={{
+                  listStyle: 'none',
+                  m: 0,
+                  p: 0,
+                  display: 'grid',
+                  gap: 2,
+                  gridTemplateColumns: `repeat(auto-fill, minmax(${minColumnWidth}px, 1fr))`,
+                }}
+              >
+                {items.map(item => renderItem(item))}
+              </Box>
+              {hasNextPage && (
+                <Box ref={ref}>{isFetchingNextPage && <SynapseSpinner />}</Box>
+              )}
+            </>
+          ))
+        )}
+      </Stack>
+    </PlacePageLayout>
   )
 }

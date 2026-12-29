@@ -134,8 +134,12 @@ export default function TeamMemberList({
           listStyle: 'none',
           p: 0,
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-          gap: 2,
+          // Two columns, as SynapseWebClient shows members, and one where two cards narrower than 350px would fit; a
+          // column never grows wider than the list on a phone
+          gridTemplateColumns:
+            'repeat(auto-fill, minmax(min(100%, max(350px, 40%)), 1fr))',
+          columnGap: '38px',
+          rowGap: 2.5,
         }}
       >
         {data?.pageParams.map((offset, index) => (
