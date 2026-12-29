@@ -188,5 +188,5 @@ Recurring expectations from this repo's PR review history. Following them up fro
 
 ## Requirements
 
-- **Node:** >= 22, < 23
+- **Node:** >= 22.22.2, < 23
 - **pnpm:** >= 10.16.0
