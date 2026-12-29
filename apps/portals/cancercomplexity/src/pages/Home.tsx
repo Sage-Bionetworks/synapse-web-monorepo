@@ -14,11 +14,17 @@ import {
   Goals,
   prefetchGoals,
 } from 'synapse-react-client/components/Goals/Goals'
-import TableQueryEcosystem from 'synapse-react-client/components/Ecosystem/TableQueryEcosystem'
 import { ThemesPlot } from 'synapse-react-client/components/Plot/ThemesPlot'
-import Programs from 'synapse-react-client/components/Programs/index'
+import {
+  Programs,
+  prefetchPrograms,
+} from 'synapse-react-client/components/Programs/Programs'
+import TableQueryEcosystem, {
+  prefetchTableQueryEcosystem,
+} from 'synapse-react-client/components/Ecosystem/TableQueryEcosystem'
 import RssFeedCards from 'synapse-react-client/components/RssFeedCards/index'
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
+import { Query } from '@sage-bionetworks/synapse-types'
 import {
   prefetchRssFeed,
   RssFilter,
@@ -58,12 +64,15 @@ const RSS_FILTER: RssFilter = {
   type: 'category',
   value: 'CCKP',
 }
+const ECOSYSTEM_QUERY: Query = { sql: ecosystemResourcesSql }
 
 export async function loader() {
   const queryClient = createQueryClientForLoader()
   await Promise.all([
     prefetchGoals(queryClient, GOALS_ENTITY_ID),
     prefetchRssFeed(queryClient, RSS_URL, RSS_FILTER),
+    prefetchPrograms(queryClient, consortiaHomePageConfig.entityId),
+    prefetchTableQueryEcosystem(queryClient, ECOSYSTEM_QUERY),
   ])
   return { dehydratedState: dehydrate(queryClient) }
 }
@@ -189,11 +198,7 @@ function Home() {
             className: 'home-spacer',
           }}
         >
-          <TableQueryEcosystem
-            query={{
-              sql: ecosystemResourcesSql,
-            }}
-          />
+          <TableQueryEcosystem query={ECOSYSTEM_QUERY} />
         </SectionLayout>
       </div>
       <SectionLayout>

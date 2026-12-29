@@ -2,7 +2,10 @@ import EcosystemCard from '@/components/Ecosystem/EcosystemCard'
 import EcosystemSkeleton from '@/components/Ecosystem/EcosystemSkeleton'
 import { Markdown } from '@/components/Markdown/MarkdownSynapse'
 import { ImageFileHandle } from '@/components/widgets/ImageFileHandle'
-import { useGetFullTableQueryResults } from '@/synapse-queries/entity/useGetQueryResultBundle'
+import {
+  tableQueryUseQueryDefaults,
+  useGetFullTableQueryResults,
+} from '@/synapse-queries/entity/useGetQueryResultBundle'
 import {
   getColumnIndex,
   parseEntityIdFromSqlStatement,
@@ -14,10 +17,14 @@ import {
   Query,
   Row,
   SelectColumn,
+  QueryBundleRequest,
 } from '@sage-bionetworks/synapse-types'
 import uniq from 'lodash-es/uniq'
 import { ReactNode } from 'react'
 import EcosystemLayout from './EcosystemLayout'
+import { QueryClient } from '@tanstack/react-query'
+import { KeyFactory } from '@/synapse-queries/KeyFactory'
+import SynapseClient from '@/synapse-client'
 
 /* The column names expected to be found in the table */
 const COLUMN_NAMES = {
@@ -35,6 +42,17 @@ type TableQueryEcosystemCardProps = {
   headers: SelectColumn[]
   /** The entity ID of the table */
   tableEntityId: string
+}
+
+export function buildTableQueryEcosystemRequest(
+  query: Query,
+): QueryBundleRequest {
+  return {
+    concreteType: 'org.sagebionetworks.repo.model.table.QueryBundleRequest',
+    entityId: parseEntityIdFromSqlStatement(query.sql),
+    query,
+    partMask: BUNDLE_MASK_QUERY_RESULTS,
+  }
 }
 
 /**
@@ -105,12 +123,9 @@ export type TableQueryEcosystemProps = {
 function TableQueryEcosystem(props: TableQueryEcosystemProps) {
   const { query } = props
   const tableEntityId = parseEntityIdFromSqlStatement(query.sql)
-  const { data, isLoading, error } = useGetFullTableQueryResults({
-    concreteType: 'org.sagebionetworks.repo.model.table.QueryBundleRequest',
-    entityId: tableEntityId,
-    query,
-    partMask: BUNDLE_MASK_QUERY_RESULTS,
-  })
+  const { data, isLoading, error } = useGetFullTableQueryResults(
+    buildTableQueryEcosystemRequest(query),
+  )
 
   if (!data?.queryResult) {
     if (isLoading) {
@@ -165,3 +180,21 @@ function TableQueryEcosystem(props: TableQueryEcosystemProps) {
 }
 
 export default TableQueryEcosystem
+
+/** Prefetches the TableQueryEcosystem table query into a QueryClient for use with HydrationBoundary. */
+export async function prefetchTableQueryEcosystem(
+  queryClient: QueryClient,
+  query: Query,
+) {
+  const keyFactory = new KeyFactory(undefined)
+  const queryBundleRequest = buildTableQueryEcosystemRequest(query)
+  await queryClient.prefetchQuery({
+    ...tableQueryUseQueryDefaults,
+    queryKey: keyFactory.getFullTableQueryResultQueryKey(
+      queryBundleRequest,
+      false,
+    ),
+    queryFn: () =>
+      SynapseClient.getFullQueryTableResults(queryBundleRequest, undefined),
+  })
+}
