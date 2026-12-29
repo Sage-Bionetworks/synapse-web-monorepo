@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { EvaluationEditor } from './EvaluationEditor'
 import { EvaluationRoundEditorList } from './EvaluationRoundEditorList'
-import { Alert, Button } from '@mui/material'
+import { Alert, Box, Button } from '@mui/material'
 
 export type EvaluationEditorPageProps = {
   /** Use if UPDATING an existing Evaluation. Id of the evaluation to edit */
@@ -10,6 +10,8 @@ export type EvaluationEditorPageProps = {
   readonly entityId?: string
   /** Callback after successful deletion of the Evaluation */
   readonly onDeleteSuccess: () => void
+  /** Callback after each successful save of the Evaluation, with its id (new once a created Evaluation is saved) */
+  readonly onSaveSuccess?: (evaluationId: string) => void
 }
 
 /**
@@ -19,6 +21,7 @@ export function EvaluationEditorPage({
   evaluationId,
   entityId,
   onDeleteSuccess,
+  onSaveSuccess,
 }: EvaluationEditorPageProps) {
   const [savedEvaluationId, setSavedEvaluationId] = useState<
     string | undefined
@@ -30,10 +33,13 @@ export function EvaluationEditorPage({
         //do not use entityId if we already have the evaluation Id
         entityId={savedEvaluationId ? undefined : entityId}
         onDeleteSuccess={onDeleteSuccess}
-        onSaveSuccess={setSavedEvaluationId}
+        onSaveSuccess={savedId => {
+          setSavedEvaluationId(savedId)
+          onSaveSuccess?.(savedId)
+        }}
       />
 
-      <div className="my-4">
+      <Box sx={{ my: 4 }}>
         {savedEvaluationId ? (
           <EvaluationRoundEditorList evaluationId={savedEvaluationId} />
         ) : (
@@ -41,7 +47,7 @@ export function EvaluationEditorPage({
           // click the "Add Round" button
           <FakeEvaluationRoundEditorList />
         )}
-      </div>
+      </Box>
     </div>
   )
 }

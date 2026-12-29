@@ -1,7 +1,12 @@
 import { DiscussionThread } from './DiscussionThread'
 import type { DiscussionThreadProps } from './DiscussionThread'
 
-import { ForumPage } from './ForumPage'
-import type { ForumPageProps } from './ForumPage'
+import DiscussionForum from './DiscussionForum'
+import type { DiscussionForumProps } from './DiscussionForum'
 
-export { DiscussionThread, DiscussionThreadProps, ForumPage, ForumPageProps }
+export {
+  DiscussionThread,
+  DiscussionThreadProps,
+  DiscussionForum,
+  DiscussionForumProps,
+}

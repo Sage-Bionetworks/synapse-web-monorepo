@@ -12,9 +12,11 @@ import {
   useSynapseContext,
 } from '@/utils'
 import { useOneSageURL } from '@/utils/hooks/useOneSageURL'
+import { ONE_SAGE_ACCOUNT_SETTINGS_PATH } from '@/utils/SynapseConstants'
 import {
   Badge,
   Drawer,
+  IconButton,
   InputAdornment,
   List,
   ListItemButton,
@@ -31,8 +33,12 @@ import { CreateProjectModal } from '../CreateProjectModal/CreateProjectModal'
 import IconSvg, { IconName } from '../IconSvg/IconSvg'
 import { PLANS_LINK } from '../SynapseHomepageV2/SynapseHomepageNavBar'
 import UserCard from '../UserCard/UserCard'
-import { DEFAULT_SEARCH_QUERY } from '@/utils/searchDefaults'
+import {
+  DEFAULT_SEARCH_QUERY,
+  getProjectSearchPath,
+} from '@/utils/searchDefaults'
 import { useGetCurationTasksInfinite } from '@/synapse-queries/curation/task/useCurationTask'
+import { getDataAccessManagementSubmissionsPath } from '../dataaccess/ReviewerDashboardPaths'
 
 export type SynapseNavDrawerProps = {
   initIsOpen?: boolean
@@ -66,25 +72,6 @@ export enum NavItem {
 export const getSearchToken = (queryTerm: string[]) => {
   const searchQuery = {
     ...DEFAULT_SEARCH_QUERY,
-    queryTerm,
-  }
-  return encodeURIComponent(JSON.stringify(searchQuery))
-}
-
-const projectSearchJson = {
-  // To support project search, we send this json object in the url.
-  // We update the queryTerm array based on user input.
-  ...DEFAULT_SEARCH_QUERY,
-  booleanQuery: [
-    {
-      key: 'node_type',
-      value: 'project',
-    },
-  ],
-}
-const getProjectSearchToken = (queryTerm: string[]) => {
-  const searchQuery = {
-    ...projectSearchJson,
     queryTerm,
   }
   return encodeURIComponent(JSON.stringify(searchQuery))
@@ -221,15 +208,11 @@ export function SynapseNavDrawer({
   }
 
   const onProjectSearch = (searchTerm: string) => {
-    gotoPlace(
-      `/SearchV2:default?query=${getProjectSearchToken(
-        searchTerm.split(/[ ,]+/),
-      )}`,
-    )
+    gotoPlace(getProjectSearchPath(searchTerm))
   }
 
   const oneSageURL = useOneSageURL()
-  const accountSettingsURL = useOneSageURL('/authenticated/myaccount')
+  const accountSettingsURL = useOneSageURL(ONE_SAGE_ACCOUNT_SETTINGS_PATH)
 
   return (
     <>
@@ -322,7 +305,7 @@ export function SynapseNavDrawer({
                     tooltip="Data Access Management"
                     iconName="accessManagement"
                     onClickGoToPlace={() =>
-                      gotoPlace('/DataAccessManagement:default/Submissions')
+                      gotoPlace(getDataAccessManagementSubmissionsPath())
                     }
                     badgeContent={countOfOpenSubmissionsForReview}
                     handleDrawerClose={handleDrawerClose}
@@ -394,15 +377,16 @@ export function SynapseNavDrawer({
               <>
                 <div className="header projectHeader">Projects</div>
                 <Tooltip title="Create a New Project" placement="right">
-                  <a
+                  <IconButton
                     className="createProjectLink"
+                    size="small"
                     onClick={() => {
                       setIsShowingCreateProjectModal(true)
                       handleDrawerClose()
                     }}
                   >
                     <IconSvg icon="addCircleOutline" />
-                  </a>
+                  </IconButton>
                 </Tooltip>
                 <TextField
                   type="search"

@@ -61,6 +61,7 @@ describe('ApplicationSessionManager wiring tests', () => {
     const { result } = render({
       downloadCartPageUrl: '/my-downloads',
       appId: 'test-app',
+      displayOriginalColumnNames: true,
     })
 
     await waitFor(() => {
@@ -76,6 +77,13 @@ describe('ApplicationSessionManager wiring tests', () => {
       expect(synapse.isAuthenticated).toBe(true)
       expect(synapse.downloadCartPageUrl).toBe('/my-downloads')
       expect(synapse.appId).toBe('test-app')
+      expect(synapse.displayOriginalColumnNames).toBe(true)
     })
+  })
+
+  it('prettifies column names unless the app asks for their original names', () => {
+    const { result } = render()
+
+    expect(result.current.synapse.displayOriginalColumnNames).toBe(false)
   })
 })

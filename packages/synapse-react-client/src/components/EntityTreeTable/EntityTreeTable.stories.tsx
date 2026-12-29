@@ -1,5 +1,6 @@
 import { Meta, StoryObj } from '@storybook/react-vite'
 import EntityTreeTable from './EntityTreeTable'
+import { EntityType } from '@sage-bionetworks/synapse-client'
 
 const meta: Meta<typeof EntityTreeTable> = {
   title: 'Synapse/EntityTreeTable',
@@ -63,5 +64,31 @@ export const SortingDisabled: Story = {
     showRootNode: true,
     expandRootByDefault: true,
     enableSorting: false,
+  },
+}
+
+export const TableList: Story = {
+  args: {
+    rootId: 'syn27229419',
+    showRootNode: false,
+    includeTypes: [
+      EntityType.table,
+      EntityType.entityview,
+      EntityType.submissionview,
+      EntityType.materializedview,
+      EntityType.virtualtable,
+      EntityType.searchindex,
+    ],
+    columnSet: 'tables',
+  },
+}
+
+export const DatasetList: Story = {
+  args: {
+    rootId: 'syn27229419',
+    showRootNode: false,
+    includeTypes: [EntityType.dataset, EntityType.datasetcollection],
+    columnSet: 'datasets',
+    emptyContent: 'This project has no datasets.',
   },
 }

@@ -52,6 +52,17 @@ describe('EntityFinderModal', () => {
   afterEach(() => {
     vi.clearAllMocks()
   })
+  it('passes the confirm button props to the confirm button', async () => {
+    renderComponent({ confirmButtonProps: { loading: true } })
+
+    const entityFinderModal = await screen.findByRole('dialog')
+    expect(
+      within(entityFinderModal).getByRole('button', {
+        name: defaultProps.confirmButtonCopy,
+      }),
+    ).toBeDisabled()
+  })
+
   it('Closes the dialog onCancel if no selection has been made', async () => {
     renderComponent()
 

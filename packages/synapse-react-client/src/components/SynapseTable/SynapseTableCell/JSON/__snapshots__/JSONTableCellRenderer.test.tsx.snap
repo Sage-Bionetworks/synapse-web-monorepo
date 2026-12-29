@@ -7,6 +7,7 @@ exports[`JSONTableCellRenderer > handles Array of primitives case 1`] = `
   >
     6 items
     <button
+      aria-label="Expand"
       class="ExpandableTableData__expandButton"
     >
       <span
@@ -233,6 +234,7 @@ exports[`JSONTableCellRenderer > handles Object of primitives case 1`] = `
   >
     3 more
     <button
+      aria-label="Expand"
       class="ExpandableTableData__expandButton"
     >
       <span
@@ -268,6 +270,7 @@ exports[`JSONTableCellRenderer > handles complex array case 1`] = `
     Expand
      all
     <button
+      aria-label="Expand"
       class="ExpandableTableData__expandButton"
     >
       <span
@@ -353,6 +356,7 @@ exports[`JSONTableCellRenderer > handles complex object case 1`] = `
     Expand
      all
     <button
+      aria-label="Expand"
       class="ExpandableTableData__expandButton"
     >
       <span

@@ -37,10 +37,17 @@ const renderUseEntityTreeState = (
   rootId = 'syn123',
   expandRootByDefault = true,
   showRootNode = true,
+  includeTypes?: readonly EntityType[],
 ) => {
   const { wrapperFn, queryClient } = createWrapperAndQueryClient()
   const renderResult = renderHook(
-    () => useEntityTreeState(rootId, expandRootByDefault, showRootNode),
+    () =>
+      useEntityTreeState(
+        rootId,
+        expandRootByDefault,
+        showRootNode,
+        includeTypes,
+      ),
     { wrapper: wrapperFn },
   )
 
@@ -491,6 +498,64 @@ describe('useEntityTreeState', () => {
           { enabled: true },
         )
       })
+    })
+
+    it('should request only the given child types', async () => {
+      mockUseGetEntityHeader.mockReturnValue(
+        createHeaderQueryResult(mockEntityHeader),
+      )
+      mockUseGetEntityChildren.mockReturnValue(
+        createChildrenQueryResult(mockChildrenResponse),
+      )
+
+      renderUseEntityTreeState('syn123', true, true, [EntityType.table])
+
+      await waitFor(() => {
+        expect(mockUseGetEntityChildren).toHaveBeenCalledWith(
+          expect.objectContaining({
+            parentId: 'syn123',
+            includeTypes: [EntityType.table],
+          }),
+          { enabled: true },
+        )
+      })
+    })
+
+    it('requests the children in the default order until the user sorts', async () => {
+      mockUseGetEntityHeader.mockReturnValue(
+        createHeaderQueryResult(mockEntityHeader),
+      )
+      mockUseGetEntityChildren.mockReturnValue(
+        createChildrenQueryResult(mockChildrenResponse),
+      )
+      const { wrapperFn } = createWrapperAndQueryClient()
+
+      const { result } = renderHook(
+        () =>
+          useEntityTreeState('syn123', true, true, rootIncludeTypes, [
+            { id: 'createdOn', desc: true },
+          ]),
+        { wrapper: wrapperFn },
+      )
+
+      expect(result.current.sortBy).toBe(SortBy.CREATED_ON)
+      expect(result.current.sortDirection).toBe(Direction.DESC)
+      await waitFor(() => {
+        expect(mockUseGetEntityChildren).toHaveBeenCalledWith(
+          expect.objectContaining({
+            sortBy: SortBy.CREATED_ON,
+            sortDirection: Direction.DESC,
+          }),
+          { enabled: true },
+        )
+      })
+
+      act(() => {
+        result.current.setSorting([{ id: 'name', desc: false }])
+      })
+
+      expect(result.current.sortBy).toBe(SortBy.NAME)
+      expect(result.current.sortDirection).toBe(Direction.ASC)
     })
 
     it('should not fetch children when already loaded', () => {

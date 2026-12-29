@@ -97,6 +97,20 @@ describe('QueryFilterUtils', () => {
         ),
       ).toBe(false)
     })
+    test("invalidates the entity's queries but not its etag check", async () => {
+      const queryClient = new QueryClient()
+      const keyFactory = new KeyFactory(undefined)
+      const entityId = 'syn123'
+      const entityKey = keyFactory.getEntityQueryKey(entityId)
+      const etagPollKey = keyFactory.getEntityEtagPollQueryKey(entityId, 'etag')
+      queryClient.setQueryData(entityKey, {})
+      queryClient.setQueryData(etagPollKey, 'etag')
+
+      await invalidateAllQueriesForEntity(queryClient, keyFactory, entityId)
+
+      expect(queryClient.getQueryState(entityKey)?.isInvalidated).toBe(true)
+      expect(queryClient.getQueryState(etagPollKey)?.isInvalidated).toBe(false)
+    })
     test('excludes invalidating a specified QueryKey', async () => {
       const queryClient = new QueryClient()
       const keyFactory = new KeyFactory(undefined)

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { ReactNode, useMemo } from 'react'
 import styles from './EntityTreeTable.module.scss'
 import { useReactTable, getCoreRowModel } from '@tanstack/react-table'
 import { EntityHeader } from '@sage-bionetworks/synapse-types'
@@ -15,6 +15,10 @@ import {
 } from './components/EntityTreeTableContext'
 import NoContentAvailable from '../SynapseTable/NoContentAvailable'
 import { EntityType } from '@sage-bionetworks/synapse-client'
+import {
+  ENTITY_TREE_DEFAULT_SORTING,
+  EntityTreeColumnSet,
+} from './entityTreeTypes'
 
 type EntityTreeTableProps = {
   /** The Synapse ID of the root entity to display */
@@ -37,6 +41,12 @@ type EntityTreeTableProps = {
   ) => void
   /** When true, entity names in the table are rendered as plain text instead of links. Defaults to false. */
   disableEntityLinks?: boolean
+  /** The child types to show. Defaults to the contents of a project's Files tab: folders, files, links and record sets. */
+  includeTypes?: readonly EntityType[]
+  /** The facts shown of each entity, which also set the order until the user sorts by a column. Defaults to `files`. */
+  columnSet?: EntityTreeColumnSet
+  /** Shown instead of the table when the root has no children of the types shown. Defaults to a generic message. */
+  emptyContent?: ReactNode
 }
 
 export type EntityBundleRow = {
@@ -59,6 +69,9 @@ export const EntityTreeTable: React.FC<EntityTreeTableProps> = ({
   selectedIds,
   onToggleSelection,
   disableEntityLinks = false,
+  includeTypes,
+  columnSet = 'files',
+  emptyContent,
 }) => {
   // Use hook for state management and data initialization
   const {
@@ -78,7 +91,13 @@ export const EntityTreeTable: React.FC<EntityTreeTableProps> = ({
     setSorting,
     sortBy,
     sortDirection,
-  } = useEntityTreeState(rootId, expandRootByDefault, showRootNode)
+  } = useEntityTreeState(
+    rootId,
+    expandRootByDefault,
+    showRootNode,
+    includeTypes,
+    ENTITY_TREE_DEFAULT_SORTING[columnSet],
+  )
 
   // Use tree operations hook with direct fetch
   const { handleToggleExpanded, loadMoreChildren, flattenTree } =
@@ -97,10 +116,15 @@ export const EntityTreeTable: React.FC<EntityTreeTableProps> = ({
       nextPageTokens,
       sortBy,
       sortDirection,
+      includeTypes,
     })
 
   // Get table columns
-  const columns = useTableColumns(enableSorting, onToggleSelection != null)
+  const columns = useTableColumns(
+    enableSorting,
+    onToggleSelection != null,
+    columnSet,
+  )
 
   // Get table data
   const rows = useTableData(
@@ -187,7 +211,7 @@ export const EntityTreeTable: React.FC<EntityTreeTableProps> = ({
     <Box>
       <EntityTreeTableContext.Provider value={contextValue}>
         {isTreeEmpty ? (
-          <NoContentAvailable />
+          (emptyContent ?? <NoContentAvailable />)
         ) : (
           <EntityTreeTableView
             table={table}

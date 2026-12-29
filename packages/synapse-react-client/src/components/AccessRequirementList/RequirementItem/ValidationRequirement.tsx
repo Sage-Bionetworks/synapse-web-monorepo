@@ -1,5 +1,6 @@
 import { useGetCurrentUserBundle } from '@/synapse-queries'
 import { useOneSageURL } from '@/utils/hooks/useOneSageURL'
+import { ONE_SAGE_ACCOUNT_SETTINGS_PATH } from '@/utils/SynapseConstants'
 import { Link, Typography } from '@mui/material'
 import { getRequirementItemStatus } from '../AccessApprovalCheckMark'
 import RequirementItem from './RequirementItem'
@@ -13,7 +14,7 @@ import RequirementItem from './RequirementItem'
 export default function ValidationRequirement() {
   const { data: userBundle, isLoading } = useGetCurrentUserBundle()
   const validationURL = useOneSageURL(
-    '/authenticated/myaccount',
+    ONE_SAGE_ACCOUNT_SETTINGS_PATH,
     undefined,
     'trust',
   )

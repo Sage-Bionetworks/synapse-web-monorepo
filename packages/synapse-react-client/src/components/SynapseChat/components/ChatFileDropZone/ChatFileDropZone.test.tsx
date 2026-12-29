@@ -1,3 +1,5 @@
+import { FILE_DROP_ZONE_LABEL } from '@/components/FileDropOverlay/FileDropOverlay'
+import overlayStyles from '@/components/FileDropOverlay/FileDropOverlay.module.scss'
 import { FileSelectionErrorReason } from '@/components/file/upload/validateFileSelection'
 import {
   createFileDragEventInit,
@@ -14,7 +16,6 @@ import {
   ChatFileDropZoneProps,
   DISMISS_DROP_ERROR_LABEL,
   DROP_FILES_TEXT,
-  FILE_DROP_ZONE_LABEL,
 } from './ChatFileDropZone'
 import styles from './ChatFileDropZone.module.scss'
 
@@ -90,7 +91,7 @@ describe('ChatFileDropZone', () => {
     const dropZone = queryDropZone()
     expect(dropZone).toHaveTextContent(DROP_FILES_TEXT)
     expect(dropZone).toHaveTextContent('3 files maximum, up to 100 MB per file')
-    expect(dropZone).not.toHaveClass(styles.active)
+    expect(dropZone).not.toHaveClass(overlayStyles.active)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -99,7 +100,7 @@ describe('ChatFileDropZone', () => {
 
     fireEvent.dragEnter(chat, fileDrag([CSV_FILE]))
 
-    expect(queryDropZone()).toHaveClass(styles.active)
+    expect(queryDropZone()).toHaveClass(overlayStyles.active)
   })
 
   it('shows an invalid file format error while a file of a type the policy does not accept is dragged', () => {

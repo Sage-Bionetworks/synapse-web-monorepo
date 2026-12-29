@@ -13,7 +13,11 @@ import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/Synaps
 import { LoginResponse } from '@sage-bionetworks/synapse-types'
 import { useEffect, useMemo, useState } from 'react'
 import { BackendDestinationEnum } from '../functions'
-import { CSRF_TOKEN_STORAGE_KEY, OAUTH2_PROVIDERS } from '../SynapseConstants'
+import {
+  CSRF_TOKEN_STORAGE_KEY,
+  OAUTH2_PROVIDERS,
+  ONE_SAGE_REGISTER_PATH,
+} from '../SynapseConstants'
 import { useOneSageURL } from './useOneSageURL'
 
 function safeLocalStorageGetItem(key: string): string | null {
@@ -76,7 +80,7 @@ const DEFAULT_OPTIONS: UseDetectSSOCodeOptions = {
 export default function useDetectSSOCode(
   opts: UseDetectSSOCodeOptions = DEFAULT_OPTIONS,
 ): UseDetectSSOCodeReturnType {
-  const defaultRegisterAccountURL = useOneSageURL('/register1')
+  const defaultRegisterAccountURL = useOneSageURL(ONE_SAGE_REGISTER_PATH)
 
   const {
     onSignInComplete,

@@ -27,6 +27,7 @@ import {
   QueryKey,
   useInfiniteQuery,
   UseInfiniteQueryOptions,
+  queryOptions,
   useMutation,
   UseMutationOptions,
   useQueries,
@@ -36,6 +37,8 @@ import {
 } from '@tanstack/react-query'
 import { KeyFactory } from '../KeyFactory'
 import { getAllActionsRequiredQueryFilters } from '../QueryFilterUtils'
+import { SynapseQueriesContext } from '../types'
+import { useInvalidateAccessRequirementQueries } from './useAccessRequirementManagement'
 
 export function useGetAccessRequirements<T extends AccessRequirement>(
   accessRequirementId: string | number,
@@ -68,15 +71,28 @@ export function useGetAccessRequirementsForEntity(
   })
 }
 
+/** The team's access requirements, for `useQuery` or an imperative `queryClient.fetchQuery` */
+export function getTeamAccessRequirementsQueryOptions(
+  teamId: string,
+  {
+    accessToken,
+    keyFactory,
+  }: Pick<SynapseQueriesContext, 'accessToken' | 'keyFactory'>,
+) {
+  return queryOptions<AccessRequirement[], SynapseClientError>({
+    queryKey: keyFactory.getTeamAccessRequirementsQueryKey(teamId),
+    queryFn: () => SynapseClient.getTeamAccessRequirements(accessToken, teamId),
+  })
+}
+
 export function useGetAccessRequirementsForTeam(
   teamId: string,
   options?: Partial<UseQueryOptions<AccessRequirement[], SynapseClientError>>,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
+  const synapseContext = useSynapseContext()
   return useQuery({
     ...options,
-    queryKey: keyFactory.getTeamAccessRequirementsQueryKey(teamId),
-    queryFn: () => SynapseClient.getTeamAccessRequirements(accessToken, teamId),
+    ...getTeamAccessRequirementsQueryOptions(teamId, synapseContext),
   })
 }
 
@@ -272,8 +288,8 @@ export function useCreateLockAccessRequirement(
   >,
 ) {
   const { accessToken } = useSynapseContext()
-  const queryClient = useQueryClient()
-  const { keyFactory } = useSynapseContext()
+  const invalidateAccessRequirementQueries =
+    useInvalidateAccessRequirementQueries()
 
   return useMutation<AccessRequirement, SynapseClientError, string>({
     ...options,
@@ -281,20 +297,8 @@ export function useCreateLockAccessRequirement(
       SynapseClient.createLockAccessRequirement(entityId, accessToken),
     mutationKey: ['createLockAccessRequirement'],
     onSuccess: async (data, variables, ctx, ...rest) => {
-      await Promise.all([
-        // Invalidate all access requirement queries
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getAccessRequirementQueryKey(),
-        }),
-        // Invalidate all entity queries (not just the current entity because the new AR may apply to this entity's children)
-        // this also invalidates entity actions required
-        queryClient.invalidateQueries({
-          queryKey: keyFactory.getAllEntityDataQueryKey(),
-        }),
-        ...getAllActionsRequiredQueryFilters(keyFactory).map(filter =>
-          queryClient.invalidateQueries(filter),
-        ),
-      ])
+      // All entity data, not just the locked entity's, because the new AR may apply to its children
+      await invalidateAccessRequirementQueries()
       if (options?.onSuccess) {
         return options.onSuccess(data, variables, ctx, ...rest)
       }
@@ -501,6 +505,9 @@ export function useCreateAccessApproval(
           queryKey: keyFactory.getAccessRequirementStatusQueryKey(
             String(variables.requirementId),
           ),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllAccessApprovalInfoQueryKey(),
         }),
         // changes to access requirement eligibility may impact entity actions required
         ...getAllActionsRequiredQueryFilters(keyFactory).map(filter =>

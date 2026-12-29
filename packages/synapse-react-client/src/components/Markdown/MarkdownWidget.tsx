@@ -1,13 +1,16 @@
 import { lazy, Suspense } from 'react'
 import { SynapseErrorBoundary } from '../error/ErrorBanner'
+import type { MarkdownAttachmentPreviewProps } from './widget/MarkdownAttachmentPreview'
 import type { ButtonLinkWidgetParams } from './widget/MarkdownButton'
 import type { MarkdownEntityPreviewProps } from './widget/MarkdownEntityPreview'
 import type { MarkdownIDUReportProps } from './widget/MarkdownIDUReport'
+import type { MarkdownIFrameProps } from './widget/MarkdownIFrame'
 import type { MarkdownProvenanceGraphProps } from './widget/MarkdownProvenanceGraph'
 import type { ImageWidgetParams } from './widget/MarkdownSynapseImage'
 import type { MarkdownSynapsePlotProps } from './widget/MarkdownSynapsePlot'
 import type { MarkdownSynapseTableProps } from './widget/MarkdownSynapseTable'
 import type { MarkdownUserOrTeamBadgeProps } from './widget/MarkdownUserOrTeamBadge'
+import type { MarkdownUserBadgeProps } from './widget/MarkdownUserBadge'
 import type { MarkdownVideoProps } from './widget/MarkdownVideo'
 
 // Lazy load all widgets -- some can be large & cyclical component trees that will prevent bundle-splitting if we do not dynamically import them
@@ -28,6 +31,14 @@ const MarkdownButton = lazy(() => import('./widget/MarkdownButton'))
 const MarkdownSynapseTable = lazy(() => import('./widget/MarkdownSynapseTable'))
 const MarkdownTableOfContents = lazy(
   () => import('./widget/MarkdownTableOfContents'),
+)
+const MarkdownIFrame = lazy(() => import('./widget/MarkdownIFrame'))
+const MarkdownUserBadge = lazy(() => import('./widget/MarkdownUserBadge'))
+const MarkdownWikiFilesPreview = lazy(
+  () => import('./widget/MarkdownWikiFilesPreview'),
+)
+const MarkdownAttachmentPreview = lazy(
+  () => import('./widget/MarkdownAttachmentPreview'),
 )
 
 type ButtonLink = {
@@ -85,6 +96,32 @@ type Preview = {
   widgetParamsMapped: MarkdownEntityPreviewProps
 }
 
+type IFrame = {
+  widgetType: 'iframe'
+  widgetParamsMapped: MarkdownIFrameProps
+}
+
+type LegacyUserBadge = {
+  widgetType: 'userbadge'
+  widgetParamsMapped: MarkdownUserBadgeProps
+}
+
+type WikiFilesPreview = {
+  widgetType: 'wikifilepreview'
+  widgetParamsMapped: never
+}
+
+type AttachmentPreview = {
+  widgetType: 'previewattachment'
+  widgetParamsMapped: MarkdownAttachmentPreviewProps
+}
+
+/** Markers that tell SynapseWebClient whether to list a wiki's subpages; they show nothing in the page itself */
+type WikiSubpagesMarker = {
+  widgetType: 'wikipages' | 'nowikipages'
+  widgetParamsMapped: never
+}
+
 type MarkdownWidgetDefinition =
   | ButtonLink
   | Image
@@ -97,6 +134,11 @@ type MarkdownWidgetDefinition =
   | SynapseTableMarkdown
   | ProvenanceGraph
   | Preview
+  | IFrame
+  | LegacyUserBadge
+  | WikiFilesPreview
+  | AttachmentPreview
+  | WikiSubpagesMarker
 
 export type MarkdownWidgetProps = MarkdownWidgetDefinition & {
   originalMarkup: string
@@ -128,6 +170,17 @@ function MarkdownWidget(props: MarkdownWidgetProps) {
       return <MarkdownProvenanceGraph {...widgetParamsMapped} />
     case 'preview':
       return <MarkdownEntityPreview {...widgetParamsMapped} />
+    case 'iframe':
+      return <MarkdownIFrame {...widgetParamsMapped} />
+    case 'userbadge':
+      return <MarkdownUserBadge {...widgetParamsMapped} />
+    case 'wikifilepreview':
+      return <MarkdownWikiFilesPreview />
+    case 'previewattachment':
+      return <MarkdownAttachmentPreview {...widgetParamsMapped} />
+    case 'wikipages':
+    case 'nowikipages':
+      return null
     default:
       console.warn(`Unsupported widget: ${widgetType}.`)
       return <></>

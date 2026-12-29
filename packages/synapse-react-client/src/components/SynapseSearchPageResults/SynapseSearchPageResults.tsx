@@ -42,6 +42,7 @@ import {
 import { shouldShowFacetValue } from './SearchFacetPanel/SearchFacetPanelUtils'
 import { SkeletonInlineBlock } from '../Skeleton'
 import { useSynapseContext } from '@/utils'
+import { getSearchPageTitle } from './searchPageTitle'
 
 /**
  * Add a literal facet filter to the query
@@ -166,7 +167,7 @@ export function SynapseSearchPageResults(props: SynapseSearchPageResultsProps) {
   const [expanded, setExpanded] = useState(false)
 
   // Set page title (replaces jsniUtils.setPageTitle(DisplayConstants.LABEL_SEARCH) from Java)
-  useDocumentMetadata({ title: `Search: ${query?.queryTerm?.join(' ')}` })
+  useDocumentMetadata({ title: getSearchPageTitle(query?.queryTerm) })
 
   // Capture local state to prevent search from executing on every keystroke
   // Join query terms so that textfield input looks correct

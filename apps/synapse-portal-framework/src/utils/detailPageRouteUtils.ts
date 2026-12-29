@@ -5,7 +5,7 @@ import type {
 import { fetchDetailPageMetadata } from './fetchDetailPageMetadata'
 import { getPortalOrigin } from './getPortalOrigin'
 import type { MetaArgs, MetaDescriptor } from 'react-router'
-import { mergeMeta } from './mergeMeta'
+import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 
 export type PortalMetadata = {
   /** Portal display name appended to each `<title>`, e.g. "NF Data Portal". */

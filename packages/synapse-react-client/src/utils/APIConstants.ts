@@ -3,11 +3,6 @@
  */
 
 import { ObjectType } from '@sage-bionetworks/synapse-types'
-import { getEndpoint, BackendDestinationEnum } from './functions/getEndpoint'
-
-export const BACKEND_ENDPOINT = `${getEndpoint(
-  BackendDestinationEnum.REPO_ENDPOINT,
-)}`
 
 export const REPO = `/repo/v1`
 export const AUTH = `/auth/v1`
@@ -137,8 +132,10 @@ export const FAVORITES = `${REPO}/favorite`
 export const USER_GROUP_HEADERS = `${REPO}/userGroupHeaders`
 export const USER_GROUP_HEADERS_BATCH = `${REPO}/userGroupHeaders/batch`
 
+export const DATA_ACCESS_SUBMISSION = `${REPO}/dataAccessSubmission`
+
 export const DATA_ACCESS_SUBMISSION_BY_ID = (id: string | number) =>
-  `${REPO}/dataAccessSubmission/${id}`
+  `${DATA_ACCESS_SUBMISSION}/${id}`
 
 export const PROFILE_IMAGE_PREVIEW = (userId: string) =>
   `${REPO}/userProfile/${userId}/image/preview`
@@ -166,16 +163,7 @@ export const TEAM_ID_MEMBER_ID = (
 export const TEAM_MEMBERS = (teamId: string | number) =>
   `${REPO}/teamMembers/${teamId}`
 
-const notificationUnsubscribeEndpoint = 'https://www.synapse.org/SignedToken:'
-const teamEndpoint = 'https://www.synapse.org/Team:'
-
-export const TEAM_MEMBER = `${REPO}/teamMember/?teamEndpoint=${teamEndpoint}&notificationUnsubscribeEndpoint=${notificationUnsubscribeEndpoint}`
-export const TEAM_ID_MEMBER_ID_WITH_NOTIFICATION = (
-  teamId: string | number,
-  memberId: string | number,
-) =>
-  TEAM_ID_MEMBER_ID(teamId, memberId) +
-  `?teamEndpoint=${teamEndpoint}&notificationUnsubscribeEndpoint=${notificationUnsubscribeEndpoint}`
+export const TEAM_MEMBER = `${REPO}/teamMember`
 export const MEMBERSHIP_INVITATION = (id: string) =>
   `${REPO}/membershipInvitation/${id}`
 export const INVITEE_VERIFICATION_SIGNED_TOKEN = (id: string) =>

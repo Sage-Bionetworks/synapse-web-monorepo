@@ -1,3 +1,4 @@
+import { mockSelfSignAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { server } from '@/mocks/msw/server'
 import { MOCK_TEAM_ID, MOCK_TEAM_ID_2 } from '@/mocks/team/mockTeam'
@@ -5,6 +6,7 @@ import { MOCK_USER_ID, MOCK_USER_ID_2 } from '@/mocks/user/mock_user_profile'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import {
+  AccessRequirement,
   MembershipInvitation,
   PaginatedResults,
 } from '@sage-bionetworks/synapse-types'
@@ -20,7 +22,9 @@ import OpenInvitationsToUserCard from './OpenInvitationsToUserCard'
 
 vi.mock('@/components/ToastMessage/ToastMessage')
 vi.mock('@/components/UserOrTeamBadge/UserOrTeamBadge', () => ({
-  default: () => <span data-testid="UserOrTeamBadge" />,
+  default: ({ principalId }: { principalId: string }) => (
+    <span>{`Badge of ${principalId}`}</span>
+  ),
 }))
 vi.mock('@/components/UserCard/UserBadge', () => ({
   UserBadge: () => <span data-testid="UserBadge" />,
@@ -32,7 +36,10 @@ const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
 const OPEN_INVITATIONS_URL = `${REPO_ORIGIN}/repo/v1/user/:userId/openInvitation`
 const ADD_MEMBER_URL = `${REPO_ORIGIN}/repo/v1/team/:teamId/member/:memberId`
+const MEMBERSHIP_STATUS_URL = `${REPO_ORIGIN}/repo/v1/team/:teamId/member/:memberId/membershipStatus`
 const DELETE_INVITATION_URL = `${REPO_ORIGIN}/repo/v1/membershipInvitation/:invitationId`
+const TEAM_ACCESS_REQUIREMENTS_URL = `${REPO_ORIGIN}/repo/v1/team/:teamId/accessRequirement`
+const AR_STATUS_URL = `${REPO_ORIGIN}/repo/v1/accessRequirement/:id/status`
 
 const MOCK_INVITATION_WITH_MESSAGE: MembershipInvitation = {
   id: 'inv-1',
@@ -77,11 +84,46 @@ function useOpenInvitationsHandler() {
   )
 }
 
+/** Whether the mocked server has added the user to the team */
+let hasJoined: boolean
+let teamAccessRequirements: AccessRequirement[]
+
 beforeEach(() => {
   vi.clearAllMocks()
   currentInvitations = [MOCK_INVITATION_WITH_MESSAGE, MOCK_INVITATION_2]
+  hasJoined = false
+  teamAccessRequirements = []
   useOpenInvitationsHandler()
+  server.use(
+    http.get(MEMBERSHIP_STATUS_URL, ({ params }) =>
+      HttpResponse.json({
+        teamId: params.teamId,
+        userId: params.memberId,
+        isMember: hasJoined,
+        hasOpenInvitation: !hasJoined,
+        hasOpenRequest: false,
+        canJoin: teamAccessRequirements.length === 0,
+        membershipApprovalRequired: false,
+        hasUnmetAccessRequirement: teamAccessRequirements.length > 0,
+        canSendEmail: false,
+      }),
+    ),
+    http.get(TEAM_ACCESS_REQUIREMENTS_URL, () =>
+      HttpResponse.json({
+        results: teamAccessRequirements,
+        totalNumberOfResults: teamAccessRequirements.length,
+      }),
+    ),
+  )
 })
+
+/** The only invitation's Join button, once the user's status and the team's requirements have loaded */
+async function findEnabledJoinButton() {
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /join/i })).toBeEnabled(),
+  )
+  return screen.getByRole('button', { name: /join/i })
+}
 
 function renderComponent() {
   const { wrapperFn, queryClient } = createWrapperAndQueryClient()
@@ -175,6 +217,18 @@ describe('OpenInvitationsToUserCard', () => {
         screen.queryByText(/please join|would love/i),
       ).not.toBeInTheDocument()
     })
+
+    it('links each invited team to its team page on the same site', async () => {
+      currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
+
+      renderComponent()
+
+      expect(
+        await screen.findByRole('link', {
+          name: `Badge of ${MOCK_INVITATION_WITH_MESSAGE.teamId}`,
+        }),
+      ).toHaveAttribute('href', `/Team:${MOCK_INVITATION_WITH_MESSAGE.teamId}`)
+    })
   })
 
   describe('accepting an invitation', () => {
@@ -191,7 +245,7 @@ describe('OpenInvitationsToUserCard', () => {
 
       renderComponent()
 
-      await user.click(await screen.findByRole('button', { name: /join/i }))
+      await user.click(await findEnabledJoinButton())
 
       await waitFor(() =>
         expect(onAddMemberRequest).toHaveBeenCalledWith(
@@ -201,16 +255,43 @@ describe('OpenInvitationsToUserCard', () => {
       )
     })
 
+    it('takes the user through the team access requirements before joining', async () => {
+      const user = userEvent.setup()
+      currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
+      teamAccessRequirements = [mockSelfSignAccessRequirement]
+      server.use(
+        http.get(AR_STATUS_URL, ({ params }) =>
+          HttpResponse.json({
+            concreteType:
+              'org.sagebionetworks.repo.model.dataaccess.BasicAccessRequirementStatus',
+            accessRequirementId: params.id,
+            isApproved: false,
+          }),
+        ),
+      )
+
+      renderComponent()
+      await user.click(await findEnabledJoinButton())
+
+      expect(
+        await screen.findByRole('dialog', { name: 'Join' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /join/i })).toBeNull()
+    })
+
     it('shows a success toast after accepting an invitation', async () => {
       const user = userEvent.setup()
       currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
       server.use(
-        http.put(ADD_MEMBER_URL, () => new HttpResponse(null, { status: 200 })),
+        http.put(ADD_MEMBER_URL, () => {
+          hasJoined = true
+          return new HttpResponse(null, { status: 200 })
+        }),
       )
 
       renderComponent()
 
-      await user.click(await screen.findByRole('button', { name: /join/i }))
+      await user.click(await findEnabledJoinButton())
 
       await waitFor(() =>
         expect(mockDisplayToast).toHaveBeenCalledWith(
@@ -220,7 +301,7 @@ describe('OpenInvitationsToUserCard', () => {
       )
     })
 
-    it('shows an error toast when accepting an invitation fails', async () => {
+    it('shows an error toast and re-enables Decline when accepting an invitation fails', async () => {
       const user = userEvent.setup()
       currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
       server.use(
@@ -231,7 +312,7 @@ describe('OpenInvitationsToUserCard', () => {
 
       renderComponent()
 
-      await user.click(await screen.findByRole('button', { name: /join/i }))
+      await user.click(await findEnabledJoinButton())
 
       await waitFor(() =>
         expect(mockDisplayToast).toHaveBeenCalledWith(
@@ -240,19 +321,8 @@ describe('OpenInvitationsToUserCard', () => {
           { title: ACCEPT_TEAM_INVITATION_ERROR_MESSAGE },
         ),
       )
-    })
-
-    it('disables the Decline button while accept is pending', async () => {
-      const user = userEvent.setup()
-      currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
-      server.use(http.put(ADD_MEMBER_URL, () => delay('infinite')))
-
-      renderComponent()
-
-      await user.click(await screen.findByRole('button', { name: /join/i }))
-
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: /decline/i })).toBeDisabled(),
+        expect(screen.getByRole('button', { name: /decline/i })).toBeEnabled(),
       )
     })
   })
@@ -335,6 +405,20 @@ describe('OpenInvitationsToUserCard', () => {
 
       await waitFor(() =>
         expect(screen.getByRole('button', { name: /join/i })).toBeDisabled(),
+      )
+    })
+
+    it('disables the Decline button while Join is pending', async () => {
+      const user = userEvent.setup()
+      currentInvitations = [MOCK_INVITATION_WITH_MESSAGE]
+      server.use(http.put(ADD_MEMBER_URL, () => delay('infinite')))
+
+      renderComponent()
+
+      await user.click(await findEnabledJoinButton())
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /decline/i })).toBeDisabled(),
       )
     })
   })

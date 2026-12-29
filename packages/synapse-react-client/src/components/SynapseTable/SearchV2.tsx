@@ -3,7 +3,7 @@ import {
   isColumnSingleValueQueryFilter,
   LockedColumn,
 } from '@/utils'
-import { Collapse } from '@mui/material'
+import { Collapse, FormControlLabel, Radio, RadioGroup } from '@mui/material'
 import {
   ColumnModel,
   ColumnMultiValueFunction,
@@ -25,6 +25,7 @@ import IconSvg from '../IconSvg/IconSvg'
 import { QueryContextType } from '../QueryContext'
 import { QueryVisualizationContextType } from '../QueryVisualizationWrapper'
 import { useGetQueryMetadata } from '../QueryWrapper/useGetQueryMetadata'
+import { getSearchColumns, resolveSearchColumn } from './SearchColumns'
 import { ReadonlyDeep } from 'type-fest'
 
 type SearchState = {
@@ -148,22 +149,10 @@ class InternalSearch extends Component<InternalSearchProps, SearchState> {
     // form completion by default causes the page to reload, so we prevent that
     event.preventDefault()
     const { searchText } = this.state
-    let { columnName } = this.state
-    const { searchable, lockedColumn } = this.props
-    if (columnName === '') {
-      if (searchable) {
-        // If searchable column names are defined in the config, grab the first one (that is not locked)
-        columnName =
-          searchable.find(colName => colName !== lockedColumn?.columnName) ?? ''
-      } else {
-        // Otherwise, get the first column model that can be searched.
-        // And for study details page: if lockedColumn is defined, remove it from the search
-        const searchableColumnModels = this.props.columnModels
-          ?.filter(el => el.name !== lockedColumn?.columnName)
-          .filter(el => this.isSupportedColumn(el))
-        columnName = searchableColumnModels?.[0].name ?? ''
-      }
-    }
+    const columnName = resolveSearchColumn(
+      this.state.columnName,
+      this.getOfferedSearchColumns(),
+    )
     this.setState({
       show: false,
     })
@@ -235,56 +224,17 @@ class InternalSearch extends Component<InternalSearchProps, SearchState> {
     })
   }
 
-  public isSupportedColumn = (columnModel?: ColumnModel) => {
-    switch (columnModel?.columnType) {
-      case ColumnTypeEnum.FILEHANDLEID:
-      case ColumnTypeEnum.DATE:
-      case ColumnTypeEnum.DATE_LIST:
-      case ColumnTypeEnum.USERID:
-        //    case ColumnTypeEnum.ENTITYID: //PORTALS-2995: users may want to search on Synapse ID
-        return false
-      default:
-        return true
-    }
-  }
-
-  public isSupportedColumnAndInProps = (columnModel?: ColumnModel) => {
-    if (this.isSupportedColumn(columnModel)) {
-      // return true if the searchable array contains this column name
-      const { searchable } = this.props
-      return searchable?.some(e => e === columnModel?.name)
-    }
-    return false
+  private getOfferedSearchColumns() {
+    const { searchable, columnModels, lockedColumn } = this.props
+    return getSearchColumns(searchable, columnModels, lockedColumn)
   }
 
   render() {
     const {
-      searchable,
-      lockedColumn,
-      columnModels,
       queryVisualizationContext: { showSearchBar, getColumnDisplayName },
     } = this.props
     const { searchText, show, columnName } = this.state
-    let searchColumns: string[] = []
-
-    // searchable specifies the order of the columns to search
-    if (searchable) {
-      searchColumns = searchable
-        .map(el => columnModels?.find(model => model.name === el))
-        .filter(this.isSupportedColumnAndInProps)
-        .map(el => el!.name)
-    } else if (columnModels) {
-      searchColumns = columnModels
-        ?.filter(this.isSupportedColumn)
-        .map(el => el.name)
-    }
-
-    // For study details page: if lockedColumn is defined, remove it from the radio dropdown
-    if (searchColumns.length && lockedColumn?.columnName) {
-      searchColumns = searchColumns.filter(
-        el => el !== lockedColumn?.columnName,
-      )
-    }
+    const searchColumns = this.getOfferedSearchColumns()
     return (
       <div className={`QueryWrapperSearchInput`}>
         <Collapse in={showSearchBar}>
@@ -336,37 +286,38 @@ class InternalSearch extends Component<InternalSearchProps, SearchState> {
               ref={this.radioFormRef}
               className="QueryWrapperSearchInput__column-select QueryWrapperSearchInput__animate_height"
             >
-              <p className="deemphasized">
+              <p className="deemphasized" aria-hidden>
                 <i> Search In Field: </i>
               </p>
-              {searchColumns.map((name, index) => {
-                const displayName = getColumnDisplayName(name)
-                const isSelected =
-                  (columnName === '' && index === 0) || columnName === name
-                return (
-                  <div className="radio" key={`search-field-${name}-${index}`}>
-                    <label>
-                      <span>
-                        <input
-                          id={name}
-                          type="radio"
-                          value={name}
-                          checked={isSelected}
-                          onClick={() => {
-                            this.searchFormRef?.current
-                              ?.querySelector('input')
-                              ?.focus()
-                            this.setState({
-                              columnName: name,
-                            })
-                          }}
-                        />
-                        <span>{displayName}</span>
-                      </span>
-                    </label>
-                  </div>
-                )
-              })}
+              <RadioGroup
+                aria-label="Search In Field"
+                value={resolveSearchColumn(columnName, searchColumns)}
+                onChange={(_event, value) => {
+                  this.setState({
+                    columnName: value,
+                  })
+                }}
+                onClick={event => {
+                  // A pointer click returns the user to the search box; arrow keys stay in the group.
+                  // Deferred because clicking a label then focuses its radio.
+                  if (event.detail > 0) {
+                    setTimeout(() =>
+                      this.searchFormRef.current
+                        ?.querySelector('input')
+                        ?.focus(),
+                    )
+                  }
+                }}
+              >
+                {searchColumns.map(name => (
+                  <FormControlLabel
+                    key={name}
+                    value={name}
+                    control={<Radio size="small" />}
+                    label={getColumnDisplayName(name)}
+                  />
+                ))}
+              </RadioGroup>
             </form>
           </CSSTransition>
         </div>

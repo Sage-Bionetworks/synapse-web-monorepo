@@ -1,0 +1,66 @@
+name: Push synapse-web-client image
+description: Pushes the synapse-web-client image from a `docker save` artifact of this run to one Synapse stack's ECR repository, unless the tag is already there.
+
+inputs:
+  role-to-assume:
+    description: IAM role (GitHub OIDC) that may describe and push images in the repository
+    required: true
+  aws-region:
+    description: Region of the repository
+    required: true
+  repository:
+    description: ECR repository name, e.g. prod-synapse-portal
+    required: true
+  image-artifact:
+    description: Name of this run's artifact holding the image archive
+    required: true
+  local-image:
+    description: Image reference in the archive
+    required: true
+  tag:
+    description: Tag to push
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: ${{ inputs.image-artifact }}
+        path: ${{ runner.temp }}/${{ inputs.image-artifact }}
+    - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+      with:
+        role-to-assume: ${{ inputs.role-to-assume }}
+        role-session-name: GitHubActions-${{ github.repository_owner }}-${{ github.event.repository.name }}-${{ github.run_id }}
+        role-duration-seconds: 1200
+        aws-region: ${{ inputs.aws-region }}
+    - id: ecr
+      uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+    - name: Push
+      shell: bash
+      env:
+        REGISTRY: ${{ steps.ecr.outputs.registry }}
+        REPOSITORY: ${{ inputs.repository }}
+        ARCHIVE_DIR: ${{ runner.temp }}/${{ inputs.image-artifact }}
+        LOCAL_IMAGE: ${{ inputs.local-image }}
+        TAG: ${{ inputs.tag }}
+      run: |
+        set -euo pipefail
+        # A release environment runs the image by tag, so a published tag is never pushed again: a rerun after a
+        # partial publish skips the stacks that already have it. Only ImageNotFoundException means the tag is free;
+        # any other error (no ecr:DescribeImages, throttling, a wrong repository) must not fall through to a push.
+        if describe_output=$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids "imageTag=$TAG" 2>&1); then
+          echo "::notice::$REPOSITORY:$TAG already exists; not pushed again"
+          exit 0
+        fi
+        if ! grep -q ImageNotFoundException <<< "$describe_output"; then
+          echo "$describe_output"
+          echo "::error::Could not check whether $REPOSITORY:$TAG exists"
+          exit 1
+        fi
+        for archive in "$ARCHIVE_DIR"/*.tar; do
+          docker load --input "$archive"
+        done
+        docker tag "$LOCAL_IMAGE" "$REGISTRY/$REPOSITORY:$TAG"
+        docker push "$REGISTRY/$REPOSITORY:$TAG"
+        echo "Pushed $REGISTRY/$REPOSITORY:$TAG" >> "$GITHUB_STEP_SUMMARY"

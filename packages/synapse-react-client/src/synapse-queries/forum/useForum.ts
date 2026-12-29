@@ -1,6 +1,7 @@
 import SynapseClient from '@/synapse-client'
 import { useSynapseContext } from '@/utils'
 import {
+  DiscussionFilter as DiscussionFilterGenerated,
   DiscussionSearchRequest,
   DiscussionSearchResponse,
   DiscussionThreadBundle as DiscussionThreadBundleGenerated,
@@ -187,5 +188,31 @@ export function useGetEntityThreadsInfinite<
     },
     initialPageParam: undefined,
     getNextPageParam: getNextPageParamForPaginatedResults,
+  })
+}
+
+/** How often the forum's thread count is checked for threads added or removed by others */
+export const THREAD_COUNT_POLL_INTERVAL_MS = 80_000
+
+/**
+ * The number of threads in a forum that match `filter`, checked again every THREAD_COUNT_POLL_INTERVAL_MS
+ * unless `options` say otherwise
+ */
+export function useGetForumThreadCount(
+  forumId: string,
+  filter: DiscussionFilterGenerated,
+  options?: Partial<UseQueryOptions<number, SynapseClientError>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    refetchInterval: THREAD_COUNT_POLL_INTERVAL_MS,
+    ...options,
+    queryKey: keyFactory.getForumThreadCountQueryKey(forumId, filter),
+    queryFn: async () =>
+      (
+        await synapseClient.discussionServicesClient.getRepoV1ForumForumIdThreadcount(
+          { forumId, filter },
+        )
+      ).count ?? 0,
   })
 }

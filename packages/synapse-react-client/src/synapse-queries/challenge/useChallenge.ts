@@ -30,14 +30,23 @@ export function useRegisterTeamForChallenge(
     ...options,
     mutationFn: request =>
       SynapseClient.registerChallengeTeam(request, accessToken),
-    onSuccess: async (data, request, context, ...rest) => {
-      if (options?.onSuccess) {
-        return options.onSuccess(data, request, context, ...rest)
-      }
-      await queryClient.invalidateQueries({
-        queryKey: keyFactory.getChallengeTeamListQueryKey(request.challengeId),
-      })
-      return undefined
+    onSuccess: async (data, request, ...rest) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getChallengeTeamListQueryKey(
+            request.challengeId,
+          ),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllSubmissionTeamsQueryKeys(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getChallengeRegistratableTeamsQueryKey(
+            request.challengeId,
+          ),
+        }),
+      ])
+      await options?.onSuccess?.(data, request, ...rest)
     },
   })
 }

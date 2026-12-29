@@ -60,7 +60,7 @@ export function ChallengeDetailPage({ projectId }: ChallengeDetailPageProps) {
   })
 
   const doLeaveChallenge = () => {
-    if (isAuthenticated && challenge && userProfile) {
+    if (isAuthenticated && challenge?.participantTeamId && userProfile) {
       /**
        * What does it mean to leave a challenge?
        * Simply leaving the participant team may not be enough...

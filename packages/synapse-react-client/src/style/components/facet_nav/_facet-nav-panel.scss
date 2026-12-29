@@ -39,24 +39,6 @@
         height: fit-content;
       }
 
-      .show button.dropdown-toggle,
-      button.dropdown-toggle:hover {
-        color: inherit;
-      }
-
-      .dropdown .btn {
-        // reset inherit margin/padding
-        margin: var(--facetNavPanel-btn-margin);
-        padding: var(--facetNavPanel-btn-padding);
-        border: 0;
-        border-radius: 0;
-
-        &.active:focus {
-          outline: none;
-        }
-      }
-
-      .dropdown .btn .btn,
       .ElementWithTooltip {
         padding: var(--facetNavPanel-btn-padding);
         margin: var(--facetNavPanel-btn-margin);

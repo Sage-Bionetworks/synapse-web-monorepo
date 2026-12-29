@@ -1,4 +1,3 @@
-import React from 'react'
 import NoSearchResults from '@/assets/icons/NoSearchResults'
 import { useGetEntity } from '@/synapse-queries/entity/useEntity'
 import { useSearchForumInfinite } from '@/synapse-queries/forum/useForum'
@@ -13,12 +12,13 @@ import {
 } from '@mui/material'
 import { Match } from '@sage-bionetworks/synapse-client'
 import { Project } from '@sage-bionetworks/synapse-types'
-import { useEffect, useState } from 'react'
+import { KeyboardEvent, ReactNode, useEffect, useState } from 'react'
+import { DiscussionLocation } from '@/utils/places/DiscussionPlaceToken'
 import DiscussionSearchResult from '../Forum/DiscussionSearchResult'
 import IconSvg from '../IconSvg/IconSvg'
 import { displayToast } from '../ToastMessage/ToastMessage'
 
-const NoSearchResultComponent = (): React.ReactNode => {
+const NoSearchResultComponent = (): ReactNode => {
   return (
     <Box
       sx={{
@@ -38,16 +38,19 @@ export type ForumSearchProps = {
   forumId: string
   projectId?: string
   onSearchResultsVisible?: (visible: boolean) => void
+  /** The path of a location in this forum; results link to it. Defaults to its Synapse discussion path */
+  getPath?: (location: DiscussionLocation) => string
 }
 
-export const ForumSearch = (props: ForumSearchProps): React.ReactNode => {
+export const ForumSearch = (props: ForumSearchProps): ReactNode => {
   const { onSearchResultsVisible } = props
   const [searchInput, setSearchInput] = useState<string>('')
   const [lastSearchTerm, setLastSearchTerm] = useState<string>('')
   const [isShowingResults, setIsShowingResults] = useState(false)
 
+  // The project name is shown only with results, so it is fetched only once they show
   const { data: entity } = useGetEntity<Project>(props.projectId, undefined, {
-    enabled: !!props.projectId,
+    enabled: !!props.projectId && isShowingResults,
   })
 
   const {
@@ -78,18 +81,18 @@ export const ForumSearch = (props: ForumSearchProps): React.ReactNode => {
   const onResetSearch = () => {
     setIsShowingResults(false)
     setSearchInput('')
+    onSearchResultsVisible?.(false)
   }
 
   function onSearch() {
+    if (!searchInput.trim()) {
+      onResetSearch()
+      return
+    }
     setLastSearchTerm(searchInput)
     setIsShowingResults(true)
+    onSearchResultsVisible?.(true)
   }
-
-  useEffect(() => {
-    if (onSearchResultsVisible) {
-      onSearchResultsVisible(isShowingResults)
-    }
-  }, [isShowingResults, onSearchResultsVisible])
 
   return (
     <div className="ForumSearch">
@@ -106,12 +109,13 @@ export const ForumSearch = (props: ForumSearchProps): React.ReactNode => {
           onChange={event => {
             setSearchInput(event.target.value)
           }}
-          onKeyDown={(event: any) => {
+          onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
             if (event.key === 'Enter') {
               onSearch()
             }
           }}
           slotProps={{
+            htmlInput: { 'aria-label': 'Search discussions' },
             input: {
               startAdornment: (
                 <InputAdornment position="start">
@@ -122,9 +126,8 @@ export const ForumSearch = (props: ForumSearchProps): React.ReactNode => {
                 <InputAdornment position="end">
                   <IconButton
                     size={'small'}
-                    onClick={() => {
-                      onResetSearch()
-                    }}
+                    aria-label="Clear search"
+                    onClick={onResetSearch}
                   >
                     <IconSvg icon="clear" wrap={false} />
                   </IconButton>
@@ -167,6 +170,7 @@ export const ForumSearch = (props: ForumSearchProps): React.ReactNode => {
                   <DiscussionSearchResult
                     threadId={match.threadId!}
                     replyId={match.replyId}
+                    getPath={props.getPath}
                   />
                 </div>
               ))}
@@ -178,7 +182,7 @@ export const ForumSearch = (props: ForumSearchProps): React.ReactNode => {
               color="primary"
               disabled={isFetchingNextPage}
               onClick={() => {
-                fetchNextPage()
+                void fetchNextPage()
               }}
               sx={{
                 mx: 1,

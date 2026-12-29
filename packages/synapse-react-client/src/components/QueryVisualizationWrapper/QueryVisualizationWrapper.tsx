@@ -1,4 +1,5 @@
 import { getDisplayValue } from '@/utils/functions/getDataFromFromStorage'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { unCamelCase } from '@/utils/functions/unCamelCase'
 import useMutuallyExclusiveState from '@/utils/hooks/useMutuallyExclusiveState'
 import { useQuery } from '@tanstack/react-query'
@@ -99,6 +100,7 @@ export function QueryVisualizationWrapper(
     enabledExternalAnalysisPlatforms = DEFAULT_ENABLED_ANALYSIS_PLATFORMS,
   } = props
 
+  const { displayOriginalColumnNames } = useSynapseContext()
   const columnAliases = useMemo(
     () => props.columnAliases ?? {},
     [props.columnAliases],
@@ -191,12 +193,14 @@ export function QueryVisualizationWrapper(
 
   const getColumnDisplayName = useCallback(
     (columnName: string, jsonPath?: string) => {
-      // SWC-5982: if force-display-original-column-names is set, then just return the string
-      const forceDisplayOriginalColumnName =
-        typeof localStorage !== 'undefined' &&
-        localStorage.getItem('force-display-original-column-names') === 'true'
+      // SWC-5982: SynapseWebClient (GWT) shows the original names by setting force-display-original-column-names
+      const isOriginalNameShown =
+        displayOriginalColumnNames ||
+        (typeof localStorage !== 'undefined' &&
+          localStorage.getItem('force-display-original-column-names') ===
+            'true')
 
-      if (!columnName || (forceDisplayOriginalColumnName && !jsonPath)) {
+      if (!columnName || (isOriginalNameShown && !jsonPath)) {
         return columnName
       }
       if (columnAliases[columnName]) {
@@ -217,7 +221,7 @@ export function QueryVisualizationWrapper(
       }
       return unCamelCase(columnName)
     },
-    [columnAliases, queryMetadata?.columnModels],
+    [columnAliases, queryMetadata?.columnModels, displayOriginalColumnNames],
   )
 
   const getHelpText = useCallback(

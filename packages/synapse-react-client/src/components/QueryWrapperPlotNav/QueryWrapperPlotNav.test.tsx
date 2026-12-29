@@ -1,7 +1,11 @@
-import { ELITE_MOCK_PROFILE } from '@/mocks/cohortBuilder/cohortBuilderMockProfiles'
+import {
+  ELITE_MOCK_PROFILE,
+  REFERENCE_TYPE_COLUMN_NAME,
+} from '@/mocks/cohortBuilder/cohortBuilderMockProfiles'
 import { getCohortBuilderHandlers } from '@/mocks/msw/handlers/cohortBuilderHandlers'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { SynapseContextType } from '@/utils/context/SynapseContext'
 import {
   ColumnSingleValueFilterOperator,
   FILTER_GROUP_CONCRETE_TYPE_VALUE,
@@ -56,7 +60,10 @@ const recordQueryRequest = async ({ request }: { request: Request }) => {
   }
 }
 
-function renderQueryWrapperPlotNav(props: Partial<QueryWrapperPlotNavProps>) {
+function renderQueryWrapperPlotNav(
+  props: Partial<QueryWrapperPlotNavProps>,
+  synapseContext?: Partial<SynapseContextType>,
+) {
   // Full access, so the few datasets are listed instead of withheld.
   server.use(
     ...getCohortBuilderHandlers({
@@ -73,7 +80,7 @@ function renderQueryWrapperPlotNav(props: Partial<QueryWrapperPlotNavProps>) {
       defaultShowPlots={false}
       {...props}
     />,
-    { wrapper: createWrapper() },
+    { wrapper: createWrapper(synapseContext) },
   )
 }
 
@@ -264,5 +271,39 @@ describe('QueryWrapperPlotNav facet filter visibility', () => {
     expect(
       screen.getByRole('button', { name: 'Hide filters' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('QueryWrapperPlotNav column names', () => {
+  const PRETTIFIED_NAME = 'Reference Type'
+
+  it('prettifies column names in column headers and facet chips by default', async () => {
+    renderQueryWrapperPlotNav({})
+
+    expect(
+      await screen.findByRole('columnheader', {
+        name: new RegExp(PRETTIFIED_NAME),
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: PRETTIFIED_NAME }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: REFERENCE_TYPE_COLUMN_NAME }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("shows column names as written in SQL when the Synapse context's displayOriginalColumnNames is set", async () => {
+    renderQueryWrapperPlotNav({}, { displayOriginalColumnNames: true })
+
+    expect(
+      await screen.findByRole('columnheader', {
+        name: new RegExp(REFERENCE_TYPE_COLUMN_NAME),
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: REFERENCE_TYPE_COLUMN_NAME }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(PRETTIFIED_NAME)).not.toBeInTheDocument()
   })
 })

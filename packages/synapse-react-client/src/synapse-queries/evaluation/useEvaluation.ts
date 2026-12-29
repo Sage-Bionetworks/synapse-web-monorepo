@@ -1,6 +1,9 @@
 import SynapseClient from '@/synapse-client'
 import { SynapseClientError, useSynapseContext } from '@/utils'
-import { EvaluationRoundListResponse } from '@sage-bionetworks/synapse-client'
+import {
+  ACCESS_TYPE,
+  EvaluationRoundListResponse,
+} from '@sage-bionetworks/synapse-client'
 import {
   Evaluation,
   GetEvaluationParameters,
@@ -16,6 +19,7 @@ import {
   UseQueryOptions,
 } from '@tanstack/react-query'
 import { getNextPageParamForPaginatedResults } from '../InfiniteQueryUtils'
+import { parseBooleanResult } from '../parseBooleanResult'
 
 export function useGetEvaluation(
   evaluationId: string,
@@ -26,6 +30,28 @@ export function useGetEvaluation(
     ...options,
     queryKey: keyFactory.getEvaluationByIdQueryKey(evaluationId),
     queryFn: () => SynapseClient.getEvaluation(evaluationId, accessToken),
+  })
+}
+
+/**
+ * Whether the caller has the given access to an evaluation.
+ */
+export function useGetEvaluationAccess(
+  evaluationId: string,
+  accessType: ACCESS_TYPE,
+  options?: Partial<UseQueryOptions<boolean, SynapseClientError>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getEvaluationAccessQueryKey(evaluationId, accessType),
+    queryFn: async () => {
+      const response: unknown =
+        await synapseClient.evaluationServicesClient.getRepoV1EvaluationEvalIdAccess(
+          { evalId: evaluationId, accessType },
+        )
+      return parseBooleanResult(response)
+    },
   })
 }
 

@@ -59,6 +59,7 @@ function createMockSynapseContext(
     isInExperimentalMode: false,
     enabledExperimentalFeatures: [],
     utcTime: false,
+    displayOriginalColumnNames: false,
     withErrorBoundary: false,
     downloadCartPageUrl: '/DownloadCart',
     // oxlint-disable-next-line @typescript-eslint/no-explicit-any

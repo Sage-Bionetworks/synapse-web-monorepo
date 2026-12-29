@@ -14,6 +14,7 @@ import {
   SubmissionState,
 } from '@sage-bionetworks/synapse-types'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { SynapseClient } from '../../index'
 import { SynapseNavDrawer, SynapseNavDrawerProps } from './SynapseNavDrawer'
 
@@ -223,5 +224,21 @@ describe('SynapseNavDrawer tests', () => {
     expect(
       screen.queryByLabelText('Data Access Management'),
     ).not.toBeInTheDocument()
+  })
+
+  it('Opens the new project dialog from the Projects menu button', async () => {
+    mockGetUserBundle.mockResolvedValue({
+      ...mockUserBundle,
+      isARReviewer: false,
+    })
+
+    renderComponent()
+
+    await userEvent.click(await screen.findByLabelText('Projects'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Create a New Project' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Create a new Project' })
   })
 })
