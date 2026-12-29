@@ -139,6 +139,13 @@ function ColumnNamesProbe() {
     : 'Prettified column names'
 }
 
+/** Says whether the app's wiki tables show their query when their widget doesn't say */
+function WikiTableQueryProbe() {
+  return useSynapseContext().wikiTablesShowQueryByDefault
+    ? 'Wiki table queries shown'
+    : 'Wiki table queries hidden'
+}
+
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 
 const App = createRoutesStub([
@@ -164,6 +171,7 @@ const App = createRoutesStub([
         Component: () => null,
       },
       { path: '/column-names', Component: ColumnNamesProbe },
+      { path: '/wiki-table-query', Component: WikiTableQueryProbe },
     ],
   },
 ])
@@ -1183,6 +1191,12 @@ describe('the app shell', () => {
     render(<App initialEntries={['/column-names']} />)
 
     expect(await screen.findByText('Original column names')).toBeVisible()
+  })
+
+  it("shows a wiki table's query unless its widget hides it, as SynapseWebClient does", async () => {
+    render(<App initialEntries={['/wiki-table-query']} />)
+
+    expect(await screen.findByText('Wiki table queries shown')).toBeVisible()
   })
 })
 

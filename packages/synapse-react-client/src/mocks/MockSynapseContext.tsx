@@ -12,6 +12,7 @@ export const MOCK_CONTEXT_VALUE: SynapseContextType = {
   isAuthenticated: true,
   utcTime: false,
   displayOriginalColumnNames: false,
+  wikiTablesShowQueryByDefault: false,
   isInExperimentalMode: false,
   enabledExperimentalFeatures: [],
   downloadCartPageUrl: '/DownloadCart',

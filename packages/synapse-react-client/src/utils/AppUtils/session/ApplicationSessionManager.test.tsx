@@ -62,6 +62,7 @@ describe('ApplicationSessionManager wiring tests', () => {
       downloadCartPageUrl: '/my-downloads',
       appId: 'test-app',
       displayOriginalColumnNames: true,
+      wikiTablesShowQueryByDefault: true,
     })
 
     await waitFor(() => {
@@ -78,6 +79,7 @@ describe('ApplicationSessionManager wiring tests', () => {
       expect(synapse.downloadCartPageUrl).toBe('/my-downloads')
       expect(synapse.appId).toBe('test-app')
       expect(synapse.displayOriginalColumnNames).toBe(true)
+      expect(synapse.wikiTablesShowQueryByDefault).toBe(true)
     })
   })
 
@@ -85,5 +87,11 @@ describe('ApplicationSessionManager wiring tests', () => {
     const { result } = render()
 
     expect(result.current.synapse.displayOriginalColumnNames).toBe(false)
+  })
+
+  it("hides wiki tables' queries by default unless the app asks to show them", () => {
+    const { result } = render()
+
+    expect(result.current.synapse.wikiTablesShowQueryByDefault).toBe(false)
   })
 })

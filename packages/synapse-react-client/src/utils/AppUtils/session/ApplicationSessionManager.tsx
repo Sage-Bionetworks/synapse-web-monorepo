@@ -30,6 +30,7 @@ export type ApplicationSessionManagerProps = PropsWithChildren<{
   ) => void
   appId?: SynapseContextType['appId']
   displayOriginalColumnNames?: SynapseContextType['displayOriginalColumnNames']
+  wikiTablesShowQueryByDefault?: SynapseContextType['wikiTablesShowQueryByDefault']
   /* If true, redirects unauthenticated users to OneSage login after session initialization. Users signed in to a realm other than `defaultRealmId` are signed out first, so they are redirected as well. */
   requireAuthentication?: boolean
 }>
@@ -56,6 +57,7 @@ export function ApplicationSessionManager(
     downloadCartPageUrl,
     appId,
     displayOriginalColumnNames,
+    wikiTablesShowQueryByDefault,
     requireAuthentication,
     defaultRealmId,
     ...hookOptions
@@ -86,6 +88,7 @@ export function ApplicationSessionManager(
           utcTime: isHydrated && getUseUtcTimeFromCookie(),
           downloadCartPageUrl,
           displayOriginalColumnNames,
+          wikiTablesShowQueryByDefault,
           appId: appId,
         }}
       >

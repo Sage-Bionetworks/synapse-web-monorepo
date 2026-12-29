@@ -9,7 +9,11 @@ import {
   RenderResult,
   screen,
 } from '@testing-library/react'
-import SynapsePlot, { SynapsePlotProps } from './SynapsePlot'
+import SynapsePlot, {
+  getSynapsePlotLayout,
+  SynapsePlotProps,
+  SynapsePlotWidgetParams,
+} from './SynapsePlot'
 
 const customPlotClickCallback = vi.fn()
 
@@ -55,5 +59,47 @@ describe('SynapsePlot', () => {
       exact: true,
     })
     expect(svgXAxisElement).toBeDefined()
+  })
+})
+
+describe('getSynapsePlotLayout', () => {
+  const params: SynapsePlotWidgetParams = {
+    query: 'SELECT a, b FROM syn123',
+    type: 'bar',
+    title: 'Counts',
+    showlegend: false,
+    barmode: 'group',
+  }
+
+  it('lays out the title, legend and bar mode, with no axis settings when none are given', () => {
+    expect(getSynapsePlotLayout(params)).toEqual({
+      title: 'Counts',
+      showlegend: false,
+      barmode: 'group',
+    })
+  })
+
+  it.each([
+    [
+      { xtitle: 'Sample', xaxistype: 'category' as const },
+      { xaxis: { title: 'Sample', type: 'category' } },
+    ],
+    [
+      { ytitle: 'Count', yaxistype: 'log' as const },
+      { yaxis: { title: 'Count', type: 'log' } },
+    ],
+    [{ yaxistype: 'log' as const }, { yaxis: { type: 'log' } }],
+    [
+      { hideXAxisTickLabels: true, hideYAxisTickLabels: true },
+      {
+        xaxis: { showticklabels: false },
+        yaxis: { showticklabels: false },
+      },
+    ],
+    [{ footnote: 'Source: syn123' }, { margin: { b: 40 } }],
+  ])('lays out %o as %o', (axisParams, layout) => {
+    expect(getSynapsePlotLayout({ ...params, ...axisParams })).toEqual(
+      expect.objectContaining(layout),
+    )
   })
 })

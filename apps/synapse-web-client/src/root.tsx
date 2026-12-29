@@ -179,6 +179,8 @@ export default function Root() {
           appId={oneSageAppId}
           // Users write SQL against tables by these names, as SynapseWebClient shows them
           displayOriginalColumnNames
+          // As in SynapseWebClient, a wiki table shows its query unless its widget hides it
+          wikiTablesShowQueryByDefault
         >
           <GlobalIsEditingContextProvider {...isEditingStore}>
             <UnsavedChangesPrompt isEditingStore={isEditingStore} />
