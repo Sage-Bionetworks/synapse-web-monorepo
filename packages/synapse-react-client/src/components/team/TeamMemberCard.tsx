@@ -37,7 +37,7 @@ export default function TeamMemberCard({
   userProfile,
   isViewerAdmin,
 }: TeamMemberCardProps) {
-  const { accessToken } = useSynapseContext()
+  const { isAuthenticated } = useSynapseContext()
   const principalId = userProfile.ownerId
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false)
   const { mutate: setIsAdmin } = useSetTeamMemberIsAdmin({
@@ -75,7 +75,7 @@ export default function TeamMemberCard({
         userProfile={userProfile}
         preSignedURL={userProfile.clientPreSignedURL}
         size={MEDIUM_USER_CARD}
-        hideEmail={!accessToken}
+        hideEmail={!isAuthenticated}
         link={getProfilePlacePath({ userId: principalId })}
         menuActions={menuActions}
       />

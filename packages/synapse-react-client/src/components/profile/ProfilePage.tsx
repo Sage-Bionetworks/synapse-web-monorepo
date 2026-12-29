@@ -7,8 +7,8 @@ import OrientationBanner, {
 } from '@/components/OrientationBanner/OrientationBanner'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import {
-  useGetCurrentUserProfile,
   useGetPrincipalIdForAlias,
+  useGetSignedInUserProfile,
   useGetUserProfile,
 } from '@/synapse-queries/user/useUserBundle'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
@@ -217,10 +217,9 @@ function OAuthBoundRedirect({ path }: { path: string }) {
  * are replaced by the user's ID. Only the owner sees areas other than the profile.
  */
 export default function ProfilePage({ place }: ProfilePageProps) {
-  const { accessToken } = useSynapseContext()
-  const isSignedIn = Boolean(accessToken)
+  const { isAuthenticated: isSignedIn } = useSynapseContext()
   const { data: currentUser, error: currentUserError } =
-    useGetCurrentUserProfile({ enabled: isSignedIn })
+    useGetSignedInUserProfile()
   const viewer = { currentUserId: currentUser?.ownerId }
   const beforeLookup = resolveProfilePlace(place, viewer)
   const isLookingUpAlias = beforeLookup.kind === 'lookupAlias'

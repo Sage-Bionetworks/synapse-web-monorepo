@@ -97,8 +97,11 @@ export function useGetAccessApprovalInfo(
     UseQueryOptions<BatchAccessApprovalInfoResponse, SynapseClientError>
   >,
 ) {
-  const { accessToken, keyFactory, synapseClient } = useSynapseContext()
-  const isSignedIn = accessToken != null
+  const {
+    isAuthenticated: isSignedIn,
+    keyFactory,
+    synapseClient,
+  } = useSynapseContext()
   const { data: currentUserProfile } = useGetCurrentUserProfile({
     enabled: isSignedIn,
   })

@@ -60,6 +60,28 @@ export function useGetCurrentUserProfile(
   })
 }
 
+/**
+ * The signed-in user's profile and the error of getting it. `data` is undefined while the profile loads and for a
+ * signed-out viewer, whatever the cache holds: a signed-out viewer's cache may hold the anonymous user's profile.
+ * `isPending` is true only while a signed-in user's profile loads.
+ *
+ * @param options.enabled false when the caller won't use the profile, so it isn't fetched and none is given
+ */
+export function useGetSignedInUserProfile(
+  options: { enabled?: boolean } = {},
+): {
+  data: UserProfile | undefined
+  isPending: boolean
+  error: SynapseClientError | null
+} {
+  const { isAuthenticated } = useSynapseContext()
+  const enabled = isAuthenticated && (options.enabled ?? true)
+  const { data, isPending, error } = useGetCurrentUserProfile({ enabled })
+  return enabled
+    ? { data, isPending, error }
+    : { data: undefined, isPending: false, error: null }
+}
+
 export function useSuspenseGetCurrentUserProfile(
   options?: Partial<UseQueryOptions<UserProfile, SynapseClientError>>,
 ) {

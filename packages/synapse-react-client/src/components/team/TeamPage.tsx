@@ -9,7 +9,7 @@ import {
   useGetMembershipStatus,
 } from '@/synapse-queries/team/useTeamMembers'
 import {
-  useGetCurrentUserProfile,
+  useGetSignedInUserProfile,
   useIsCurrentUserACTMember,
 } from '@/synapse-queries/user/useUserBundle'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
@@ -106,9 +106,7 @@ type TeamDialog = 'invite' | 'edit' | 'delete' | 'leave' | 'projects' | 'map'
 export default function TeamPage({ teamId }: TeamPageProps) {
   const { isAuthenticated: isSignedIn } = useSynapseContext()
   const { data: team, error: teamError } = useGetTeam(teamId)
-  const { data: currentUser } = useGetCurrentUserProfile({
-    enabled: isSignedIn,
-  })
+  const { data: currentUser } = useGetSignedInUserProfile()
   const userId = currentUser?.ownerId ?? ''
   const { data: status } = useGetMembershipStatus(teamId, userId, {
     enabled: Boolean(userId),

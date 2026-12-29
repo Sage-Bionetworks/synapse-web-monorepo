@@ -116,7 +116,7 @@ function renderTabs(
         targetEntityType,
       }),
     {
-      wrapper: createWrapper(signedIn ? undefined : { accessToken: undefined }),
+      wrapper: createWrapper(signedIn ? undefined : { isAuthenticated: false }),
     },
   ).result
 }

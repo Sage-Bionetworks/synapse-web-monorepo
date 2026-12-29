@@ -1,3 +1,4 @@
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID, mockUserBundle } from '@/mocks/user/mock_user_profile'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
@@ -10,6 +11,7 @@ import {
   Team,
   TeamMember,
   TeamMembershipStatus,
+  UserProfile,
 } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -50,6 +52,7 @@ const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 const TEAM_ID = '5001'
 const VIEWER_ID = String(MOCK_USER_ID)
 const MANAGER_ID = '7000'
+const ANONYMOUS_USER_ID = '273950'
 
 const TEAM: Team = {
   id: TEAM_ID,
@@ -208,14 +211,24 @@ function usePageHandlers({
   return { managers, members }
 }
 
-function renderPage({ signedIn = true } = {}) {
+function renderPage({
+  signedIn = true,
+  cachedCurrentUserProfile,
+}: { signedIn?: boolean; cachedCurrentUserProfile?: UserProfile } = {}) {
   const router = createMemoryRouter(
     [{ path: '*', element: <TeamPage teamId={TEAM_ID} /> }],
     { initialEntries: [`/Team:${TEAM_ID}`] },
   )
+  // A signed-out visitor still holds the anonymous user's access token
   const { wrapperFn, queryClient } = createWrapperAndQueryClient(
-    signedIn ? {} : { accessToken: undefined, isAuthenticated: false },
+    signedIn ? {} : { isAuthenticated: false },
   )
+  if (cachedCurrentUserProfile) {
+    queryClient.setQueryData(
+      MOCK_CONTEXT_VALUE.keyFactory.getCurrentUserProfileQueryKey(),
+      cachedCurrentUserProfile,
+    )
+  }
   render(<RouterProvider router={router} />, { wrapper: wrapperFn })
   return { queryClient }
 }
@@ -395,6 +408,30 @@ describe('TeamPage', () => {
     expect(screen.queryByText(TEAM_EMAIL_LABEL)).not.toBeInTheDocument()
     expect(screen.queryByText(PUBLIC_JOIN_TEXT)).not.toBeInTheDocument()
     expect(screen.queryByText(TEAM_CLOSED_TEXT)).not.toBeInTheDocument()
+  })
+
+  it("doesn't ask about the membership of the anonymous user whose profile is cached", async () => {
+    usePageHandlers()
+    const membershipRequests: string[] = []
+    const onRequestStart = ({ request }: { request: Request }) => {
+      if (new URL(request.url).pathname.includes(`/team/${TEAM_ID}/member/`)) {
+        membershipRequests.push(request.url)
+      }
+    }
+    server.events.on('request:start', onRequestStart)
+    onTestFinished(() => {
+      server.events.removeListener('request:start', onRequestStart)
+    })
+    renderPage({
+      signedIn: false,
+      cachedCurrentUserProfile: {
+        ...mockUserBundle.userProfile!,
+        ownerId: ANONYMOUS_USER_ID,
+      },
+    })
+
+    expect(await screen.findByRole('button', { name: 'Join' })).toBeVisible()
+    expect(membershipRequests).toEqual([])
   })
 
   it('labels each manager card', async () => {

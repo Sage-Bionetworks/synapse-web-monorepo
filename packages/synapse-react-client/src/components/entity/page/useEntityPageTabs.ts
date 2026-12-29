@@ -37,8 +37,7 @@ export function useEntityPageTabs({
   projectBundle,
   targetEntityType,
 }: UseEntityPageTabsInput): EntityPageTabs {
-  const { accessToken } = useSynapseContext()
-  const isSignedIn = accessToken != null
+  const { isAuthenticated: isSignedIn } = useSynapseContext()
   const canEdit = projectBundle?.permissions?.canEdit ?? true
   const checksContent = !canEdit
 

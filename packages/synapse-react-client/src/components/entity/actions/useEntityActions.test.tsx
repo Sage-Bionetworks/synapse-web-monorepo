@@ -224,7 +224,7 @@ type RenderOptions = {
 function renderInRouter(ui: ReactNode, { isSignedOut }: RenderOptions = {}) {
   const { wrapperFn: ContextWrapper, queryClient } =
     createWrapperAndQueryClient(
-      isSignedOut ? { accessToken: undefined } : undefined,
+      isSignedOut ? { isAuthenticated: false } : undefined,
     )
   const result = render(
     <ContextWrapper>

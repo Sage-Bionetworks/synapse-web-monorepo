@@ -166,7 +166,7 @@ describe('useGetAccessApprovalInfo', () => {
   it('sends no request when signed out', async () => {
     const requestCount = recordApprovalInfoRequests()
     const { wrapperFn, queryClient } = createWrapperAndQueryClient({
-      accessToken: undefined,
+      isAuthenticated: false,
     })
     const { result } = renderHook(() => useGetAccessApprovalInfo([AR_ID]), {
       wrapper: wrapperFn,

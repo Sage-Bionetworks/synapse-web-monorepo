@@ -79,8 +79,7 @@ export function useEntityDownloadActions({
   restrictionInformationError,
   dataFileHandle,
 }: UseEntityDownloadActionsOptions): EntityDownloadActions {
-  const { accessToken } = useSynapseContext()
-  const isLoggedIn = Boolean(accessToken)
+  const { isAuthenticated: isLoggedIn } = useSynapseContext()
   const navigate = useNavigate()
   const { downloadFile } = useDirectDownloadHandler()
   const linkTo = useNavigationAction()

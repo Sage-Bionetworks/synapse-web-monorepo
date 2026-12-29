@@ -103,7 +103,7 @@ function renderCard(
       isViewerAdmin={isViewerAdmin}
     />,
     {
-      wrapper: createWrapper(isSignedIn ? {} : { accessToken: undefined }),
+      wrapper: createWrapper(isSignedIn ? {} : { isAuthenticated: false }),
     },
   )
   return userEvent.setup()

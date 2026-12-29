@@ -194,7 +194,7 @@ function renderHarness(
 ) {
   const action = vi.fn()
   const Wrapper = createWrapper({
-    accessToken: isLoggedIn ? 'token' : undefined,
+    isAuthenticated: isLoggedIn,
   })
   render(
     <Wrapper>

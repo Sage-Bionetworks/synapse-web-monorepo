@@ -1,12 +1,16 @@
 import { server } from '@/mocks/msw/server'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
 import { FILE_HANDLE_BATCH } from '@/utils/APIConstants'
 import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
 import {
   BatchFileResult,
   FileHandleAssociateType,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { FileHandleLink } from './FileHandleLink'
 
@@ -71,4 +75,51 @@ describe('FileHandleLink', () => {
       await screen.findByRole('button', { name: '1234' }),
     ).toBeInTheDocument()
   })
+
+  describe.each([
+    { isAuthenticated: true, opensFile: true },
+    // A signed-out visitor still holds the anonymous user's access token
+    { isAuthenticated: false, opensFile: false },
+  ])(
+    'when isAuthenticated is $isAuthenticated',
+    ({ isAuthenticated, opensFile }) => {
+      it(`${opensFile ? 'opens' : 'does not open'} the file on click`, async () => {
+        server.use(
+          http.get(
+            `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/file/v1/fileHandle/1234/url`,
+            () => HttpResponse.json('https://example.com/report.pdf'),
+          ),
+        )
+        const open = vi.spyOn(window, 'open').mockReturnValue(null)
+        onTestFinished(() => open.mockRestore())
+        const { wrapperFn, queryClient } = createWrapperAndQueryClient({
+          isAuthenticated,
+        })
+        render(
+          <FileHandleLink
+            creatorFileHandleId="1234"
+            displayValue="report.pdf"
+            showDownloadIcon={false}
+          />,
+          { wrapper: wrapperFn },
+        )
+
+        await userEvent.click(
+          screen.getByRole('button', { name: 'report.pdf' }),
+        )
+
+        if (opensFile) {
+          await waitFor(() =>
+            expect(open).toHaveBeenCalledWith(
+              'https://example.com/report.pdf',
+              '_blank',
+            ),
+          )
+        } else {
+          // The click starts no request for the file's URL
+          expect(queryClient.getMutationCache().getAll()).toEqual([])
+        }
+      })
+    },
+  )
 })

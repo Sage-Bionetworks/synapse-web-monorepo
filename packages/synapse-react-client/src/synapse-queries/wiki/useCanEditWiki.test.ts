@@ -77,7 +77,7 @@ describe('useCanEditWiki', () => {
     server.use(getEntityPermissionsHandler(REPO, { canEdit: true }))
     const { result, queryClient } = renderUseCanEditWiki(
       { ownerObjectType: ObjectType.ENTITY, ownerObjectId: 'syn123' },
-      { accessToken: undefined },
+      { isAuthenticated: false },
     )
 
     expect(result.current).toBe(false)

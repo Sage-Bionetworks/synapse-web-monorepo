@@ -80,10 +80,9 @@ export type EntityActionPreflight = {
 export function useEntityActionPreflight(
   permissions: UserEntityPermissions | undefined,
 ): EntityActionPreflight {
-  const { accessToken } = useSynapseContext()
+  const { isAuthenticated: isLoggedIn } = useSynapseContext()
   const navigate = useNavigate()
   const [showCertificationDialog, setShowCertificationDialog] = useState(false)
-  const isLoggedIn = Boolean(accessToken)
 
   const runChecked = useCallback(
     (check: PreflightCheck, action: () => void) => {

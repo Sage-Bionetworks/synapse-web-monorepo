@@ -1,5 +1,7 @@
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { server } from '@/mocks/msw/server'
+import { MOCK_ANONYMOUS_PRINCIPAL_ID } from '@/mocks/realm/mockRealmPrincipal'
 import {
   MOCK_USER_ID,
   MOCK_USER_ID_2,
@@ -8,7 +10,7 @@ import {
   mockUserProfileData,
   mockUserProfileData2,
 } from '@/mocks/user/mock_user_profile'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import { USER_PROFILE, USER_PROFILE_ID } from '@/utils/APIConstants'
 import {
   BackendDestinationEnum,
@@ -20,6 +22,7 @@ import {
   parseProfilePlaceToken,
 } from '@/utils/places/ProfilePlaceToken'
 import { getTeamSearchPath } from '@/utils/places/TeamSearchPlaceToken'
+import type { UserProfile } from '@sage-bionetworks/synapse-types'
 import {
   getDefaultNormalizer,
   render,
@@ -109,13 +112,27 @@ function ProfileRoute() {
 
 let router: DataRouter
 
-function renderPage(path: string, { signedIn = true } = {}) {
+function renderPage(
+  path: string,
+  {
+    signedIn = true,
+    cachedCurrentUserProfile,
+  }: { signedIn?: boolean; cachedCurrentUserProfile?: UserProfile } = {},
+) {
   router = createMemoryRouter([{ path: '*', element: <ProfileRoute /> }], {
     initialEntries: [path],
   })
-  render(<RouterProvider router={router} />, {
-    wrapper: createWrapper(signedIn ? undefined : { accessToken: undefined }),
-  })
+  // A signed-out visitor still holds the anonymous user's access token
+  const { wrapperFn, queryClient } = createWrapperAndQueryClient(
+    signedIn ? undefined : { isAuthenticated: false },
+  )
+  if (cachedCurrentUserProfile) {
+    queryClient.setQueryData(
+      MOCK_CONTEXT_VALUE.keyFactory.getCurrentUserProfileQueryKey(),
+      cachedCurrentUserProfile,
+    )
+  }
+  render(<RouterProvider router={router} />, { wrapper: wrapperFn })
 }
 
 async function expectReplacedWith(path: string) {
@@ -146,6 +163,22 @@ describe('ProfilePage', () => {
       expect(vi.mocked(displayToast)).not.toHaveBeenCalled()
     },
   )
+
+  it("asks a signed-out user to log in for v/projects, though the anonymous user's profile is cached", async () => {
+    renderPage('/Profile:v/projects', {
+      signedIn: false,
+      cachedCurrentUserProfile: {
+        ...mockUserProfileData,
+        ownerId: String(MOCK_ANONYMOUS_PRINCIPAL_ID),
+      },
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      PLEASE_LOGIN_TEXT,
+    )
+    expect(screen.queryByText(ANY_AREA_CONTENT)).toBeNull()
+    expect(router.state.location.pathname).toBe('/Profile:v/projects')
+  })
 
   it("replaces 'v' with the signed-in user's ID, then shows their area", async () => {
     renderPage('/Profile:V/projects/team/5')

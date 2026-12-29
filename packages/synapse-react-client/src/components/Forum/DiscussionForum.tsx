@@ -74,8 +74,7 @@ export default function DiscussionForum(props: DiscussionForumProps) {
   const { threadId, replyId } = location
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { accessToken, keyFactory } = useSynapseContext()
-  const isSignedIn = accessToken != null
+  const { isAuthenticated: isSignedIn, keyFactory } = useSynapseContext()
   const [isShowingSearchResults, setIsShowingSearchResults] = useState(false)
   const [isShowingFollowers, setIsShowingFollowers] = useState(false)
   const [isShowingSignIn, setIsShowingSignIn] = useState(false)

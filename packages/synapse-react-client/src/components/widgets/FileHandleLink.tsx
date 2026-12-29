@@ -43,7 +43,7 @@ export const FileHandleLink = (props: FileHandleLinkProps): React.ReactNode => {
     displayValue,
     buttonVariant,
   } = props
-  const { accessToken } = useSynapseContext()
+  const { accessToken, isAuthenticated } = useSynapseContext()
   const fileHandleId =
     fileHandleAssociation?.fileHandleId ?? creatorFileHandleId
   const shouldLookUpFileName = displayValue === undefined
@@ -92,7 +92,7 @@ export const FileHandleLink = (props: FileHandleLinkProps): React.ReactNode => {
     <IconSvg icon="download" wrap={buttonVariant === undefined} />
   )
   const onClick = () => {
-    if (accessToken) {
+    if (isAuthenticated) {
       openFile()
     }
   }
