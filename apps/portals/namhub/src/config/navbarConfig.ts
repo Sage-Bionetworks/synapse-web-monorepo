@@ -34,6 +34,10 @@ export const navbarConfig: NavbarConfig = {
       path: 'https://nhdcc.wpenginepowered.com/',
     },
     {
+      name: 'Contribute Data',
+      path: 'https://help.namhub.org/help/how-to-contribute-data-overview',
+    },
+    {
       name: 'Help',
       path: 'https://help.namhub.org/help',
     },
