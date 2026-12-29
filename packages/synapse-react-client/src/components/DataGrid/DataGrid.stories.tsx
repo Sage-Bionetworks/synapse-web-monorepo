@@ -6,6 +6,7 @@ import { SelectionWithId } from '@sage-bionetworks/react-datasheet-grid'
 import DataGrid from './DataGrid'
 import { DataGridRow, Operation } from './DataGridTypes'
 import { GRID_ROW_REACT_KEY_PROPERTY } from './utils/DataGridUtils'
+import { GRID_CELL_LIMIT } from './utils/gridCellUsage'
 import {
   getSchemaPropertiesInfo,
   SchemaPropertiesMap,
@@ -613,8 +614,8 @@ export const WithNumberOrEnumColumns: Story = {
   ),
 }
 
-const LARGE_GRID_ROW_COUNT = 20_000
 const LARGE_GRID_COLUMN_COUNT = 50
+const LARGE_GRID_ROW_COUNT = GRID_CELL_LIMIT / LARGE_GRID_COLUMN_COUNT
 
 const largeGridColumnTemplates: SchemaPropertiesMap = {
   ...sampleSchemaPropertiesInfo,
@@ -710,8 +711,9 @@ function LargeGridStory() {
 }
 
 /**
- * 20,000 rows by 50 columns (1,000,000 cells) of every column type, for
- * checking that scrolling stays smooth on a grid this large.
+ * 20,000 rows by 50 columns of every column type, at the cell limit
+ * (1,000,000 cells), for checking that scrolling stays smooth on a grid this
+ * large.
  */
 export const LargeGrid: Story = {
   render: () => <LargeGridStory />,
