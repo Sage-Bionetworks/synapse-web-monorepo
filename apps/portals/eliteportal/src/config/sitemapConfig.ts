@@ -8,33 +8,45 @@ import {
   studiesSql,
   datasetsSql,
   modelsSql,
+  computationalSql,
 } from './resources'
 
 const detailPages: DetailPageConfig[] = [
   {
-    path: 'Explore/Projects/DetailsPage',
+    path: 'Explore/Projects',
     sql: projectsSql,
     primaryKeyColumn: 'shortName',
+    urlParamStyle: 'path-segment',
   },
   {
-    path: 'Explore/Programs/DetailsPage',
+    path: 'Explore/Programs',
     sql: programsSql,
     primaryKeyColumn: 'program',
+    urlParamStyle: 'path-segment',
   },
   {
-    path: 'Explore/Studies/DetailsPage',
+    path: 'Explore/Studies',
     sql: studiesSql,
     primaryKeyColumn: 'studyKey',
+    urlParamStyle: 'path-segment',
   },
   {
-    path: 'Explore/Datasets/DetailsPage',
+    path: 'Explore/Datasets',
     sql: datasetsSql,
     primaryKeyColumn: 'id',
+    urlParamStyle: 'path-segment',
   },
   {
-    path: 'Explore/Models/DetailsPage',
+    path: 'Explore/Models',
     sql: modelsSql,
     primaryKeyColumn: 'id',
+    urlParamStyle: 'path-segment',
+  },
+  {
+    path: 'Explore/Computational Tools',
+    sql: computationalSql,
+    primaryKeyColumn: 'name',
+    urlParamStyle: 'path-segment',
   },
 ]
 

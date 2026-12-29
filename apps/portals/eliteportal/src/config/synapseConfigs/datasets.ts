@@ -9,8 +9,9 @@ const rgbIndex = 0
 export const datasetColumnLinks: LabelLinkConfig = [
   {
     isMarkdown: false,
-    baseURL: 'Explore/Datasets/DetailsPage',
+    baseURL: 'Explore/Datasets',
     URLColumnName: 'id',
+    urlParamStyle: 'path-segment',
     matchColumnName: 'name',
     overrideValueWithRowID: true,
   },
@@ -62,6 +63,7 @@ export const datasetCardConfiguration: CardConfiguration = {
     isMarkdown: false,
     matchColumnName: 'id',
     URLColumnName: 'id',
-    baseURL: 'Explore/Datasets/DetailsPage',
+    baseURL: 'Explore/Datasets',
+    urlParamStyle: 'path-segment',
   },
 }

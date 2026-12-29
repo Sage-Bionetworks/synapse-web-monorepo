@@ -103,8 +103,9 @@ const StudyDataTabContent = [
                 {
                   matchColumnName: DATA_TABLE_COLUMN_NAMES.STUDY,
                   isMarkdown: false,
-                  baseURL: 'Explore/Studies/DetailsPage',
+                  baseURL: 'Explore/Studies',
                   URLColumnName: 'studyKey',
+                  urlParamStyle: 'path-segment',
                   wrapValueWithParens: false,
                 },
               ],

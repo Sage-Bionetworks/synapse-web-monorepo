@@ -31,8 +31,9 @@ export const studyCardConfiguration: CardConfiguration = {
   secondaryLabelLimit: 4,
   titleLinkConfig: {
     isMarkdown: false,
-    baseURL: 'Explore/Studies/DetailsPage',
+    baseURL: 'Explore/Studies',
     URLColumnName: 'studyKey',
+    urlParamStyle: 'path-segment',
     matchColumnName: 'studyKey',
     target: TargetEnum.CURRENT_WINDOW,
   },
@@ -48,7 +49,7 @@ export const studyCardConfiguration: CardConfiguration = {
       matchColumnName: 'projectFullName',
       overrideLinkURLColumnName: 'project',
       overrideLinkURLColumnTransform: shortName =>
-        `/Explore/Projects/DetailsPage?shortName=${shortName}`,
+        `/Explore/Projects/${encodeURIComponent(shortName)}`,
     },
   ],
   genericCardSchema: {

@@ -33,9 +33,36 @@ import {
   upsetPlotSql,
   whatWeDoSql,
 } from '../config/resources'
-import { useNavigate } from 'react-router'
+import { type MetaArgs, type MetaDescriptor, useNavigate } from 'react-router'
 import { HomePageThemeProvider } from '@/themes/HomePageThemeProvider'
 import { visuallyHidden } from 'synapse-react-client'
+import { mergeMeta } from '@sage-bionetworks/synapse-portal-framework/utils/mergeMeta'
+
+export function meta(args: MetaArgs): MetaDescriptor[] {
+  const portalDescription = import.meta.env.VITE_PORTAL_DESCRIPTION
+  const portalUrl = `https://${import.meta.env.VITE_PORTAL_KEY}.synapse.org`
+  return mergeMeta(args, [
+    { title: import.meta.env.VITE_PORTAL_NAME },
+    { name: 'description', content: portalDescription },
+    {
+      'script:ld+json': {
+        '@context': 'https://schema.org',
+        '@type': 'DataCatalog',
+        '@id': portalUrl,
+        name: import.meta.env.VITE_PORTAL_NAME,
+        description: portalDescription,
+        provider: [
+          {
+            '@type': 'Organization',
+            '@id': 'Sage Bionetworks',
+            name: 'Sage Bionetworks',
+            url: 'https://www.synapse.org/',
+          },
+        ],
+      },
+    },
+  ])
+}
 
 function HomePageInternal() {
   const theme = useTheme()
@@ -217,8 +244,7 @@ function HomePageInternal() {
                       facetsToPlot: ['dataTypes'],
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'LLFS',
-                      detailsPagePath:
-                        '/Explore/Studies/DetailsPage?studyKey=LLFS',
+                      detailsPagePath: '/Explore/Studies/LLFS',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },
@@ -229,8 +255,7 @@ function HomePageInternal() {
                       facetsToPlot: ['dataTypes'],
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'NECS_APOE',
-                      detailsPagePath:
-                        '/Explore/Studies/DetailsPage?studyKey=NECS_APOE',
+                      detailsPagePath: '/Explore/Studies/NECS_APOE',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },
@@ -241,8 +266,7 @@ function HomePageInternal() {
                       facetsToPlot: ['dataTypes'],
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'Arivale_SWS',
-                      detailsPagePath:
-                        '/Explore/Studies/DetailsPage?studyKey=Arivale_SWS',
+                      detailsPagePath: '/Explore/Studies/Arivale_SWS',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },
@@ -263,8 +287,7 @@ function HomePageInternal() {
                       facetsToPlot: ['dataTypes'],
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'MRGWAS',
-                      detailsPagePath:
-                        '/Explore/Studies/DetailsPage?studyKey=MRGWAS',
+                      detailsPagePath: '/Explore/Studies/MRGWAS',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },
@@ -275,8 +298,7 @@ function HomePageInternal() {
                       facetsToPlot: ['dataTypes'],
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'Aging-PheWAS',
-                      detailsPagePath:
-                        '/Explore/Studies/DetailsPage?studyKey=Aging-PheWAS',
+                      detailsPagePath: '/Explore/Studies/Aging-PheWAS',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },
@@ -298,8 +320,7 @@ function HomePageInternal() {
                       facetsToPlot: ['dataTypes'],
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'G_M-OSLAMS',
-                      detailsPagePath:
-                        '/Explore/Studies/DetailsPage?studyKey=G_M-OSLAMS',
+                      detailsPagePath: '/Explore/Studies/G_M-OSLAMS',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },
@@ -312,7 +333,7 @@ function HomePageInternal() {
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'Gorbunova_CP_Transcriptomics',
                       detailsPagePath:
-                        '/Explore/Studies/DetailsPage?studyKey=Gorbunova_CP_Transcriptomics',
+                        '/Explore/Studies/Gorbunova_CP_Transcriptomics',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },
@@ -323,8 +344,7 @@ function HomePageInternal() {
                       facetsToPlot: ['dataTypes'],
                       selectFacetColumnName: 'studyKey',
                       selectFacetColumnValue: 'LC_CP_OMICS',
-                      detailsPagePath:
-                        '/Explore/Studies/DetailsPage/StudyDetails?studyKey=LC_CP_OMICS',
+                      detailsPagePath: '/Explore/Studies/LC_CP_OMICS',
                       unitDescription: 'Files',
                       plotType: 'STACKED_HORIZONTAL_BAR',
                     },

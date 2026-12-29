@@ -1,7 +1,6 @@
 import { DetailsPageContent } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContentLayout'
 import { DetailsPageContextConsumer } from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/DetailsPageContext'
 import DetailsPage from '@sage-bionetworks/synapse-portal-framework/components/DetailsPage/index'
-import { useGetPortalComponentSearchParams } from '@sage-bionetworks/synapse-portal-framework/utils/UseGetPortalComponentSearchParams'
 import {
   ColumnMultiValueFunction,
   ColumnSingleValueFilterOperator,
@@ -15,9 +14,48 @@ import {
 import { publicationCardProps } from '../config/synapseConfigs/publications'
 import { CardContainerLogic } from 'synapse-react-client/components/CardContainerLogic/index'
 import DatasetDetailsFilesTable from './DatasetDetailsFilesTable'
+import {
+  createDetailPageRouteExports,
+  type BaseDetailPageLoaderData,
+} from '@sage-bionetworks/synapse-portal-framework/utils/detailPageRouteUtils'
+import { fetchCroissantMetadata } from '@sage-bionetworks/synapse-portal-framework/utils/fetchCroissantMetadata'
+import { useParams } from 'react-router'
+import { metadataConfig } from './DatasetDetailsPage.config'
+import { portalMetadata } from '../config/portalMetadata'
+import ErrorPage, {
+  SynapseErrorType,
+} from 'synapse-react-client/components/error/ErrorPage'
+
+export { metadataConfig }
+
+interface DatasetLoaderData extends BaseDetailPageLoaderData {
+  croissantJsonLd: Record<string, unknown> | null
+}
+
+const _routeExports = createDetailPageRouteExports<DatasetLoaderData>(
+  metadataConfig,
+  portalMetadata,
+  {
+    extendLoader: async (_base, params) => ({
+      croissantJsonLd: params.id
+        ? await fetchCroissantMetadata(params.id)
+        : null,
+    }),
+    extendMeta: data =>
+      data.croissantJsonLd ? [{ 'script:ld+json': data.croissantJsonLd }] : [],
+  },
+)
+export const loader = _routeExports.loader
+export const clientLoader = _routeExports.clientLoader
+export const meta = _routeExports.meta
 
 function DatasetDetailsPage() {
-  const { id } = useGetPortalComponentSearchParams()
+  const { id } = useParams<{ id: string }>()
+
+  if (!id) {
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+  }
+
   return (
     <DetailsPage
       header={
@@ -46,10 +84,12 @@ function DatasetDetailsPage() {
       }
       sql={datasetsSql}
       sqlOperator={ColumnSingleValueFilterOperator.EQUAL}
+      searchParams={{ id }}
       ContainerProps={{
         maxWidth: 'xl',
       }}
       resourcePrimaryKey={['id']}
+      disableCanonicalUrl
     >
       <DetailsPageContent
         content={[

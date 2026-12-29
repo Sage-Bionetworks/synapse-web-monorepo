@@ -27,8 +27,9 @@ export const programCardConfiguration: CardConfiguration = {
   secondaryLabelLimit: 4,
   titleLinkConfig: {
     isMarkdown: false,
-    baseURL: 'Explore/Programs/DetailsPage',
+    baseURL: 'Explore/Programs',
     URLColumnName: 'program',
+    urlParamStyle: 'path-segment',
     matchColumnName: 'program',
     target: TargetEnum.CURRENT_WINDOW,
   },

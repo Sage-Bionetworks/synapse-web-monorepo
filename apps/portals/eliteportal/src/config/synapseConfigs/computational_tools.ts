@@ -35,8 +35,9 @@ export const computationalCardConfiguration: CardConfiguration = {
   genericCardSchema: computationalSchema,
   titleLinkConfig: {
     isMarkdown: false,
-    baseURL: 'Explore/Computational Tools/DetailsPage',
+    baseURL: 'Explore/Computational Tools',
     URLColumnName: 'name',
+    urlParamStyle: 'path-segment',
     matchColumnName: 'name',
     target: TargetEnum.CURRENT_WINDOW,
   },
