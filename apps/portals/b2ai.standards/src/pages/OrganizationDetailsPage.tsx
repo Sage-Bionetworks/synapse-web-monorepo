@@ -110,13 +110,13 @@ export default function OrganizationDetailsPage() {
   }
 
   if (!id) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
   if (isLoading) {
     return <LinearProgress />
   }
   if (data.length == 0) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   } else if (data.length > 1) {
     console.error('Unexpected ${data.length} rows of Org data')
   }

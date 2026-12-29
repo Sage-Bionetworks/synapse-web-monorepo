@@ -98,7 +98,6 @@ export default function DetailsPage(props: DetailsPageProps) {
     return (
       <ErrorPage
         type={SynapseErrorType.NOT_FOUND}
-        gotoPlace={() => {}}
         portalId={portalDOIConfiguration?.portalId}
         id={candidateDoiId}
         objectType={DoiObjectType.PORTAL_RESOURCE}

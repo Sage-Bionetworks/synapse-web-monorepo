@@ -62,7 +62,7 @@ function ToolsDetailsPage() {
   ] satisfies DetailsPageTabConfig[]
 
   if (!toolName) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

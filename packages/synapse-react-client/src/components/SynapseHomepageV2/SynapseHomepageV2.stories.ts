@@ -15,17 +15,13 @@ const meta = {
   component: SynapseHomepageV2,
   parameters: {
     chromatic: { viewports: [600, 1200] },
+    withRouter: true,
   },
 } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const DemoVersion2: Story = {
-  args: {
-    gotoPlace: (href: string) => {
-      window.alert(`SynapseHomepageV2 calling back to change route to ${href}`)
-    },
-  },
   loaders: [
     () => {
       registerSynapseHomepageMockQueries()

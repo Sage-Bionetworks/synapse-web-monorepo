@@ -27,6 +27,7 @@ import {
   SubmissionState,
 } from '@sage-bionetworks/synapse-types'
 import { KeyboardEvent, ReactNode, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { CreateProjectModal } from '../CreateProjectModal/CreateProjectModal'
 import IconSvg, { IconName } from '../IconSvg/IconSvg'
 import { PLANS_LINK } from '../SynapseHomepageV2/SynapseHomepageNavBar'
@@ -36,13 +37,14 @@ import { useGetCurationTasksInfinite } from '@/synapse-queries/curation/task/use
 
 export type SynapseNavDrawerProps = {
   initIsOpen?: boolean
-  gotoPlace: (href: string) => void
 }
 
 type MenuItemParams = {
   tooltip: string
   iconName?: IconName
   onClickOpenNavMenu?: NavItem
+  /** A link to this path in the host app. */
+  to?: string
   onClickGoToPlace?: () => void
   additionalChildren?: ReactNode
   badgeContent?: string | number
@@ -95,6 +97,7 @@ const NavDrawerListItem = (props: MenuItemParams): React.ReactNode => {
     tooltip,
     iconName,
     onClickOpenNavMenu,
+    to,
     onClickGoToPlace,
     additionalChildren,
     badgeContent,
@@ -103,7 +106,7 @@ const NavDrawerListItem = (props: MenuItemParams): React.ReactNode => {
     handleDrawerOpen,
   } = props
   const handler =
-    isCurrentlySelectedItem || onClickGoToPlace
+    isCurrentlySelectedItem || to || onClickGoToPlace
       ? handleDrawerClose
       : () => {
           handleDrawerOpen(onClickOpenNavMenu)
@@ -131,6 +134,15 @@ const NavDrawerListItem = (props: MenuItemParams): React.ReactNode => {
     </Tooltip>
   )
 
+  if (to) {
+    return (
+      <li>
+        <Link to={to} className="SRC-whiteText">
+          {listItem}
+        </Link>
+      </li>
+    )
+  }
   return onClickGoToPlace ? (
     <li>
       <a
@@ -151,8 +163,8 @@ const NavDrawerListItem = (props: MenuItemParams): React.ReactNode => {
  */
 export function SynapseNavDrawer({
   initIsOpen = false,
-  gotoPlace,
 }: SynapseNavDrawerProps) {
+  const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(initIsOpen)
   const [selectedItem, setSelectedItem] = useState<NavItem>()
   const [projectSearchText, setProjectSearchText] = useState<string>('')
@@ -221,7 +233,7 @@ export function SynapseNavDrawer({
   }
 
   const onProjectSearch = (searchTerm: string) => {
-    gotoPlace(
+    void navigate(
       `/SearchV2:default?query=${getProjectSearchToken(
         searchTerm.split(/[ ,]+/),
       )}`,
@@ -239,14 +251,13 @@ export function SynapseNavDrawer({
           className={`SynapseNavDrawerMenu ${isOpen ? 'tempDrawerOpen' : ''}`}
         >
           <div onClick={handleDrawerClose}>
-            <a
+            <Link
               className="synapseIcon"
-              rel="noopener noreferrer"
-              onClick={() => gotoPlace('/Home:x')}
+              to="/Home:x"
               aria-label="Synapse Home"
             >
               <SynapseIconWhite />
-            </a>
+            </Link>
           </div>
           <List>
             {isAuthenticated && currentUserProfile && (
@@ -263,7 +274,7 @@ export function SynapseNavDrawer({
                   <NavDrawerListItem
                     tooltip="Curator Dashboard"
                     iconName="tasks"
-                    onClickGoToPlace={() => gotoPlace('/CuratorDashboard:0')}
+                    to="/CuratorDashboard:0"
                     isCurrentlySelectedItem={
                       selectedItem == NavItem.CURATOR_DASHBOARD
                     }
@@ -274,38 +285,28 @@ export function SynapseNavDrawer({
                 <NavDrawerListItem
                   tooltip="Favorites"
                   iconName="favTwoTone"
-                  onClickGoToPlace={() =>
-                    gotoPlace(
-                      `/Profile:${currentUserProfile.ownerId}/favorites`,
-                    )
-                  }
+                  to={`/Profile:${currentUserProfile.ownerId}/favorites`}
                   handleDrawerClose={handleDrawerClose}
                   handleDrawerOpen={handleDrawerOpen}
                 />
                 <NavDrawerListItem
                   tooltip="Teams"
                   iconName="peopleTwoTone"
-                  onClickGoToPlace={() =>
-                    gotoPlace(`/Profile:${currentUserProfile.ownerId}/teams`)
-                  }
+                  to={`/Profile:${currentUserProfile.ownerId}/teams`}
                   handleDrawerClose={handleDrawerClose}
                   handleDrawerOpen={handleDrawerOpen}
                 />
                 <NavDrawerListItem
                   tooltip="Challenges"
                   iconName="challengesTwoTone"
-                  onClickGoToPlace={() =>
-                    gotoPlace(
-                      `/Profile:${currentUserProfile.ownerId}/challenges`,
-                    )
-                  }
+                  to={`/Profile:${currentUserProfile.ownerId}/challenges`}
                   handleDrawerClose={handleDrawerClose}
                   handleDrawerOpen={handleDrawerOpen}
                 />
                 <NavDrawerListItem
                   tooltip="Download List"
                   iconName="download"
-                  onClickGoToPlace={() => gotoPlace('/DownloadCart:0')}
+                  to="/DownloadCart:0"
                   badgeContent={numberOfFilesInDownloadList}
                   handleDrawerClose={handleDrawerClose}
                   handleDrawerOpen={handleDrawerOpen}
@@ -313,7 +314,7 @@ export function SynapseNavDrawer({
                 <NavDrawerListItem
                   tooltip="Trash Can"
                   iconName="delete"
-                  onClickGoToPlace={() => gotoPlace('/Trash:0')}
+                  to="/Trash:0"
                   handleDrawerClose={handleDrawerClose}
                   handleDrawerOpen={handleDrawerOpen}
                 />
@@ -321,9 +322,7 @@ export function SynapseNavDrawer({
                   <NavDrawerListItem
                     tooltip="Data Access Management"
                     iconName="accessManagement"
-                    onClickGoToPlace={() =>
-                      gotoPlace('/DataAccessManagement:default/Submissions')
-                    }
+                    to="/DataAccessManagement:default/Submissions"
                     badgeContent={countOfOpenSubmissionsForReview}
                     handleDrawerClose={handleDrawerClose}
                     handleDrawerOpen={handleDrawerOpen}
@@ -334,7 +333,7 @@ export function SynapseNavDrawer({
             <NavDrawerListItem
               tooltip="Search"
               iconName="search"
-              onClickGoToPlace={() => gotoPlace('/SearchV2:default')}
+              to="/SearchV2:default"
               handleDrawerClose={handleDrawerClose}
               handleDrawerOpen={handleDrawerOpen}
             />
@@ -433,61 +432,36 @@ export function SynapseNavDrawer({
                   }}
                 />
                 <div className="linkList" onClick={handleDrawerClose}>
-                  <a
+                  <Link
                     className="SRC-whiteText"
-                    onClick={() =>
-                      gotoPlace(
-                        `/Profile:${currentUserProfile?.ownerId}/projects/all`,
-                      )
-                    }
-                    rel="noopener noreferrer"
+                    to={`/Profile:${currentUserProfile?.ownerId}/projects/all`}
                   >
                     All
-                  </a>
-                  <a
+                  </Link>
+                  <Link
                     className="SRC-whiteText"
-                    onClick={() =>
-                      gotoPlace(
-                        `/Profile:${currentUserProfile?.ownerId}/projects/created_by_me`,
-                      )
-                    }
-                    rel="noopener noreferrer"
+                    to={`/Profile:${currentUserProfile?.ownerId}/projects/created_by_me`}
                   >
                     Created By Me
-                  </a>
-                  <a
+                  </Link>
+                  <Link
                     className="SRC-whiteText"
-                    onClick={() =>
-                      gotoPlace(
-                        `/Profile:${currentUserProfile?.ownerId}/projects/favorites`,
-                      )
-                    }
-                    rel="noopener noreferrer"
+                    to={`/Profile:${currentUserProfile?.ownerId}/projects/favorites`}
                   >
                     Favorite Projects
-                  </a>
-                  <a
+                  </Link>
+                  <Link
                     className="SRC-whiteText"
-                    onClick={() =>
-                      gotoPlace(
-                        `/Profile:${currentUserProfile?.ownerId}/projects/shared_directly_with_me`,
-                      )
-                    }
-                    rel="noopener noreferrer"
+                    to={`/Profile:${currentUserProfile?.ownerId}/projects/shared_directly_with_me`}
                   >
                     Shared With Me
-                  </a>
-                  <a
+                  </Link>
+                  <Link
                     className="SRC-whiteText"
-                    onClick={() =>
-                      gotoPlace(
-                        `/Profile:${currentUserProfile?.ownerId}/projects/all_my_team_projects`,
-                      )
-                    }
-                    rel="noopener noreferrer"
+                    to={`/Profile:${currentUserProfile?.ownerId}/projects/all_my_team_projects`}
                   >
                     Team Projects
-                  </a>
+                  </Link>
                 </div>
               </>
             )}
@@ -499,17 +473,12 @@ export function SynapseNavDrawer({
                   {currentUserProfile?.userName}!
                 </div>
                 <div className="linkList" onClick={handleDrawerClose}>
-                  <a
+                  <Link
                     className="SRC-whiteText"
-                    onClick={() =>
-                      gotoPlace(
-                        `/Profile:${currentUserProfile?.ownerId}/profile`,
-                      )
-                    }
-                    rel="noopener noreferrer"
+                    to={`/Profile:${currentUserProfile?.ownerId}/profile`}
                   >
                     View Profile
-                  </a>
+                  </Link>
                   <a
                     className="SRC-whiteText"
                     href={accountSettingsURL.toString()}
@@ -518,20 +487,12 @@ export function SynapseNavDrawer({
                   >
                     Account Settings
                   </a>
-                  <a
-                    className="SRC-whiteText"
-                    onClick={() => gotoPlace(`/RequestHistory:default`)}
-                    rel="noopener noreferrer"
-                  >
+                  <Link className="SRC-whiteText" to="/RequestHistory:default">
                     Access Requests
-                  </a>
-                  <a
-                    className="SRC-whiteText"
-                    onClick={() => gotoPlace(`/Following:0`)}
-                    rel="noopener noreferrer"
-                  >
+                  </Link>
+                  <Link className="SRC-whiteText" to="/Following:0">
                     Following
-                  </a>
+                  </Link>
                   <a
                     className="SRC-whiteText"
                     onClick={() => {
@@ -588,14 +549,9 @@ export function SynapseNavDrawer({
                   >
                     Getting Started
                   </a>
-                  <a
-                    className="SRC-whiteText"
-                    onClick={() => gotoPlace(PLANS_LINK)}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
+                  <Link className="SRC-whiteText" to={PLANS_LINK}>
                     Plans
-                  </a>
+                  </Link>
                   <a
                     className="SRC-whiteText"
                     href="https://help.synapse.org/docs/"

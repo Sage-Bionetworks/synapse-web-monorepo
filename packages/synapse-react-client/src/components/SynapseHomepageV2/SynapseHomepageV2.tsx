@@ -1,4 +1,5 @@
 import BlinkingLiveIcon from '@/assets/homepage/BlinkingLiveIcon'
+import { useNavigate } from 'react-router'
 import { backgroundInlineJpeg } from '@/assets/homepage/header-splash'
 import image1 from '@/assets/homepage/image1.svg?url'
 import SageFullLogo from '@/assets/icons/SageFullLogo'
@@ -44,11 +45,8 @@ export const featuredDatasetsTable = 'syn61609402'
 export const searchAutocompleteTable = 'syn61670515'
 export const newAndTrendingTable = 'syn69855119'
 
-export type SynapseHomepageV2Props = {
-  gotoPlace: (href: string) => void
-}
-
-export function SynapseHomepageV2({ gotoPlace }: SynapseHomepageV2Props) {
+export function SynapseHomepageV2() {
+  const navigate = useNavigate()
   const theme = useTheme()
   const tinyView = useMediaQuery('(max-width:385px)')
   const isDesktopView = useMediaQuery(theme.breakpoints.up('lg'))
@@ -64,7 +62,7 @@ export function SynapseHomepageV2({ gotoPlace }: SynapseHomepageV2Props) {
 
   return (
     <Box sx={{ overflow: 'hidden' }}>
-      <SynapseHomepageNavBar gotoPlace={gotoPlace} />
+      <SynapseHomepageNavBar />
       <Box
         sx={{
           position: 'relative',
@@ -147,7 +145,7 @@ export function SynapseHomepageV2({ gotoPlace }: SynapseHomepageV2Props) {
           m: 'auto',
         }}
       >
-        <SynapseHomepageChatSearch gotoPlace={gotoPlace} />
+        <SynapseHomepageChatSearch />
       </Box>
       <Box
         sx={{
@@ -165,7 +163,7 @@ export function SynapseHomepageV2({ gotoPlace }: SynapseHomepageV2Props) {
         {/* Hard-coded popular searches because these Chips are above the fold and immediately visible. Any delay showing these chips is a problem.
         The hope is that these "popularSearches" will not change much over time, since they represent the types of data in the platform.
         */}
-        <SynapseSearchChips gotoPlace={gotoPlace} />
+        <SynapseSearchChips />
       </Box>
       <Box
         sx={{
@@ -466,7 +464,7 @@ export function SynapseHomepageV2({ gotoPlace }: SynapseHomepageV2Props) {
                 variant="contained"
                 color="secondary"
                 onClick={() => {
-                  gotoPlace(`/${DATA_CATALOG_PATH_SEGMENT}`)
+                  void navigate(`/${DATA_CATALOG_PATH_SEGMENT}`)
                 }}
                 sx={{
                   m: 'auto',

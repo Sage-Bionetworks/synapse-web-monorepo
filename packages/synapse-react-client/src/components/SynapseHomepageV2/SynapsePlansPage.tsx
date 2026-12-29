@@ -6,11 +6,7 @@ import { Box, Button, Typography } from '@mui/material'
 import { SynapsePlans } from './SynapsePlans'
 import { SynapseHomepageNavBar } from './SynapseHomepageNavBar'
 
-export type SynapsePlansPageProps = {
-  gotoPlace: (href: string) => void
-}
-
-export function SynapsePlansPage({ gotoPlace }: SynapsePlansPageProps) {
+export function SynapsePlansPage() {
   return (
     <Box sx={{ overflow: 'hidden' }}>
       <Box
@@ -18,7 +14,7 @@ export function SynapsePlansPage({ gotoPlace }: SynapsePlansPageProps) {
           boxShadow: '0px 2px 8px 0px rgba(0, 0, 0, 0.15)',
         }}
       >
-        <SynapseHomepageNavBar gotoPlace={gotoPlace} />
+        <SynapseHomepageNavBar />
       </Box>
 
       <Box

@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router'
 import {
   Box,
   FormControl,
@@ -12,9 +13,6 @@ import { FormEventHandler, KeyboardEventHandler, useState } from 'react'
 import { getSearchToken } from '../SynapseNavDrawer/SynapseNavDrawer'
 import { parseSynId } from '@/utils/functions/RegularExpressions'
 
-export type SynapseHomepageChatSearchProps = {
-  gotoPlace: (href: string) => void
-}
 enum SearchMode {
   SEARCH = 0,
   CHAT = 1,
@@ -25,9 +23,8 @@ enum SearchMode {
  * SWC-7005: Not used in the current implementation of the Home Page, but there are plans to utilize it later.
  * @returns
  */
-export function SynapseHomepageChatSearch({
-  gotoPlace,
-}: SynapseHomepageChatSearchProps) {
+export function SynapseHomepageChatSearch() {
+  const navigate = useNavigate()
   const theme = useTheme()
   const [searchValue, setSearchValue] = useState('')
   const [chatValue, setChatValue] = useState('')
@@ -41,16 +38,16 @@ export function SynapseHomepageChatSearch({
       const parsedSynId = parseSynId(searchValueCleaned)
       if (parsedSynId?.targetVersionNumber) {
         const synIdWithVersion = `${parsedSynId.targetId}.${parsedSynId.targetVersionNumber}`
-        gotoPlace(`/Synapse:${synIdWithVersion}`)
+        void navigate(`/Synapse:${synIdWithVersion}`)
         return
       }
-      gotoPlace(
+      void navigate(
         `/SearchV2:default?query=${getSearchToken(
           searchValueCleaned.split(/[ ,]+/),
         )}`,
       )
     } else {
-      gotoPlace(`/Chat:initialMessage=${encodeURIComponent(chatValue)}`)
+      void navigate(`/Chat:initialMessage=${encodeURIComponent(chatValue)}`)
     }
   }
   const handleSubmit: FormEventHandler<HTMLFormElement> = event => {

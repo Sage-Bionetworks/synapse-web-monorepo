@@ -35,7 +35,7 @@ function ProgramsDetailPage() {
   const { Program } = useParams<{ Program: string }>()
 
   if (!Program) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

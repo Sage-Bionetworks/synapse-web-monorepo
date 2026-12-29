@@ -8,6 +8,7 @@ import {
 } from '@/mocks/user/mock_user_profile'
 import { useGetCurationTasksInfinite } from '@/synapse-queries/curation/task/useCurationTask'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { MemoryRouter } from 'react-router'
 import { SynapseContextType } from '@/utils/context/SynapseContext'
 import {
   SubmissionSearchResult,
@@ -21,7 +22,6 @@ vi.mock('@/synapse-queries/curation/task/useCurationTask')
 
 const defaultProps: SynapseNavDrawerProps = {
   initIsOpen: false,
-  gotoPlace: vi.fn(),
 }
 
 const mockUseGetCurationTasksInfinite = vi.mocked(useGetCurationTasksInfinite)
@@ -44,9 +44,12 @@ const createMockCurationTasksResponse = (taskCount: number = 0) => ({
 })
 
 function renderComponent(wrapperProps?: Partial<SynapseContextType>) {
-  render(<SynapseNavDrawer {...defaultProps} />, {
-    wrapper: createWrapper(wrapperProps),
-  })
+  render(
+    <MemoryRouter>
+      <SynapseNavDrawer {...defaultProps} />
+    </MemoryRouter>,
+    { wrapper: createWrapper(wrapperProps) },
+  )
 }
 
 const numFilesInDownloadList = 10
@@ -158,6 +161,19 @@ describe('SynapseNavDrawer tests', () => {
     await within(bottomButtonGroup).findByLabelText('Your Account')
     await within(bottomButtonGroup).findByLabelText('Help')
     expect(screen.queryByLabelText('Sign in')).not.toBeInTheDocument()
+  })
+
+  it('links to the pages of the host app', async () => {
+    renderComponent()
+
+    expect(screen.getByRole('link', { name: 'Synapse Home' })).toHaveAttribute(
+      'href',
+      '/Home:x',
+    )
+    const trash = await screen.findByLabelText('Trash Can')
+    expect(trash.closest('a')).toHaveAttribute('href', '/Trash:0')
+    const search = await screen.findByLabelText('Search')
+    expect(search.closest('a')).toHaveAttribute('href', '/SearchV2:default')
   })
 
   it('Shows the data access button for AR reviewers', async () => {

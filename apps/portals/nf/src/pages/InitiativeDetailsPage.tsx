@@ -28,7 +28,7 @@ function InitiativeDetailsPage() {
   const { initiative } = useParams<{ initiative: string }>()
 
   if (!initiative) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

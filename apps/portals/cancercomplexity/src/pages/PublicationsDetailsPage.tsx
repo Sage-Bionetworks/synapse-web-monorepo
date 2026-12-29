@@ -42,7 +42,7 @@ function PublicationsDetailsPage() {
   const { pubMedId } = useParams<{ pubMedId: string }>()
 
   if (!pubMedId) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (

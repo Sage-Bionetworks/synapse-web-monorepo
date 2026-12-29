@@ -55,7 +55,7 @@ function DatasetsDetailsPage() {
   const { datasetId } = useParams<{ datasetId: string }>()
 
   if (!datasetId) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
   return (
     <DetailsPage

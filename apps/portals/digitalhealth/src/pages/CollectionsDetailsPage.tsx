@@ -99,7 +99,7 @@ function CollectionsDetailsPage() {
   const { study } = useGetPortalComponentSearchParams()
 
   if (!study) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
   return (
     <DetailsPage

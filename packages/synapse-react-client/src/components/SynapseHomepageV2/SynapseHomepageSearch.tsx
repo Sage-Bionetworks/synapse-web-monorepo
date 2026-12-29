@@ -1,4 +1,5 @@
 import React from 'react'
+import { useNavigate } from 'react-router'
 import { Search } from '@/assets/themed_icons'
 import { useGetQueryResultBundleWithAsyncStatus } from '@/synapse-queries'
 import { SynapseConstants } from '@/utils'
@@ -19,7 +20,6 @@ import { useState } from 'react'
 
 export type SynapseHomepageSearchProps = {
   sourceTable: string
-  gotoPlace: (href: string) => void
 }
 
 const boxShadow =
@@ -50,8 +50,8 @@ const PopperAlwaysPlacedBelow = (props: PopperProps): React.ReactNode => {
  */
 export function SynapseHomepageSearch({
   sourceTable,
-  gotoPlace,
 }: SynapseHomepageSearchProps) {
+  const navigate = useNavigate()
   const [isPopperOpen, setIsPopperOpen] = useState(false)
   const theme = useTheme()
   const partMask = SynapseConstants.BUNDLE_MASK_QUERY_RESULTS
@@ -86,7 +86,9 @@ export function SynapseHomepageSearch({
         }
         onChange={(_event, newValue: string | null) => {
           if (newValue) {
-            gotoPlace(`/SearchV2:default?query=${encodeURIComponent(newValue)}`)
+            void navigate(
+              `/SearchV2:default?query=${encodeURIComponent(newValue)}`,
+            )
           }
         }}
         slots={{

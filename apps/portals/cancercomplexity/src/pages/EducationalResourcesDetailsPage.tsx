@@ -29,7 +29,7 @@ function EducationalResourcesDetailsPage() {
   const { title } = useParams<{ title: string }>()
 
   if (!title) {
-    return <ErrorPage type={SynapseErrorType.NOT_FOUND} gotoPlace={() => {}} />
+    return <ErrorPage type={SynapseErrorType.NOT_FOUND} />
   }
 
   return (
