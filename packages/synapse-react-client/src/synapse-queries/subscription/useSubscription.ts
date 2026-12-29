@@ -31,7 +31,7 @@ export function useGetSubscription(
   objectType: SubscriptionObjectType,
   options?: Partial<UseQueryOptions<Subscription | null, SynapseClientError>>,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
+  const { accessToken, isAuthenticated, keyFactory } = useSynapseContext()
   const queryFn = async () => {
     const subscriptionRequest: SubscriptionRequest = {
       objectType: objectType,
@@ -51,7 +51,7 @@ export function useGetSubscription(
   }
   return useQuery<Subscription | null, SynapseClientError>({
     ...options,
-    enabled: Boolean(accessToken) && (options?.enabled ?? true),
+    enabled: isAuthenticated && (options?.enabled ?? true),
     queryKey: keyFactory.getSubscriptionQueryKey(objectId, objectType),
     queryFn,
   })
