@@ -129,18 +129,22 @@ exports[`MarkdownSynapse tests > Snapshot tests > works with two inline widgets 
     <p
       class="MuiTypography-root MuiTypography-body1 css-xmjzya-MuiTypography-root"
     >
-      <span>
+      <span
+        class="_buttonLink_1e7590"
+      >
         <a
-          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary css-1pqxema-MuiButtonBase-root-MuiButton-root-WideButton"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary _spaced_1e7590 css-543h93-MuiButtonBase-root-MuiButton-root-WideButton"
           href="#/Help/How It Works"
           tabindex="0"
         >
           sometext
         </a>
       </span>
-      <span>
+      <span
+        class="_buttonLink_1e7590"
+      >
         <a
-          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary css-1pqxema-MuiButtonBase-root-MuiButton-root-WideButton"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary _spaced_1e7590 css-543h93-MuiButtonBase-root-MuiButton-root-WideButton"
           href="#/Apply"
           tabindex="0"
         >
@@ -163,9 +167,11 @@ exports[`MarkdownSynapse tests > Snapshot tests > works with two inline widgets 
     <p
       class="MuiTypography-root MuiTypography-body1 css-xmjzya-MuiTypography-root"
     >
-      <span>
+      <span
+        class="_buttonLink_1e7590"
+      >
         <a
-          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary css-1pqxema-MuiButtonBase-root-MuiButton-root-WideButton"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary _spaced_1e7590 css-543h93-MuiButtonBase-root-MuiButton-root-WideButton"
           data-discover="true"
           href="/#/Help/How It Works"
           tabindex="0"
@@ -173,9 +179,11 @@ exports[`MarkdownSynapse tests > Snapshot tests > works with two inline widgets 
           sometext
         </a>
       </span>
-      <span>
+      <span
+        class="_buttonLink_1e7590"
+      >
         <a
-          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary css-1pqxema-MuiButtonBase-root-MuiButton-root-WideButton"
+          class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-sizeMedium MuiButton-colorSecondary _spaced_1e7590 css-543h93-MuiButtonBase-root-MuiButton-root-WideButton"
           data-discover="true"
           href="/#/Apply"
           tabindex="0"

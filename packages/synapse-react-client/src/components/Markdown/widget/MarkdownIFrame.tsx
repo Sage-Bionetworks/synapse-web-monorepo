@@ -1,7 +1,6 @@
 import { ErrorBanner } from '@/components/error/ErrorBanner'
-import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
-import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { Alert } from '@mui/material'
+import { useWidgetPrincipalId } from './useWidgetPrincipalId'
 
 /**
  * Hosts whose HTTPS pages the `iframe` widget shows: Sage's own sites.
@@ -90,16 +89,11 @@ export type MarkdownIFrameProps = {
  */
 export default function MarkdownIFrame(props: MarkdownIFrameProps) {
   const { site = '', includePrincipalId } = props
-  const { isAuthenticated } = useSynapseContext()
   const isValidSite = getIFrameWidgetFrame(props) !== null
-  const sendsPrincipalId =
-    isValidSite &&
-    isAuthenticated &&
-    includePrincipalId?.toLowerCase() === 'true'
-  const { data: currentUserProfile, error: currentUserProfileError } =
-    useGetCurrentUserProfile({
-      enabled: sendsPrincipalId,
-    })
+  const { principalId, isPending, error } = useWidgetPrincipalId(
+    includePrincipalId,
+    isValidSite,
+  )
 
   if (!isValidSite) {
     return (
@@ -108,18 +102,15 @@ export default function MarkdownIFrame(props: MarkdownIFrameProps) {
       </Alert>
     )
   }
-  if (sendsPrincipalId && currentUserProfileError) {
+  if (error) {
     // The page asked to know who is signed in, so it isn't shown to them anonymously
-    return <ErrorBanner error={currentUserProfileError} />
+    return <ErrorBanner error={error} />
   }
-  if (sendsPrincipalId && !currentUserProfile) {
+  if (isPending) {
     // Waits for the principal ID rather than loading the site twice
     return null
   }
-  const frame = getIFrameWidgetFrame(
-    props,
-    sendsPrincipalId ? currentUserProfile?.ownerId : undefined,
-  )!
+  const frame = getIFrameWidgetFrame(props, principalId)!
   return (
     <iframe
       title={IFRAME_WIDGET_TITLE}
