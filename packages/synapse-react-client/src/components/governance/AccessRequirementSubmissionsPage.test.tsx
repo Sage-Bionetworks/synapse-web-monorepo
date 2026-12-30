@@ -1,5 +1,6 @@
 import { getDataAccessManagementSubmissionPath } from '@/components/dataaccess/ReviewerDashboardPaths'
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
+import { getActMemberUserBundleHandler } from '@/mocks/msw/handlers/governanceHandlers'
 import { registerTableQueryResult } from '@/mocks/msw/handlers/tableQueryService'
 import { server } from '@/mocks/msw/server'
 import mockRejectionReasonsTableQueryResultBundle from '@/mocks/query/mockRejectionReasonsTableQueryResultBundle'
@@ -43,17 +44,21 @@ import AccessRequirementSubmissionsPage, {
   SUBMITTED_ON_TEXT,
 } from './AccessRequirementSubmissionsPage'
 import { SHOW_TEXT } from './AccessRequirementSubmissionRow'
+import { AR_ID_LABEL } from './AccessRequirementCard'
 import {
   ACCESSOR_FILTER_LABEL,
   ACT_DASHBOARD_LINK_TEXT,
   APPROVE_TEXT,
   getWrongTypeText,
+  HIDE_AR_TEXT,
   INVALID_AR_ID_TEXT,
   LOAD_MORE_TEXT,
   REJECT_TEXT,
+  SHOW_AR_TEXT,
   STATE_FILTER_LABEL,
   STATE_FILTER_PLACEHOLDER,
 } from './governanceTexts'
+import { CERTIFIED_REQUIRED_TEXT } from './ManagedAccessRequirementSummary'
 import { EXPIRES_ON_IF_APPROVED_TEXT } from './ProjectedExpirationDate'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
@@ -188,6 +193,9 @@ describe('AccessRequirementSubmissionsPage', () => {
       await screen.findByText('Only ACT may review submissions'),
     ).toBeInTheDocument()
     // None of the review controls can be used without access to the submissions
+    expect(
+      screen.queryByRole('button', { name: SHOW_AR_TEXT }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('combobox', { name: STATE_FILTER_LABEL }),
     ).not.toBeInTheDocument()
@@ -358,6 +366,25 @@ describe('AccessRequirementSubmissionsPage', () => {
     ])
   })
 
+  it('shows and hides the access requirement and its conditions', async () => {
+    server.use(getActMemberUserBundleHandler(REPO))
+    mockSubmissionsResponses([{ results: [] }])
+    const { user } = renderPage({ accessRequirementId: AR_ID })
+
+    await user.click(await screen.findByRole('button', { name: SHOW_AR_TEXT }))
+    expect(
+      await screen.findByText(`${AR_ID_LABEL} ${AR_ID}`),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: CERTIFIED_REQUIRED_TEXT }),
+    ).toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: HIDE_AR_TEXT }))
+    expect(
+      screen.queryByRole('checkbox', { name: CERTIFIED_REQUIRED_TEXT }),
+    ).not.toBeInTheDocument()
+  })
+
   it('loads more submissions', async () => {
     mockSubmissionsResponses([
       { results: [submittedSubmission], nextPageToken: '1' },
@@ -399,7 +426,7 @@ describe('AccessRequirementSubmissionsPage', () => {
     ).toBeVisible()
   })
 
-  it('shows when access would expire', async () => {
+  it('shows when access would expire without showing the access requirement', async () => {
     mockSubmissionsResponses([{ results: [] }])
     renderPage({ accessRequirementId: AR_ID })
 
@@ -408,6 +435,9 @@ describe('AccessRequirementSubmissionsPage', () => {
         content.startsWith(EXPIRES_ON_IF_APPROVED_TEXT),
       ),
     ).toBeVisible()
+    expect(
+      screen.queryByRole('checkbox', { name: CERTIFIED_REQUIRED_TEXT }),
+    ).not.toBeInTheDocument()
   })
 
   it('fetches the headers of every covered entity in one request', async () => {
@@ -487,6 +517,29 @@ describe('AccessRequirementSubmissionsPage', () => {
     } finally {
       server.events.removeListener('request:start', recordTableQuery)
     }
+  })
+
+  it('keeps the sort order and the access requirement shown when a filter changes', async () => {
+    server.use(getActMemberUserBundleHandler(REPO))
+    const requests = mockSubmissionsResponses([
+      { results: [submittedSubmission] },
+    ])
+    const { user } = renderPage({ accessRequirementId: AR_ID })
+
+    await user.click(await screen.findByRole('button', { name: SHOW_AR_TEXT }))
+    await user.click(screen.getByRole('button', { name: SUBMITTED_ON_TEXT }))
+    await user.click(screen.getByRole('combobox', { name: STATE_FILTER_LABEL }))
+    await user.click(
+      screen.getByRole('option', { name: SubmissionState.APPROVED }),
+    )
+
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({
+        filterBy: SubmissionState.APPROVED,
+        isAscending: true,
+      }),
+    )
+    expect(screen.getByRole('button', { name: HIDE_AR_TEXT })).toBeVisible()
   })
 
   it('filters by a user only, writing the accessor to the URL', async () => {
