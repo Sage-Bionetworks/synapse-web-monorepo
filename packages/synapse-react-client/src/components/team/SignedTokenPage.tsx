@@ -6,7 +6,11 @@ import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { UserBadge } from '@/components/UserCard/UserBadge'
 import { useJoinTeamWithSignedToken } from '@/synapse-queries/team/useJoinTeamWithSignedToken'
 import { useUnsubscribeWithSignedToken } from '@/synapse-queries/team/useUnsubscribeWithSignedToken'
-import { getPlacePath, isNumericId } from '@/utils/places/PlaceUrl'
+import {
+  DEFAULT_PLACE_PATH,
+  getPlacePath,
+  isNumericId,
+} from '@/utils/places/PlaceUrl'
 import { decodeSignedToken } from '@/utils/places/SignedTokenPlaceToken'
 import { Alert, Box, Button, Typography } from '@mui/material'
 import {
@@ -42,8 +46,6 @@ export const NOT_YET_IMPLEMENTED_TEXT = 'Not yet implemented'
 export const INVALID_TOKEN_TEXT = 'The link is not a valid signed token.'
 export const getTokenNotSupportedText = (concreteType: string) =>
   `token not supported: ${concreteType.split('.').pop()}`
-
-const HOME_PATH = getPlacePath('Home', '0')
 
 type DecodedToken = { token: object } | { error: string }
 
@@ -109,7 +111,7 @@ function SignedTokenResult({ successMessage, error }: SignedTokenResultProps) {
           variant="contained"
           size="large"
           component={Link}
-          to={HOME_PATH}
+          to={DEFAULT_PLACE_PATH}
         >
           Continue
         </Button>
@@ -156,7 +158,7 @@ function UnsubscribeConfirmation({
         loading: unsubscribe.isPending,
       }}
       onConfirm={() => unsubscribe.mutate(token)}
-      onCancel={() => void navigate(HOME_PATH)}
+      onCancel={() => void navigate(DEFAULT_PLACE_PATH)}
     />
   )
 }

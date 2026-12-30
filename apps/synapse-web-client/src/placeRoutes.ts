@@ -5,6 +5,7 @@ import {
   getSynapseWebClientOneSageAppId,
 } from 'synapse-react-client/utils/hooks/useOneSageURL'
 import {
+  DEFAULT_PLACE_PATH,
   getPlacePath,
   parseParameterizedPlaceToken,
   parsePlaceUrl,
@@ -61,9 +62,6 @@ const PATH_ALIASES: Record<string, string> = {
   '/dream': 'https://dreamchallenges.org/',
   '/digitalhealth': 'https://dhealth.synapse.org/',
 }
-
-/** The place SynapseWebClient opened for a place it had no page for. */
-const DEFAULT_PLACE_PATH = getPlacePath('Home', '0')
 
 /** The parameters of a `RegisterAccount:` place, and the OneSage registration parameters they become. */
 const REGISTER_ACCOUNT_PARAMETERS = {
