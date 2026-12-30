@@ -7,7 +7,9 @@ import {
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
 import { encodeSignedToken } from '@/mocks/team/mockSignedToken'
+import { parsePlaceUrl } from '@/utils/places/PlaceUrl'
 import {
+  JoinTeamSignedTokenConcreteTypeEnum,
   MembershipInvtnSignedTokenConcreteTypeEnum,
   NewUserSignedTokenConcreteTypeEnum,
   NotificationSettingsSignedTokenConcreteTypeEnum,
@@ -33,6 +35,18 @@ vi.mock(
 )
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const TEAM_ID = '3456'
+const AR_URL = `${REPO}/repo/v1/team/:teamId/accessRequirement`
+const JOINED_MESSAGE = 'You have joined the team'
+
+const joinTeamToken = {
+  concreteType:
+    JoinTeamSignedTokenConcreteTypeEnum.org_sagebionetworks_repo_model_JoinTeamSignedToken,
+  hmac: 'hmac',
+  teamId: TEAM_ID,
+  userId: String(MOCK_USER_ID),
+  memberId: '999',
+}
 const notificationToken = {
   concreteType:
     NotificationSettingsSignedTokenConcreteTypeEnum.org_sagebionetworks_repo_model_message_NotificationSettingsSignedToken,
@@ -62,6 +76,25 @@ function renderPage(signedToken: string | undefined, { signedIn = true } = {}) {
 async function expectReplacedWith(path: string) {
   await waitFor(() => expect(router.state.location.pathname).toBe(path))
   expect(router.state.historyAction).toBe('REPLACE')
+}
+
+function useAccessRequirements(results: object[]) {
+  server.use(
+    http.get(AR_URL, () =>
+      HttpResponse.json({ results, totalNumberOfResults: results.length }),
+    ),
+  )
+}
+
+function captureJoin() {
+  const requests: Request[] = []
+  server.use(
+    http.put(`${REPO}/repo/v1/teamMember`, ({ request }) => {
+      requests.push(request.clone())
+      return HttpResponse.json({ message: JOINED_MESSAGE })
+    }),
+  )
+  return requests
 }
 
 /** The URLs the page requests */
@@ -203,5 +236,91 @@ describe('SignedTokenPage', () => {
       )
       expect(put).not.toHaveBeenCalled()
     })
+  })
+
+  describe('join team', () => {
+    it('joins a team without access requirements, then shows the team', async () => {
+      useAccessRequirements([])
+      const joins = captureJoin()
+      renderPage(encodeSignedToken(joinTeamToken))
+
+      await expectReplacedWith(`/Team:${TEAM_ID}`)
+      expect(joins).toHaveLength(1)
+      expect(await joins[0].json()).toEqual(joinTeamToken)
+      expect(displayToast).toHaveBeenCalledWith(JOINED_MESSAGE, 'success')
+    })
+
+    it('sends the user to the team page to meet its access requirements', async () => {
+      useAccessRequirements([{ id: 1, concreteType: 'x' }])
+      const joins = captureJoin()
+      renderPage(encodeSignedToken(joinTeamToken))
+
+      await expectReplacedWith(`/Team:${TEAM_ID}`)
+      expect(joins).toHaveLength(0)
+      expect(displayToast).not.toHaveBeenCalled()
+    })
+
+    it('retries the lookup and the join once without the session when the session is rejected', async () => {
+      const authorizations: (string | null)[] = []
+      const rejectSession =
+        (answer: () => Response) =>
+        ({ request }: { request: Request }) => {
+          const authorization = request.headers.get('Authorization')
+          authorizations.push(authorization)
+          return authorization
+            ? HttpResponse.json({ reason: 'Invalid session' }, { status: 401 })
+            : answer()
+        }
+      server.use(
+        http.get(
+          AR_URL,
+          rejectSession(() =>
+            HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
+          ),
+        ),
+        http.put(
+          `${REPO}/repo/v1/teamMember`,
+          rejectSession(() => HttpResponse.json({ message: JOINED_MESSAGE })),
+        ),
+      )
+      renderPage(encodeSignedToken(joinTeamToken))
+
+      await expectReplacedWith(`/Team:${TEAM_ID}`)
+      expect(authorizations.at(-1)).toBeNull()
+      expect(authorizations.filter(value => value === null)).toHaveLength(2)
+      expect(displayToast).toHaveBeenCalledWith(JOINED_MESSAGE, 'success')
+    })
+
+    it.each(['teamId', 'memberId'])(
+      'does not use a token whose %s is not a number',
+      async field => {
+        const requests = recordRequests()
+        renderPage(
+          encodeSignedToken({ ...joinTeamToken, [field]: '../../user/1?' }),
+        )
+        expect(await screen.findByText(INVALID_TOKEN_TEXT)).toBeInTheDocument()
+        expect(requests).toEqual([])
+      },
+    )
+
+    it('shows why the join failed', async () => {
+      useAccessRequirements([])
+      server.use(
+        http.put(`${REPO}/repo/v1/teamMember`, () =>
+          HttpResponse.json({ reason: 'Token expired' }, { status: 403 }),
+        ),
+      )
+      renderPage(encodeSignedToken(joinTeamToken))
+      expect(await screen.findByText(/Token expired/)).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/SignedToken:x')
+    })
+  })
+
+  it('works for a signed-out user', async () => {
+    useAccessRequirements([])
+    captureJoin()
+    renderPage(encodeSignedToken(joinTeamToken), { signedIn: false })
+    await expectReplacedWith(`/Team:${TEAM_ID}`)
+    expect(parsePlaceUrl(router.state.location.pathname)?.token).toBe(TEAM_ID)
   })
 })

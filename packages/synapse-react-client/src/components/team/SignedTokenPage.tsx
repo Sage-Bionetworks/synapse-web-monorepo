@@ -1,7 +1,10 @@
 import { ConfirmationDialog } from '@/components/ConfirmationDialog/ConfirmationDialog'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import PlacePageLayout from '@/components/layout/PlacePageLayout'
+import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { UserBadge } from '@/components/UserCard/UserBadge'
+import { useJoinTeamWithSignedToken } from '@/synapse-queries/team/useJoinTeamWithSignedToken'
 import { useUnsubscribeWithSignedToken } from '@/synapse-queries/team/useUnsubscribeWithSignedToken'
 import { getPlacePath } from '@/utils/places/PlaceUrl'
 import {
@@ -10,12 +13,14 @@ import {
 } from '@/utils/places/SignedTokenPlaceToken'
 import { Alert, Box, Button, Typography } from '@mui/material'
 import {
+  instanceOfJoinTeamSignedToken,
   instanceOfMembershipInvtnSignedToken,
   instanceOfNewUserSignedToken,
   instanceOfNotificationSettingsSignedToken,
+  JoinTeamSignedToken,
   NotificationSettingsSignedToken,
 } from '@sage-bionetworks/synapse-client'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 
 export type SignedTokenPageProps = {
@@ -56,7 +61,7 @@ function decode(hex: string | undefined): DecodedToken {
   }
 }
 
-/** Where a signed link from a Synapse email goes: unsubscribe from notifications or accept an invitation */
+/** Where a signed link from a Synapse email goes: unsubscribe from notifications, join a team, or accept an invitation */
 export default function SignedTokenPage({ signedToken }: SignedTokenPageProps) {
   const decoded = useMemo(() => decode(signedToken), [signedToken])
 
@@ -71,6 +76,14 @@ export default function SignedTokenPage({ signedToken }: SignedTokenPageProps) {
   }
   if (instanceOfNotificationSettingsSignedToken(token)) {
     return <UnsubscribeConfirmation token={token} />
+  }
+  if (instanceOfJoinTeamSignedToken(token)) {
+    // The token is not verified until the server reads it, so its IDs must be real IDs before they are used
+    return isNumericId(token.teamId) && isNumericId(token.memberId) ? (
+      <JoinTeamWithToken token={token} teamId={token.teamId} />
+    ) : (
+      <SignedTokenResult error={INVALID_TOKEN_TEXT} />
+    )
   }
   if (instanceOfNewUserSignedToken(token)) {
     return <SignedTokenResult error={NOT_YET_IMPLEMENTED_TEXT} />
@@ -148,5 +161,43 @@ function UnsubscribeConfirmation({
       onConfirm={() => unsubscribe.mutate(token)}
       onCancel={() => void navigate(HOME_PATH)}
     />
+  )
+}
+
+function JoinTeamWithToken({
+  token,
+  teamId,
+}: {
+  token: JoinTeamSignedToken
+  teamId: string
+}) {
+  const navigate = useNavigate()
+  const join = useJoinTeamWithSignedToken({
+    onSuccess: result => {
+      // A team with access requirements is joined from its page, where the user can meet them
+      if ('joined' in result && result.joined.message) {
+        displayToast(result.joined.message, 'success')
+      }
+      void navigate(getPlacePath('Team', teamId), { replace: true })
+    },
+  })
+
+  // The join runs once per visit, though React may mount the page twice
+  const hasStarted = useRef(false)
+  const { mutate } = join
+  useEffect(() => {
+    if (!hasStarted.current) {
+      hasStarted.current = true
+      mutate(token)
+    }
+  }, [mutate, token])
+
+  if (join.isError) {
+    return <SignedTokenResult error={join.error} />
+  }
+  return (
+    <PlacePageLayout>
+      <SynapseSpinner />
+    </PlacePageLayout>
   )
 }
