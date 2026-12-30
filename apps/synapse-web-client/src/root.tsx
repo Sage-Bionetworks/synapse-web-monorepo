@@ -30,6 +30,7 @@ import { createAppQueryClient } from './createAppQueryClient'
 import { useTrackLastPlace } from './lastPlace'
 import { useShowsNavDrawer } from './layouts/useShowsNavDrawer'
 import { useNonce } from './nonce'
+import { useSignedOutNotice } from './signOutNotice'
 import { SYNAPSE_STACK } from './synapseStack'
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
 import { useLegacyHashLinks } from './useLegacyHashLinks'
@@ -126,6 +127,7 @@ export default function Root() {
   useGoogleAnalytics()
   useLegacyHashLinks()
   useTrackLastPlace()
+  useSignedOutNotice()
   const queryClient = useConstant(() =>
     createAppQueryClient(environmentManager.isServer()),
   )

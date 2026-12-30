@@ -176,7 +176,14 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       hidesNavDrawer: true,
     },
   },
-  LoginPlace: { redirect: getLoginPlaceRedirect },
+  LoginPlace: {
+    redirect: getLoginPlaceRedirect,
+    view: {
+      Component: lazy(() => import('./places/LoginPage')),
+      isOpenToAnyone: true,
+      hidesNavDrawer: true,
+    },
+  },
   PasswordReset: { redirect: toOneSage(ONE_SAGE_RESET_PASSWORD_PATH) },
   RegisterAccount: { redirect: getRegisterAccountRedirect },
   Profile: {
