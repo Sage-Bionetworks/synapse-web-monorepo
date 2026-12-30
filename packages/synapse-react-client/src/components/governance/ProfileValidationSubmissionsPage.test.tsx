@@ -1,0 +1,288 @@
+import { server } from '@/mocks/msw/server'
+import { MOCK_USER_ID_2, MOCK_USER_ID_3 } from '@/mocks/user/mock_user_profile'
+import { VERIFICATION_SUBMISSIONS_PAGE_SIZE } from '@/synapse-queries/verificationSubmission/useVerificationSubmission'
+import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
+import { getActPath, parseActPlaceToken } from '@/utils/places/ActPlaceToken'
+import { parsePlaceUrl } from '@/utils/places/PlaceUrl'
+import { getProfilePlacePath } from '@/utils/places/ProfilePlaceToken'
+import {
+  VerificationStateEnum,
+  VerificationSubmission,
+} from '@sage-bionetworks/synapse-client'
+import { YOU_ARE_NOT_AUTHORIZED_MESSAGE } from '@/components/error/ErrorBanner'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import {
+  HISTORY_COLUMNS,
+  PRIVATE_PROFILE_INFORMATION_TITLE,
+  PROFILE_VALIDATION_DIALOG_TITLES,
+  PUBLIC_PROFILE_INFORMATION_TITLE,
+  REJECTION_REASON_TITLE,
+} from './ProfileValidationSubmissionDialog'
+import ProfileValidationSubmissionsPage, {
+  PROFILE_VALIDATION_COLUMNS,
+  PROFILE_VALIDATION_SUBMISSIONS_TITLE,
+} from './ProfileValidationSubmissionsPage'
+
+const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
+const FILE = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/file/v1`
+
+function makeSubmission(
+  id: number,
+  state: VerificationStateEnum,
+  overrides: Partial<VerificationSubmission> = {},
+): VerificationSubmission {
+  return {
+    id: String(id),
+    createdBy: String(9000 + id),
+    createdOn: '2024-01-02T03:04:05.000Z',
+    firstName: `First${id}`,
+    lastName: `Last${id}`,
+    company: `Company${id}`,
+    location: `Location${id}`,
+    orcid: `https://orcid.org/0000-0000-0000-${id}`,
+    emails: [`user${id}@example.com`],
+    stateHistory: [
+      {
+        createdOn: '2024-01-02T03:04:05.000Z',
+        createdBy: String(MOCK_USER_ID_2),
+        state: VerificationStateEnum.SUBMITTED,
+      },
+      ...(state === VerificationStateEnum.SUBMITTED
+        ? []
+        : [
+            {
+              createdOn: '2024-02-03T04:05:06.000Z',
+              createdBy: String(MOCK_USER_ID_3),
+              state,
+              reason: `Reason${id}`,
+              notes: `Notes${id}`,
+            },
+          ]),
+    ],
+    attachments: [{ id: `${id}01`, fileName: `evidence${id}.pdf` }],
+    ...overrides,
+  }
+}
+
+const SUBMITTED = makeSubmission(1, VerificationStateEnum.SUBMITTED)
+const APPROVED = makeSubmission(2, VerificationStateEnum.APPROVED)
+const SUSPENDED = makeSubmission(3, VerificationStateEnum.SUSPENDED)
+
+/** Requests to `GET /verificationSubmission`, by search params */
+let listRequests: URLSearchParams[]
+
+function serveSubmissions(submissions: VerificationSubmission[]) {
+  server.use(
+    http.get(`${REPO}/verificationSubmission`, ({ request }) => {
+      const params = new URL(request.url).searchParams
+      listRequests.push(params)
+      const offset = Number(params.get('offset') ?? 0)
+      const limit = Number(params.get('limit'))
+      return HttpResponse.json({
+        results: submissions.slice(offset, offset + limit),
+        totalNumberOfResults: submissions.length,
+      })
+    }),
+  )
+}
+
+/** Renders the page at its place, as the app does: a URL change passes the new filters to the mounted page */
+function ActPlace() {
+  const { token } = parsePlaceUrl(useLocation().pathname)!
+  return (
+    <ProfileValidationSubmissionsPage filters={parseActPlaceToken(token)} />
+  )
+}
+
+function renderPage(path = getActPath()) {
+  const router = createMemoryRouter([{ path: '*', element: <ActPlace /> }], {
+    initialEntries: [path],
+  })
+  const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+  render(<RouterProvider router={router} />, { wrapper: wrapperFn })
+  return { router, queryClient, user: userEvent.setup() }
+}
+
+async function findRow(submission: VerificationSubmission) {
+  const link = await screen.findByRole('link', { name: submission.createdBy })
+  return link.closest('tr')!
+}
+
+describe('ProfileValidationSubmissionsPage', () => {
+  beforeEach(() => {
+    listRequests = []
+  })
+
+  it('lists the submissions with the GWT columns', async () => {
+    serveSubmissions([SUBMITTED, SUSPENDED])
+    renderPage()
+
+    expect(
+      screen.getByRole('heading', {
+        name: PROFILE_VALIDATION_SUBMISSIONS_TITLE,
+      }),
+    ).toBeVisible()
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3))
+    expect(
+      screen.getAllByRole('columnheader').map(header => header.textContent),
+    ).toEqual(PROFILE_VALIDATION_COLUMNS.map(column => column.name))
+
+    const submittedRow = within(await findRow(SUBMITTED))
+    expect(submittedRow.getByText('SUBMITTED')).toBeInTheDocument()
+    expect(
+      submittedRow.getByRole('link', { name: SUBMITTED.createdBy }),
+    ).toHaveAttribute(
+      'href',
+      getProfilePlacePath({ userId: SUBMITTED.createdBy! }),
+    )
+    expect(submittedRow.getByText('First1')).toBeInTheDocument()
+    expect(submittedRow.getByText('Company1')).toBeInTheDocument()
+    expect(
+      submittedRow.getByRole('link', { name: SUBMITTED.orcid }),
+    ).toHaveAttribute('href', SUBMITTED.orcid)
+    expect(submittedRow.getByText('user1@example.com')).toBeInTheDocument()
+    expect(
+      submittedRow.getByRole('button', { name: 'evidence1.pdf' }),
+    ).toBeInTheDocument()
+    expect(
+      submittedRow.getByRole('button', { name: 'More Info' }),
+    ).toBeVisible()
+
+    // A suspended submission shows its reason
+    const suspendedRow = within(screen.getAllByRole('row')[2])
+    expect(suspendedRow.getByText('Reason3')).toBeInTheDocument()
+    expect(
+      suspendedRow.getByRole('button', { name: 'More Info' }),
+    ).toBeVisible()
+  })
+
+  it('requests the filters from the URL', async () => {
+    serveSubmissions([SUBMITTED])
+    renderPage(
+      getActPath({
+        state: VerificationStateEnum.SUBMITTED,
+        submitterId: String(MOCK_USER_ID_2),
+      }),
+    )
+
+    await findRow(SUBMITTED)
+    expect(listRequests[0].get('currentVerificationState')).toBe('SUBMITTED')
+    expect(listRequests[0].get('verifiedUserId')).toBe(String(MOCK_USER_ID_2))
+    expect(listRequests[0].get('limit')).toBe(
+      String(VERIFICATION_SUBMISSIONS_PAGE_SIZE),
+    )
+  })
+
+  it('shows a submission in More Info, with its history and files', async () => {
+    serveSubmissions([SUBMITTED, SUSPENDED])
+    let fileRequest: URLSearchParams | undefined
+    server.use(
+      http.get(`${FILE}/file/:id`, ({ request }) => {
+        fileRequest = new URL(request.url).searchParams
+        return HttpResponse.json('https://example.com/evidence1.pdf')
+      }),
+    )
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { user } = renderPage()
+
+    await user.click(
+      within(await findRow(SUBMITTED)).getByRole('button', {
+        name: 'More Info',
+      }),
+    )
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: PROFILE_VALIDATION_DIALOG_TITLES.SUBMITTED,
+      }),
+    )
+    expect(dialog.getByText(PUBLIC_PROFILE_INFORMATION_TITLE)).toBeVisible()
+    expect(dialog.getByText('First1')).toBeVisible()
+    expect(dialog.getByText('Last1')).toBeVisible()
+    expect(dialog.getByText('Company1')).toBeVisible()
+    expect(dialog.getByText('Location1')).toBeVisible()
+    expect(dialog.getByRole('link', { name: SUBMITTED.orcid })).toBeVisible()
+    expect(dialog.getByText(PRIVATE_PROFILE_INFORMATION_TITLE)).toBeVisible()
+    expect(dialog.getByText('user1@example.com')).toBeVisible()
+    expect(dialog.queryByText(REJECTION_REASON_TITLE)).toBeNull()
+    expect(
+      dialog.getAllByRole('columnheader').map(header => header.textContent),
+    ).toEqual([...HISTORY_COLUMNS])
+    expect(dialog.getAllByRole('row')).toHaveLength(2)
+
+    await user.click(dialog.getByRole('button', { name: 'evidence1.pdf' }))
+    await waitFor(() =>
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://example.com/evidence1.pdf',
+        '_blank',
+      ),
+    )
+    expect(fileRequest?.get('fileAssociateType')).toBe('VerificationSubmission')
+    expect(fileRequest?.get('fileAssociateId')).toBe(SUBMITTED.id)
+
+    await user.click(dialog.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await user.click(
+      within(screen.getAllByRole('row')[2]).getByRole('button', {
+        name: 'More Info',
+      }),
+    )
+    const suspendedDialog = within(
+      await screen.findByRole('dialog', {
+        name: PROFILE_VALIDATION_DIALOG_TITLES.SUSPENDED,
+      }),
+    )
+    expect(suspendedDialog.getByText(REJECTION_REASON_TITLE)).toBeVisible()
+    expect(suspendedDialog.getAllByText('Reason3')).toHaveLength(2)
+    expect(suspendedDialog.getByText('Notes3')).toBeVisible()
+    expect(suspendedDialog.getAllByRole('row')).toHaveLength(3)
+    expect(
+      suspendedDialog.queryByRole('button', { name: 'evidence3.pdf' }),
+    ).toBeNull()
+    openSpy.mockRestore()
+  })
+
+  it('shows no uploaded files in the More Info dialog of an approved submission', async () => {
+    serveSubmissions([APPROVED])
+    const { user } = renderPage()
+
+    await user.click(
+      within(await findRow(APPROVED)).getByRole('button', {
+        name: 'More Info',
+      }),
+    )
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: PROFILE_VALIDATION_DIALOG_TITLES.APPROVED,
+      }),
+    )
+    expect(dialog.queryByRole('button', { name: 'evidence2.pdf' })).toBeNull()
+  })
+
+  it("shows the server's error, such as a non-ACT user's 403", async () => {
+    server.use(
+      http.get(`${REPO}/verificationSubmission`, () =>
+        HttpResponse.json(
+          { reason: 'Only ACT members may list submissions' },
+          { status: 403 },
+        ),
+      ),
+    )
+    renderPage()
+
+    expect(
+      await screen.findByText(YOU_ARE_NOT_AUTHORIZED_MESSAGE),
+    ).toBeVisible()
+    expect(
+      screen.getByText('Only ACT members may list submissions'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+})
