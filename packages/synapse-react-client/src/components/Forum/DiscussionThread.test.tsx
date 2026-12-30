@@ -14,7 +14,6 @@ import {
 } from '@/mocks/discussion/mock_discussion'
 import mockProject from '@/mocks/entity/mockProject'
 import { getEntityPermissionsHandler } from '@/mocks/msw/handlers/entityHandlers'
-import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
 import { server } from '@/mocks/msw/server'
 import { mockUserProfileData2 } from '@/mocks/user/mock_user_profile'
 import { REPLY_COUNT_POLL_INTERVAL_MS } from '@/synapse-queries/forum/useReply'
@@ -101,7 +100,6 @@ describe('DiscussionThread', () => {
   })
   afterEach(() => {
     server.events.removeAllListeners()
-    resetDiscussionMockData()
     sessionStorage.clear()
     vi.useRealTimers()
   })

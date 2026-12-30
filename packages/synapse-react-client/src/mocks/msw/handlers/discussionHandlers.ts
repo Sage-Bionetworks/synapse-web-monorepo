@@ -15,7 +15,6 @@ import {
   DiscussionThreadBundle,
   Forum,
   PaginatedIds,
-  PaginatedResults,
   UpdateDiscussionReply,
   UpdateThreadMessageRequest,
   UpdateThreadTitleRequest,
@@ -29,8 +28,8 @@ import {
 } from '../../discussion/mock_discussion'
 import mockProject from '../../entity/mockProject'
 import { MOCK_USER_ID } from '../../user/mock_user_profile'
-import { SynapseApiResponse } from '../handlers'
 import BasicMockedCrudService from '../util/BasicMockedCrudService'
+import { getPage, notFound } from '../util/mockResponses'
 
 const REPLY = '/repo/v1/reply'
 
@@ -70,7 +69,7 @@ let messageBodies = new Map<string, string>()
 
 /**
  * Restores the mocked threads, replies and messages to the fixtures, undoing what earlier requests changed.
- * Call it in `afterEach` of tests that create, edit, delete, restore or pin threads or replies.
+ * `server.ts` calls it after every test, and Storybook's preview before every story.
  */
 export function resetDiscussionMockData() {
   threadService = createThreadService()
@@ -94,15 +93,6 @@ function getFilter(url: URL) {
     (url.searchParams.get('filter') as DiscussionFilter | null) ??
     DiscussionFilter.EXCLUDE_DELETED
   )
-}
-
-function getPage<T>(url: URL, items: T[]): PaginatedResults<T> {
-  const offset = Number.parseInt(url.searchParams.get('offset') ?? '0')
-  const limit = Number.parseInt(url.searchParams.get('limit') ?? '10')
-  return {
-    results: items.slice(offset, offset + limit),
-    totalNumberOfResults: items.length,
-  }
 }
 
 function getAllThreadsMatchingForum(forumId: string, filter: DiscussionFilter) {
@@ -144,14 +134,6 @@ function getMessageUrl(url: URL): MessageURL {
   return {
     messageUrl: `${MOCK_DISCUSSION_MESSAGE_ORIGIN}/${encodeURIComponent(messageKey)}`,
   }
-}
-
-function notFound(reason: string) {
-  const resp: SynapseApiResponse<never> = {
-    concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-    reason,
-  }
-  return HttpResponse.json(resp, { status: 404 })
 }
 
 function updateThread(
@@ -309,7 +291,9 @@ export function getDiscussionHandlers(backendOrigin: string) {
           getAllRepliesMatchingThread(params.threadId, getFilter(url)),
           ascending,
         )
-        return HttpResponse.json(getPage(url, replies), { status: 200 })
+        return HttpResponse.json(getPage(replies, url.searchParams), {
+          status: 200,
+        })
       },
     ),
 
@@ -412,7 +396,7 @@ export function getDiscussionHandlers(backendOrigin: string) {
           params.forumId,
           getFilter(url),
         )
-        return HttpResponse.json(getPage(url, matchingThreads), {
+        return HttpResponse.json(getPage(matchingThreads, url.searchParams), {
           status: 200,
         })
       },
@@ -458,7 +442,7 @@ export function getDiscussionHandlers(backendOrigin: string) {
         thread => !thread.isDeleted,
       )
       return HttpResponse.json(
-        getPage(new URL(request.url), referencingThreads),
+        getPage(referencingThreads, new URL(request.url).searchParams),
         { status: 200 },
       )
     }),

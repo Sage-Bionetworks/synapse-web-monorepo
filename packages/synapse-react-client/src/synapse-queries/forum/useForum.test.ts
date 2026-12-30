@@ -4,7 +4,6 @@ import {
   mockDiscussionThreadBundle,
   mockDiscussionThreadBundle2,
 } from '@/mocks/discussion/mock_discussion'
-import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
 import '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
@@ -18,10 +17,6 @@ import {
   useGetForumThreadsInfinite,
   useSearchForumInfinite,
 } from './useForum'
-
-afterEach(() => {
-  resetDiscussionMockData()
-})
 
 function renderThreadList(filter: DiscussionFilter) {
   return renderHook(

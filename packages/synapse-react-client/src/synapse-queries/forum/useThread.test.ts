@@ -2,7 +2,6 @@ import {
   mockDeletedDiscussionThreadBundle,
   mockDiscussionThreadBundle,
 } from '@/mocks/discussion/mock_discussion'
-import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
 import '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -14,10 +13,6 @@ import {
   useRestoreThread,
   useUpdateThread,
 } from './useThread'
-
-afterEach(() => {
-  resetDiscussionMockData()
-})
 
 function useThreadWithBody(threadId: string) {
   const { data: threadData } = useGetThreadBundle(threadId)

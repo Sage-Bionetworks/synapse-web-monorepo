@@ -5,7 +5,6 @@ import {
   mockDiscussionReplyBundle2,
   mockDiscussionThreadBundle,
 } from '@/mocks/discussion/mock_discussion'
-import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
 import '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
@@ -24,10 +23,6 @@ import {
 } from './useReply'
 
 const THREAD_ID = mockDiscussionThreadBundle.id
-
-afterEach(() => {
-  resetDiscussionMockData()
-})
 
 function renderReplies(ascending: boolean, filter: DiscussionFilter) {
   return renderHook(

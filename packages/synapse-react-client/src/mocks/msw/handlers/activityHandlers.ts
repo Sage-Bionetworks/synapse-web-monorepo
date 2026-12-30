@@ -3,15 +3,7 @@ import { Activity } from '@sage-bionetworks/synapse-types'
 import { http, HttpResponse } from 'msw'
 import { MOCK_FILE_ENTITY_ID } from '../../entity/mockFileEntity'
 import { mockActivity } from '../../provenance/mockActivity'
-import { SynapseApiResponse } from '../handlers'
-
-function notFound(reason: string) {
-  const response: SynapseApiResponse<Activity> = {
-    concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
-    reason,
-  }
-  return HttpResponse.json(response, { status: 404 })
-}
+import { notFound } from '../util/mockResponses'
 
 /**
  * Provenance activities, kept in `activitiesByEntityId` (the entity they generated) as requests
