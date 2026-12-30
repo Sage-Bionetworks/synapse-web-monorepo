@@ -27,7 +27,10 @@ import { MOCK_ACCESS_TOKEN } from 'synapse-react-client/mocks/MockSynapseContext
 import { mockQueryResultBundle as mockDataCatalogQueryResultBundle } from 'synapse-react-client/mocks/mockDataCatalogQuery'
 import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 'synapse-react-client/mocks/mockSourceAppConfigQuery'
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
-import { mockUserBundle } from 'synapse-react-client/mocks/user/mock_user_profile'
+import {
+  MOCK_USER_ID,
+  mockUserBundle,
+} from 'synapse-react-client/mocks/user/mock_user_profile'
 import { mockPaginatedEntityHeaders } from 'synapse-react-client/mocks/entity/mockEntity'
 import { encodeSignedToken } from 'synapse-react-client/mocks/team/mockSignedToken'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
@@ -207,6 +210,16 @@ const PLACE_PAGES = {
         HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
       ),
     ],
+  },
+  SignedToken: {
+    token: encodeSignedToken({
+      concreteType:
+        'org.sagebionetworks.repo.model.message.NotificationSettingsSignedToken',
+      userId: String(MOCK_USER_ID),
+      settings: {},
+    }),
+    content: 'Are you sure you want to stop receiving messages from Synapse?',
+    handlers: [],
   },
   EmailInvitation: {
     token: encodeSignedToken({
