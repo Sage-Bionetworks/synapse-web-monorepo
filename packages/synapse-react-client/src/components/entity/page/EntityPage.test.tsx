@@ -65,11 +65,12 @@ import {
   RouterProvider,
   useLocation,
 } from 'react-router'
+import { BACK_TO_CHALLENGE_TEXT } from './areas/ChallengeArea'
 import {
-  BACK_TO_CHALLENGE_TEXT,
-  CHALLENGE_PARTICIPANTS_TITLE,
-  EVALUATION_QUEUES_TITLE,
-} from './areas/ChallengeArea'
+  CHALLENGE_NAME_LABEL,
+  CHALLENGE_PANEL_TITLE,
+  EDIT_TEAM_TEXT,
+} from './areas/ChallengePanel'
 import {
   DOCKER_PULL_COMMAND_TITLE,
   getDockerPullCommand,
@@ -953,21 +954,23 @@ describe('EntityPage', () => {
     await waitForPath(router, `/Synapse:${DOCKER_ID}`)
   })
 
-  it("shows the challenge's participant team, evaluation queues and the tab's queue actions in the Challenge tab", async () => {
+  it("shows the project's challenge, its participant team and the tab's queue actions in the Challenge tab", async () => {
     mockBackend()
     server.use(getChallengeHandler(REPO_ORIGIN))
     renderPage(`/Synapse:${PROJECT_ID}/challenge/`)
 
+    const panel = await screen.findByRole('region', {
+      name: CHALLENGE_PANEL_TITLE,
+    })
+    // A challenge is named after its project
     expect(
-      await screen.findByRole('heading', {
-        name: CHALLENGE_PARTICIPANTS_TITLE,
-      }),
+      within(panel).getByText(CHALLENGE_NAME_LABEL).nextElementSibling,
+    ).toHaveTextContent(projectBundle.path.path.at(-1)!.name)
+    expect(
+      within(panel).getByText(`Team ${MOCK_CHALLENGE_PARTICIPANT_TEAM_ID}`),
     ).toBeVisible()
     expect(
-      screen.getByText(`Team ${MOCK_CHALLENGE_PARTICIPANT_TEAM_ID}`),
-    ).toBeVisible()
-    expect(
-      screen.getByRole('heading', { name: EVALUATION_QUEUES_TITLE }),
+      within(panel).getByRole('button', { name: EDIT_TEAM_TEXT }),
     ).toBeVisible()
     expect(
       screen.getByRole('tab', { name: 'Challenge', selected: true }),
@@ -996,7 +999,7 @@ describe('EntityPage', () => {
       await screen.findByRole('tab', { name: 'Challenge', selected: true }),
     ).toBeVisible()
     expect(
-      screen.queryByRole('heading', { name: EVALUATION_QUEUES_TITLE }),
+      screen.queryByRole('region', { name: CHALLENGE_PANEL_TITLE }),
     ).not.toBeInTheDocument()
   })
 

@@ -1,4 +1,6 @@
+import * as SubmitToChallengeDialogModule from '@/components/entity/actions/challenge/SubmitToChallengeDialog'
 import * as EntityPageActionMenuModule from '@/components/entity/actions/EntityPageActionMenu'
+import { getEvaluationSharingTitle } from '@/components/Evaluation/EvaluationAclEditorDialog'
 import * as UserOrTeamBadgeModule from '@/components/UserOrTeamBadge/UserOrTeamBadge'
 import { getMockEntityActionBundle } from '@/mocks/entity/mockEntityActionBundles'
 import { mockEvaluationQueue } from '@/mocks/entity/mockEvaluationQueue'
@@ -64,6 +66,12 @@ vi.spyOn(EntityPageActionMenuModule, 'default').mockImplementation(props => (
   </div>
 ))
 vi.spyOn(UserOrTeamBadgeModule, 'default').mockImplementation(() => <span />)
+vi.spyOn(SubmitToChallengeDialogModule, 'default').mockImplementation(props => (
+  <p>
+    {`Submit to ${props.evaluationIds?.join(',')} with ${props.entity?.id ?? 'no entity'}`}
+  </p>
+))
+
 function ChallengeAreaRoute() {
   const { pathname } = useLocation()
   const place = parseSynapsePlaceToken(parsePlaceUrl(pathname)!.token)
@@ -116,6 +124,10 @@ async function waitForPath(router: DataRouter, path: string) {
   await waitFor(() => expect(router.state.location.pathname).toBe(path))
 }
 
+async function openCardMenu(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: 'Options' }))
+}
+
 async function confirmDeletion(user: UserEvent) {
   const dialog = await screen.findByRole('dialog', {
     name: 'Delete Evaluation Queue?',
@@ -125,6 +137,18 @@ async function confirmDeletion(user: UserEvent) {
 }
 
 describe('ChallengeArea', () => {
+  it('shows a card for each queue whose permissions the user may change', async () => {
+    mockQueues()
+    renderArea()
+
+    expect(
+      await screen.findByText(`${sharedQueue.name} (${sharedQueue.id})`),
+    ).toBeVisible()
+    expect(
+      screen.queryByText(new RegExp(otherQueue.name!)),
+    ).not.toBeInTheDocument()
+  })
+
   it('opens the editor of a new queue from Add Evaluation Queue, with the way back to the tab', async () => {
     mockQueues()
     const user = userEvent.setup()
@@ -146,7 +170,7 @@ describe('ChallengeArea', () => {
     await user.click(screen.getByRole('link', { name: BACK_TO_CHALLENGE_TEXT }))
     await waitForPath(router, getChallengeAreaPath(PROJECT_ID))
     expect(
-      await screen.findByRole('button', { name: ADD_EVALUATION_QUEUE_TEXT }),
+      await screen.findByText(`${sharedQueue.name} (${sharedQueue.id})`),
     ).toBeVisible()
   })
 
@@ -207,6 +231,45 @@ describe('ChallengeArea', () => {
     expect(createdQueueRequests).toBe(1)
   })
 
+  it('shows the queues as they are now on returning from the editor', async () => {
+    mockQueues()
+    const user = userEvent.setup()
+    renderArea()
+    // The list is loaded before the editor opens, as when the user opens it from the tab
+    await openCardMenu(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    await screen.findByText('Edit Evaluation Queue')
+
+    // The queue as the editor left it
+    mockQueues([{ ...sharedQueue, name: 'Renamed' }])
+    await user.click(screen.getByRole('link', { name: BACK_TO_CHALLENGE_TEXT }))
+
+    expect(await screen.findByText(`Renamed (${sharedQueue.id})`)).toBeVisible()
+  })
+
+  it("opens a queue's editor from its card's Edit", async () => {
+    mockQueues()
+    const user = userEvent.setup()
+    const router = renderArea()
+
+    await openCardMenu(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+
+    await waitForPath(
+      router,
+      getChallengeAreaPath(PROJECT_ID, {
+        view: 'editEvaluation',
+        evaluationId: sharedQueue.id!,
+      }),
+    )
+    expect(await screen.findByText('Edit Evaluation Queue')).toBeVisible()
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
+        sharedQueue.name,
+      ),
+    )
+  })
+
   it('returns to the tab once the queue in the editor is deleted', async () => {
     mockQueues()
     const user = userEvent.setup()
@@ -225,6 +288,51 @@ describe('ChallengeArea', () => {
     await waitForPath(router, getChallengeAreaPath(PROJECT_ID))
     expect(
       await screen.findByRole('button', { name: ADD_EVALUATION_QUEUE_TEXT }),
+    ).toBeVisible()
+  })
+
+  it('removes a queue deleted from its card', async () => {
+    mockQueues()
+    const user = userEvent.setup()
+    renderArea()
+
+    await openCardMenu(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    // The project's queues once the shared one is gone
+    mockQueues([])
+    await confirmDeletion(user)
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText(`${sharedQueue.name} (${sharedQueue.id})`),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
+  it("opens a queue's sharing settings from its card's Modify Access", async () => {
+    mockQueues()
+    const user = userEvent.setup()
+    renderArea()
+
+    await openCardMenu(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Modify Access' }))
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: getEvaluationSharingTitle(sharedQueue.name!, sharedQueue.id!),
+      }),
+    ).toBeVisible()
+  })
+
+  it("opens the submitter for the card's queue, without an entity", async () => {
+    mockQueues()
+    const user = userEvent.setup()
+    renderArea()
+
+    await user.click(await screen.findByRole('button', { name: 'Submit' }))
+
+    expect(
+      screen.getByText(`Submit to ${sharedQueue.id} with no entity`),
     ).toBeVisible()
   })
 
