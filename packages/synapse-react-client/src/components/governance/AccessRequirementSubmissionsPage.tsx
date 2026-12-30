@@ -1,0 +1,190 @@
+import { ErrorBanner } from '@/components/error/ErrorBanner'
+import AccessRequirementSubmissionRow from '@/components/governance/AccessRequirementSubmissionRow'
+import {
+  ACT_DASHBOARD_LINK_TEXT,
+  getWrongTypeText,
+  INVALID_AR_ID_TEXT,
+  LOAD_MORE_TEXT,
+} from '@/components/governance/governanceTexts'
+import ProjectedExpirationDate from '@/components/governance/ProjectedExpirationDate'
+import PlacePageLayout from '@/components/layout/PlacePageLayout'
+import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import { useGetGeneratedAccessRequirement } from '@/synapse-queries/dataaccess/useAccessRequirementManagement'
+import { useGetAccessRequirementSubmissionsInfinite } from '@/synapse-queries/dataaccess/useActReview'
+import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
+import {
+  ACT_DATA_ACCESS_SUBMISSION_DASHBOARD_PATH,
+  AccessRequirementSubmissionsFilters,
+} from '@/utils/places/ActPlaceToken'
+import {
+  Box,
+  Button,
+  Link,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSortLabel,
+} from '@mui/material'
+import {
+  ManagedACTAccessRequirement,
+  SubmissionPageRequest,
+  SubmissionPageRequestOrderByEnum,
+  instanceOfManagedACTAccessRequirement,
+} from '@sage-bionetworks/synapse-client'
+import { useMemo, useState } from 'react'
+import { Link as RouterLink } from 'react-router'
+
+export type AccessRequirementSubmissionsPageProps = {
+  filters: AccessRequirementSubmissionsFilters
+}
+
+export const REVIEW_REQUESTS_TITLE = 'Review Requests For Access'
+export const SUBMITTED_ON_TEXT = 'Submitted On'
+
+type SubmissionsProps = {
+  accessRequirement: ManagedACTAccessRequirement
+  filters: AccessRequirementSubmissionsFilters
+}
+
+function AccessRequirementSubmissions({
+  accessRequirement,
+  filters,
+}: SubmissionsProps) {
+  const [isAscending, setIsAscending] = useState(false)
+  const request = useMemo<Omit<SubmissionPageRequest, 'nextPageToken'>>(
+    () => ({
+      accessRequirementId: String(accessRequirement.id),
+      accessorId: filters.accessorId,
+      filterBy: filters.state,
+      orderBy: SubmissionPageRequestOrderByEnum.CREATED_ON,
+      isAscending,
+    }),
+    [accessRequirement.id, filters.accessorId, filters.state, isAscending],
+  )
+  const { data, error, isLoading, hasNextPage, fetchNextPage, isFetching } =
+    useGetAccessRequirementSubmissionsInfinite(request)
+  const submissions = data?.pages.flatMap(page => page.results ?? []) ?? []
+
+  // A reviewer who may not list submissions can use none of the page's controls
+  if (error && !data) {
+    return <ErrorBanner error={error} />
+  }
+
+  return (
+    <Stack sx={{ gap: 2 }}>
+      <ProjectedExpirationDate
+        expirationPeriod={accessRequirement.expirationPeriod}
+      />
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableCell />
+            <TableCell>State</TableCell>
+            <TableCell sortDirection={isAscending ? 'asc' : 'desc'}>
+              <TableSortLabel
+                active
+                direction={isAscending ? 'asc' : 'desc'}
+                onClick={() => setIsAscending(ascending => !ascending)}
+              >
+                {SUBMITTED_ON_TEXT}
+              </TableSortLabel>
+            </TableCell>
+            <TableCell>Submitted By</TableCell>
+            <TableCell>Institution</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {submissions.map(submission => (
+            <AccessRequirementSubmissionRow
+              key={submission.id}
+              submission={submission}
+            />
+          ))}
+        </TableBody>
+      </Table>
+      {isLoading && <SynapseSpinner />}
+      {error && <ErrorBanner error={error} />}
+      {hasNextPage && (
+        <Box>
+          <Button
+            variant="outlined"
+            disabled={isFetching}
+            onClick={() => void fetchNextPage()}
+          >
+            {LOAD_MORE_TEXT}
+          </Button>
+        </Box>
+      )}
+    </Stack>
+  )
+}
+
+function AccessRequirementSubmissionsContent({
+  filters,
+}: AccessRequirementSubmissionsPageProps) {
+  const accessRequirementId = filters.accessRequirementId ?? ''
+  const { data: accessRequirement, isError } = useGetGeneratedAccessRequirement(
+    accessRequirementId,
+    {
+      enabled: Boolean(accessRequirementId),
+    },
+  )
+  // SynapseWebClient reported every missing or unreadable access requirement with the same text
+  if (!accessRequirementId || isError) {
+    return <ErrorBanner error={INVALID_AR_ID_TEXT} />
+  }
+  if (!accessRequirement) {
+    return <SynapseSpinner />
+  }
+  if (!instanceOfManagedACTAccessRequirement(accessRequirement)) {
+    return (
+      <ErrorBanner error={getWrongTypeText(accessRequirement.concreteType)} />
+    )
+  }
+  return (
+    <AccessRequirementSubmissions
+      accessRequirement={accessRequirement}
+      filters={filters}
+    />
+  )
+}
+
+/**
+ * The `ACTDataAccessSubmissions:` place: a managed access requirement's data access submissions, filtered by state and
+ * accessor, for ACT to review. The sort order is kept when `filters` change.
+ */
+export default function AccessRequirementSubmissionsPage({
+  filters,
+}: AccessRequirementSubmissionsPageProps) {
+  useDocumentMetadata({ title: REVIEW_REQUESTS_TITLE })
+  return (
+    <PlacePageLayout
+      header={{
+        title: (
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 1,
+            }}
+          >
+            {REVIEW_REQUESTS_TITLE}
+            <Link
+              component={RouterLink}
+              to={ACT_DATA_ACCESS_SUBMISSION_DASHBOARD_PATH}
+            >
+              {ACT_DASHBOARD_LINK_TEXT}
+            </Link>
+          </Stack>
+        ),
+      }}
+    >
+      <AccessRequirementSubmissionsContent filters={filters} />
+    </PlacePageLayout>
+  )
+}
