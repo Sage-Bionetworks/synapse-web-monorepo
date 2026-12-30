@@ -66,8 +66,23 @@ export const mockDiscussionReplyBundle: DiscussionReplyBundle = {
   threadId: mockDiscussionThreadBundle.id,
 }
 
+export const mockDeletedDiscussionThreadBundle: DiscussionThreadBundle = {
+  ...mockDiscussionThreadBundle,
+  id: '777',
+  title: 'mockDeletedTitle',
+  messageKey: 'thread-777-message',
+  numberOfReplies: 0,
+  isDeleted: true,
+}
+
 export const mockDiscussionThreadBundles: DiscussionThreadBundle[] = [
   ...generatedDiscussionThreadBundles,
   mockDiscussionThreadBundle,
   mockDiscussionThreadBundle2,
+  mockDeletedDiscussionThreadBundle,
 ]
+
+/** The markdown the mocked message store serves for a message key it was not given a body for */
+export function getMockDiscussionMessage(messageKey: string) {
+  return `Mock discussion message ${messageKey}`
+}
