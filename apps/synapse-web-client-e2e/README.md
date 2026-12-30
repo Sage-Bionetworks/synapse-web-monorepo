@@ -42,6 +42,18 @@ Reports: `pnpm e2e:report` opens the HTML report. To view a CI report, download 
 
 ## Helpers and fixtures
 
+### Fixtures (`src/fixtures/authenticatedUserPages.ts`)
+
+Import `testAuth` instead of `test` for specs that sign in. Fixture names match GWT's, so its specs port 1:1.
+
+- `users` (worker): creates the users in `src/helpers/userConfig.ts` through the admin API (`POST /repo/v1/admin/user`), one regular and one validated, with unique names and passwords, and certifies them. Each value has the `userId` and the `accessToken` the API issued. After the worker's tests, deletes their verification submissions and the users; a failure to delete is logged, not fatal.
+- `storageStatePaths` (worker): signs each user in once by setting synapse-react-client's session cookie to the user's `accessToken` (`signInWithSessionCookie`), accepts the site's cookies, and saves the browser state to `playwright/.auth/<browser>_<worker>_<user>.json`, deleted after the run.
+- `userPage`, `validatedUserPage` (test): a page in a fresh context signed in as that user.
+
+The fixtures never type a password: Playwright titles a `fill` step with the value it types, so a typed password would appear in the report. Only the signed-in homepage test signs in through OneSage's form (`loginTestUser`), as the user of its test-scoped `oneSageUser` fixture (`src/homepage.spec.ts`). That user owns nothing, and the fixture's teardown deletes it, even after the test fails or times out.
+
+Users are created per worker and browser, so tests in parallel never share one.
+
 ### Helpers (`src/helpers/`)
 
 - `synapseApi.ts`: `createSynapseClient(accessToken?)`, the generated `SynapseClient` of `@sage-bionetworks/synapse-client` for the dev stack, signed in as the token's user or anonymous; a non-2xx response rejects with a `SynapseClientError`. The helpers call its operations, which replace GWT's `window.SRC` calls: the React app exposes no such global, so every API call runs in Node. Only the admin API that creates and deletes test users isn't in the OpenAPI spec, so `testUser.ts` calls it with a Playwright request.
