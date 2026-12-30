@@ -67,12 +67,14 @@ import {
   MOCK_FORUM_ID,
   mockDiscussionThreadBundle,
 } from 'synapse-react-client/mocks/discussion/mock_discussion'
+import { threadSubscriptions } from 'synapse-react-client/mocks/mockSubscription'
 import { ERROR_PLACE_BACK_TEXT } from 'synapse-react-client/components/error/ErrorPlacePage'
 import { ALL_USERS_MAP_TITLE } from 'synapse-react-client/components/GoogleMap/UserMapPage'
 import {
   NO_PEOPLE_FOUND_TEXT,
   PEOPLE_SEARCH_TITLE,
 } from 'synapse-react-client/components/PeopleSearch/PeopleSearchPage'
+import { NOTIFICATION_SETTINGS_TITLE } from 'synapse-react-client/components/SubscriptionPage/SubscriptionSettingsPage'
 import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
   AGENT_SESSION,
@@ -214,6 +216,10 @@ const SAGE_RESOURCES_TABLE_ID = 'syn45291362'
 const PLACES_WITH_VIEWS = PLACE_PREFIXES.filter(
   prefix => PLACE_ROUTES[prefix].view,
 )
+
+const MOCK_THREAD_SUBSCRIPTION = threadSubscriptions.find(
+  subscription => subscription.objectId === mockDiscussionThreadBundle.id,
+)!
 
 type PageExpectation = {
   /** The place token; `0` if not given */
@@ -509,6 +515,13 @@ const PLACE_PAGES = {
     token: 'NoSuchPerson',
     title: PEOPLE_SEARCH_TITLE,
     content: NO_PEOPLE_FOUND_TEXT,
+    handlers: [],
+  },
+  Subscription: {
+    // The mock user's subscription to the mock thread, as a notification email links it
+    token: `subscriptionID=${MOCK_THREAD_SUBSCRIPTION.subscriptionId}`,
+    title: NOTIFICATION_SETTINGS_TITLE,
+    content: mockDiscussionThreadBundle.title,
     handlers: [],
   },
 } satisfies Partial<Record<PlacePrefix, PageExpectation>>

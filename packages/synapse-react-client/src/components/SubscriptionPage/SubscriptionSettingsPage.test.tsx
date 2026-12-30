@@ -1,3 +1,4 @@
+import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import {
   mockDiscussionThreadBundles,
   mockForums,
@@ -25,8 +26,14 @@ import { SubscriptionObjectType } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import {
+  createMemoryRouter,
+  DataRouter,
+  RouterProvider,
+  useLocation,
+} from 'react-router'
 import SubscriptionSettingsPage, {
+  FOLLOWED_TOAST_TEXT,
   FOLLOWING_HELP_TEXT,
   FOLLOWING_LABEL,
   getUnknownTopicTypeText,
@@ -34,8 +41,17 @@ import SubscriptionSettingsPage, {
   NOT_FOLLOWING_HELP_TEXT,
   NOT_FOLLOWING_LABEL,
   NOTIFICATION_SETTINGS_TITLE,
+  UNFOLLOWED_TOAST_TEXT,
 } from './SubscriptionSettingsPage'
 import { DATA_ACCESS_SUBMISSION_TOPIC_NAME } from './useSubscriptionTopic'
+
+vi.mock(
+  import('@/components/ToastMessage/ToastMessage'),
+  async importOriginal => ({
+    ...(await importOriginal()),
+    displayToast: vi.fn(),
+  }),
+)
 
 const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const SUBSCRIPTION_PATH = '/repo/v1/subscription'
@@ -51,6 +67,8 @@ const thread = mockDiscussionThreadBundles.find(
   t => t.id === threadSubscription.objectId,
 )!
 
+let router: DataRouter
+
 /** Shows the place in the URL, remounted for each token as the web client does */
 function PlaceFromUrl() {
   const { token } = parsePlaceUrl(useLocation().pathname)!
@@ -63,13 +81,22 @@ function PlaceFromUrl() {
 }
 
 function renderPage(path: string) {
-  const router = createMemoryRouter(
-    [{ path: '*', element: <PlaceFromUrl /> }],
-    {
-      initialEntries: [path],
-    },
-  )
+  router = createMemoryRouter([{ path: '*', element: <PlaceFromUrl /> }], {
+    initialEntries: [path],
+  })
   render(<RouterProvider router={router} />, { wrapper: createWrapper() })
+}
+
+async function expectReplacedWith(path: string) {
+  await waitFor(() => expect(router.state.location.pathname).toBe(path))
+  expect(router.state.historyAction).toBe('REPLACE')
+}
+
+/** Asserts that the page neither told the user of a change nor replaced its place */
+function expectNothingChanged(path: string) {
+  expect(displayToast).not.toHaveBeenCalled()
+  expect(router.state.location.pathname).toBe(path)
+  expect(router.state.historyAction).toBe('POP')
 }
 
 /** The subscription requests the page sends */
@@ -98,6 +125,10 @@ async function expectSelected(label: string) {
 }
 
 describe('SubscriptionSettingsPage', () => {
+  beforeEach(() => {
+    vi.mocked(displayToast).mockClear()
+  })
+
   it('shows a followed forum by its project, linked to its discussion, from the one subscription request', async () => {
     const requests = recordSubscriptionRequests()
     renderPage(
@@ -167,7 +198,62 @@ describe('SubscriptionSettingsPage', () => {
     )
   })
 
-  it('offers no choice when whether the user follows the topic fails to load', async () => {
+  it('follows the topic, then names the new subscription in the URL without getting it again', async () => {
+    const user = userEvent.setup()
+    const requests = recordSubscriptionRequests()
+    const topic = {
+      objectId: '7002',
+      objectType: SubscriptionObjectType.DATA_ACCESS_SUBMISSION,
+    }
+    renderPage(getSubscriptionPath({ topic }))
+    await expectSelected(NOT_FOLLOWING_LABEL)
+
+    await user.click(screen.getByRole('radio', { name: FOLLOWING_LABEL }))
+
+    await waitFor(() =>
+      expect(displayToast).toHaveBeenCalledWith(FOLLOWED_TOAST_TEXT, 'info'),
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(
+        /^\/Subscription:subscriptionID=\d+$/,
+      ),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+    await expectSelected(FOLLOWING_LABEL)
+    expect(toMethodAndPath(requests)).toEqual([
+      ['POST', `${SUBSCRIPTION_PATH}/list`],
+      ['POST', SUBSCRIPTION_PATH],
+      ['POST', `${SUBSCRIPTION_PATH}/list`],
+    ])
+    expect(await requests[1].json()).toEqual(topic)
+  })
+
+  it('stops following the topic, then names the topic in the URL', async () => {
+    const user = userEvent.setup()
+    const requests = recordSubscriptionRequests()
+    const unfollowed = threadSubscriptions[1]
+    renderPage(
+      getSubscriptionPath({ subscriptionId: unfollowed.subscriptionId }),
+    )
+    await expectSelected(FOLLOWING_LABEL)
+
+    await user.click(screen.getByRole('radio', { name: NOT_FOLLOWING_LABEL }))
+
+    await waitFor(() =>
+      expect(displayToast).toHaveBeenCalledWith(UNFOLLOWED_TOAST_TEXT, 'info'),
+    )
+    await expectReplacedWith(
+      `/Subscription:objectID=${unfollowed.objectId}&objectType=THREAD`,
+    )
+    await expectSelected(NOT_FOLLOWING_LABEL)
+    expect(toMethodAndPath(requests)).toEqual([
+      ['GET', `${SUBSCRIPTION_PATH}/${unfollowed.subscriptionId}`],
+      ['DELETE', `${SUBSCRIPTION_PATH}/${unfollowed.subscriptionId}`],
+      ['POST', `${SUBSCRIPTION_PATH}/list`],
+    ])
+  })
+
+  it('offers no choice, and changes nothing, when whether the user follows the topic fails to load', async () => {
     server.use(http.post(`${REPO_ORIGIN}${SUBSCRIPTION_PATH}/list`, failure))
     const requests = recordSubscriptionRequests()
     const path = getSubscriptionPath({
@@ -187,9 +273,10 @@ describe('SubscriptionSettingsPage', () => {
     expect(toMethodAndPath(requests)).toEqual([
       ['POST', `${SUBSCRIPTION_PATH}/list`],
     ])
+    expectNothingChanged(path)
   })
 
-  it('shows why following the topic failed', async () => {
+  it('shows why following the topic failed, and changes nothing', async () => {
     server.use(http.post(`${REPO_ORIGIN}${SUBSCRIPTION_PATH}`, failure))
     const user = userEvent.setup()
     const path = getSubscriptionPath({
@@ -204,9 +291,10 @@ describe('SubscriptionSettingsPage', () => {
     await user.click(screen.getByRole('radio', { name: FOLLOWING_LABEL }))
 
     expect(await screen.findByText(FAILURE_REASON)).toBeInTheDocument()
+    expectNothingChanged(path)
   })
 
-  it('shows why no longer following the topic failed', async () => {
+  it('shows why no longer following the topic failed, and changes nothing', async () => {
     server.use(http.delete(`${REPO_ORIGIN}${SUBSCRIPTION_PATH}/:id`, failure))
     const user = userEvent.setup()
     const path = getSubscriptionPath({
@@ -218,6 +306,7 @@ describe('SubscriptionSettingsPage', () => {
     await user.click(screen.getByRole('radio', { name: NOT_FOLLOWING_LABEL }))
 
     expect(await screen.findByText(FAILURE_REASON)).toBeInTheDocument()
+    expectNothingChanged(path)
   })
 
   it.each([
@@ -233,6 +322,7 @@ describe('SubscriptionSettingsPage', () => {
       renderPage(path)
 
       expect(await screen.findByText(FAILURE_REASON)).toBeInTheDocument()
+      expectNothingChanged(path)
     },
   )
 

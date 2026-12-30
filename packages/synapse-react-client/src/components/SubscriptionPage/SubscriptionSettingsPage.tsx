@@ -2,11 +2,13 @@ import { ErrorBanner } from '@/components/error/ErrorBanner'
 import IconSvg from '@/components/IconSvg/IconSvg'
 import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import {
   useGetSubscriptionById,
   useSubscription,
 } from '@/synapse-queries/subscription/useSubscription'
 import {
+  getSubscriptionPath,
   ParsedSubscriptionPlace,
   ParsedSubscriptionTopic,
   parseSubscriptionTopic,
@@ -23,7 +25,7 @@ import {
 } from '@mui/material'
 import { Topic } from '@sage-bionetworks/synapse-types'
 import { Fragment, useId } from 'react'
-import { Link as RouterLink } from 'react-router'
+import { Link as RouterLink, useNavigate } from 'react-router'
 import { useSubscriptionTopic } from './useSubscriptionTopic'
 
 export const NOTIFICATION_SETTINGS_TITLE = 'Notification Settings'
@@ -33,6 +35,8 @@ export const FOLLOWING_HELP_TEXT =
 export const NOT_FOLLOWING_LABEL = 'Not following'
 export const NOT_FOLLOWING_HELP_TEXT =
   'You will not receive notifications on this topic'
+export const FOLLOWED_TOAST_TEXT = 'You are now following this topic.'
+export const UNFOLLOWED_TOAST_TEXT = 'You are no longer following this topic.'
 export const MISSING_PARAMETERS_TEXT =
   'Missing subscription and topic information.'
 export const getUnknownTopicTypeText = (objectType: string) =>
@@ -60,7 +64,8 @@ export type SubscriptionSettingsPageProps = {
 }
 
 /**
- * Where the links in Synapse notification emails go: whether the user follows a topic, which they may change.
+ * Where the links in Synapse notification emails go: whether the user follows a topic, which they may change. After a
+ * change, the place is replaced with the one naming the new state, as the next email's link would.
  */
 export default function SubscriptionSettingsPage({
   place,
@@ -143,6 +148,7 @@ function ParsedTopicSettings({
 }
 
 function TopicSettings({ topic, titleId }: { topic: Topic; titleId: string }) {
+  const navigate = useNavigate()
   const helpIdPrefix = useId()
   const {
     icon,
@@ -153,6 +159,21 @@ function TopicSettings({ topic, titleId }: { topic: Topic; titleId: string }) {
   const { subscription, isLoading, toggleSubscribed, error } = useSubscription(
     topic.objectId,
     topic.objectType,
+    {
+      onSubscribed: newSubscription => {
+        displayToast(FOLLOWED_TOAST_TEXT, 'info')
+        void navigate(
+          getSubscriptionPath({
+            subscriptionId: newSubscription.subscriptionId,
+          }),
+          { replace: true },
+        )
+      },
+      onUnsubscribed: () => {
+        displayToast(UNFOLLOWED_TOAST_TEXT, 'info')
+        void navigate(getSubscriptionPath({ topic }), { replace: true })
+      },
+    },
   )
 
   // Neither choice is selected, nor may be chosen, until the user's subscription to the topic has loaded
