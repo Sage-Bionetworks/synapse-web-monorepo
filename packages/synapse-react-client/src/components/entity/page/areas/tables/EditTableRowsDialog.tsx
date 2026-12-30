@@ -7,13 +7,24 @@ import { useGetDefaultColumnModels } from '@/synapse-queries/table/useColumnMode
 import { useTableUpdateTransaction } from '@/synapse-queries/table/useTableUpdateTransaction'
 import { formatDate } from '@/utils/functions/DateFormatter'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
+import Add from '@mui/icons-material/Add'
+import ArrowDropDown from '@mui/icons-material/ArrowDropDown'
+import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank'
+import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined'
 import {
   Alert,
+  Box,
   Button,
+  ButtonGroup,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
+  IconButton,
   LinearProgress,
+  ListSubheader,
+  Menu,
+  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -21,6 +32,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
@@ -40,6 +52,7 @@ import {
   EditedRow,
   getEditableColumnNames,
   getEntityUpdateFailures,
+  getNewRowValues,
   getQueryResultColumns,
   RowEditColumn,
   validateCellValue,
@@ -47,6 +60,13 @@ import {
 
 export const EDIT_ROWS_TITLE = 'Edit Rows'
 export const LAST_UPDATED_ON = 'Last updated on '
+export const ADD_ROW_TEXT = 'Add Row'
+export const ADD_ROW_LABEL = 'Add a row'
+export const TOGGLE_SELECTION_LABEL = 'Select or deselect all rows'
+export const SELECT_MENU_LABEL = 'Select'
+export const SELECT_ALL_TEXT = 'All'
+export const SELECT_NONE_TEXT = 'None'
+export const DELETE_SELECTED_LABEL = 'Delete the selected rows'
 export const SAVE_TEXT = 'Save'
 export const CANCEL_TEXT = 'Cancel'
 export const APPLYING_CHANGES_TEXT = 'Applying changes...'
@@ -56,6 +76,8 @@ export const YOU_HAVE_UNSAVED_CHANGES =
   'You have unsaved changes. Do you want to discard your changes?'
 export const RESULTS_OF_ANOTHER_TABLE_ERROR =
   'These results are not from this table, so they cannot be edited here.'
+export const getSelectRowLabel = (rowNumber: number) =>
+  `Select row ${rowNumber}`
 
 const CELL_MIN_WIDTH = 180
 // A derived column has no id, but is named by its expression
@@ -80,13 +102,101 @@ function getRowErrors(
   )
 }
 
+type RowSelectionToolbarProps = {
+  selectedCount: number
+  onSelectAll: () => void
+  onSelectNone: () => void
+  onAddRow: () => void
+  onDeleteSelected: () => void
+}
+
+/** Selects, adds and deletes a table's rows */
+function RowSelectionToolbar({
+  selectedCount,
+  onSelectAll,
+  onSelectNone,
+  onAddRow,
+  onDeleteSelected,
+}: RowSelectionToolbarProps) {
+  const [selectMenuAnchor, setSelectMenuAnchor] = useState<HTMLElement>()
+  const closeSelectMenu = () => setSelectMenuAnchor(undefined)
+  return (
+    <Stack direction="row" sx={{ gap: 2 }}>
+      <ButtonGroup variant="outlined" size="small">
+        <Tooltip title={TOGGLE_SELECTION_LABEL}>
+          <Button
+            aria-label={TOGGLE_SELECTION_LABEL}
+            onClick={selectedCount > 0 ? onSelectNone : onSelectAll}
+          >
+            <CheckBoxOutlineBlank fontSize="small" />
+          </Button>
+        </Tooltip>
+        <Button
+          aria-label={SELECT_MENU_LABEL}
+          aria-haspopup="menu"
+          onClick={e => setSelectMenuAnchor(e.currentTarget)}
+        >
+          <ArrowDropDown fontSize="small" />
+        </Button>
+      </ButtonGroup>
+      <Menu
+        anchorEl={selectMenuAnchor}
+        open={selectMenuAnchor != null}
+        onClose={closeSelectMenu}
+      >
+        <ListSubheader>{SELECT_MENU_LABEL}</ListSubheader>
+        <MenuItem
+          onClick={() => {
+            onSelectAll()
+            closeSelectMenu()
+          }}
+        >
+          {SELECT_ALL_TEXT}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            onSelectNone()
+            closeSelectMenu()
+          }}
+        >
+          {SELECT_NONE_TEXT}
+        </MenuItem>
+      </Menu>
+      <ButtonGroup size="small">
+        <Tooltip title={ADD_ROW_LABEL}>
+          <IconButton aria-label={ADD_ROW_LABEL} onClick={onAddRow}>
+            <Add />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={DELETE_SELECTED_LABEL}>
+          <span>
+            <IconButton
+              aria-label={DELETE_SELECTED_LABEL}
+              color={selectedCount > 0 ? 'error' : 'default'}
+              disabled={selectedCount === 0}
+              onClick={onDeleteSelected}
+            >
+              <DeleteOutlineOutlined />
+            </IconButton>
+          </span>
+        </Tooltip>
+      </ButtonGroup>
+    </Stack>
+  )
+}
+
 type EditableTableRowProps = {
   row: EditorRow
+  rowNumber: number
   columns: RowEditColumn[]
   editableColumnNames: ReadonlySet<string>
+  /** A table's rows can be selected, to be deleted; a view's can't */
+  isSelectable: boolean
+  isSelected: boolean
   /** Cell errors show once saving was attempted */
   isSaveAttempted: boolean
   onCellChange: (rowKey: string, index: number, value: string | null) => void
+  onToggleSelected: (rowKey: string) => void
 }
 
 /**
@@ -95,10 +205,14 @@ type EditableTableRowProps = {
  */
 const EditableTableRow = memo(function EditableTableRow({
   row,
+  rowNumber,
   columns,
   editableColumnNames,
+  isSelectable,
+  isSelected,
   isSaveAttempted,
   onCellChange,
+  onToggleSelected,
 }: EditableTableRowProps) {
   const errors = useMemo(
     () =>
@@ -109,6 +223,17 @@ const EditableTableRow = memo(function EditableTableRow({
   )
   return (
     <TableRow>
+      {isSelectable && (
+        <TableCell padding="checkbox">
+          <Checkbox
+            checked={isSelected}
+            onChange={() => onToggleSelected(row.key)}
+            slotProps={{
+              input: { 'aria-label': getSelectRowLabel(rowNumber) },
+            }}
+          />
+        </TableCell>
+      )}
       {columns.map((column, index) => (
         <TableCell
           key={getColumnKey(column)}
@@ -145,8 +270,8 @@ export type EditTableRowsDialogProps = {
 }
 
 /**
- * Edits the cells of a page of a table's or entity view's query results. A view's default columns, which Synapse
- * keeps from the entities it shows, are not edited. Mount it to show it.
+ * Edits the cells of a page of a table's or entity view's query results, and adds and deletes a table's rows. A
+ * view's default columns, which Synapse keeps from the entities it shows, are not edited. Mount it to show it.
  */
 export default function EditTableRowsDialog({
   entity,
@@ -155,6 +280,7 @@ export default function EditTableRowsDialog({
   onSaved,
 }: EditTableRowsDialogProps) {
   const entityType = convertToEntityType(entity.concreteType)
+  const isTable = entityType === EntityType.table
   const isView = entityType === EntityType.entityview
   // The results are saved to the entity, so they must be its own, whatever the query that produced them named
   const isEntityResults = isQueryResultOfEntity(queryResultBundle, entity.id!)
@@ -194,6 +320,9 @@ export default function EditTableRowsDialog({
       etag: row.etag,
       values: [...row.values],
     })),
+  )
+  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(
+    new Set(),
   )
   const [isSaveAttempted, setIsSaveAttempted] = useState(false)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
@@ -236,6 +365,28 @@ export default function EditTableRowsDialog({
     },
     [],
   )
+
+  const toggleRowSelected = useCallback((rowKey: string) => {
+    setSelectedKeys(current => {
+      const next = new Set(current)
+      if (!next.delete(rowKey)) {
+        next.add(rowKey)
+      }
+      return next
+    })
+  }, [])
+
+  function addRow() {
+    setRows(current => [
+      ...current,
+      { key: uniqueId('row-'), values: getNewRowValues(columns) },
+    ])
+  }
+
+  function deleteSelectedRows() {
+    setRows(current => current.filter(row => !selectedKeys.has(row.key)))
+    setSelectedKeys(new Set())
+  }
 
   function save() {
     resetSave()
@@ -306,6 +457,17 @@ export default function EditTableRowsDialog({
     }
     return (
       <Stack sx={{ gap: 2 }}>
+        {isTable && (
+          <RowSelectionToolbar
+            selectedCount={selectedKeys.size}
+            onSelectAll={() =>
+              setSelectedKeys(new Set(rows.map(row => row.key)))
+            }
+            onSelectNone={() => setSelectedKeys(new Set())}
+            onAddRow={addRow}
+            onDeleteSelected={deleteSelectedRows}
+          />
+        )}
         {queryResultBundle.lastUpdatedOn && (
           <Typography variant="smallText1">
             {LAST_UPDATED_ON}
@@ -316,6 +478,7 @@ export default function EditTableRowsDialog({
           <Table size="small" stickyHeader>
             <TableHead>
               <TableRow>
+                {isTable && <TableCell padding="checkbox" />}
                 {columns.map(column => (
                   <TableCell key={getColumnKey(column)}>
                     {column.name}
@@ -324,19 +487,30 @@ export default function EditTableRowsDialog({
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map(row => (
+              {rows.map((row, rowIndex) => (
                 <EditableTableRow
                   key={row.key}
                   row={row}
+                  rowNumber={rowIndex + 1}
                   columns={columns}
                   editableColumnNames={editableColumnNames}
+                  isSelectable={isTable}
+                  isSelected={selectedKeys.has(row.key)}
                   isSaveAttempted={isSaveAttempted}
                   onCellChange={setCellValue}
+                  onToggleSelected={toggleRowSelected}
                 />
               ))}
             </TableBody>
           </Table>
         </TableContainer>
+        {isTable && (
+          <Box>
+            <Button variant="contained" startIcon={<Add />} onClick={addRow}>
+              {ADD_ROW_TEXT}
+            </Button>
+          </Box>
+        )}
         {hasInvalidCells && (
           <Alert severity="error">{SEE_THE_ERRORS_ABOVE}</Alert>
         )}

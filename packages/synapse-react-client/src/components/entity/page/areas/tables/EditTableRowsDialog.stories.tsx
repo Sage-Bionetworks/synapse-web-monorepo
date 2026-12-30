@@ -44,7 +44,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** A table's rows, with a column of every type */
+/** A table's rows, with a column of every type: its rows can be added and deleted */
 export const Table: Story = {}
 
 /** A file view's rows: its default columns are shown, not edited */

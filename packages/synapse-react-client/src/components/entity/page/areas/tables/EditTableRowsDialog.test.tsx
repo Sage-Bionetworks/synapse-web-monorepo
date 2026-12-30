@@ -36,13 +36,21 @@ import userEvent from '@testing-library/user-event'
 import { HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import EditTableRowsDialog, {
+  ADD_ROW_LABEL,
+  ADD_ROW_TEXT,
   APPLYING_CHANGES_TEXT,
   CANCEL_TEXT,
+  DELETE_SELECTED_LABEL,
   EDIT_ROWS_TITLE,
+  getSelectRowLabel,
   LAST_UPDATED_ON,
   RESULTS_OF_ANOTHER_TABLE_ERROR,
   SAVE_TEXT,
   SEE_THE_ERRORS_ABOVE,
+  SELECT_ALL_TEXT,
+  SELECT_MENU_LABEL,
+  SELECT_NONE_TEXT,
+  TOGGLE_SELECTION_LABEL,
   YOU_HAVE_UNSAVED_CHANGES,
 } from './EditTableRowsDialog'
 import TableCellEditor from './TableCellEditor'
@@ -161,6 +169,63 @@ describe('EditTableRowsDialog', () => {
     expect(renderedValues).not.toContain('2')
   })
 
+  it('adds a row with the default values', async () => {
+    renderDialog()
+    await userEvent.click(screen.getByRole('button', { name: ADD_ROW_TEXT }))
+    await userEvent.click(screen.getByRole('button', { name: ADD_ROW_LABEL }))
+    expect(getCountInputs().map(input => input.getAttribute('value'))).toEqual([
+      '1',
+      '2',
+      '0',
+      '0',
+    ])
+  })
+
+  it('selects all, none or toggles the selection, and deletes the selected rows', async () => {
+    renderDialog()
+    const deleteButton = screen.getByRole('button', {
+      name: DELETE_SELECTED_LABEL,
+    })
+    const rowCheckboxes = () =>
+      [1, 2].map(n =>
+        screen.getByRole('checkbox', { name: getSelectRowLabel(n) }),
+      )
+    expect(deleteButton).toBeDisabled()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: SELECT_MENU_LABEL }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: SELECT_ALL_TEXT }),
+    )
+    rowCheckboxes().forEach(checkbox => expect(checkbox).toBeChecked())
+    expect(deleteButton).toBeEnabled()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: SELECT_MENU_LABEL }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: SELECT_NONE_TEXT }),
+    )
+    rowCheckboxes().forEach(checkbox => expect(checkbox).not.toBeChecked())
+
+    await userEvent.click(
+      screen.getByRole('button', { name: TOGGLE_SELECTION_LABEL }),
+    )
+    rowCheckboxes().forEach(checkbox => expect(checkbox).toBeChecked())
+    await userEvent.click(rowCheckboxes()[0])
+    await userEvent.click(
+      screen.getByRole('button', { name: TOGGLE_SELECTION_LABEL }),
+    )
+    rowCheckboxes().forEach(checkbox => expect(checkbox).not.toBeChecked())
+
+    await userEvent.click(rowCheckboxes()[1])
+    await userEvent.click(deleteButton)
+    expect(getNameInputs().map(input => input.getAttribute('value'))).toEqual([
+      'ant',
+    ])
+  })
+
   it('closes without saving when nothing changed', async () => {
     const requests = recordTransactions()
     const { onClose, onSaved } = renderDialog()
@@ -185,11 +250,19 @@ describe('EditTableRowsDialog', () => {
     expect(requests).toHaveLength(0)
   })
 
-  it('saves the changed cells', async () => {
+  it('saves the changed cells, new rows and deleted rows', async () => {
     const requests = recordTransactions()
     const { onSaved } = renderDialog()
     await userEvent.clear(getNameInputs()[0])
     await userEvent.type(getNameInputs()[0], 'wasp')
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: getSelectRowLabel(2) }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: DELETE_SELECTED_LABEL }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: ADD_ROW_TEXT }))
+    await userEvent.type(getNameInputs()[1], 'fly')
     await userEvent.click(screen.getByRole('button', { name: SAVE_TEXT }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith([]))
@@ -207,7 +280,11 @@ describe('EditTableRowsDialog', () => {
               concreteType:
                 'org.sagebionetworks.repo.model.table.PartialRowSet',
               tableId: mockTableEntity.id,
-              rows: [{ rowId: 1, values: { '1': 'wasp' } }],
+              rows: [
+                { rowId: 2 },
+                { rowId: 1, values: { '1': 'wasp' } },
+                { values: { '1': 'fly', '2': '0' } },
+              ],
             },
           },
         ],
@@ -336,7 +413,7 @@ describe('EditTableRowsDialog', () => {
       expect(screen.getByRole('button', { name: SAVE_TEXT })).toBeDisabled()
     })
 
-    it('shows its default columns without editing them', async () => {
+    it('shows its default columns without editing them, and neither adds nor deletes rows', async () => {
       renderDialog(mockFileViewEntity, mockEditableFileViewQueryResultBundle)
       expect(
         await screen.findByRole('textbox', {
@@ -345,6 +422,11 @@ describe('EditTableRowsDialog', () => {
       ).toHaveValue('mouse')
       expect(screen.queryByRole('textbox', { name: 'name' })).toBeNull()
       expect(screen.queryByRole('textbox', { name: 'id' })).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+      expect(screen.queryByRole('button', { name: ADD_ROW_TEXT })).toBeNull()
+      expect(
+        screen.queryByRole('button', { name: DELETE_SELECTED_LABEL }),
+      ).toBeNull()
     })
 
     it('saves a row with the etag of its entity', async () => {
