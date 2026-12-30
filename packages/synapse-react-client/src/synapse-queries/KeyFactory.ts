@@ -1083,6 +1083,14 @@ export class KeyFactory {
   public getTeamMembersQueryKey(teamId: string) {
     return this.getKey('team', teamId, 'membersList')
   }
+  /** A team's members of one type matching a fragment, paged; within {@link getTeamMembersQueryKey} */
+  public getTeamMembersInfiniteQueryKey(
+    teamId: string,
+    params: { memberType: string; fragment?: string },
+  ) {
+    return this.getKey('team', teamId, 'membersList', params)
+  }
+
   public getTeamAclQueryKey(teamId: string) {
     return this.getKey('team', teamId, 'acl')
   }

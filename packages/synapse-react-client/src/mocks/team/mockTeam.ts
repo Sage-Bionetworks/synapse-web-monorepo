@@ -5,6 +5,7 @@ import {
   MembershipInvitation,
   MembershipRequest,
   Team,
+  TeamMember,
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-types'
 import { uniqueId } from 'lodash-es'
@@ -12,6 +13,9 @@ import {
   MOCK_USER_ID,
   MOCK_USER_ID_2,
   MOCK_USER_ID_3,
+  mockUserGroupHeader,
+  mockUserGroupHeader2,
+  mockUserGroupHeader3,
   MockUserOrTeamData,
 } from '../user/mock_user_profile'
 
@@ -228,6 +232,13 @@ export const mockTeamOpenRequests: readonly Readonly<MembershipRequest>[] = [
     createdOn: '2024-01-05T21:11:59.000Z',
     createdBy: String(MOCK_USER_ID_3),
   },
+]
+
+/** The members of the mock teams: {@link MOCK_USER_ID} manages {@link mockTeamData}, the others are in {@link mockTeamData2} */
+export const mockTeamMembers: readonly Readonly<TeamMember>[] = [
+  { teamId: mockTeamData.id, member: mockUserGroupHeader, isAdmin: true },
+  { teamId: mockTeamData2.id, member: mockUserGroupHeader2, isAdmin: true },
+  { teamId: mockTeamData2.id, member: mockUserGroupHeader3, isAdmin: false },
 ]
 
 /** The access control list of {@link mockTeamData}: its manager may do anything */
