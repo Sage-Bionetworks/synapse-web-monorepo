@@ -5085,7 +5085,8 @@ export type GeoData = {
   latLng: [number, number]
   userIds: string[]
 }
-const S3_GEODATA_ENDPOINT = 'https://s3.amazonaws.com/geoloc.sagebase.org/'
+export const S3_GEODATA_ENDPOINT =
+  'https://s3.amazonaws.com/geoloc.sagebase.org/'
 const GEO_DATA_URL = S3_GEODATA_ENDPOINT + 'allPoints.json'
 const API_KEY_URL = S3_GEODATA_ENDPOINT + 'googlemap.txt'
 

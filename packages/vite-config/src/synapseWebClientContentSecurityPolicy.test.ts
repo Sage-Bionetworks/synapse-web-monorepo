@@ -114,7 +114,7 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     )
   })
 
-  it("loads the Google Maps API for a team's member map", () => {
+  it("loads the Google Maps API for a team's member map and the Map: place's user map", () => {
     const { policy } = getPolicy(STACKS.production)
     expect(policy.get('script-src')).toContain('https://maps.googleapis.com')
     expect(policy.get('connect-src')).toContain('https://maps.googleapis.com')

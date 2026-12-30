@@ -107,7 +107,7 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
     purpose: 'Hotjar NPS survey widget script and fonts (SWC-7749)',
     owner: CONTENTSQUARE,
   },
-  // A team page's member map
+  // A team page's member map and the user map at the `Map:` place
   GOOGLE_MAPS_SOURCE,
   ...WIKI_MARKDOWN_SOURCES,
   // Frames: the External Website (`iframe`) widget's allowed sites, IFRAME_WIDGET_ALLOWED_HOST_SUFFIXES and

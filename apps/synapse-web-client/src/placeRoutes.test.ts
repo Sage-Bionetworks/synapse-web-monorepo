@@ -125,7 +125,7 @@ describe('findPlaceView', () => {
   })
 
   it.each([
-    ['a place with no view yet', '/Map:0'],
+    ['a place that only redirects', '/Governance:0'],
     ['an unknown place', '/Unknown:1'],
     ['a path that names no place', '/files'],
   ])('finds no view for %s', (_, path) => {
