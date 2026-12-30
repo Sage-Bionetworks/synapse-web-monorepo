@@ -278,9 +278,11 @@ export function getSynapseEndpointsFromEnv(
   return { repo, portal }
 }
 
+// Repos on the prod stack (`*.prod.sagebase.org`: prod, staging and tst) share its file download host
 const FILE_DOWNLOAD_ORIGIN_BY_REPO_ORIGIN: Record<string, string> = {
   'https://repo-prod.prod.sagebase.org': 'https://data.prod.sagebase.org',
   'https://repo-staging.prod.sagebase.org': 'https://data.prod.sagebase.org',
+  'https://repo-tst.prod.sagebase.org': 'https://data.prod.sagebase.org',
   'https://repo-dev.dev.sagebase.org': 'https://data.dev.sagebase.org',
 }
 

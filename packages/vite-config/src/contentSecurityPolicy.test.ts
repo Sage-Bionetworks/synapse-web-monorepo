@@ -59,6 +59,7 @@ describe('getSynapseFileDownloadOrigin', () => {
       'https://repo-staging.prod.sagebase.org/repo/v1',
       'https://data.prod.sagebase.org',
     ],
+    ['https://repo-tst.prod.sagebase.org', 'https://data.prod.sagebase.org'],
     ['https://repo-dev.dev.sagebase.org/', 'https://data.dev.sagebase.org'],
     ['https://localhost:8080', undefined],
   ])('gives the repo at %s the file download origin %s', (repo, origin) => {

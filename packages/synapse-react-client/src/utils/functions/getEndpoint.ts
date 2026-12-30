@@ -2,6 +2,7 @@ import {
   SYNAPSE_BACKEND_DEV_URL,
   SYNAPSE_BACKEND_PRODUCTION_URL,
   SYNAPSE_BACKEND_STAGING_URL,
+  SYNAPSE_BACKEND_TST_URL,
 } from '../SynapseConstants'
 
 export enum BackendDestinationEnum {
@@ -47,10 +48,25 @@ export const PRODUCTION_ENDPOINT_CONFIG: EndpointObject = {
   },
 }
 
-// Given an endpoint will return the specific stack object. A server-rendered app sets the override on the server too.
+let resolveEndpointConfig: (() => EndpointObject | undefined) | undefined
+
+/**
+ * Has {@link getEndpoint} ask `resolve` for the stack before it reads `SRC_OVERRIDE_ENDPOINT_CONFIG`, for a server that
+ * serves several stacks at once and so can't name one in a global: `resolve` answers with the stack of the request
+ * being handled, or undefined to fall back to the global. Pass undefined to remove the resolver.
+ */
+export function setEndpointConfigResolver(
+  resolve: (() => EndpointObject | undefined) | undefined,
+): void {
+  resolveEndpointConfig = resolve
+}
+
+// Given an endpoint will return the specific stack object: the resolver's, else the app's override, else production
 export const getEndpoint = (endpoint: BackendDestinationEnum): string => {
   const endpoint_config =
-    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG ?? PRODUCTION_ENDPOINT_CONFIG
+    resolveEndpointConfig?.() ??
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG ??
+    PRODUCTION_ENDPOINT_CONFIG
   const { PORTAL, REPO } = endpoint_config
   if (!PORTAL || !REPO) {
     throw new Error('Error failed to specify endpoints, cannot make call')
@@ -75,6 +91,7 @@ export function getAbsolutePortalEndpoint(): string {
 export type SynapseStack =
   | 'production'
   | 'staging'
+  | 'tst'
   | 'development'
   | 'mock'
   | 'local'
@@ -92,6 +109,10 @@ export const STACK_MAP: Record<SynapseStack, EndpointObject> = {
   staging: {
     REPO: SYNAPSE_BACKEND_STAGING_URL,
     PORTAL: 'https://staging.synapse.org/',
+  },
+  tst: {
+    REPO: SYNAPSE_BACKEND_TST_URL,
+    PORTAL: 'https://tst.synapse.org/',
   },
   development: {
     REPO: SYNAPSE_BACKEND_DEV_URL,
