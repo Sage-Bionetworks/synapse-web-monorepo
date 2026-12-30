@@ -167,6 +167,9 @@ export function withCors(
   })
 }
 
+/** `Allow` of a route that only answers GET (and preflights) */
+export const GET_ALLOWED_METHODS = 'GET, OPTIONS'
+
 /**
  * The answer to a request the route doesn't handle: the CORS preflight answer for a preflight, else 405 with `Allow`
  * and the CORS and security headers.

@@ -55,6 +55,14 @@ describe('routes', () => {
     handler = createStaticHandler(await toRouteObjects(routes))
   }, ROUTE_MODULES_LOAD_TIMEOUT_MS)
 
+  beforeEach(() => {
+    vi.stubEnv('SYNAPSE_STACK', '')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   async function get(path: string): Promise<Response> {
     return (await handler.queryRoute(
       new Request(`${ORIGIN}${path}`),
@@ -107,13 +115,13 @@ describe('routes', () => {
   )
 
   // Each answer comes only from the module routes.ts should bind to the path
-  it.each([['/Portal/sessioncookie', 401, 'token unavailable']])(
-    'answers GET %s from its module: %i %j',
-    async (path, status, body) => {
-      const response = await get(path)
+  it.each([
+    ['/Portal/featureflags', 200, '{}'],
+    ['/Portal/sessioncookie', 401, 'token unavailable'],
+  ])('answers GET %s from its module: %i %j', async (path, status, body) => {
+    const response = await get(path)
 
-      expect(response.status).toBe(status)
-      expect(await response.text()).toBe(body)
-    },
-  )
+    expect(response.status).toBe(status)
+    expect(await response.text()).toBe(body)
+  })
 })
