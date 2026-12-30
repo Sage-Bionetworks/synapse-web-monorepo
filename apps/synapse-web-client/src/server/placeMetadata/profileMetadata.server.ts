@@ -1,10 +1,28 @@
-import { getProfilePageTitle } from 'synapse-react-client/components/profile/profilePageTitle'
+import {
+  getProfilePageTitle,
+  getUserDisplayName,
+  type UserNames,
+} from 'synapse-react-client/components/profile/profilePageTitle'
+import { getPlacePath } from 'synapse-react-client/utils/places/PlaceUrl'
 import {
   isCurrentUserProfileId,
   isOAuthBoundProfileId,
   parseProfilePlaceToken,
 } from 'synapse-react-client/utils/places/ProfilePlaceToken'
+import type { PlaceSummaryLink } from '../../placeMetadata'
 import type { PlaceMetadataLoader } from './PlaceMetadataLoader.server'
+
+/** A link to a user's profile, named as page titles name them */
+export function getUserProfileLink(
+  user: UserNames & { ownerId?: string },
+  description?: string,
+): PlaceSummaryLink {
+  return {
+    href: getPlacePath('Profile', user.ownerId ?? ''),
+    label: getUserDisplayName(user),
+    description,
+  }
+}
 
 /**
  * A `Profile:` place showing a user's profile, titled as its view is, by the user's name and username, and described by
