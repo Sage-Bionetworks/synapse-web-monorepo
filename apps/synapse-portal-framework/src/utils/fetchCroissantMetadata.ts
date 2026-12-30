@@ -1,12 +1,10 @@
-import {
-  QueryResultBundle,
-  waitForAsyncResult,
-} from '@sage-bionetworks/synapse-client'
 import pLimit from 'p-limit'
+import {
+  fetchCroissantFile,
+  fetchCroissantUrlIndex,
+} from 'synapse-react-client/utils/functions/croissantMetadata'
 import { getSharedPrerenderCache } from './cache'
 import { createAnonymousSynapseClient } from './synapseClient'
-
-const BUNDLE_MASK_QUERY_RESULTS = 0x1
 
 /**
  * Synapse ID of the table containing Croissant metadata file URLs for all
@@ -34,60 +32,12 @@ const urlIndexCache = getSharedPrerenderCache<string, Map<string, string>>(
  * The result is cached; concurrent calls are de-duplicated.
  */
 async function loadCroissantUrlIndex(): Promise<Map<string, string>> {
-  return urlIndexCache.get('index', async () => {
-    const client = createAnonymousSynapseClient()
-
-    const queryBundleRequest = {
-      concreteType:
-        'org.sagebionetworks.repo.model.table.QueryBundleRequest' as const,
-      entityId: CROISSANT_DATA_TABLE,
-      partMask: BUNDLE_MASK_QUERY_RESULTS,
-      query: {
-        sql: `SELECT dataset, croissant_file_s3_object FROM ${CROISSANT_DATA_TABLE}`,
-      },
-    }
-
-    const asyncJobId =
-      await client.tableServicesClient.postRepoV1EntityIdTableQueryAsyncStart({
-        id: CROISSANT_DATA_TABLE,
-        queryBundleRequest,
-      })
-
-    const result = await waitForAsyncResult(() =>
-      client.asynchronousJobServicesClient.getRepoV1AsynchronousJobJobId({
-        jobId: asyncJobId.token!,
-      }),
-    )
-
-    const responseBody = result.responseBody as QueryResultBundle | undefined
-    const headers = responseBody?.queryResult?.queryResults?.headers ?? []
-    const rows = responseBody?.queryResult?.queryResults?.rows ?? []
-
-    const datasetIdx = headers.findIndex(
-      h => h.name?.toLowerCase() === 'dataset',
-    )
-    const urlIdx = headers.findIndex(
-      h => h.name?.toLowerCase() === 'croissant_file_s3_object',
-    )
-
-    const index = new Map<string, string>()
-    if (datasetIdx >= 0 && urlIdx >= 0) {
-      for (const row of rows) {
-        const datasetId = row.values?.[datasetIdx]
-        const s3Url = row.values?.[urlIdx]
-        if (
-          typeof datasetId === 'string' &&
-          datasetId &&
-          typeof s3Url === 'string' &&
-          s3Url
-        ) {
-          index.set(datasetId, s3Url)
-        }
-      }
-    }
-
-    return index
-  })
+  return urlIndexCache.get('index', () =>
+    fetchCroissantUrlIndex(createAnonymousSynapseClient(), {
+      tableId: CROISSANT_DATA_TABLE,
+      fileUrlColumn: 'croissant_file_s3_object',
+    }),
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -97,22 +47,6 @@ async function loadCroissantUrlIndex(): Promise<Map<string, string>> {
 const contentCache = getSharedPrerenderCache<string, Record<string, unknown>>(
   'croissantContent',
 )
-
-/**
- * Fetches a single Croissant file from S3 and parses it as JSON.
- */
-async function fetchSingleCroissantFile(
-  s3Url: string,
-): Promise<Record<string, unknown> | null> {
-  try {
-    const response = await fetch(s3Url)
-    if (!response.ok) return null
-    const content = await response.text()
-    return JSON.parse(content) as Record<string, unknown>
-  } catch {
-    return null
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -152,7 +86,7 @@ export async function preloadAllCroissantMetadata(): Promise<void> {
 
       const limitedFetch = ([datasetId, s3Url]: [string, string]) =>
         limit(() =>
-          fetchSingleCroissantFile(s3Url).then(jsonLd => ({
+          fetchCroissantFile(s3Url).then(jsonLd => ({
             datasetId,
             jsonLd,
           })),
@@ -207,8 +141,7 @@ export async function fetchCroissantMetadata(
       const s3Url = index.get(entityId)
       if (!s3Url) return {} as Record<string, unknown>
       return (
-        (await fetchSingleCroissantFile(s3Url)) ??
-        ({} as Record<string, unknown>)
+        (await fetchCroissantFile(s3Url)) ?? ({} as Record<string, unknown>)
       )
     })
   }
@@ -219,7 +152,7 @@ export async function fetchCroissantMetadata(
     const s3Url = index.get(entityId)
     if (!s3Url) return null
 
-    const jsonLd = await fetchSingleCroissantFile(s3Url)
+    const jsonLd = await fetchCroissantFile(s3Url)
     if (jsonLd) {
       contentCache.set(entityId, jsonLd)
     }
