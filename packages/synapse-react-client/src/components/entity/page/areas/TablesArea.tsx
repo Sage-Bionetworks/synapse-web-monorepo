@@ -1,11 +1,12 @@
 import FullWidthAlert from '@/components/FullWidthAlert/FullWidthAlert'
+import { EntityActionConfigurationMap } from '@/components/entity/actions/entityActionNames'
 import QueryWrapperPlotNav from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import SearchQueryWrapperPlotNav from '@/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { isEntityRefCollectionViewType } from '@/utils/functions/EntityTypeUtils'
 import { EntityType } from '@sage-bionetworks/synapse-client'
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { TableArea } from '../entityPageAreas'
 import EntityAreaLayout from './EntityAreaLayout'
 import { EntityAreaProps } from './EntityAreaProps'
@@ -16,7 +17,9 @@ import {
   getTableEntityEmptyState,
   getTableTypeName,
 } from './tables/tableEntityState'
+import { TablePanelFeature } from './tables/TablePanelFeature'
 import { useTableEntityQuery } from './tables/useTableEntityQuery'
+import { useTableSchemaFeature } from './tables/useTableSchemaFeature'
 
 export const TABLE_PROVENANCE_HEIGHT = '500px'
 const TABLE_CONFIGURATION = {}
@@ -61,6 +64,13 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   const showQueryBuilderControl = useGetFeatureFlag(
     FeatureFlagEnum.QUERY_BUILDER_CONTROL,
   )
+  const features = Object.entries({
+    schema: useTableSchemaFeature(target),
+  } satisfies Record<string, TablePanelFeature>)
+  const hostActions = features.reduce<EntityActionConfigurationMap>(
+    (actions, [, feature]) => ({ ...actions, ...feature.hostActions }),
+    {},
+  )
 
   const emptyState = getTableEntityEmptyState(bundle)
 
@@ -94,8 +104,11 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   )
 
   return (
-    <EntityAreaLayout target={target} area={area}>
+    <EntityAreaLayout target={target} area={area} hostActions={hostActions}>
       <EntityWiki bundle={bundle} />
+      {features.map(([featureName, feature]) => (
+        <Fragment key={featureName}>{feature.panel}</Fragment>
+      ))}
       {emptyState && (
         <FullWidthAlert
           variant="info"
@@ -110,13 +123,16 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
       )}
       {!emptyState && queryResults}
       <TableProvenance target={target} />
+      {features.map(([featureName, feature]) => (
+        <Fragment key={featureName}>{feature.dialogs}</Fragment>
+      ))}
     </EntityAreaLayout>
   )
 }
 
 /**
- * The Tables or Datasets tab of a table, view or dataset: its header, then its wiki, its query (or why there is
- * nothing to query) and its provenance
+ * The Tables or Datasets tab of a table, view or dataset: its header, with the actions of the table's own panels,
+ * then its wiki, its panels, its query (or why there is nothing to query) and its provenance
  */
 export default function TablesArea(props: TablesAreaProps) {
   if (props.target.bundle.entityType === EntityType.searchindex) {
