@@ -6,6 +6,8 @@ import {
 } from 'synapse-react-client/utils/hooks/useOneSageURL'
 import {
   DEFAULT_PLACE_PATH,
+  DEFAULT_PLACE_TOKEN,
+  findIgnoringCase,
   getPlacePath,
   parseParameterizedPlaceToken,
   parsePlaceUrl,
@@ -87,6 +89,43 @@ function toOneSage(path: string): PlaceRoute['redirect'] {
   return (_token, request) => getOneSageRedirect(request, path)
 }
 
+/** The `LoginPlace:` tokens SynapseWebClient answered with an account page, which is OneSage's now, and that page's path. */
+const LOGIN_PLACE_ONE_SAGE_PATHS = {
+  username: ONE_SAGE_ACCOUNT_SETTINGS_PATH,
+  OpenIDUnknownUser: ONE_SAGE_REGISTER_PATH,
+} as const
+
+function getLoginPlaceRedirect(
+  token: string,
+  request: PlaceRequest,
+): string | null {
+  const oneSageToken = findIgnoringCase(
+    Object.keys(LOGIN_PLACE_ONE_SAGE_PATHS) as Array<
+      keyof typeof LOGIN_PLACE_ONE_SAGE_PATHS
+    >,
+    token,
+  )
+  return oneSageToken
+    ? getOneSageRedirect(request, LOGIN_PLACE_ONE_SAGE_PATHS[oneSageToken])
+    : null
+}
+
+/** `Account:` tokens that carry no email validation token */
+const EMPTY_ACCOUNT_TOKENS = ['', '0', DEFAULT_PLACE_TOKEN]
+
+/** Sends an email validation link to OneSage, which adds the email to the signed-in user's account. */
+function getAccountRedirect(token: string, request: PlaceRequest): string {
+  if (findIgnoringCase(EMPTY_ACCOUNT_TOKENS, token) !== undefined) {
+    return getOneSageRedirect(request, ONE_SAGE_ACCOUNT_SETTINGS_PATH)
+  }
+  // The token is hex, which needs no decoding
+  return getOneSageRedirect(
+    request,
+    ONE_SAGE_ACCOUNT_SETTINGS_PATH,
+    new URLSearchParams({ emailValidationSignedToken: token }),
+  )
+}
+
 function getLegacySearchRedirect(token: string): string {
   const term = decodeQueryComponent(token)
   const normalizedTerm = term.trim().toLowerCase()
@@ -137,7 +176,7 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       hidesNavDrawer: true,
     },
   },
-  LoginPlace: {},
+  LoginPlace: { redirect: getLoginPlaceRedirect },
   PasswordReset: { redirect: toOneSage(ONE_SAGE_RESET_PASSWORD_PATH) },
   RegisterAccount: { redirect: getRegisterAccountRedirect },
   Profile: {
@@ -147,7 +186,7 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  ComingSoon: {},
+  ComingSoon: { redirect: () => DEFAULT_PLACE_PATH },
   Synapse: {
     view: {
       Component: lazy(() => import('./places/SynapsePlacePage')),
@@ -190,8 +229,8 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   },
   PeopleSearch: {},
   Quiz: { view: { Component: lazy(() => import('./places/QuizPage')) } },
-  Account: {},
-  ChangeUsername: {},
+  Account: { redirect: getAccountRedirect },
+  ChangeUsername: { redirect: toOneSage(ONE_SAGE_ACCOUNT_SETTINGS_PATH) },
   Trash: { view: { Component: lazy(() => import('./places/TrashPage')) } },
   StandaloneWiki: {
     view: {
