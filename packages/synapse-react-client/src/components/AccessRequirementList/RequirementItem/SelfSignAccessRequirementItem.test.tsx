@@ -201,6 +201,27 @@ describe('SelfSignAccessRequirementItem tests', () => {
       expect(mockOnHide).toHaveBeenCalled()
       expect(mockCreateAccessApproval).not.toHaveBeenCalled()
     })
+
+    it('offers no way to reject the terms without onHide', async () => {
+      mockGetAccessRequirementStatus.mockResolvedValue(
+        getAccessRequirementStatus(
+          String(mockSelfSignAccessRequirement.id),
+          false,
+        ),
+      )
+
+      renderComponent({
+        ...getDefaultProps(mockSelfSignAccessRequirement),
+        onHide: undefined,
+      })
+
+      expect(
+        await screen.findByRole('button', { name: 'I Accept Terms of Use' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: REJECT_TERMS_BUTTON_TEXT }),
+      ).not.toBeInTheDocument()
+    })
     it('Handles APPROVED status', async () => {
       mockGetAccessRequirementStatus.mockResolvedValue(
         getAccessRequirementStatus(

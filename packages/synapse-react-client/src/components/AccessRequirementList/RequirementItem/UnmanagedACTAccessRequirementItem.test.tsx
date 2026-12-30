@@ -118,6 +118,49 @@ describe('UnmanagedACTAccessRequirement tests', () => {
     expect(mockOnHide).toHaveBeenCalled()
   })
 
+  it('opens the given request URL instead of the AR page, saying only "Request access"', async () => {
+    const requestAccessUrl = 'https://example.org/request'
+    mockGetAccessRequirementStatus.mockResolvedValue(unapprovedStatus)
+    renderComponent({ ...defaultProps, requestAccessUrl })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Request access' }),
+    )
+
+    expect(window.open).toHaveBeenLastCalledWith(
+      requestAccessUrl,
+      '_blank',
+      'noopener,noreferrer',
+    )
+  })
+
+  it('offers no way to reject the terms without onHide', async () => {
+    mockGetAccessRequirementStatus.mockResolvedValue(unapprovedStatus)
+    renderComponent({ ...defaultProps, onHide: undefined })
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Request access via Synapse.org',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'I do not accept' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('has no request actions when the requirement takes no requests', async () => {
+    mockGetAccessRequirementStatus.mockResolvedValue(unapprovedStatus)
+    renderComponent({ ...defaultProps, canRequestAccess: false })
+
+    await testInstructionsShownWithoutToggle()
+    expect(
+      screen.queryByRole('button', { name: 'Request access via Synapse.org' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'I do not accept' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('calls onHide if the terms are not accepted', async () => {
     mockGetAccessRequirementStatus.mockResolvedValue(unapprovedStatus)
     renderComponent(defaultProps)

@@ -21,7 +21,8 @@ import RequirementItem from './RequirementItem'
 
 export type SelfSignAccessRequirementItemProps = {
   accessRequirement: SelfSignAccessRequirement | TermsOfUseAccessRequirement
-  onHide: () => void
+  /** Hides the item, e.g. closing the dialog it is in; without it the item offers no "I do not accept" */
+  onHide?: () => void
 }
 
 /**
@@ -123,12 +124,14 @@ export default function SelfSignAccessRequirementItem(
         children: acceptButtonText,
         disabled: createAccessApprovalIsPending || acceptButtonDisabled,
       },
-      {
+    ]
+    if (onHide) {
+      actions.push({
         variant: 'text',
         onClick: onHide,
         children: 'I do not accept',
-      },
-    ]
+      })
+    }
   }
 
   return (
