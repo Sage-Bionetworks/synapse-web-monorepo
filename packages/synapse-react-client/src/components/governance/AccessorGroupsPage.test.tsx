@@ -35,7 +35,11 @@ import {
   RouterProvider,
   useLocation,
 } from 'react-router'
+import { NOTIFICATIONS_TITLE } from './AccessApprovalNotificationsDialog'
 import {
+  ACCESS_REQUIREMENT_MENU_TEXT,
+  ACCESSOR_GROUP_ACTIONS_LABEL,
+  NOTIFICATIONS_MENU_TEXT,
   REVOKE_CONFIRM_TEXT,
   REVOKE_SUCCESS_TEXT,
   REVOKE_TEXT,
@@ -367,6 +371,39 @@ describe('AccessorGroupsPage', () => {
 
     expect(getLocation(router)).toBe(getActAccessApprovalsPath({}))
     expect(router.state.historyAction).toBe('REPLACE')
+  })
+
+  it('opens a group’s access requirement and notifications from its menu', async () => {
+    const { user } = renderPage({ accessRequirementId: MANAGED_AR_ID })
+    await waitForRevokeButtons(2)
+    const [firstMenu] = screen.getAllByRole('button', {
+      name: ACCESSOR_GROUP_ACTIONS_LABEL,
+    })
+
+    await user.click(firstMenu)
+    await user.click(
+      screen.getByRole('menuitem', { name: ACCESS_REQUIREMENT_MENU_TEXT }),
+    )
+    expect(
+      await screen.findByRole('dialog', { name: ACCESS_REQUIREMENT_MENU_TEXT }),
+    ).toBeVisible()
+    await waitFor(() =>
+      expect(
+        getSent('GET', `/repo/v1/accessRequirement/${MANAGED_AR_ID}`),
+      ).toHaveLength(1),
+    )
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+
+    await user.click(firstMenu)
+    await user.click(
+      screen.getByRole('menuitem', { name: NOTIFICATIONS_MENU_TEXT }),
+    )
+    expect(
+      await screen.findByRole('dialog', { name: NOTIFICATIONS_TITLE }),
+    ).toBeVisible()
   })
 
   it('revokes a group after confirming, then reloads the groups', async () => {

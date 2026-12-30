@@ -78,7 +78,7 @@ function AccessRequirementFilter({
 
 /**
  * The ACT's review of current access at an `ACTAccessApprovals:` place: accessor groups filtered by access requirement,
- * submitter, accessor and expiration, with revoke.
+ * submitter, accessor and expiration, with revoke and notifications.
  */
 export default function AccessorGroupsPage({
   filters,
@@ -211,6 +211,7 @@ export default function AccessorGroupsPage({
             <TableCell>Accessors</TableCell>
             <TableCell>Expires On</TableCell>
             <TableCell>Email</TableCell>
+            <TableCell align="center">Menu</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
