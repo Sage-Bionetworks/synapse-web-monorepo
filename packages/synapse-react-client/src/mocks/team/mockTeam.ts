@@ -1,5 +1,7 @@
 import { ACT_TEAM_ID } from '@/utils/SynapseConstants'
 import {
+  ACCESS_TYPE,
+  AccessControlList,
   MembershipInvitation,
   MembershipRequest,
   Team,
@@ -227,3 +229,21 @@ export const mockTeamOpenRequests: readonly Readonly<MembershipRequest>[] = [
     createdBy: String(MOCK_USER_ID_3),
   },
 ]
+
+/** The access control list of {@link mockTeamData}: its manager may do anything */
+export const mockTeamAcl: Readonly<AccessControlList> = {
+  id: mockTeamData.id,
+  etag: 'acl-etag',
+  resourceAccess: [
+    {
+      principalId: MOCK_USER_ID,
+      accessType: [
+        ACCESS_TYPE.READ,
+        ACCESS_TYPE.UPDATE,
+        ACCESS_TYPE.DELETE,
+        ACCESS_TYPE.TEAM_MEMBERSHIP_UPDATE,
+        ACCESS_TYPE.SEND_MESSAGE,
+      ],
+    },
+  ],
+}

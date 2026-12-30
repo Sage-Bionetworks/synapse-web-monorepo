@@ -1,8 +1,10 @@
 import SynapseClient from '@/synapse-client'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import {
+  AccessControlList,
   PaginatedResultsOfTeam,
   SynapseClientError,
+  Team as TeamGenerated,
 } from '@sage-bionetworks/synapse-client'
 import { CreateTeamRequest, Team } from '@sage-bionetworks/synapse-types'
 import {
@@ -51,6 +53,102 @@ export function useCreateTeam(
       await queryClient.invalidateQueries({
         queryKey: keyFactory.getAllUserTeamsQueryKey(),
       })
+    },
+  })
+}
+
+/** The team's access control list; only the team's admins may read it */
+export function useGetTeamAcl(
+  teamId: string,
+  options?: Partial<UseQueryOptions<AccessControlList, SynapseClientError>>,
+) {
+  const { keyFactory, synapseClient } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getTeamAclQueryKey(teamId),
+    queryFn: () =>
+      synapseClient.teamServicesClient.getRepoV1TeamIdAcl({ id: teamId }),
+  })
+}
+
+export type UpdateTeamVariables = {
+  team: TeamGenerated
+  /** The team's new access control list, if it changes */
+  acl?: AccessControlList
+}
+
+/** Saves a team, and its access control list when given; resolves to the saved team */
+export function useUpdateTeam(
+  options?: Partial<
+    UseMutationOptions<TeamGenerated, SynapseClientError, UpdateTeamVariables>
+  >,
+) {
+  const { keyFactory, synapseClient } = useSynapseContext()
+  const queryClient = useQueryClient()
+  return useMutation<TeamGenerated, SynapseClientError, UpdateTeamVariables>({
+    ...options,
+    mutationFn: async ({ team, acl }) => {
+      // The ACL is saved first so a rejected ACL leaves the team as it was
+      if (acl) {
+        await synapseClient.teamServicesClient.putRepoV1TeamAcl({
+          accessControlList: acl,
+        })
+      }
+      return synapseClient.teamServicesClient.putRepoV1Team({ team })
+    },
+    onSuccess: async (data, variables, ...rest) => {
+      await Promise.all([
+        // Only the team itself changed, not its members, requests or invitations under the same key prefix
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getTeamQueryKey(data.id!),
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllUserTeamsQueryKey(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllTeamSearchQueryKey(),
+        }),
+      ])
+      await options?.onSuccess?.(data, variables, ...rest)
+    },
+    onSettled: async (data, error, variables, ...rest) => {
+      // A saved ACL has a new etag even when saving the team then fails, so the cached ACL is refreshed either way
+      if (variables.acl) {
+        await queryClient.invalidateQueries({
+          queryKey: keyFactory.getTeamAclQueryKey(variables.team.id!),
+        })
+      }
+      await options?.onSettled?.(data, error, variables, ...rest)
+    },
+  })
+}
+
+export function useDeleteTeam(
+  options?: Partial<
+    UseMutationOptions<void, SynapseClientError, { teamId: string }>
+  >,
+) {
+  const { keyFactory, synapseClient } = useSynapseContext()
+  const queryClient = useQueryClient()
+  return useMutation<void, SynapseClientError, { teamId: string }>({
+    ...options,
+    mutationFn: ({ teamId }) =>
+      synapseClient.teamServicesClient.deleteRepoV1TeamId({ id: teamId }),
+    onSuccess: async (data, variables, ...rest) => {
+      // Refetching would fail with 404, so the deleted team's data is dropped instead
+      queryClient.removeQueries({
+        queryKey: keyFactory.getTeamQueryKey(variables.teamId),
+      })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllUserTeamsQueryKey(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllTeamSearchQueryKey(),
+        }),
+      ])
+      await options?.onSuccess?.(data, variables, ...rest)
     },
   })
 }
