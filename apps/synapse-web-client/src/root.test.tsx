@@ -12,10 +12,9 @@ import {
   ShouldRevalidateFunctionArgs,
 } from 'react-router'
 import { NOT_FOUND_TITLE } from 'synapse-react-client/components/error/ErrorPage'
-import {
-  DASHBOARD_LINK,
-  HOMEPAGE_LINK,
-} from 'synapse-react-client/components/SynapseHomepageV2/SynapseHomepageNavBar'
+import { HOMEPAGE_LINK } from 'synapse-react-client/components/SynapseHomepageV2/SynapseHomepageNavBar'
+import { PROFILE_AREA_TITLES } from 'synapse-react-client/components/profile/ProfilePage'
+import { mockListedProjects } from 'synapse-react-client/mocks/entity/mockListedProjects'
 import { mockAgentSession } from 'synapse-react-client/mocks/chat/mockChat'
 import {
   dispatchEntry,
@@ -29,6 +28,7 @@ import { mockQueryResultBundle as mockDataCatalogQueryResultBundle } from 'synap
 import { mockQueryResultBundle as mockSourceAppConfigQueryResultBundle } from 'synapse-react-client/mocks/mockSourceAppConfigQuery'
 import { MOCK_REALM_PRINCIPAL } from 'synapse-react-client/mocks/realm/mockRealmPrincipal'
 import { mockUserBundle } from 'synapse-react-client/mocks/user/mock_user_profile'
+import { mockPaginatedEntityHeaders } from 'synapse-react-client/mocks/entity/mockEntity'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
 import { FILE_PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/FilesArea'
 import {
@@ -98,11 +98,7 @@ const App = createRoutesStub([
       {
         Component: AppShell,
         handle: shellHandle,
-        children: [
-          { path: '*', Component: PlacePage, loader: placeLoader },
-          // Stands in for the signed-in user's projects, which have no view yet
-          { path: DASHBOARD_LINK, Component: () => 'Your projects' },
-        ],
+        children: [{ path: '*', Component: PlacePage, loader: placeLoader }],
       },
       {
         path: '/broken',
@@ -209,6 +205,13 @@ const PLACE_PAGES = {
         HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
       ),
     ],
+  },
+  Profile: {
+    // `v` is the signed-in user, whose favorites the area lists
+    token: 'v/favorites',
+    title: 'Your Favorites',
+    content: mockPaginatedEntityHeaders.results[0].name,
+    handlers: [],
   },
   Quiz: {
     title: 'Certification Quiz',
@@ -565,7 +568,28 @@ describe('the app shell', () => {
     server.use(...PLACE_PAGES.Home.handlers)
     render(<App initialEntries={['/Home:0']} />)
 
-    expect(await screen.findByText('Your projects')).toBeVisible()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: PROFILE_AREA_TITLES.projects },
+        PAGE_LOAD_WAIT,
+      ),
+    ).toBeVisible()
+    const projectNames = new Set(
+      mockListedProjects.map(project => project.header.name),
+    )
+    const projectList = await screen.findByRole(
+      'table',
+      undefined,
+      PAGE_LOAD_WAIT,
+    )
+    expect(
+      await within(projectList).findAllByRole(
+        'link',
+        { name: name => projectNames.has(name) },
+        PAGE_LOAD_WAIT,
+      ),
+    ).not.toHaveLength(0)
   })
 
   it('keeps a signed-out user on the home page', async () => {
