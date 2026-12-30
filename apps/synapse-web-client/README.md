@@ -29,6 +29,10 @@ One build serves every Synapse stack. Like GWT's `StackEndpoints`, the server pi
 
 `SYNAPSE_REPO_ENDPOINT` and `SYNAPSE_PORTAL_ENDPOINT` (see below) replace that choice for every request, like GWT's repository endpoint system property. The stack sets the Content Security Policy's Synapse origins, the repository the server calls, and `window.SRC_OVERRIDE_ENDPOINT_CONFIG`, which the page sets before synapse-react-client loads. On the server, synapse-react-client's `getEndpoint` answers with the stack of the request it runs for (entry.server registers a `setEndpointConfigResolver` that reads an `AsyncLocalStorage`, which its `instrumentations` set per request), so concurrent requests for different hosts don't share one.
 
+### End-to-end tests
+
+The end-to-end tests in [`apps/synapse-web-client-e2e`](../synapse-web-client-e2e) start the production build with the dev stack's repository and the app's own origin as served by the tests, `http://127.0.0.1:8889/`, as the portal endpoint (`SYNAPSE_REPO_ENDPOINT`, `SYNAPSE_PORTAL_ENDPOINT`). The browser then calls this server's `/Portal/*` endpoints instead of GWT's, and the Content Security Policy allows that origin. `pnpm app:build` in the e2e package builds the app, and its README covers running the tests.
+
 ### Docker
 
 The image is built from the repository root, because the app builds its workspace dependencies (synapse-client, synapse-react-client, …) inside the image. One image serves every stack:

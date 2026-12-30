@@ -1,0 +1,58 @@
+# synapse-web-client End-to-End Tests
+
+Playwright tests for [synapse-web-client](../synapse-web-client), the React Synapse web client. They run against the production server (`node server.js`) of the app's one build, started against the backend **dev stack** (`repo-dev.dev.sagebase.org`), with SageAccountWeb (OneSage) from the same commit for sign-in. The specs were ported from SynapseWebClient's (GWT) `e2e/` suite.
+
+## Projects
+
+| Project                         | Specs                       | Needs                                                        |
+| ------------------------------- | --------------------------- | ------------------------------------------------------------ |
+| `server`                        | `src/server.spec.ts`        | The app only; no browser, no Synapse, no `ADMIN_PAT`         |
+| `chromium`, `firefox`, `webkit` | every other `src/*.spec.ts` | The app, OneSage, the dev stack and, to sign in, `ADMIN_PAT` |
+
+`server.spec.ts` checks the server's own contracts over HTTP (`/healthz`, `/robots.txt`, `/Portal/featureflags`, the `/Portal.html` and `/register` redirects, the crawler page's `<title>`, the Content Security Policy and its nonce). None of them call Synapse.
+
+## Running locally
+
+1. Create an admin user on the backend dev stack named `swc-e2e-admin-{your-name}`, then a personal access token for it with View, Download and Modify permissions.
+2. Create `apps/synapse-web-client-e2e/.env` (git-ignored):
+
+   ```bash
+   ADMIN_PAT=<the admin's PAT>
+   # Optional: run as CI does (retries, 1 worker, 60 s expect timeout, no traces)
+   # CI=true
+   ```
+
+   `ADMIN_PAT` is only needed by the tests that sign in; they fail with a message naming it when it is missing. The app and the helpers always call the dev stack: it is the only stack whose admin API creates test users, and OneSage is built for it.
+
+3. Build the app and OneSage: `pnpm app:build` (from this directory). It runs `nx run synapse-web-client:build` and `nx run SageAccountWeb:build --mode=development`. Playwright doesn't build; rebuild after changing the app.
+4. Run the tests:
+
+   ```bash
+   pnpm e2e:server     # server project only; starts only the app
+   pnpm e2e:chromium   # browser specs in Chromium
+   pnpm e2e            # every project
+   pnpm e2e --project=firefox --workers=1 --retries=0 --trace=on src/homepage.spec.ts   # a new spec, while writing it
+   ```
+
+Playwright's `webServer` starts the app at `http://127.0.0.1:8889` (`PORT=8889 TRUSTED_PROXY_COUNT=0 SYNAPSE_REPO_ENDPOINT=https://repo-dev.dev.sagebase.org SYNAPSE_PORTAL_ENDPOINT=http://127.0.0.1:8889/ pnpm --filter synapse-web-client start`) and OneSage at `http://127.0.0.1:3000` (`vite preview` of SageAccountWeb's build). Both are reused if they are already running (except on CI), so you can keep them up in other terminals between runs; start a reused app with those variables. `SWC_E2E_SERVER_ONLY=true` (set by `pnpm e2e:server`) skips OneSage, which the server project doesn't need.
+
+The origins live in `src/helpers/origins.ts`, the only place with `http://` URLs. Port 8889 rather than GWT's 8888, which is tinyproxy's default port. On `127.0.0.1`, synapse-react-client sends sign-in to OneSage on port 3000 of the same host (`getOneSageBaseUrl`), and keeps the session in a JavaScript cookie that both ports share. The app is started with its own origin as its portal endpoint (`SYNAPSE_PORTAL_ENDPOINT`), so the browser calls the app's `/Portal/*` endpoints rather than GWT's on dev.synapse.org, and the Content Security Policy allows that origin.
+
+Reports: `pnpm e2e:report` opens the HTML report. To view a CI report, download the `html-report--attempt-N` artifact from the workflow run, unzip it into `playwright-report/` and run `pnpm e2e:report`.
+
+## Writing tests
+
+### Test isolation
+
+Playwright runs tests in parallel, within a file and across files, so every test must be able to run alongside the others. Put sequential steps of one flow in `test.step`s inside one test.
+
+### Traces
+
+Traces record network requests and API calls, including the session cookies the fixtures set, the homepage test's typed password and the admin PAT of the test-user requests. CI uploads reports as artifacts of a public repository, so traces are **off on CI** and `on-first-retry` locally. Don't turn them on in CI here; to trace a CI failure, run the workflow in a private repository. `DEBUG=pw:api` also logs typed values, including credentials.
+
+### Common issues
+
+- Await every auto-retrying assertion (`await expect(…).toBeVisible()`).
+- Wait for elements in the order they appear; CI is slower than a laptop.
+- Check an input's value (`toHaveValue`) before submitting its form, so a fast test doesn't submit an empty field.
+- Close pages and contexts you open yourself.
