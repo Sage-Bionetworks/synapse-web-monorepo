@@ -53,7 +53,7 @@ export default function AddExternalDockerRepoDialog(
       return
     }
     setValidationError(undefined)
-    // The server sets the name (from the repository name) and isManaged
+    // The server sets isManaged; the name stays unset, so the server reports the entity's ID as its name
     createEntity({
       parentId: projectId,
       repositoryName: name,
