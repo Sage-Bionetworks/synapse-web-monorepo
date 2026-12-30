@@ -3,18 +3,29 @@ import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import TextField from '@/components/TextField/TextField'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
+import { SYNAPSE_STORAGE_LOCATION_ID } from '@/synapse-client/SynapseClient'
+import { useGetStablePresignedUrl } from '@/synapse-queries/file/useFiles'
+import { useSynapseMultipartUpload } from '@/synapse-queries/file/useSynapseMultipartUpload'
 import { useGetRealmPrincipals } from '@/synapse-queries/realm/useRealmPrincipals'
 import { useGetTeamAcl, useUpdateTeam } from '@/synapse-queries/team/useTeam'
+import { fixDefaultContentType } from '@/utils/ContentTypeUtils'
 import { useGlobalIsEditingContext } from '@/utils/context/GlobalIsEditingContext'
+import Close from '@mui/icons-material/Close'
+import Upload from '@mui/icons-material/Upload'
 import {
   Alert,
+  Avatar,
+  Box,
+  Button,
   Checkbox,
   FormControl,
   FormControlLabel,
   FormLabel,
+  IconButton,
   Radio,
   RadioGroup,
   Stack,
+  Tooltip,
 } from '@mui/material'
 import {
   AccessControlList,
@@ -22,13 +33,16 @@ import {
   ResourceAccessAccessTypeEnum,
   Team,
 } from '@sage-bionetworks/synapse-client'
-import { useEffect, useState } from 'react'
+import { FileHandleAssociateType } from '@sage-bionetworks/synapse-types'
+import { ChangeEvent, useEffect, useState } from 'react'
 
 export const EDIT_TEAM_TITLE = 'Edit Team'
 export const TEAM_NAME_REQUIRED_TEXT = 'You must provide a name.'
 export const TEAM_UPDATED_TEXT = 'Team successfully updated'
 export const PUBLIC_MESSAGING_TEXT =
   'Any Synapse user can send messages to this team'
+export const UPLOAD_ICON_TEXT = 'Upload new icon'
+export const REMOVE_ICON_LABEL = 'Remove icon'
 
 export type TeamAccess = 'managerApproval' | 'publicJoin' | 'locked'
 
@@ -54,6 +68,8 @@ const TEAM_MESSENGER_PERMISSIONS: ResourceAccessAccessTypeEnum[] = [
   ResourceAccessAccessTypeEnum.READ,
   ResourceAccessAccessTypeEnum.SEND_MESSAGE,
 ]
+
+const ICON_PREVIEW_SIZE = '150px'
 
 function getTeamAccess(team: Team): TeamAccess {
   if (team.canPublicJoin) {
@@ -101,6 +117,8 @@ type EditTeamFormProps = EditTeamDialogProps & {
   authenticatedUsersId: number
 }
 
+type NewIcon = { fileHandleId: string; previewUrl: string }
+
 function EditTeamForm({
   team,
   open,
@@ -117,8 +135,26 @@ function EditTeamForm({
   const [description, setDescription] = useState(team.description ?? '')
   const [access, setAccess] = useState<TeamAccess>(getTeamAccess(team))
   const [canMessage, setCanMessage] = useState(initialCanMessage)
+  // undefined keeps the current icon; null removes it
+  const [newIcon, setNewIcon] = useState<NewIcon | null>()
   const [validationError, setValidationError] = useState<string>()
 
+  const { dataUrl: currentIconUrl } =
+    useGetStablePresignedUrl(
+      {
+        fileHandleId: team.icon ?? '',
+        associateObjectId: team.id!,
+        associateObjectType: FileHandleAssociateType.TeamAttachment,
+      },
+      false,
+      { enabled: !!team.icon },
+    ) ?? {}
+
+  const {
+    mutate: upload,
+    isPending: isUploading,
+    error: uploadError,
+  } = useSynapseMultipartUpload()
   const {
     mutate: updateTeam,
     isPending: isSaving,
@@ -134,13 +170,48 @@ function EditTeamForm({
     name !== (team.name ?? '') ||
     description !== (team.description ?? '') ||
     access !== getTeamAccess(team) ||
-    canMessage !== initialCanMessage
+    canMessage !== initialCanMessage ||
+    newIcon !== undefined
 
   const { setIsEditing } = useGlobalIsEditingContext()
   useEffect(() => {
     setIsEditing(open && isDirty)
     return () => setIsEditing(false)
   }, [open, isDirty, setIsEditing])
+
+  const previewUrl = newIcon?.previewUrl
+  useEffect(
+    () => () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
+    },
+    [previewUrl],
+  )
+
+  function onIconSelected(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) {
+      return
+    }
+    upload(
+      {
+        blob: file,
+        fileName: file.name,
+        contentType: fixDefaultContentType(file.type, file.name),
+        storageLocationId: SYNAPSE_STORAGE_LOCATION_ID,
+        abortController: undefined,
+      },
+      {
+        onSuccess: ({ fileHandleId }) =>
+          setNewIcon({
+            fileHandleId,
+            previewUrl: URL.createObjectURL(file),
+          }),
+      },
+    )
+  }
 
   function save() {
     const trimmedName = name.trim()
@@ -149,12 +220,15 @@ function EditTeamForm({
       return
     }
     setValidationError(undefined)
+    const icon =
+      newIcon === undefined ? team.icon : (newIcon?.fileHandleId ?? undefined)
     updateTeam({
       team: {
         ...team,
         ...TEAM_ACCESS_FIELDS[access],
         name: trimmedName,
         description,
+        icon,
       },
       acl:
         canMessage === initialCanMessage
@@ -163,6 +237,8 @@ function EditTeamForm({
     })
   }
 
+  const shownIconUrl =
+    newIcon === undefined ? currentIconUrl : newIcon?.previewUrl
   const errorText = validationError ?? saveError?.reason
 
   return (
@@ -213,12 +289,48 @@ function EditTeamForm({
             }
             label={PUBLIC_MESSAGING_TEXT}
           />
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }}>
+            {shownIconUrl && (
+              <Box sx={{ position: 'relative' }}>
+                <Avatar
+                  src={shownIconUrl}
+                  alt=""
+                  sx={{ width: ICON_PREVIEW_SIZE, height: ICON_PREVIEW_SIZE }}
+                />
+                <Tooltip title={REMOVE_ICON_LABEL}>
+                  <IconButton
+                    aria-label={REMOVE_ICON_LABEL}
+                    size="small"
+                    onClick={() => setNewIcon(null)}
+                    sx={{ position: 'absolute', top: 0, right: 0 }}
+                  >
+                    <Close />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+            )}
+            <Button
+              component="label"
+              variant="outlined"
+              startIcon={<Upload />}
+              loading={isUploading}
+            >
+              {UPLOAD_ICON_TEXT}
+              <input
+                hidden
+                type="file"
+                accept="image/*"
+                onChange={onIconSelected}
+              />
+            </Button>
+          </Stack>
+          {uploadError && <ErrorBanner error={uploadError} />}
           {errorText && <Alert severity="error">{errorText}</Alert>}
         </Stack>
       }
       confirmButtonProps={{
         children: 'Save',
-        disabled: isSaving,
+        disabled: isSaving || isUploading,
         loading: isSaving,
       }}
       onConfirm={save}
@@ -235,8 +347,8 @@ export type EditTeamDialogProps = {
 }
 
 /**
- * Edits a team's name, description, who may join and whether any signed-in user may message it. The host is
- * told about unsaved changes while the form differs from the team.
+ * Edits a team's name, description, who may join, whether any signed-in user may message it, and its icon. The host
+ * is told about unsaved changes while the form differs from the team.
  */
 export default function EditTeamDialog(props: EditTeamDialogProps) {
   const { team, open, onClose } = props
