@@ -11,6 +11,8 @@ import '../src/stories/DemoStyle.scss'
 import * as React from 'react'
 import { StorybookComponentWrapper } from '../src/components/StorybookComponentWrapper'
 import { getHandlersForStorybook } from '../src/mocks/msw/handlers'
+import { resetMockTeamData } from '../src/mocks/msw/handlers/teamHandlers'
+import { resetMockWikiData } from '../src/mocks/msw/handlers/wikiHandlers'
 import defaultMuiThemeOptions from '../src/theme/DefaultTheme'
 import {
   adKnowledgePortalPalette,
@@ -154,6 +156,11 @@ const preview: Preview = {
       defaultTheme: 'Synapse',
     }),
   ],
+  // Each story starts from the mock fixtures, whatever an earlier story saved through the mock handlers
+  beforeEach: () => {
+    resetMockTeamData()
+    resetMockWikiData()
+  },
   loaders,
   globalTypes: {
     showReactQueryDevtools: {

@@ -1,8 +1,5 @@
 import { server } from '@/mocks/msw/server'
-import {
-  MOCK_WIKI_MARKDOWN_FILE_HANDLE_ID,
-  resetMockWikiData,
-} from '@/mocks/msw/handlers/wikiHandlers'
+import { MOCK_WIKI_MARKDOWN_FILE_HANDLE_ID } from '@/mocks/msw/handlers/wikiHandlers'
 import { mockToUAccessRequirementWithWikiPageKey } from '@/mocks/accessRequirement/mockAccessRequirements'
 import { mockFileHandle } from '@/mocks/mock_file_handle'
 import { mockEntityRootWikiPage, mockEntityWikiPage } from '@/mocks/mockWiki'
@@ -77,8 +74,6 @@ function v2WikiPagePath(wikiPage: WikiPageReference) {
 function v2WikiPagePattern(ownerObjectType: ObjectType) {
   return `${REPO}${WIKI_OBJECT_TYPE(ownerObjectType)}/:ownerId/wiki2/:wikiId`
 }
-
-afterEach(() => resetMockWikiData())
 
 type RecordedRequest = { method: string; path: string; body: unknown }
 

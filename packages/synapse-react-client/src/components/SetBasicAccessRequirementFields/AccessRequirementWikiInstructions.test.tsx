@@ -1,4 +1,3 @@
-import { resetMockWikiData } from '@/mocks/msw/handlers/wikiHandlers'
 import { server } from '@/mocks/msw/server'
 import {
   mockACTAccessRequirement,
@@ -72,7 +71,6 @@ function setUp(props: AccessRequirementWikiInstructionsProps) {
 
 describe('AccessRequirementWikiInstructions', () => {
   beforeEach(() => vi.clearAllMocks())
-  afterEach(() => resetMockWikiData())
 
   test('creates and edits new wiki when there is not an existing wiki', async () => {
     const props: AccessRequirementWikiInstructionsProps = {

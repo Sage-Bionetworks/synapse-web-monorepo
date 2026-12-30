@@ -9,7 +9,6 @@ import {
   mockEntityRootWikiPageKey,
   mockEntityWikiPageKey,
 } from '@/mocks/mockWikiPageKey'
-import { resetMockWikiData } from '@/mocks/msw/handlers/wikiHandlers'
 import { server } from '@/mocks/msw/server'
 import SynapseClient from '@/synapse-client'
 import type { CreateWikiPageInput } from '@/synapse-queries/wiki/useWiki'
@@ -126,7 +125,6 @@ function getMarkdownField(dialog: HTMLElement) {
 
 describe('WikiMarkdownEditorButton', () => {
   beforeEach(() => vi.clearAllMocks())
-  afterEach(() => resetMockWikiData())
 
   test('creates a root WikiPage when there was not an existing root WikiPage after user clicks edit button', async () => {
     const createRequests = recordCreateWikiPageRequests()
