@@ -114,6 +114,12 @@ describe('getSynapseWebClientContentSecurityPolicy', () => {
     )
   })
 
+  it("loads the Google Maps API for a team's member map", () => {
+    const { policy } = getPolicy(STACKS.production)
+    expect(policy.get('script-src')).toContain('https://maps.googleapis.com')
+    expect(policy.get('connect-src')).toContain('https://maps.googleapis.com')
+  })
+
   it("fetches the Trust Center's governance documents", () => {
     expect(getPolicy(STACKS.production).policy.get('connect-src')).toContain(
       'https://cdn.jsdelivr.net',

@@ -14,6 +14,7 @@ import {
   EXTERNAL_STORAGE_SOURCES,
   GOOGLE_ADS,
   GOOGLE_ANALYTICS_SOURCES,
+  GOOGLE_MAPS_SOURCE,
   GOVERNANCE_DOCUMENTS_SOURCE,
   HTML_PREVIEW_HEIGHT_REPORTER_SOURCE,
   SAGE,
@@ -98,6 +99,8 @@ const SYNAPSE_WEB_CLIENT_SOURCES: AllowedSource[] = [
     purpose: 'Hotjar NPS survey widget script and fonts (SWC-7749)',
     owner: CONTENTSQUARE,
   },
+  // A team page's member map
+  GOOGLE_MAPS_SOURCE,
   ...WIKI_MARKDOWN_SOURCES,
   // Frames: the External Website (`iframe`) widget's allowed sites, IFRAME_WIDGET_ALLOWED_HOST_SUFFIXES and
   // IFRAME_WIDGET_ALLOWED_URL_BASES in synapse-react-client's MarkdownIFrame

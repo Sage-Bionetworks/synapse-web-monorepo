@@ -112,6 +112,14 @@ export const GOVERNANCE_DOCUMENTS_SOURCE: AllowedSource = {
   owner: 'jsDelivr (Sage GitHub repository)',
 }
 
+/** The Google Maps JavaScript API that synapse-react-client's `GoogleMap` loads; its tile images need only `img-src https:`. */
+export const GOOGLE_MAPS_SOURCE: AllowedSource = {
+  source: 'https://maps.googleapis.com',
+  directives: ['script-src', 'connect-src'],
+  purpose: "Google Maps JavaScript API for synapse-react-client's GoogleMap",
+  owner: 'Google',
+}
+
 /** The images, video, and audio that wiki markdown, rendered by synapse-react-client's `MarkdownSynapse`, shows. */
 export const WIKI_MARKDOWN_SOURCES: AllowedSource[] = [
   {

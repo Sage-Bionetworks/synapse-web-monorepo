@@ -12,12 +12,14 @@ import {
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { TEAM_EMAIL_LABEL } from './TeamHeaderBadge'
 import TeamPage, {
   getTeamViewerState,
   PUBLIC_JOIN_TEXT,
+  SHOW_MAP_TEXT,
   TEAM_CLOSED_TEXT,
   TeamViewerState,
   TeamViewerStateInput,
@@ -227,6 +229,22 @@ describe('TeamPage', () => {
     renderPage({ signedIn: false })
 
     expect(await screen.findByRole('link', { name: 'syn123' })).toBeVisible()
+  })
+
+  it('shows the team members on a map', async () => {
+    usePageHandlers()
+    server.use(
+      http.get('https://s3.amazonaws.com/geoloc.sagebase.org/*', () =>
+        HttpResponse.text('[]'),
+      ),
+    )
+    renderPage({ signedIn: false })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: SHOW_MAP_TEXT }),
+    )
+
+    expect(await screen.findByRole('dialog', { name: TEAM.name })).toBeVisible()
   })
 
   it('shows an anonymous user the team and a way to join', async () => {

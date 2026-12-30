@@ -10,19 +10,23 @@ import {
 import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
-import { Alert, Box, Stack, Typography } from '@mui/material'
+import { Alert, Box, Link, Stack, Typography } from '@mui/material'
+import Place from '@mui/icons-material/Place'
 import {
   Team,
   TeamMember,
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-client'
+import { useState } from 'react'
 import TeamHeaderBadge from './TeamHeaderBadge'
+import TeamMapDialog from './TeamMapDialog'
 
 export type TeamPageProps = { teamId: string }
 
 export const TEAM_CLOSED_TEXT = 'This team is closed to membership requests.'
 export const PUBLIC_JOIN_TEXT =
   'Can be joined without team manager authorization'
+export const SHOW_MAP_TEXT = 'Show map'
 
 /** A team no one can join or ask to join: new members must be invited */
 export function isTeamLockedDown(
@@ -74,6 +78,8 @@ export function getTeamViewerState({
   }
 }
 
+type TeamDialog = 'map'
+
 /**
  * A team's page at a `Team:` place: its badge and the viewer's way to join.
  */
@@ -91,6 +97,7 @@ export default function TeamPage({ teamId }: TeamPageProps) {
   const { data: teamMember } = useGetIsUserMemberOfTeam(teamId, userId, {
     enabled: Boolean(userId),
   })
+  const [openDialog, setOpenDialog] = useState<TeamDialog | null>(null)
   useDocumentMetadata({ title: team?.name })
 
   if (teamError) {
@@ -105,6 +112,7 @@ export default function TeamPage({ teamId }: TeamPageProps) {
     status,
     teamMember,
   })
+  const closeDialog = () => setOpenDialog(null)
 
   return (
     <PlacePageLayout header={{ title: team.name }}>
@@ -115,6 +123,16 @@ export default function TeamPage({ teamId }: TeamPageProps) {
             {PUBLIC_JOIN_TEXT}
           </Typography>
         )}
+        <Box>
+          <Link
+            component="button"
+            onClick={() => setOpenDialog('map')}
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+          >
+            <Place fontSize="small" />
+            {SHOW_MAP_TEXT}
+          </Link>
+        </Box>
         {showJoin && (
           <Box>
             <JoinTeamButton teamId={teamId} />
@@ -122,6 +140,12 @@ export default function TeamPage({ teamId }: TeamPageProps) {
         )}
         {isLockedDown && <Alert severity="info">{TEAM_CLOSED_TEXT}</Alert>}
       </Stack>
+      <TeamMapDialog
+        teamId={teamId}
+        teamName={team.name}
+        open={openDialog === 'map'}
+        onClose={closeDialog}
+      />
     </PlacePageLayout>
   )
 }
