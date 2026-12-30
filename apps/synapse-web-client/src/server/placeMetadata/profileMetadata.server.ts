@@ -8,11 +8,12 @@ import type { PlaceMetadataLoader } from './PlaceMetadataLoader.server'
 
 /**
  * A `Profile:` place showing a user's profile, titled as its view is, by the user's name and username, and described by
- * their summary. The signed-in user's pages and the other profile areas keep the app's defaults.
+ * their summary. A crawler also gets the profile's other fields. The signed-in user's pages and the other profile areas
+ * keep the app's defaults.
  */
 export const getProfileMetadata: PlaceMetadataLoader = async (
   token,
-  { synapse, signal },
+  { synapse, signal, isBot },
 ) => {
   const { userId, area } = parseProfilePlaceToken(token)
   if (
@@ -27,8 +28,27 @@ export const getProfileMetadata: PlaceMetadataLoader = async (
       { profileId: userId },
       { signal },
     )
+  const title = getProfilePageTitle(profile, area)
+  if (!isBot) {
+    return { title, description: profile.summary }
+  }
   return {
-    title: getProfilePageTitle(profile, area),
+    title,
     description: profile.summary,
+    profile: {
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      username: profile.userName,
+    },
+    summary: {
+      heading: title,
+      text: profile.summary,
+      details: [
+        profile.location,
+        profile.position,
+        profile.industry,
+        profile.company,
+      ].flatMap(detail => (detail ? [detail] : [])),
+    },
   }
 }

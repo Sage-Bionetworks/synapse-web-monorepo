@@ -22,7 +22,7 @@ fields @timestamp, @message
 | stats count(*) by eventName, bin(1d)
 ```
 
-When one of the server's own deadlines cuts a Synapse read short (a page's metadata), it writes one warning line, `[place-metadata] <what> gave up after <ms> ms`, so a slow Synapse shows in the log.
+When one of the server's own deadlines cuts a Synapse read short (a page's metadata), it writes one warning line, `[place-metadata] <what> gave up after <ms> ms`, so a slow Synapse shows in the log. A crawler's own time running out isn't logged.
 
 ## Server endpoints
 
@@ -40,7 +40,7 @@ Every `/Portal/*` endpoint except `aliasredirector` answers CORS preflights. All
 | `/<projectAlias>`                | GET       | `ProjectAliasServlet`          | Project alias → `/Synapse:<id>`, otherwise 404. Handled by the page route.                                                                                                                                                                                                                                                                                                                                                                                               |
 | `/robots.txt`                    | GET       | `robots.txt`                   | Allows crawling on www.synapse.org; disallows everything on other hosts.                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-Pages also get per-place `<title>`, description, Open Graph and Twitter metadata in the server-rendered HTML, replacing GWT's `HtmlInjectionFilter`. Titles follow GWT's per-place formats and match the browser tab's title the page sets: a profile `<first> <last> (<username>)` and a team `Team - <name>`. Each page's metadata has a 2-second deadline, after which the page gets the defaults. Visitors get descriptions shortened to 300 characters.
+Pages also get per-place `<title>`, description, Open Graph and Twitter metadata in the server-rendered HTML, replacing GWT's `HtmlInjectionFilter`. Titles follow GWT's per-place formats and match the browser tab's title the page sets: a profile `<first> <last> (<username>)` and a team `Team - <name>`. Each page's metadata has a 2-second deadline, after which the page gets the defaults. Visitors get descriptions shortened to 300 characters; crawlers get the full text, plus the page content GWT rendered for them.
 
 ### Not ported
 

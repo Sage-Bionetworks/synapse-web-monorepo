@@ -21,8 +21,12 @@ import { getTeamMetadata } from './teamMetadata.server'
 
 /** How long a page waits for Synapse before it is sent with the app's defaults; the render's stream timeout is longer */
 export const PLACE_METADATA_TIMEOUT_MS = 2_000
+/** How long a crawler's lists may take; they're sent with what they gathered, leaving the metadata time to finish */
+export const CRAWLER_CONTENT_TIMEOUT_MS = 1_500
 export const CACHE_TTL_MS = 5 * 60_000
 export const MAX_CACHED_PAGES = 1_000
+/** The most text a page's details hold in all, which bounds a cached page's size */
+export const MAX_DETAILS_LENGTH = 50_000
 
 type PlaceMetadataSource = {
   load: PlaceMetadataLoader
@@ -38,11 +42,15 @@ const PLACE_METADATA: Partial<Record<PlacePrefix, PlaceMetadataSource>> = {
 async function loadWithinDeadline(
   { load }: PlaceMetadataSource,
   place: PlaceUrl,
-  context: Omit<PlaceMetadataContext, 'signal'>,
+  context: Omit<PlaceMetadataContext, 'signal' | 'crawlerSignal'>,
 ): Promise<PlaceMetadata | null> {
   const deadline = abortAfter(
     PLACE_METADATA_TIMEOUT_MS,
     'Place metadata timed out',
+  )
+  const crawlerDeadline = abortAfter(
+    CRAWLER_CONTENT_TIMEOUT_MS,
+    'Crawler content timed out',
   )
   const { promise: timedOut, reject } = Promise.withResolvers<never>()
   // Aborting also cancels the loader's requests, so a slow Synapse call doesn't outlive the page
@@ -58,40 +66,67 @@ async function loadWithinDeadline(
       load(place.token, {
         ...context,
         signal: deadline.signal,
+        crawlerSignal: crawlerDeadline.signal,
       }),
       timedOut,
     ])
   } finally {
     deadline.cancel()
+    crawlerDeadline.cancel()
   }
 }
 
+/** The details that fit in {@link MAX_DETAILS_LENGTH}, the last of them shortened to fit */
+function capDetails(details: string[]): string[] {
+  const capped: string[] = []
+  let remaining = MAX_DETAILS_LENGTH
+  for (const detail of details) {
+    if (remaining <= 0) {
+      break
+    }
+    capped.push(truncate(detail, remaining))
+    remaining -= detail.length
+  }
+  return capped
+}
+
 /**
- * The metadata as the page shows it: a summary from its title and description when the place gave none. The page
- * carries only the part of the description its meta tags show.
+ * The metadata as the page shows it: a summary from its title and description when the place gave none. A visitor's
+ * page carries only the part of the description its meta tags show; a crawler's keeps it whole.
  */
-function toPageMetadata(metadata: PlaceMetadata | null): PlaceMetadata | null {
+function toPageMetadata(
+  metadata: PlaceMetadata | null,
+  isBot: boolean,
+): PlaceMetadata | null {
   if (!metadata) {
     return null
   }
   const description =
-    metadata.description === undefined
+    metadata.description === undefined || isBot
       ? metadata.description
       : truncate(metadata.description, MAX_DESCRIPTION_LENGTH)
   const summary = metadata.summary ?? {
     heading: metadata.title,
     text: description,
   }
-  return { ...metadata, description, summary }
+  return {
+    ...metadata,
+    description,
+    summary: summary.details
+      ? { ...summary, details: capDetails(summary.details) }
+      : summary,
+  }
 }
 
 /**
  * The metadata of a place's page at `url`, or `null` to send the app's defaults: the place has none, Synapse failed,
- * or it took longer than {@link PLACE_METADATA_TIMEOUT_MS}.
+ * or it took longer than {@link PLACE_METADATA_TIMEOUT_MS}. A crawler also gets the place's links and structured
+ * data, as much as {@link CRAWLER_CONTENT_TIMEOUT_MS} allows.
  */
 export type GetPlaceMetadata = (
   place: PlaceUrl,
   url: URL,
+  options: { isBot: boolean },
 ) => Promise<PlaceMetadata | null>
 
 /**
@@ -110,19 +145,21 @@ export function createPlaceMetadataSource({
     CACHE_TTL_MS,
     now,
   )
-  return async (place, url) => {
+  return async (place, url, { isBot }) => {
     const source = PLACE_METADATA[place.prefix]
     if (!source) {
       return null
     }
-    const cacheKey = url.pathname
+    const cacheKey = [isBot ? 'crawler' : 'visitor', url.pathname].join(' ')
     try {
       return await cache.getOrLoad(cacheKey, async () =>
         toPageMetadata(
           await loadWithinDeadline(source, place, {
             url,
             synapse,
+            isBot,
           }),
+          isBot,
         ),
       )
     } catch {

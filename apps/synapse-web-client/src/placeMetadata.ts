@@ -1,14 +1,27 @@
 import type { MetaDescriptor } from 'react-router'
 
+/** A link of a page's crawler summary, to a page the crawler should also find */
+export type PlaceSummaryLink = {
+  href: string
+  label: string
+  description?: string
+}
+
 /** What a place's page tells crawlers and link previews about itself, from the server's anonymous view of Synapse. */
 export type PlaceMetadata = {
   title: string
   description?: string
   robots?: 'noindex'
+  /** The Open Graph profile of a user's page; crawlers only */
+  profile?: { firstName?: string; lastName?: string; username?: string }
   /** The page in plain text, shown until the page runs in the browser */
   summary?: {
     heading: string
     text?: string
+    /** Further facts about the page; crawlers only */
+    details?: string[]
+    /** The pages this one leads to; crawlers only */
+    links?: PlaceSummaryLink[]
   }
 }
 
@@ -50,7 +63,7 @@ export function getPlaceMetaDescriptors(
   if (!metadata) {
     return descriptors
   }
-  const { title, description, robots } = metadata
+  const { title, description, robots, profile } = metadata
   descriptors.push(
     { title },
     { property: 'og:title', content: title },
@@ -75,6 +88,16 @@ export function getPlaceMetaDescriptors(
   }
   if (robots) {
     descriptors.push({ name: 'robots', content: robots })
+  }
+  const profileTags = {
+    'profile:first_name': profile?.firstName,
+    'profile:last_name': profile?.lastName,
+    'profile:username': profile?.username,
+  }
+  for (const [property, content] of Object.entries(profileTags)) {
+    if (content) {
+      descriptors.push({ property, content })
+    }
   }
   return descriptors
 }
