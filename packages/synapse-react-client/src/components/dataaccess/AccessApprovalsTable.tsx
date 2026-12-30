@@ -1,7 +1,8 @@
 import InfiniteTableLayout from '@/components/layout/InfiniteTableLayout'
 import { useSearchAccessApprovalsInfinite } from '@/synapse-queries/dataaccess/useAccessApprovals'
 import { formatDate } from '@/utils/functions/DateFormatter'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import { getAccessRequirementPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { getPortalPlaceUrl } from '@/utils/places/PlaceUrl'
 import {
   AccessApprovalSearchRequest,
   AccessApprovalSearchResult,
@@ -34,9 +35,7 @@ const columns = [
     enableSorting: false,
     cell: ctx => (
       <a
-        href={`${
-          PRODUCTION_ENDPOINT_CONFIG.PORTAL
-        }AccessRequirement:AR_ID=${ctx.getValue()}`}
+        href={getPortalPlaceUrl(getAccessRequirementPath(ctx.getValue()))}
         target={'_blank'}
       >
         {ctx.getValue()}

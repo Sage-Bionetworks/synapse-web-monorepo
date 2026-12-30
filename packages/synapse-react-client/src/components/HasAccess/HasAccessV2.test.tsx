@@ -17,6 +17,7 @@ import { SynapseContextType } from '@/utils/context/SynapseContext'
 import {
   BackendDestinationEnum,
   getEndpoint,
+  STACK_MAP,
 } from '@/utils/functions/getEndpoint'
 import { SRC_SIGN_IN_CLASS } from '@/utils/SynapseConstants'
 import {
@@ -25,9 +26,9 @@ import {
   RestrictionInformationRequest,
   RestrictionInformationResponse,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import React from 'react'
 import { HasAccessProps, HasAccessV2 } from './HasAccessV2'
 
 const entityId = mockFileEntityData.id
@@ -383,12 +384,7 @@ describe('HasAccess tests', () => {
       )
 
       // Now rerender with enabled=false - should show regular logic despite cached external data
-      rerender(
-        React.createElement(HasAccessV2, {
-          ...props,
-          showExternalAccessIcon: false,
-        }),
-      )
+      rerender(<HasAccessV2 {...props} showExternalAccessIcon={false} />)
 
       // Should show regular open access icon, not external (because external check is disabled)
       await expectIcon('accessOpen', 'You have access to this item.')
@@ -468,6 +464,48 @@ describe('HasAccess tests', () => {
   describe('Opens the Access Requirements panel', () => {
     it.todo('Displays unmet access requirements')
     it.todo('Displays access requirements when all have been met')
-    it.todo('Handles unsupported access requirement types')
+
+    describe('on a stack other than production', () => {
+      beforeEach(() => {
+        // Another stack's portal; the repo stays the mocked one
+        globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = {
+          ...STACK_MAP.production,
+          PORTAL: STACK_MAP.staging.PORTAL,
+        }
+      })
+      afterEach(() => {
+        globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = undefined
+      })
+
+      it("Opens SynapseWebClient's access requirements page on the current stack for unsupported access requirement types", async () => {
+        const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+        useMswRestrictionInformation(
+          mockUnmetControlledDataRestrictionInformationACT,
+        )
+        server.use(
+          http.get(
+            `${getEndpoint(
+              BackendDestinationEnum.REPO_ENDPOINT,
+            )}/repo/v1/entity/:entityId/accessRequirement`,
+            () =>
+              HttpResponse.json({
+                results: [{ id: 1, concreteType: 'org.example.Unsupported' }],
+                totalNumberOfResults: 1,
+              }),
+          ),
+        )
+
+        renderComponent(props)
+        await userEvent.click(await screen.findByRole('button'))
+
+        await waitFor(() =>
+          expect(openSpy).toHaveBeenCalledWith(
+            `https://staging.synapse.org/AccessRequirements:ID=${entityId}&TYPE=ENTITY`,
+            '_blank',
+          ),
+        )
+        openSpy.mockRestore()
+      })
+    })
   })
 })

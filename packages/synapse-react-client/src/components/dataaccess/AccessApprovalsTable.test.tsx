@@ -8,6 +8,7 @@ import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import {
   BackendDestinationEnum,
   getEndpoint,
+  STACK_MAP,
 } from '@/utils/functions/getEndpoint'
 import {
   AccessApprovalSearchRequest,
@@ -32,6 +33,11 @@ function renderComponent(props: AccessApprovalsTableProps) {
 
 describe('AccessApprovalsTable tests', () => {
   beforeEach(() => {
+    // Another stack's portal, so that a link to production's portal fails; the repo stays the mocked one
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = {
+      ...STACK_MAP.production,
+      PORTAL: STACK_MAP.staging.PORTAL,
+    }
     server.use(
       http.post<never, AccessApprovalSearchRequest>(
         `${getEndpoint(
@@ -57,6 +63,7 @@ describe('AccessApprovalsTable tests', () => {
   })
   afterEach(() => {
     vi.clearAllMocks()
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = undefined
   })
 
   it('Renders all fields', async () => {
@@ -72,13 +79,17 @@ describe('AccessApprovalsTable tests', () => {
     await screen.findByText('Expires')
   })
 
-  it('Renders first page of data', async () => {
+  it('Renders first page of data, linking each AR to its page on the current stack', async () => {
     renderComponent({
       accessorId: MOCK_USER_ID.toString(),
     })
 
-    await screen.findByText(
-      mockApprovalSearchResponse.results[0].accessRequirementId,
+    const { accessRequirementId } = mockApprovalSearchResponse.results[0]
+    expect(
+      await screen.findByRole('link', { name: accessRequirementId }),
+    ).toHaveAttribute(
+      'href',
+      `https://staging.synapse.org/AccessRequirement:AR_ID=${accessRequirementId}`,
     )
   })
 
