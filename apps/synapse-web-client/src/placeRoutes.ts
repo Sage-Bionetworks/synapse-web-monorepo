@@ -49,12 +49,16 @@ export type PlaceView = {
   hidesNavDrawer?: true
 }
 
-/** How the app answers a SynapseWebClient place. A place with neither a redirect nor a view yet answers 404. */
-export type PlaceRoute = {
-  /** Where the place goes instead, or `null` to show the place */
-  redirect?: (token: string, request: PlaceRequest) => string | null
-  view?: PlaceView
-}
+/** Where a place goes instead, or `null` to show the place */
+export type PlaceRedirect = (
+  token: string,
+  request: PlaceRequest,
+) => string | null
+
+/** How the app answers a SynapseWebClient place: it redirects, shows a view, or both, showing the view where the redirect gives `null`. */
+export type PlaceRoute =
+  | { redirect: PlaceRedirect; view?: PlaceView }
+  | { redirect?: PlaceRedirect; view: PlaceView }
 
 /** Paths SynapseWebClient's server forwarded to a place or another site. */
 const PATH_ALIASES: Record<string, string> = {
@@ -85,7 +89,7 @@ function getOneSageRedirect(
   ).toString()
 }
 
-function toOneSage(path: string): PlaceRoute['redirect'] {
+function toOneSage(path: string): PlaceRedirect {
   return (_token, request) => getOneSageRedirect(request, path)
 }
 
@@ -165,8 +169,8 @@ function getProfileRedirect(
 }
 
 /**
- * How the app answers each SynapseWebClient place. Places GWT only forwarded redirect as it did, and places whose pages
- * moved to OneSage go there.
+ * How the app answers each SynapseWebClient place; every place has a redirect or a view. Places GWT only forwarded
+ * redirect as it did, and places whose pages moved to OneSage go there.
  */
 export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   Home: {
