@@ -14,8 +14,8 @@ export function useNavigationAction(): (path: string) => NavigationAction {
   const navigate = useNavigate()
   return (path: string) => ({
     href: path,
-    onClick: (e: MouseEvent) => {
-      e.preventDefault()
+    onClick: (e?: MouseEvent) => {
+      e?.preventDefault()
       void navigate(path)
     },
   })
