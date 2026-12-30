@@ -172,7 +172,8 @@ describe('synapseClientFetch', () => {
     await expect(responsePromise).resolves.toEqual({ success: true })
   })
 
-  it('should retry a limited number of times then throw on network errors', async () => {
+  it('should retry a limited number of times then throw on network errors, logging the failure', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockFetch.mockRejectedValue(new Error('Network Error'))
 
     const promise = synapseClientFetch('/test-url', { method: 'GET' })
@@ -191,6 +192,27 @@ describe('synapseClientFetch', () => {
     await expect(promise).rejects.toEqual(
       new SynapseClientError(0, NETWORK_UNAVAILABLE_MESSAGE, '/test-url'),
     )
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Network Error'),
+    )
+  })
+
+  it('rejects a request its caller cancelled without retrying or logging it', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const controller = new AbortController()
+    controller.abort()
+    mockFetch.mockRejectedValue(new DOMException('Aborted', 'AbortError'))
+
+    await expect(
+      synapseClientFetch('/test-url', {
+        method: 'GET',
+        signal: controller.signal,
+      }),
+    ).rejects.toEqual(
+      new SynapseClientError(0, NETWORK_UNAVAILABLE_MESSAGE, '/test-url'),
+    )
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(consoleError).not.toHaveBeenCalled()
   })
 
   it('should share the transient error counter between server errors and network errors', async () => {

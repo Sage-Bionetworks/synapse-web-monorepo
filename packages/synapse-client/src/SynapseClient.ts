@@ -88,8 +88,11 @@ const DEFAULT_CONFIG_PARAMETERS: ConfigurationParameters = {
       },
       // Convert error objects to our SynapseClientError
       onError(context: ErrorContext): Promise<Response | void> {
-        const { response, error } = context
-        console.error(error)
+        const { response, error, init } = context
+        // A request its caller cancelled didn't fail, so it isn't logged
+        if (!init.signal?.aborted) {
+          console.error(error)
+        }
         throw new SynapseClientError(
           0,
           NETWORK_UNAVAILABLE_MESSAGE,

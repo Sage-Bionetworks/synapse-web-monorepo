@@ -96,4 +96,49 @@ describe('SynapseClient', () => {
       'https://repo-prod.prod.sagebase.org/repo/v1/entity/syn123',
     )
   })
+
+  it('does not log a request its caller cancelled', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.use(
+      http.get('https://repo-prod.prod.sagebase.org/repo/v1/entity/:id', () =>
+        HttpResponse.json({ id: 'syn123' }),
+      ),
+    )
+    const controller = new AbortController()
+    controller.abort()
+
+    await expect(
+      new SynapseClient().entityServicesClient.getRepoV1EntityId(
+        { id: 'syn123' },
+        { signal: controller.signal },
+      ),
+    ).rejects.toBeInstanceOf(SynapseClientError)
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['without a signal', undefined],
+    ['with a signal its caller did not abort', new AbortController().signal],
+  ])('logs a network failure of a request %s', async (_, signal) => {
+    vi.useFakeTimers()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.use(
+      http.get('https://repo-prod.prod.sagebase.org/repo/v1/entity/:id', () =>
+        HttpResponse.error(),
+      ),
+    )
+    try {
+      const request = new SynapseClient().entityServicesClient
+        .getRepoV1EntityId({ id: 'syn123' }, { signal })
+        .catch((error: unknown) => error)
+      // The client asks again after network errors before it gives up
+      await vi.runAllTimersAsync()
+
+      expect(await request).toBeInstanceOf(SynapseClientError)
+      expect(consoleError).toHaveBeenCalledTimes(1)
+    } finally {
+      consoleError.mockRestore()
+      vi.useRealTimers()
+    }
+  })
 })

@@ -31,6 +31,10 @@ export async function synapseFetchWithRetry(
       try {
         response = await fetch(requestInfo, options)
       } catch (err) {
+        // A caller that cancelled the request wants no answer, so asking again only delays the rejection
+        if (options.signal?.aborted) {
+          throw err
+        }
         transientErrorRetryCount++
         if (transientErrorRetryCount < SERVER_ERROR_MAX_RETRY) {
           throw new RetryError(
@@ -76,7 +80,10 @@ export const synapseClientFetch = async <TResponse>(
   try {
     response = await synapseFetchWithRetry(requestInfo, options)
   } catch (err) {
-    console.error(err)
+    // A request its caller cancelled didn't fail, so it isn't logged
+    if (!options.signal?.aborted) {
+      console.error(err)
+    }
     throw new SynapseClientError(0, NETWORK_UNAVAILABLE_MESSAGE, url)
   }
   const contentType = response.headers.get('Content-Type')
