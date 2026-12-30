@@ -27,6 +27,7 @@ import {
   QueryKey,
   useInfiniteQuery,
   UseInfiniteQueryOptions,
+  queryOptions,
   useMutation,
   UseMutationOptions,
   useQueries,
@@ -36,6 +37,7 @@ import {
 } from '@tanstack/react-query'
 import { KeyFactory } from '../KeyFactory'
 import { getAllActionsRequiredQueryFilters } from '../QueryFilterUtils'
+import { SynapseQueriesContext } from '../types'
 
 export function useGetAccessRequirements<T extends AccessRequirement>(
   accessRequirementId: string | number,
@@ -68,15 +70,28 @@ export function useGetAccessRequirementsForEntity(
   })
 }
 
+/** The team's access requirements, for `useQuery` or an imperative `queryClient.fetchQuery` */
+export function getTeamAccessRequirementsQueryOptions(
+  teamId: string,
+  {
+    accessToken,
+    keyFactory,
+  }: Pick<SynapseQueriesContext, 'accessToken' | 'keyFactory'>,
+) {
+  return queryOptions<AccessRequirement[], SynapseClientError>({
+    queryKey: keyFactory.getTeamAccessRequirementsQueryKey(teamId),
+    queryFn: () => SynapseClient.getTeamAccessRequirements(accessToken, teamId),
+  })
+}
+
 export function useGetAccessRequirementsForTeam(
   teamId: string,
   options?: Partial<UseQueryOptions<AccessRequirement[], SynapseClientError>>,
 ) {
-  const { accessToken, keyFactory } = useSynapseContext()
+  const synapseContext = useSynapseContext()
   return useQuery({
     ...options,
-    queryKey: keyFactory.getTeamAccessRequirementsQueryKey(teamId),
-    queryFn: () => SynapseClient.getTeamAccessRequirements(accessToken, teamId),
+    ...getTeamAccessRequirementsQueryOptions(teamId, synapseContext),
   })
 }
 
