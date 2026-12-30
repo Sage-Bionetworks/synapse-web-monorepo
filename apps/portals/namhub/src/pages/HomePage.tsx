@@ -9,7 +9,7 @@ import { ReactComponent as SageLogo } from '@sage-bionetworks/synapse-portal-fra
 import { Link } from '@mui/material'
 import styles from './HomePage.module.scss'
 import type { MetaArgs, MetaDescriptor } from 'react-router'
-import { mergeMeta } from '@sage-bionetworks/synapse-portal-framework/utils/mergeMeta'
+import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 
 export function meta(args: MetaArgs): MetaDescriptor[] {
   const portalDescription = import.meta.env.VITE_PORTAL_DESCRIPTION
