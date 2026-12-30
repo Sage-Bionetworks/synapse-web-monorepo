@@ -38,8 +38,10 @@ export default function SelfSignAccessRequirementItem(
   const { isAuthenticated } = useSynapseContext()
   const isTermsOfUse = isTermsOfUseAccessRequirement(accessRequirement)
 
-  const { data: user } = useGetCurrentUserProfile()
-  const { data: userBundle } = useGetCurrentUserBundle()
+  const { data: user } = useGetCurrentUserProfile({ enabled: isAuthenticated })
+  const { data: userBundle } = useGetCurrentUserBundle(undefined, {
+    enabled: isAuthenticated,
+  })
 
   const certificationRequirementNotMet =
     isAuthenticated &&
