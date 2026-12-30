@@ -64,9 +64,13 @@ export function useAccessorGroupsCsvExport(
       let pages = groupsQuery.data?.pages ?? []
       let { dataUpdatedAt } = groupsQuery
       while (pages.at(-1)?.nextPageToken) {
-        // Each page's request needs the previous page's token
+        // Each page's request needs the previous page's token. A refetch in flight (e.g. after a revoke) is joined:
+        // cancelling it would append the next page to the stale pages, whose offsets no longer match the list
         // oxlint-disable-next-line no-await-in-loop
-        const next = await groupsQuery.fetchNextPage({ throwOnError: true })
+        const next = await groupsQuery.fetchNextPage({
+          throwOnError: true,
+          cancelRefetch: false,
+        })
         // After a new request, the query's next page would be the new list's
         throwIfCancelled()
         pages = next.data?.pages ?? []
