@@ -1,8 +1,16 @@
 import SynapseClient from '@/synapse-client'
-import { SynapseClientError } from '@sage-bionetworks/synapse-client'
+import {
+  SynapseClientError,
+  TypeFilter,
+  UserGroupHeaderResponsePage,
+} from '@sage-bionetworks/synapse-client'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { TYPE_FILTER, UserGroupHeader } from '@sage-bionetworks/synapse-types'
 import {
+  InfiniteData,
+  QueryKey,
+  useInfiniteQuery,
+  UseInfiniteQueryOptions,
   useQuery,
   useQueryClient,
   UseQueryOptions,
@@ -146,5 +154,56 @@ export function useGetUserGroupHeaderWithAlias(
       )
       return response.list
     },
+  })
+}
+
+/** The most headers requested in one page of {@link useSearchUserGroupHeadersInfinite} */
+export const USER_GROUP_HEADER_SEARCH_PAGE_SIZE = 24
+
+/**
+ * Searches users and/or teams by name prefix a page at a time, from the result offset `start`. Only an empty page is
+ * the last: the backend drops headers it cannot show (another realm, or no name alias) from a page after selecting
+ * it, so a short page can come before more results. An empty prefix sends no prefix.
+ */
+export function useSearchUserGroupHeadersInfinite(
+  prefix: string,
+  typeFilter: TypeFilter,
+  start: number = 0,
+  options?: Partial<
+    UseInfiniteQueryOptions<
+      UserGroupHeaderResponsePage,
+      SynapseClientError,
+      InfiniteData<UserGroupHeaderResponsePage>,
+      QueryKey,
+      number
+    >
+  >,
+) {
+  const { keyFactory, synapseClient } = useSynapseContext()
+  return useInfiniteQuery<
+    UserGroupHeaderResponsePage,
+    SynapseClientError,
+    InfiniteData<UserGroupHeaderResponsePage>,
+    QueryKey,
+    number
+  >({
+    ...options,
+    queryKey: keyFactory.getUserGroupHeaderSearchInfiniteQueryKey(
+      prefix,
+      typeFilter,
+      start,
+    ),
+    initialPageParam: start,
+    queryFn: ({ pageParam }) =>
+      synapseClient.userProfileServicesClient.getRepoV1UserGroupHeaders({
+        prefix: prefix || undefined,
+        typeFilter,
+        limit: USER_GROUP_HEADER_SEARCH_PAGE_SIZE,
+        offset: pageParam,
+      }),
+    getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+      lastPage.children?.length
+        ? lastPageParam + USER_GROUP_HEADER_SEARCH_PAGE_SIZE
+        : undefined,
   })
 }

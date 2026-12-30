@@ -32,6 +32,7 @@ import {
   SuggestionQuery,
   UploadToTablePreviewRequest,
   type UserSubmissionSearchRequest,
+  type TypeFilter,
   ViewEntityType,
 } from '@sage-bionetworks/synapse-client'
 import { OIDCAuthorizationRequest } from '@sage-bionetworks/synapse-client/generated/models/OIDCAuthorizationRequest'
@@ -1646,6 +1647,21 @@ export class KeyFactory {
       entityQueryKeyObjects.entity(entityId),
       'shareableEvaluations',
       'all',
+    )
+  }
+
+  /** Every page of a search of user and team headers by name prefix, from the result offset `start` */
+  public getUserGroupHeaderSearchInfiniteQueryKey(
+    prefix: string,
+    typeFilter: TypeFilter,
+    start: number,
+  ) {
+    return this.getKey(
+      'userGroupHeader',
+      'searchInfinite',
+      prefix,
+      typeFilter,
+      start,
     )
   }
 }
