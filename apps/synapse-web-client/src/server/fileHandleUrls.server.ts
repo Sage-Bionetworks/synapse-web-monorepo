@@ -10,6 +10,11 @@ import {
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import { getSynapseFileDownloadOrigin } from 'vite-config/contentSecurityPolicy'
 
+/** The image shown for a preview Synapse hasn't generated (GWT's `images/blank.png`) */
+export const PREVIEW_UNAVAILABLE_PATH = '/images/blank.png'
+/** How long to wait before asking for a missing preview again: Synapse generates previews just after upload */
+export const PREVIEW_RETRY_DELAY_MS = 1500
+
 const INLINE_CONTENT_TYPES: Record<string, true> = {
   'application/pdf': true,
   'image/png': true,
@@ -95,6 +100,156 @@ function parseInteger(name: string, value: string | null): number | undefined {
   return Number(value)
 }
 
+type WikiAttachmentRequest = {
+  ownerId: string
+  wikiId: string
+  fileName: string
+  wikiVersion?: number
+  redirect: false
+}
+
+type WikiAttachmentEndpoints = {
+  getRootWikiId: (ownerId: string) => Promise<string | undefined>
+  getAttachmentUrl: (request: WikiAttachmentRequest) => Promise<unknown>
+  getPreviewUrl: (request: WikiAttachmentRequest) => Promise<unknown>
+}
+
+/** The wiki attachment endpoints for an owner, named by GWT's `ObjectType`; undefined for owners without wikis */
+function getWikiAttachmentEndpoints(
+  client: SynapseClient,
+  ownerType: string,
+  signal?: AbortSignal,
+): WikiAttachmentEndpoints | undefined {
+  const wiki1 = client.wikiPageServicesClient
+  const wiki2 = client.wikiPageServices2Client
+  const init = { signal }
+  switch (ownerType) {
+    case 'ENTITY':
+      return {
+        getRootWikiId: async ownerId =>
+          (await wiki1.getRepoV1EntityOwnerIdWikikey({ ownerId }, init))
+            .wikiPageId,
+        getAttachmentUrl: request =>
+          wiki2.getRepoV1EntityOwnerIdWiki2WikiIdAttachment(request, init),
+        getPreviewUrl: request =>
+          wiki2.getRepoV1EntityOwnerIdWiki2WikiIdAttachmentpreview(
+            request,
+            init,
+          ),
+      }
+    case 'EVALUATION':
+      return {
+        getRootWikiId: async ownerId =>
+          (await wiki1.getRepoV1EvaluationOwnerIdWikikey({ ownerId }, init))
+            .wikiPageId,
+        getAttachmentUrl: request =>
+          wiki2.getRepoV1EvaluationOwnerIdWiki2WikiIdAttachment(request, init),
+        getPreviewUrl: request =>
+          wiki2.getRepoV1EvaluationOwnerIdWiki2WikiIdAttachmentpreview(
+            request,
+            init,
+          ),
+      }
+    case 'ACCESS_REQUIREMENT':
+      return {
+        getRootWikiId: async ownerId =>
+          (
+            await wiki1.getRepoV1AccessRequirementOwnerIdWikikey(
+              { ownerId },
+              init,
+            )
+          ).wikiPageId,
+        getAttachmentUrl: request =>
+          wiki2.getRepoV1AccessRequirementOwnerIdWiki2WikiIdAttachment(
+            request,
+            init,
+          ),
+        getPreviewUrl: request =>
+          wiki2.getRepoV1AccessRequirementOwnerIdWiki2WikiIdAttachmentpreview(
+            request,
+            init,
+          ),
+      }
+    default:
+      return undefined
+  }
+}
+
+async function getWikiAttachmentUrl(
+  client: SynapseClient,
+  params: URLSearchParams,
+  preview: boolean,
+  signal?: AbortSignal,
+): Promise<string> {
+  const ownerId = params.get('ownerId')!
+  const ownerType = params.get('ownerType')!
+  const fileName = params.get('fileName')
+  const endpoints = getWikiAttachmentEndpoints(client, ownerType, signal)
+  if (!endpoints) {
+    throw new FileUrlRequestError(`Unsupported wiki owner type: ${ownerType}`)
+  }
+  if (!fileName) {
+    throw new FileUrlRequestError('fileName is required for a wiki attachment')
+  }
+  const wikiVersion = parseInteger('wikiVersion', params.get('wikiVersion'))
+  // GWT links to the root wiki's attachments without a wikiId
+  const wikiId =
+    params.get('wikiId') ?? (await endpoints.getRootWikiId(ownerId))
+  if (!wikiId) {
+    throw new FileUrlRequestError(`${ownerId} has no wiki`)
+  }
+  const request: WikiAttachmentRequest = {
+    ownerId,
+    wikiId,
+    fileName,
+    wikiVersion,
+    redirect: false,
+  }
+  return asUrl(
+    await (preview
+      ? endpoints.getPreviewUrl(request)
+      : endpoints.getAttachmentUrl(request)),
+  )
+}
+
+async function getTableCellFileUrl(
+  client: SynapseClient,
+  params: URLSearchParams,
+  preview: boolean,
+  signal?: AbortSignal,
+): Promise<string> {
+  const columnId = params.get('columnId')
+  const rowId = parseInteger('rowId', params.get('rowId'))
+  const versionNumber = parseInteger(
+    'rowVersionNumber',
+    params.get('rowVersionNumber'),
+  )
+  if (columnId === null || rowId === undefined || versionNumber === undefined) {
+    throw new FileUrlRequestError(
+      'All table fields must be defined, if any are defined: columnId, rowId, rowVersionNumber',
+    )
+  }
+  const request = {
+    id: params.get('entityId')!,
+    columnId,
+    rowId,
+    versionNumber,
+    redirect: false,
+  }
+  const tables = client.tableServicesClient
+  return asUrl(
+    preview
+      ? await tables.getRepoV1EntityIdTableColumnColumnIdRowRowIdVersionVersionNumberFilepreview(
+          request,
+          { signal },
+        )
+      : await tables.getRepoV1EntityIdTableColumnColumnIdRowRowIdVersionVersionNumberFile(
+          request,
+          { signal },
+        ),
+  )
+}
+
 async function getFileEntityUrl(
   client: SynapseClient,
   params: URLSearchParams,
@@ -140,8 +295,9 @@ async function getFileEntityUrl(
 }
 
 /**
- * The presigned URL a `/Portal/filehandle` link names, in GWT's order: a raw file handle, a file entity, then a team
- * icon. `preview=true` asks for the preview of a file entity. Null when the parameters name no file.
+ * The presigned URL a `/Portal/filehandle` link names, in GWT's order: a raw file handle, a wiki attachment, a table
+ * cell, a file entity, then a team icon. `preview=true` asks for the preview of a wiki attachment, table cell or
+ * file entity. Null when the parameters name no file.
  *
  * @throws FileUrlRequestError when the parameters are incomplete or malformed
  * @throws SynapseClientError when Synapse refuses
@@ -156,8 +312,16 @@ export async function resolveFileHandleServletUrl(
   if (rawFileHandleId !== null) {
     return getFileHandleTemporaryUrl(client, rawFileHandleId, signal)
   }
+  if (params.get('ownerId') !== null && params.get('ownerType') !== null) {
+    return getWikiAttachmentUrl(client, params, preview, signal)
+  }
   if (params.get('entityId') !== null) {
-    return getFileEntityUrl(client, params, preview, signal)
+    const isTableCell = ['columnId', 'rowId', 'rowVersionNumber'].some(name =>
+      params.has(name),
+    )
+    return isTableCell
+      ? getTableCellFileUrl(client, params, preview, signal)
+      : getFileEntityUrl(client, params, preview, signal)
   }
   const teamId = params.get('teamId')
   if (teamId !== null) {
