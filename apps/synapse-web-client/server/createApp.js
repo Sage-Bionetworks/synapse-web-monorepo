@@ -5,6 +5,21 @@ import compression from 'compression'
 import express from 'express'
 import path from 'node:path'
 
+// The ALB keeps an idle connection to the task open for its idle timeout, 60 s, and reuses it for later requests. Node
+// must keep it open longer, or it closes a socket the ALB is about to send on, and that request gets a 502.
+export const KEEP_ALIVE_TIMEOUT_MS = 65_000
+// Longer than the keep-alive timeout, so a request on a kept-alive socket isn't cut off waiting for its headers
+export const HEADERS_TIMEOUT_MS = 66_000
+
+/**
+ * Keeps `server`'s idle connections open longer than the load balancer in front of it does.
+ * @param {import('node:http').Server} server
+ */
+export function setLoadBalancerTimeouts(server) {
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS
+  server.headersTimeout = HEADERS_TIMEOUT_MS
+}
+
 /**
  * The client IP Express resolves under `trust proxy`, or undefined when X-Forwarded-For has fewer hops than trusted
  * proxies: the request then didn't come through them, so every hop may be client-set

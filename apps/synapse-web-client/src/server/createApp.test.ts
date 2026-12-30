@@ -1,17 +1,24 @@
 // @vitest-environment node
 import { once } from 'node:events'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
-import { get } from 'node:http'
+import { createServer, get } from 'node:http'
 import type { AddressInfo, Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AppLoadContext, ServerBuild } from 'react-router'
-import { createApp } from '../../server/createApp.js'
+import {
+  createApp,
+  HEADERS_TIMEOUT_MS,
+  KEEP_ALIVE_TIMEOUT_MS,
+  setLoadBalancerTimeouts,
+} from '../../server/createApp.js'
 import { getPublicOrigin } from './requestContext.server'
 
 // Above compression's default 1 KiB threshold
 const COMPRESSIBLE_TEXT = 'synapse '.repeat(512)
 const PLAIN_HTTP = 'http:'
+// Synapse-Stack-Builder's ALB idle timeout
+const ALB_IDLE_TIMEOUT_MS = 60_000
 
 // A catch-all resource route that echoes the public origin and the client address the app's routes see
 const echoBuild = {
@@ -173,5 +180,18 @@ describe('createApp', () => {
 
     expect(response.headers.get('Content-Encoding')).toBe('gzip')
     expect(await response.text()).toBe(COMPRESSIBLE_TEXT)
+  })
+})
+
+describe('setLoadBalancerTimeouts', () => {
+  it("keeps idle connections open longer than the ALB's idle timeout, and waits longer still for headers", () => {
+    const server = createServer()
+
+    setLoadBalancerTimeouts(server)
+
+    expect(server.keepAliveTimeout).toBe(KEEP_ALIVE_TIMEOUT_MS)
+    expect(server.keepAliveTimeout).toBeGreaterThan(ALB_IDLE_TIMEOUT_MS)
+    expect(server.headersTimeout).toBe(HEADERS_TIMEOUT_MS)
+    expect(server.headersTimeout).toBeGreaterThan(server.keepAliveTimeout)
   })
 })

@@ -68,6 +68,7 @@ AWS credentials come from the SDK's default provider chain (the ECS task role in
 - The image serves `/assets/*` itself with a one-year immutable `Cache-Control` (the files are content-hashed). Each release environment runs one image, so its pages and assets always match. Pages carry a per-request CSP nonce and the session-dependent `Cache-Control: private, no-store`, and `/Portal/*` responses depend on cookies and `Origin`, so a cache in front must never store HTML or `/Portal/*`. The app compresses responses itself (gzip/deflate per `Accept-Encoding`).
 - Target group health check: `GET /healthz` → `200 ok` (`Cache-Control: no-store`). It doesn't call Synapse or AWS, so an outage elsewhere doesn't take the tasks out of service.
 - Container port `PORT` (3000), plain HTTP. Set `SYNAPSE_STACK` and `SYNAPSE_STACK_INSTANCE` per release.
+- Keep-alive: the server keeps idle connections open for 65 s (`keepAliveTimeout`, with `headersTimeout` at 66 s), longer than the ALB's 60-second idle timeout, so the ALB never sends a request on a connection the task has just closed (an intermittent 502). Raising the ALB's idle timeout needs these raised above it.
 - Task role permissions: `appconfig:StartConfigurationSession` and `appconfig:GetLatestConfiguration` on the portal AppConfig application, environment and configuration profile above.
 
 ### Logs
