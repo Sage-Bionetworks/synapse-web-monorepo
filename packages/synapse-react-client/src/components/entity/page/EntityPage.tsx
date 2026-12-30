@@ -22,6 +22,7 @@ import {
 } from 'react-router'
 import ChallengeArea from './areas/ChallengeArea'
 import DiscussionArea from './areas/DiscussionArea'
+import DockerArea from './areas/docker/DockerArea'
 import EntityAreaLayout from './areas/EntityAreaLayout'
 import { ReadyEntityPageTarget } from './areas/EntityAreaProps'
 import EntityWiki from './areas/EntityWiki'
@@ -107,6 +108,9 @@ function AreaContent({
   const projectId = target.project.id
   if (area === 'files') {
     return <FilesArea target={target} />
+  }
+  if (area === 'docker') {
+    return <DockerArea target={target} />
   }
   if (isProjectListArea(area)) {
     if (target.bundle.entityType === EntityType.project) {
