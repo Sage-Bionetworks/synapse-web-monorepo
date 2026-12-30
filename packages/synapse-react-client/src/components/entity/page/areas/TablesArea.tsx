@@ -1,7 +1,9 @@
+import FullWidthAlert from '@/components/FullWidthAlert/FullWidthAlert'
 import QueryWrapperPlotNav from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
 import SearchQueryWrapperPlotNav from '@/components/SearchQueryWrapperPlotNav/SearchQueryWrapperPlotNav'
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
+import { isEntityRefCollectionViewType } from '@/utils/functions/EntityTypeUtils'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { useMemo } from 'react'
 import { TableArea } from '../entityPageAreas'
@@ -9,6 +11,11 @@ import EntityAreaLayout from './EntityAreaLayout'
 import { EntityAreaProps } from './EntityAreaProps'
 import EntityProvenance from './EntityProvenance'
 import EntityWiki from './EntityWiki'
+import {
+  getTableEntityEmptyMessage,
+  getTableEntityEmptyState,
+  getTableTypeName,
+} from './tables/tableEntityState'
 import { useTableEntityQuery } from './tables/useTableEntityQuery'
 
 export const TABLE_PROVENANCE_HEIGHT = '500px'
@@ -55,6 +62,8 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
     FeatureFlagEnum.QUERY_BUILDER_CONTROL,
   )
 
+  const emptyState = getTableEntityEmptyState(bundle)
+
   const { restoreCount, initQuery, onQueryChange, onQueryResultBundleChange } =
     query
   const name = bundle.entity.name
@@ -87,14 +96,27 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   return (
     <EntityAreaLayout target={target} area={area}>
       <EntityWiki bundle={bundle} />
-      {queryResults}
+      {emptyState && (
+        <FullWidthAlert
+          variant="info"
+          isGlobal={false}
+          description={getTableEntityEmptyMessage(
+            emptyState,
+            getTableTypeName(bundle.entity),
+            isEntityRefCollectionViewType(bundle.entityType),
+            bundle.permissions.canCertifiedUserEdit,
+          )}
+        />
+      )}
+      {!emptyState && queryResults}
       <TableProvenance target={target} />
     </EntityAreaLayout>
   )
 }
 
 /**
- * The Tables or Datasets tab of a table, view or dataset: its header, then its wiki, its query and its provenance
+ * The Tables or Datasets tab of a table, view or dataset: its header, then its wiki, its query (or why there is
+ * nothing to query) and its provenance
  */
 export default function TablesArea(props: TablesAreaProps) {
   if (props.target.bundle.entityType === EntityType.searchindex) {

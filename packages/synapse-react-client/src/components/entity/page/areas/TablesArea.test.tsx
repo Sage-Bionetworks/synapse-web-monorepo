@@ -198,4 +198,37 @@ describe('TablesArea', () => {
     expect(screen.queryByText('Wiki of the table')).not.toBeInTheDocument()
     expect(QueryWrapperPlotNavModule.default).not.toHaveBeenCalled()
   })
+
+  it.each([
+    {
+      case: 'a table without columns',
+      bundle: getBundle(EntityType.table, { columnModels: [] }),
+      message:
+        'This Table does not have any columns. Edit the Schema to add columns to this Table.',
+    },
+    {
+      case: 'a file view without scope',
+      bundle: getBundle(EntityType.entityview, {
+        entity: { scopeIds: [], viewTypeMask: 1 },
+      }),
+      message:
+        'This File View does not have a defined scope. Edit the scope to populate the File View.',
+    },
+    {
+      case: 'a dataset without items, to a reader',
+      bundle: getBundle(EntityType.dataset, {
+        entity: { items: [] },
+        canEdit: false,
+      }),
+      message: 'This Dataset does not have any items.',
+    },
+  ])(
+    'says why $case has nothing to query instead of querying it',
+    async ({ bundle, message }) => {
+      renderArea(bundle)
+
+      expect(await screen.findByText(message)).toBeVisible()
+      expect(QueryWrapperPlotNavModule.default).not.toHaveBeenCalled()
+    },
+  )
 })
