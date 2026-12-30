@@ -6,7 +6,11 @@ import {
   MOCK_PUBLIC_PRINCIPAL_ID,
 } from '@/mocks/realm/mockRealmPrincipal'
 import SynapseClient from '@/synapse-client'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
+import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { SynapseContextType } from '@/utils/context/SynapseContext'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -94,6 +98,32 @@ describe('CreateProjectModal tests', () => {
     await vi.waitFor(() => {
       expect(displayToast).toHaveBeenCalledWith('Project created', 'success')
     })
+  })
+
+  it("invalidates every list of the user's projects, which the new project joins", async () => {
+    const user = userEvent.setup()
+    const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+    const projectsQueryKey =
+      MOCK_CONTEXT_VALUE.keyFactory.getMyProjectsQueryKey({
+        filter: 'CREATED',
+        sort: 'PROJECT_NAME',
+      })
+    queryClient.setQueryData(projectsQueryKey, { pages: [], pageParams: [] })
+    const gotoPlace = vi.fn()
+    render(<CreateProjectModal {...defaultProps} gotoPlace={gotoPlace} />, {
+      wrapper: wrapperFn,
+    })
+
+    await user.type(
+      screen.getByRole('textbox', { name: /project name/i }),
+      MOCK_PROJECT_NAME,
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    await vi.waitFor(() => expect(gotoPlace).toHaveBeenCalled())
+    expect(queryClient.getQueryState(projectsQueryKey)?.isInvalidated).toBe(
+      true,
+    )
   })
 
   it('Shows error if creation fails', async () => {
