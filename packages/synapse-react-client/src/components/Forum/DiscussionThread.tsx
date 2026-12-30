@@ -1,12 +1,25 @@
 import { useGetCurrentUserProfile, useGetEntityBundle } from '@/synapse-queries'
+import { useGetModerators } from '@/synapse-queries/forum/useForum'
 import { useGetRepliesInfinite } from '@/synapse-queries/forum/useReply'
 import {
   useDeleteThread,
-  useGetThread,
+  useGetThreadBody,
+  useGetThreadBundle,
+  usePinThread,
   useRestoreThread,
+  useUnPinThread,
 } from '@/synapse-queries/forum/useThread'
 import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { formatDate } from '@/utils/functions/DateFormatter'
+import { useNativeSearchParams } from '@/utils/hooks/useNativeSearchParams'
+import ArrowBack from '@mui/icons-material/ArrowBack'
+import DeleteTwoTone from '@mui/icons-material/DeleteTwoTone'
+import EditTwoTone from '@mui/icons-material/EditTwoTone'
+import PushPin from '@mui/icons-material/PushPin'
+import RestoreFromTrash from '@mui/icons-material/RestoreFromTrash'
+import Visibility from '@mui/icons-material/Visibility'
+import VisibilityOff from '@mui/icons-material/VisibilityOff'
 import {
   Box,
   Button,
@@ -22,57 +35,100 @@ import {
 } from '@sage-bionetworks/synapse-types'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
-import IconSvg from '../IconSvg/IconSvg'
+import { ErrorBanner } from '../error/ErrorBanner'
 import MarkdownSynapse from '../Markdown/MarkdownSynapse'
+import { SignInRequiredModal } from '../SignInRequiredModal/SignInRequiredModal'
 import WarningDialog from '../SynapseForm/WarningDialog'
 import { displayToast } from '../ToastMessage/ToastMessage'
 import { UserBadge } from '../UserCard/UserBadge'
+import CommandButton from './CommandButton'
+import { REPLY_ID_PARAM_KEY } from './DiscussionConstants'
 import { DiscussionReply } from './DiscussionReply'
 import { ForumThreadEditor } from './ForumThreadEditor'
 import { SubscribersModal } from './SubscribersModal'
-import { useGetModerators } from '@/synapse-queries/forum/useForum'
-import { useNativeSearchParams } from '@/utils/hooks/useNativeSearchParams'
-import { REPLY_ID_PARAM_KEY } from './DiscussionConstants'
-import { SignInRequiredModal } from '../SignInRequiredModal/SignInRequiredModal'
 
 export type DiscussionThreadProps = {
   threadId: string
+  /** How many replies a page loads */
   limit: number
+  /** Shown as the thread's message while it has no body */
   emptyBodyContent?: string
 }
 
+export const SHOW_ALL_REPLIES_TEXT = 'Show all replies'
 const FOLLOWING_TEXT = 'You are following this topic. Click to stop following.'
 const UNFOLLOWING_TEXT = 'You are not following this topic. Click to follow.'
 const INPUT_PLACEHOLDER = 'Write a reply...'
+
+type ReplyBoxProps = {
+  threadId: string
+  onSignInRequired: () => void
+}
+
+function ReplyBox({ threadId, onSignInRequired }: ReplyBoxProps) {
+  const { isAuthenticated } = useSynapseContext()
+  const [showEditor, setShowEditor] = useState(false)
+  if (showEditor) {
+    return (
+      <ForumThreadEditor
+        id={threadId}
+        isReply={true}
+        onClose={() => setShowEditor(false)}
+        isDialog={false}
+      />
+    )
+  }
+  return (
+    <TextField
+      fullWidth
+      placeholder={INPUT_PLACEHOLDER}
+      onClick={() => {
+        if (isAuthenticated) {
+          setShowEditor(true)
+        } else {
+          onSignInRequired()
+        }
+      }}
+    />
+  )
+}
 
 export function DiscussionThread(props: DiscussionThreadProps) {
   const { threadId, limit, emptyBodyContent } = props
   const defaultMargin = '16px'
 
+  const { isAuthenticated } = useSynapseContext()
   const [orderByDatePosted, setOrderByDatePosted] = useState(true)
   const [showThreadModal, setShowThreadModal] = useState(false)
-  const [showReplyEditor1, setShowReplyEditor1] = useState(false)
-  const [showReplyEditor2, setShowReplyEditor2] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showSignInModal, setShowSignInModal] = useState(false)
   const [showRestoreModal, setShowRestoreModal] = useState(false)
   const [showSubscriberModal, setShowSubscriberModal] = useState(false)
 
-  const { threadData, threadBody, togglePin } = useGetThread(threadId)
+  const { data: threadData, error: threadError } = useGetThreadBundle(threadId)
+  const { data: threadBody } = useGetThreadBody(threadData, {
+    enabled: !!threadData,
+  })
   const { data: currentUserProfile } = useGetCurrentUserProfile()
   const { data: entityBundle } = useGetEntityBundle(
     threadData?.projectId ?? '',
     undefined,
     ALL_ENTITY_BUNDLE_FIELDS,
-    {
-      enabled: !!threadData,
-    },
+    { enabled: !!threadData },
   )
+  const canModerate = entityBundle?.permissions.canModerate ?? false
+  const isDeleted = threadData?.isDeleted ?? false
+
+  const { data: moderatorList } = useGetModerators(threadData?.forumId ?? '', {
+    enabled: Boolean(threadData?.forumId),
+  })
 
   const { subscription, toggleSubscribed, isLoading } = useSubscription(
     threadId,
     SubscriptionObjectType.THREAD,
   )
+  const { mutate: pinThread } = usePinThread()
+  const { mutate: unpinThread } = useUnPinThread()
   const { mutate: deleteThread } = useDeleteThread({
     onSuccess: () => {
       setShowDeleteModal(false)
@@ -86,32 +142,11 @@ export function DiscussionThread(props: DiscussionThreadProps) {
     },
   })
 
-  const isCurrentUserAuthor =
-    threadData?.createdBy == currentUserProfile?.ownerId
-
-  function handleFollowBtn() {
-    if (currentUserProfile?.userName == 'anonymous') {
-      setShowSignInModal(true)
-    } else {
-      try {
-        toggleSubscribed()
-      } catch (err: any) {
-        displayToast(err.reason as string, 'danger')
-      }
-    }
-  }
-
   const {
     data: replyData,
     hasNextPage,
     fetchNextPage,
   } = useGetRepliesInfinite(threadId, orderByDatePosted, limit)
-
-  const { data: moderatorList } = useGetModerators(threadData?.forumId ?? '', {
-    enabled: Boolean(threadData?.forumId),
-  })
-
-  const isAuthorModerator = moderatorList?.includes(threadData?.createdBy ?? '')
 
   const [replyId, setReplyIdParam] = useNativeSearchParams(REPLY_ID_PARAM_KEY)
 
@@ -124,13 +159,24 @@ export function DiscussionThread(props: DiscussionThreadProps) {
     }
   }, [replyData, replyId])
 
-  const handleShowAllRepliesButton = () => {
-    setReplyIdParam(null)
-  }
-
+  const isCurrentUserAuthor =
+    threadData?.createdBy == currentUserProfile?.ownerId
+  const isAuthorModerator = moderatorList?.includes(threadData?.createdBy ?? '')
   const isForumModerator = moderatorList?.includes(
     currentUserProfile?.ownerId ?? '',
   )
+
+  function handleFollowBtn() {
+    if (isAuthenticated) {
+      toggleSubscribed()
+    } else {
+      setShowSignInModal(true)
+    }
+  }
+
+  if (threadError) {
+    return <ErrorBanner error={threadError} />
+  }
 
   return (
     <div className="DiscussionThread" role={'article'}>
@@ -159,7 +205,7 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           </ToggleButtonGroup>
         </Box>
       )}
-      {threadData && (threadBody !== undefined || emptyBodyContent) ? (
+      {threadData && (threadBody !== undefined || emptyBodyContent) && (
         <>
           <UserBadge
             userId={threadData.createdBy}
@@ -206,120 +252,101 @@ export function DiscussionThread(props: DiscussionThreadProps) {
             isReply={false}
             initialText={threadBody}
             onClose={() => setShowThreadModal(false)}
-            initialTitle={threadData?.title}
+            initialTitle={threadData.title}
             id={threadId}
             isDialog={true}
             openDialog={showThreadModal}
           />
         </>
-      ) : (
-        <></>
       )}
-      <Box
-        sx={{
-          float: 'right',
-          margin: { xs: '8px 0', sm: '0 24px 0 0' },
-        }}
-      >
-        {threadData?.isDeleted ? (
-          <button onClick={() => setShowRestoreModal(true)}>
-            <IconSvg icon="restore" label="Restore deleted thread" />
-          </button>
-        ) : (
-          <>
-            <span>
-              <button
-                className="follow-button"
-                aria-label={subscription ? 'Unfollow thread' : 'Follow thread'}
-                disabled={isLoading}
-                onClick={() => handleFollowBtn()}
+      {threadData && (
+        <Box
+          sx={{
+            float: 'right',
+            margin: { xs: '8px 0', sm: '0 24px 0 0' },
+          }}
+        >
+          {isDeleted ? (
+            <CommandButton
+              label="Restore deleted thread"
+              onClick={() => setShowRestoreModal(true)}
+            >
+              <RestoreFromTrash />
+            </CommandButton>
+          ) : (
+            <>
+              <CommandButton
+                label={subscription ? 'Unfollow thread' : 'Follow thread'}
+                tooltip={subscription ? FOLLOWING_TEXT : UNFOLLOWING_TEXT}
+                disabled={isAuthenticated && isLoading}
+                onClick={handleFollowBtn}
               >
-                {subscription ? (
-                  <IconSvg icon="visibility" label={FOLLOWING_TEXT} />
-                ) : (
-                  <IconSvg icon="visibilityOff" label={UNFOLLOWING_TEXT} />
-                )}
-              </button>
-            </span>
-            {isCurrentUserAuthor && (
-              <button onClick={() => setShowThreadModal(true)}>
-                <IconSvg icon="edit" label="Edit thread" />
-              </button>
-            )}
-
-            {entityBundle?.permissions.canModerate ? (
-              <>
-                <button onClick={() => setShowDeleteModal(true)}>
-                  <IconSvg icon="delete" label="Delete thread" />
-                </button>
-                <button onClick={() => togglePin()}>
-                  {threadData?.isPinned ? (
-                    <IconSvg
-                      icon="pushpin"
-                      sx={{ color: 'error.main' }}
+                {subscription ? <Visibility /> : <VisibilityOff />}
+              </CommandButton>
+              {isCurrentUserAuthor && (
+                <CommandButton
+                  label="Edit thread"
+                  onClick={() => setShowThreadModal(true)}
+                >
+                  <EditTwoTone />
+                </CommandButton>
+              )}
+              {canModerate && (
+                <>
+                  <CommandButton
+                    label="Delete thread"
+                    onClick={() => setShowDeleteModal(true)}
+                  >
+                    <DeleteTwoTone />
+                  </CommandButton>
+                  {threadData.isPinned ? (
+                    <CommandButton
                       label="Unpin thread"
-                    />
+                      onClick={() => unpinThread(threadData)}
+                    >
+                      <PushPin color="error" />
+                    </CommandButton>
                   ) : (
-                    <IconSvg icon="pushpin" label="Pin thread" />
+                    <CommandButton
+                      label="Pin thread"
+                      onClick={() => pinThread(threadData)}
+                    >
+                      <PushPin />
+                    </CommandButton>
                   )}
-                </button>
-              </>
-            ) : null}
-          </>
-        )}
-      </Box>
-      <Box sx={{ mt: 2, mb: 3 }}>
-        {!showReplyEditor1 ? (
-          <TextField
-            fullWidth
-            placeholder={INPUT_PLACEHOLDER}
-            onClick={() => {
-              if (currentUserProfile?.userName == 'anonymous') {
-                setShowSignInModal(true)
-              } else {
-                setShowReplyEditor1(true)
-              }
-            }}
+                </>
+              )}
+            </>
+          )}
+        </Box>
+      )}
+      {threadData && (
+        <Box sx={{ mt: 2, mb: 3 }}>
+          <ReplyBox
+            threadId={threadId}
+            onSignInRequired={() => setShowSignInModal(true)}
           />
-        ) : (
-          <ForumThreadEditor
-            id={threadId}
-            isReply={true}
-            onClose={() => setShowReplyEditor1(false)}
-            isDialog={false}
-          />
-        )}
-      </Box>
+        </Box>
+      )}
       {replyId && (
         <Button
           variant="outlined"
-          onClick={handleShowAllRepliesButton}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            padding: '2px 8px',
-            marginBottom: '12px',
-            gap: '4px',
-          }}
+          onClick={() => setReplyIdParam(null)}
+          startIcon={<ArrowBack />}
+          sx={{ padding: '2px 8px', marginBottom: '12px' }}
         >
-          <IconSvg icon="arrowBack" sx={{ width: '16px' }} />
-          <Typography variant="smallText2">Show all replies</Typography>
+          <Typography variant="smallText2">{SHOW_ALL_REPLIES_TEXT}</Typography>
         </Button>
       )}
       <div>
-        {replies.map(reply => {
-          const isReplyAuthorModerator = moderatorList?.includes(
-            reply.createdBy,
-          )
-          return (
-            <DiscussionReply
-              key={reply.id}
-              reply={reply}
-              isForumModerator={isForumModerator}
-              isReplyAuthorModerator={isReplyAuthorModerator}
-            />
-          )
-        })}
+        {replies.map(reply => (
+          <DiscussionReply
+            key={reply.id}
+            reply={reply}
+            isForumModerator={isForumModerator}
+            isReplyAuthorModerator={moderatorList?.includes(reply.createdBy)}
+          />
+        ))}
       </div>
       {replies.length > 0 && (
         <Box
@@ -333,40 +360,16 @@ export function DiscussionThread(props: DiscussionThreadProps) {
             },
           })}
         >
-          {!showReplyEditor2 ? (
-            <TextField
-              fullWidth
-              placeholder={INPUT_PLACEHOLDER}
-              onClick={() => {
-                if (currentUserProfile?.userName == 'anonymous') {
-                  setShowSignInModal(true)
-                } else {
-                  setShowReplyEditor2(true)
-                }
-              }}
-            />
-          ) : (
-            <ForumThreadEditor
-              id={threadId}
-              isReply={true}
-              onClose={() => setShowReplyEditor2(false)}
-              isDialog={false}
-            />
-          )}
+          <ReplyBox
+            threadId={threadId}
+            onSignInRequired={() => setShowSignInModal(true)}
+          />
         </Box>
       )}
-
-      {hasNextPage ? (
-        <Button
-          variant="outlined"
-          onClick={() => {
-            fetchNextPage()
-          }}
-        >
+      {hasNextPage && (
+        <Button variant="outlined" onClick={() => void fetchNextPage()}>
           Show more results
         </Button>
-      ) : (
-        <></>
       )}
       <WarningDialog
         open={showDeleteModal}

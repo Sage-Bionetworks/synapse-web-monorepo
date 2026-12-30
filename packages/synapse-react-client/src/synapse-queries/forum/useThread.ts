@@ -12,31 +12,6 @@ import {
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query'
-import { useCallback } from 'react'
-
-export function useGetThread(threadId: string) {
-  const { data: threadData, isLoading: isLoadingBundle } =
-    useGetThreadBundle(threadId)
-  const { data: threadBody, isLoading: isLoadingBody } = useGetThreadBody(
-    threadData,
-    { enabled: !!threadData },
-  )
-  const { mutate: pinThread } = usePinThread()
-  const { mutate: unPinThread } = useUnPinThread()
-
-  const togglePin = useCallback(() => {
-    if (threadData) {
-      if (threadData?.isPinned) {
-        unPinThread(threadData)
-      } else {
-        pinThread(threadData)
-      }
-    }
-  }, [unPinThread, pinThread, threadData])
-
-  const isLoading = isLoadingBody || isLoadingBundle
-  return { threadData, threadBody, togglePin, isLoading }
-}
 
 export function useGetThreadBundle(
   threadId: string,
