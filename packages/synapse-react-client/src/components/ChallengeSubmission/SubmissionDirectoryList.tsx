@@ -38,6 +38,9 @@ import FileUpload from '../FileUpload'
 import IconSvg from '../IconSvg'
 import { EntityItem } from './ChallengeSubmission'
 
+export const NO_COMMITS_MESSAGE =
+  'No commits have been made to this repository. Please select a repository with at least one commit.'
+
 type SubmissionDirectoryRow = {
   id: string
   name: string
@@ -62,7 +65,7 @@ function SubmissionDirectoryList({
   onItemSelected,
 }: SubmissionDirectoryListProps) {
   const queryClient = useQueryClient()
-  const { accessToken, keyFactory } = useSynapseContext()
+  const { accessToken, keyFactory, synapseClient } = useSynapseContext()
   const [page, setPage] = useState<number>(0)
   const [selectedItem, setSelectedItem] = useState<EntityItem | undefined>()
   const [errorMessage, setErrorMessage] = useState<string>()
@@ -146,19 +149,15 @@ function SubmissionDirectoryList({
       if (entityType === EntityType.dockerrepo) {
         let commits
         try {
-          commits = await SynapseClient.getDockerTag(
-            entity.id!,
-            accessToken,
-            0,
-            1,
-          )
+          commits =
+            await synapseClient.dockerCommitServicesClient.getRepoV1EntityIdDockerTag(
+              { id: entity.id!, limit: 1 },
+            )
         } catch (e) {
           return setErrorMessage(e.message)
         }
-        if (commits.totalNumberOfResults === 0) {
-          return setErrorMessage(
-            'No commits have been made to this repository. Please select a repository with at least one commit.',
-          )
+        if ((commits.results ?? []).length === 0) {
+          return setErrorMessage(NO_COMMITS_MESSAGE)
         }
       }
       setCanSubmit(true)

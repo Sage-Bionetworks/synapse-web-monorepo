@@ -28,12 +28,7 @@ import {
   SynapseClientError,
   TeamSubmissionEligibility,
 } from '@sage-bionetworks/synapse-client'
-import {
-  Direction,
-  DockerCommit,
-  Entity,
-  SortBy,
-} from '@sage-bionetworks/synapse-types'
+import { DockerCommit, Entity } from '@sage-bionetworks/synapse-types'
 import { ReactNode, useState } from 'react'
 import RegisterChallengeTeamDialog from './RegisterChallengeTeamDialog'
 import TeamSubmissionFields, {
@@ -126,14 +121,10 @@ export default function SubmitToChallengeDialog(
   } = useGetCurrentUserProfile()
 
   const { data: firstCommitPage, error: commitsError } = useGetDockerTags(
-    entity.id ?? '',
-    0,
-    1,
-    SortBy.CREATED_ON,
-    Direction.DESC,
+    { entityId: entity.id ?? '', limit: 1 },
     { enabled: open && !!dockerRepository },
   )
-  const hasNoCommits = firstCommitPage?.results.length === 0
+  const hasNoCommits = firstCommitPage?.results?.length === 0
 
   const {
     data: evaluations,

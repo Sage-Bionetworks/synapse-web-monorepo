@@ -179,7 +179,6 @@ import {
   CreateMembershipRequestRequest,
   CreateSubmissionRequest,
   CreateTeamRequest,
-  Direction,
   DiscussionFilter,
   DiscussionReplyBundle,
   DiscussionReplyOrder,
@@ -187,7 +186,6 @@ import {
   DiscussionSearchResponse,
   DiscussionThreadBundle,
   DiscussionThreadOrder,
-  DockerCommit,
   Doi,
   DownloadFromTableRequest,
   DownloadFromTableResult,
@@ -295,7 +293,6 @@ import {
   SearchResults,
   SessionHistoryRequest,
   SessionHistoryResponse,
-  SortBy,
   Submission as DataAccessSubmission,
   SubmissionSearchRequest,
   SubmissionSearchResponse,
@@ -5382,27 +5379,6 @@ export const getEntityDownloadActionsRequired = (
 ) => {
   return doGet<ActionRequiredList>(
     ENTITY_ACTIONS_REQUIRED(entityId),
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-// https://rest-docs.synapse.org/rest/GET/entity/id/actions/download.html
-export const getDockerTag = (
-  entityId: string,
-  accessToken?: string,
-  offset: string | number = 0,
-  limit: string | number = 20,
-  sort: SortBy = SortBy.CREATED_ON,
-  sortDirection: Direction = Direction.DESC,
-) => {
-  const params = new URLSearchParams()
-  params.set('offset', offset.toString())
-  params.set('limit', limit.toString())
-  params.set('sort', sort)
-  params.set('sortDirection', sortDirection)
-  return doGet<PaginatedResults<DockerCommit>>(
-    `/repo/v1/entity/${entityId}/dockerTag?${params.toString()}`,
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
   )
