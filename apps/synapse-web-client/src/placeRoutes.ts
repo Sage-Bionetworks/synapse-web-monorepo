@@ -152,7 +152,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  Challenges: {},
+  Challenges: {
+    view: {
+      Component: lazy(() => import('./places/ChallengesPage')),
+      isOpenToAnyone: true,
+    },
+  },
   Help: {
     view: {
       Component: lazy(() => import('./places/HelpPage')),

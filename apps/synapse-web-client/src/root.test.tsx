@@ -35,7 +35,10 @@ import {
   mockEntityRootWikiPage,
   mockEntityWikiPage,
 } from 'synapse-react-client/mocks/mockWiki'
-import { WIKI_ALIASES } from 'synapse-react-client/utils/places/WikiPlaceToken'
+import {
+  CHALLENGES_WIKI_OWNER_ID,
+  WIKI_ALIASES,
+} from 'synapse-react-client/utils/places/WikiPlaceToken'
 import { SYNAPSE_FORUM_PROJECT_ID } from 'synapse-react-client/utils/places/DiscussionPlaceToken'
 import {
   MOCK_FORUM_ID,
@@ -75,6 +78,7 @@ import Root, {
   SYNAPSE_DESCRIPTION,
 } from './root'
 import { PLACE_ROUTES } from './placeRoutes'
+import { CHALLENGES_TITLE } from './places/ChallengesPage'
 import { CURATOR_DASHBOARD_TITLE } from './places/CuratorDashboardPage'
 import { GRID_TITLE } from './places/GridPage'
 import { SYNAPSE_FORUM_TITLE } from './places/SynapseForumPage'
@@ -323,6 +327,21 @@ const PLACE_PAGES = {
     token: `${MOCK_FILE_ENTITY_ID}/ENTITY`,
     content: mockEntityRootWikiPage.markdown,
     handlers: [],
+  },
+  Challenges: {
+    // The mock root wiki page, as the Challenges project's; the page has no header
+    content: mockEntityRootWikiPage.markdown,
+    handlers: [
+      http.get(
+        `${REPO}/repo/v1/entity/${CHALLENGES_WIKI_OWNER_ID}/wikikey`,
+        () =>
+          HttpResponse.json({
+            ownerObjectId: CHALLENGES_WIKI_OWNER_ID,
+            ownerObjectType: 'ENTITY',
+            wikiPageId: mockEntityRootWikiPage.id,
+          }),
+      ),
+    ],
   },
   Help: {
     token: 'Governance',
@@ -602,6 +621,7 @@ describe('the app shell', () => {
     ['DataCatalog', DATA_CATALOG_TITLE],
     ['Grid', GRID_TITLE],
     ['CuratorDashboard', CURATOR_DASHBOARD_TITLE],
+    ['Challenges', CHALLENGES_TITLE],
   ] as const)(
     'titles the %s page as SynapseWebClient did',
     async (prefix, title) => {
