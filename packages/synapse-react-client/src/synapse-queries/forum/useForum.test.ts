@@ -12,7 +12,11 @@ import {
   DiscussionThreadOrder,
 } from '@sage-bionetworks/synapse-types'
 import { renderHook, waitFor } from '@testing-library/react'
-import { useGetForumThreadsInfinite } from './useForum'
+import {
+  THREAD_COUNT_POLL_INTERVAL_MS,
+  useGetForumThreadCount,
+  useGetForumThreadsInfinite,
+} from './useForum'
 
 afterEach(() => {
   resetDiscussionMockData()
@@ -48,5 +52,38 @@ describe('useGetForumThreadsInfinite', () => {
       mockDiscussionThreadBundle.id,
       mockDiscussionThreadBundle2.id,
     ])
+  })
+})
+
+describe('useGetForumThreadCount', () => {
+  it.each([
+    [DiscussionFilter.NO_FILTER, 3],
+    [DiscussionFilter.EXCLUDE_DELETED, 2],
+    [DiscussionFilter.DELETED_ONLY, 1],
+  ])('counts the threads matching %s', async (filter, expected) => {
+    const { result } = renderHook(
+      () => useGetForumThreadCount(MOCK_FORUM_ID, filter),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.data).toBe(expected))
+  })
+
+  it('checks the count again after the poll interval', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const { result } = renderHook(
+      () => useGetForumThreadCount(MOCK_FORUM_ID, DiscussionFilter.NO_FILTER),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.data).toBe(3))
+    const firstUpdate = result.current.dataUpdatedAt
+
+    await vi.advanceTimersByTimeAsync(THREAD_COUNT_POLL_INTERVAL_MS)
+
+    await waitFor(() =>
+      expect(result.current.dataUpdatedAt).toBeGreaterThan(firstUpdate),
+    )
   })
 })

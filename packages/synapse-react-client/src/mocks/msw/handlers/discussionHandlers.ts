@@ -1,5 +1,9 @@
 import { ENTITY_ID, FORUM, FORUM_THREAD, THREAD } from '@/utils/APIConstants'
-import { MessageURL } from '@sage-bionetworks/synapse-client'
+import {
+  MessageURL,
+  ReplyCount,
+  ThreadCount,
+} from '@sage-bionetworks/synapse-client'
 import {
   CreateDiscussionReply,
   CreateDiscussionThread,
@@ -303,6 +307,19 @@ export function getDiscussionHandlers(backendOrigin: string) {
       },
     ),
 
+    http.get<{ threadId: string }>(
+      `${backendOrigin}${THREAD}/:threadId/replycount`,
+      ({ params, request }) => {
+        const resp: ReplyCount = {
+          count: getAllRepliesMatchingThread(
+            params.threadId,
+            getFilter(new URL(request.url)),
+          ).length,
+        }
+        return HttpResponse.json(resp, { status: 200 })
+      },
+    ),
+
     http.get<{ replyId: string }>(
       `${backendOrigin}${REPLY}/:replyId`,
       ({ params }) => {
@@ -392,6 +409,19 @@ export function getDiscussionHandlers(backendOrigin: string) {
         return HttpResponse.json(getPage(url, matchingThreads), {
           status: 200,
         })
+      },
+    ),
+
+    http.get<{ forumId: string }>(
+      `${backendOrigin}${FORUM}/:forumId/threadcount`,
+      ({ params, request }) => {
+        const resp: ThreadCount = {
+          count: getAllThreadsMatchingForum(
+            params.forumId,
+            getFilter(new URL(request.url)),
+          ).length,
+        }
+        return HttpResponse.json(resp, { status: 200 })
       },
     ),
 
