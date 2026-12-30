@@ -1,3 +1,4 @@
+import { Stack, Typography } from '@mui/material'
 import { Suspense } from 'react'
 import {
   ClientLoaderFunctionArgs,
@@ -7,6 +8,7 @@ import {
   MetaDescriptor,
   redirect,
   ShouldRevalidateFunctionArgs,
+  useLoaderData,
   useLocation,
 } from 'react-router'
 import { SynapseSpinner } from 'synapse-react-client/components/LoadingScreen/LoadingScreen'
@@ -19,7 +21,7 @@ import {
 import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 import { useIsHydrated } from 'synapse-react-client/utils/hooks/useIsHydrated'
 import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
-import { getPlaceMetaDescriptors } from '../placeMetadata'
+import { getPlaceMetaDescriptors, type PlaceMetadata } from '../placeMetadata'
 import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
 import { getPlaceMetadata } from '../server/placeMetadata/getPlaceMetadata.server'
 import { findProjectAliasRedirect } from '../server/placeRedirects.server'
@@ -124,21 +126,39 @@ export function meta(args: MetaArgs<typeof loader>): MetaDescriptor[] {
   )
 }
 
+/** What the page is about, in plain text, until the page runs in the browser and shows its view. */
+function PlaceSummary({ summary }: { summary: PlaceMetadata['summary'] }) {
+  if (!summary) {
+    return <SynapseSpinner />
+  }
+  return (
+    <Stack component="section" spacing={2} sx={{ p: 4 }}>
+      <Typography variant="headline1" component="h1">
+        {summary.heading}
+      </Typography>
+      {summary.text && <Typography variant="body1">{summary.text}</Typography>}
+      <SynapseSpinner />
+    </Stack>
+  )
+}
+
 export default function PlacePage() {
   const found = findPlaceView(useLocation().pathname)
+  const summary = useLoaderData<typeof loader>()?.metadata?.summary
   const isHydrated = useIsHydrated()
   if (!found) {
     return <NotFoundPage />
   }
   const { place, view } = found
   // The server doesn't know the user's session: a view rendered there would query Synapse as an anonymous user, and
-  // the browser would then render different content. Views render once the page runs in the browser.
+  // the browser would then render different content. Views render once the page runs in the browser; until then the
+  // page shows the loader's summary, which the server and the browser's first render both read from the loader.
   const content = isHydrated ? (
     <Suspense fallback={<SynapseSpinner />}>
       <view.Component token={place.token} />
     </Suspense>
   ) : (
-    <SynapseSpinner />
+    <PlaceSummary summary={summary} />
   )
   return view.isOpenToAnyone ? (
     content

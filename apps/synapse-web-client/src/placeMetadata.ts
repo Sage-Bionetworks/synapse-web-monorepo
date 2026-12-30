@@ -5,6 +5,11 @@ export type PlaceMetadata = {
   title: string
   description?: string
   robots?: 'noindex'
+  /** The page in plain text, shown until the page runs in the browser */
+  summary?: {
+    heading: string
+    text?: string
+  }
 }
 
 /** The first sentence of the app's description, which SynapseWebClient appended to an entity's generic description */
