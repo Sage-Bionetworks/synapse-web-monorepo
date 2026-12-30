@@ -4,8 +4,8 @@ import path from 'node:path'
 import { createApp } from './server/createApp.js'
 
 const DEFAULT_PORT = 3000
-// CloudFront → ALB → task
-const DEFAULT_TRUSTED_PROXY_COUNT = 2
+// Synapse-Stack-Builder's path: network load balancer (TCP, adds no X-Forwarded-For) → ALB → task
+const DEFAULT_TRUSTED_PROXY_COUNT = 1
 // ECS sends SIGKILL 30 s after SIGTERM by default; finish in-flight requests before that
 const SHUTDOWN_TIMEOUT_MS = 25_000
 
