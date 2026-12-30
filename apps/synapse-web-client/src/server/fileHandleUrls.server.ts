@@ -82,6 +82,95 @@ export function parseFileHandleAssociateType(
     : undefined
 }
 
+/** The `/Portal/filehandle` parameters can't name a file */
+export class FileUrlRequestError extends Error {}
+
+function parseInteger(name: string, value: string | null): number | undefined {
+  if (value === null) {
+    return undefined
+  }
+  if (!/^\d+$/.test(value)) {
+    throw new FileUrlRequestError(`${name} must be a number: ${value}`)
+  }
+  return Number(value)
+}
+
+async function getFileEntityUrl(
+  client: SynapseClient,
+  params: URLSearchParams,
+  preview: boolean,
+  signal?: AbortSignal,
+): Promise<string> {
+  const id = params.get('entityId')!
+  const versionNumber = parseInteger('version', params.get('version'))
+  const entities = client.entityServicesClient
+  if (preview) {
+    return asUrl(
+      versionNumber === undefined
+        ? await entities.getRepoV1EntityIdFilepreview(
+            { id, redirect: false },
+            { signal },
+          )
+        : await entities.getRepoV1EntityIdVersionVersionNumberFilepreview(
+            { id, versionNumber, redirect: false },
+            { signal },
+          ),
+    )
+  }
+  // The spec has no entity file URL operation, so ask for the entity's file handle through the entity
+  const entity =
+    versionNumber === undefined
+      ? await entities.getRepoV1EntityId({ id }, { signal })
+      : await entities.getRepoV1EntityIdVersionVersionNumber(
+          { id, versionNumber },
+          { signal },
+        )
+  if (!('dataFileHandleId' in entity) || !entity.dataFileHandleId) {
+    throw new FileUrlRequestError(`${id} is not a file`)
+  }
+  return getAssociatedFileUrl(
+    client,
+    {
+      fileHandleId: entity.dataFileHandleId,
+      associateObjectId: id,
+      associateObjectType: FileHandleAssociateType.FileEntity,
+    },
+    signal,
+  )
+}
+
+/**
+ * The presigned URL a `/Portal/filehandle` link names, in GWT's order: a raw file handle, a file entity, then a team
+ * icon. `preview=true` asks for the preview of a file entity. Null when the parameters name no file.
+ *
+ * @throws FileUrlRequestError when the parameters are incomplete or malformed
+ * @throws SynapseClientError when Synapse refuses
+ */
+export async function resolveFileHandleServletUrl(
+  client: SynapseClient,
+  params: URLSearchParams,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const preview = params.get('preview')?.toLowerCase() === 'true'
+  const rawFileHandleId = params.get('rawFileHandleId')
+  if (rawFileHandleId !== null) {
+    return getFileHandleTemporaryUrl(client, rawFileHandleId, signal)
+  }
+  if (params.get('entityId') !== null) {
+    return getFileEntityUrl(client, params, preview, signal)
+  }
+  const teamId = params.get('teamId')
+  if (teamId !== null) {
+    return asUrl(
+      await client.teamServicesClient.getRepoV1TeamIdIcon(
+        { id: teamId, redirect: false },
+        { signal },
+      ),
+    )
+  }
+  return null
+}
+
 // Hosts of the presigned URLs file stores hand out: S3 endpoints (Synapse's buckets and custom S3 storage locations:
 // path-style, virtual-hosted, regional, dualstack, accelerate and access points) and Google Cloud Storage. Other
 // amazonaws.com names (load balancers, API gateways, VPC endpoints) and any other URL, e.g. an external file

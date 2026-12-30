@@ -119,6 +119,7 @@ describe('routes', () => {
     ['/Portal/featureflags', 200, '{}'],
     ['/Portal/sessioncookie', 401, 'token unavailable'],
     ['/Portal/filehandleassociation', 400, 'fileHandleId is required'],
+    ['/Portal/filehandle', 404, 'No file named'],
   ])('answers GET %s from its module: %i %j', async (path, status, body) => {
     const response = await get(path)
 
