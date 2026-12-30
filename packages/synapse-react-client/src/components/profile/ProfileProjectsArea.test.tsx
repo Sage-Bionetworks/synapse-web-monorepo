@@ -12,6 +12,7 @@ import {
   getProfilePlacePath,
   ProjectFilter,
 } from '@/utils/places/ProfilePlaceToken'
+import { getProjectSearchPath } from '@/utils/searchDefaults'
 import {
   EntityHeader,
   PaginatedResults,
@@ -229,5 +230,27 @@ describe('ProfileProjectsArea', () => {
       renderArea('favorites')
       expect(await screen.findByText(FAVORITES_HELP_TEXT)).toBeInTheDocument()
     })
+  })
+
+  it('searches all projects for the words of the box', async () => {
+    useProjectPages([{ results: [] }])
+    const { user, currentPath } = renderArea('all')
+    await user.type(
+      screen.getByRole('textbox', { name: 'Project name' }),
+      'cancer data',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Search All Projects' }),
+    )
+    expect(currentPath()).toBe(getProjectSearchPath('cancer data'))
+  })
+
+  it('opens the create project dialog', async () => {
+    useProjectPages([{ results: [] }])
+    const { user } = renderArea('all')
+    await user.click(
+      screen.getByRole('button', { name: 'Create a New Project' }),
+    )
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 })

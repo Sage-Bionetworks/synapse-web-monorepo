@@ -1,8 +1,10 @@
+import { CreateProjectModal } from '@/components/CreateProjectModal/CreateProjectModal'
 import { EntityTypeIcon } from '@/components/EntityIcon'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import FavoriteButton from '@/components/favorites/FavoriteButton'
 import IconSvg from '@/components/IconSvg/IconSvg'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import ProfileSearchBar from '@/components/profile/ProfileSearchBar'
 import { UserBadge } from '@/components/UserCard/UserBadge'
 import { useGetFavorites } from '@/synapse-queries/user/useFavorites'
 import { useGetProjectsInfinite } from '@/synapse-queries/user/useProjects'
@@ -13,8 +15,11 @@ import {
   ProjectFilter,
 } from '@/utils/places/ProfilePlaceToken'
 import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
+import { getProjectSearchPath } from '@/utils/searchDefaults'
+import Add from '@mui/icons-material/Add'
 import {
   Box,
+  Button,
   Link,
   Stack,
   SxProps,
@@ -291,15 +296,33 @@ function ProjectList({
 }
 
 /**
- * The signed-in user's projects: the projects of the chosen filter, sortable by name or last activity and loading
- * more as the end of the list comes into view.
+ * The signed-in user's projects: a project search, project creation, and the projects of the chosen filter, sortable
+ * by name or last activity and loading more as the end of the list comes into view.
  */
 export default function ProfileProjectsArea(props: ProfileProjectsAreaProps) {
   const { userId, projectFilter, teamId } = props
   const navigate = useNavigate()
+  const [searchText, setSearchText] = useState('')
+  const [isCreatingProject, setIsCreatingProject] = useState(false)
 
   return (
     <Stack spacing={2}>
+      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+        <ProfileSearchBar
+          label="Project name"
+          buttonText="Search All Projects"
+          value={searchText}
+          onChange={setSearchText}
+          onSearch={text => void navigate(getProjectSearchPath(text))}
+        />
+        <Button
+          variant="contained"
+          startIcon={<Add />}
+          onClick={() => setIsCreatingProject(true)}
+        >
+          Create a New Project
+        </Button>
+      </Stack>
       <Stack
         direction="row"
         useFlexGap
@@ -343,6 +366,11 @@ export default function ProfileProjectsArea(props: ProfileProjectsAreaProps) {
           teamId={teamId}
         />
       )}
+      <CreateProjectModal
+        isShowingModal={isCreatingProject}
+        onClose={() => setIsCreatingProject(false)}
+        gotoPlace={href => void navigate(href)}
+      />
     </Stack>
   )
 }
