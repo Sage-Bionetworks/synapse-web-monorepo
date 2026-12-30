@@ -497,6 +497,8 @@ describe('the app shell', () => {
 
   afterEach(() => {
     document.cookie = `${ACCESS_TOKEN_COOKIE_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
+    // The app remembers the last place the user visited in this tab
+    sessionStorage.clear()
   })
 
   it('shows a signed-in user the not-found page for an unknown path, inside the nav drawer and footer', async () => {
