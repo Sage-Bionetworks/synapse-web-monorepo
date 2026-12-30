@@ -16,6 +16,7 @@ import type {
   PlaceMetadataContext,
   PlaceMetadataLoader,
 } from './PlaceMetadataLoader.server'
+import { getProfileMetadata } from './profileMetadata.server'
 import { getTeamMetadata } from './teamMetadata.server'
 
 /** How long a page waits for Synapse before it is sent with the app's defaults; the render's stream timeout is longer */
@@ -31,6 +32,7 @@ type PlaceMetadataSource = {
 // the place routes because the route table is in the browser bundle, and these loaders are server-only.
 const PLACE_METADATA: Partial<Record<PlacePrefix, PlaceMetadataSource>> = {
   Team: { load: getTeamMetadata },
+  Profile: { load: getProfileMetadata },
 }
 
 async function loadWithinDeadline(

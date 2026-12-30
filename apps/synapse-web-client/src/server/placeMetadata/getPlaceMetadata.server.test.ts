@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { delay, http, HttpResponse } from 'msw'
+import { getProfilePageTitle } from 'synapse-react-client/components/profile/profilePageTitle'
 import { getTeamPageTitle } from 'synapse-react-client/components/team/teamPageTitles'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import {
@@ -18,6 +19,7 @@ import {
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const TEAM_ID = '3001'
+const USER_ID = '4001'
 
 let time = 0
 let getPlaceMetadata: GetPlaceMetadata
@@ -57,6 +59,47 @@ describe('getPlaceMetadata', () => {
       description: 'We curate.',
     })
   })
+
+  it("titles a user's profile as its view does, by their name and username, and describes it by their summary", async () => {
+    server.use(
+      http.get(`${REPO}/repo/v1/userProfile/${USER_ID}`, () =>
+        HttpResponse.json({
+          ownerId: USER_ID,
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+          userName: 'ada',
+          summary: 'Analyst.',
+        }),
+      ),
+    )
+
+    const metadata = await loadMetadata(`/Profile:${USER_ID}`)
+
+    expect(metadata).toMatchObject({
+      title: getProfilePageTitle(
+        { firstName: 'Ada', lastName: 'Lovelace', userName: 'ada' },
+        'profile',
+      ),
+      description: 'Analyst.',
+    })
+    expect(metadata?.title).toBe('Ada Lovelace (ada)')
+  })
+
+  it.each(['/Profile:v', `/Profile:${USER_ID}/projects`, '/Profile:edit'])(
+    'leaves %s, which is not a public profile, to the defaults without asking Synapse',
+    async path => {
+      let requests = 0
+      server.use(
+        http.get(`${REPO}/repo/v1/userProfile/:id`, () => {
+          requests++
+          return HttpResponse.json({ ownerId: USER_ID, userName: 'ada' })
+        }),
+      )
+
+      expect(await loadMetadata(path)).toBeNull()
+      expect(requests).toBe(0)
+    },
+  )
 
   it('leaves a place SynapseWebClient did not describe to the defaults', async () => {
     expect(await loadMetadata('/Trash:0')).toBeNull()
