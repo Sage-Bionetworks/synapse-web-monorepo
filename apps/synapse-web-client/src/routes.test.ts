@@ -1,13 +1,20 @@
 // @vitest-environment node
 import type { RouteConfigEntry } from '@react-router/dev/routes'
+import { http, HttpResponse } from 'msw'
 import {
   createStaticHandler,
   type RouteObject,
   type StaticHandler,
 } from 'react-router'
+import { server } from 'synapse-react-client/mocks/msw/server'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from 'synapse-react-client/utils/functions/getEndpoint'
 import routes from './routes'
 
 const ORIGIN = 'https://www.synapse.org'
+const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 // Importing every route module (the pages pull in synapse-react-client) can take many seconds in a full suite run
 const ROUTE_MODULES_LOAD_TIMEOUT_MS = 60_000
 
@@ -125,5 +132,25 @@ describe('routes', () => {
 
     expect(response.status).toBe(status)
     expect(await response.text()).toBe(body)
+  })
+
+  it('answers an unknown alias at /Portal/aliasredirector with the app page, 404', async () => {
+    server.use(
+      http.post(`${REPO}/repo/v1/userGroupHeaders/aliases`, () =>
+        HttpResponse.json({ list: [] }),
+      ),
+    )
+
+    const context = await handler.query(
+      new Request(`${ORIGIN}/Portal/aliasredirector?alias=nobody`),
+    )
+
+    expect(context).not.toBeInstanceOf(Response)
+    const { statusCode, matches } = context as Exclude<typeof context, Response>
+    expect(statusCode).toBe(404)
+    expect(matches.map(match => match.route.id)).toEqual([
+      'layouts/AppShell.tsx',
+      'pages/AliasRedirectorPage.tsx',
+    ])
   })
 })

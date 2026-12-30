@@ -10,7 +10,12 @@ import {
   USER_PROFILE,
   USER_PROFILE_ID,
 } from '@/utils/APIConstants'
-import { IdList, ResponseMessage } from '@sage-bionetworks/synapse-client'
+import {
+  AliasList,
+  IdList,
+  ResponseMessage,
+  UserGroupHeaderResponse,
+} from '@sage-bionetworks/synapse-client'
 import {
   AliasType,
   PrincipalAliasRequest,
@@ -171,6 +176,26 @@ export const getUserProfileHandlers = (backendOrigin: string) => [
     }
     return HttpResponse.json(responsePage, { status: 200 })
   }),
+
+  /**
+   * Get the headers of the mock users and teams with the given user names or team names, ignoring case
+   */
+  http.post<never, AliasList>(
+    `${backendOrigin}${USER_GROUP_HEADERS}/aliases`,
+    async ({ request }) => {
+      const aliases = new Set(
+        ((await request.json()).list ?? []).map(alias => alias.toLowerCase()),
+      )
+      const response: UserGroupHeaderResponse = {
+        list: mockUserGroupData
+          .filter(userData =>
+            aliases.has(userData.userGroupHeader.userName.toLowerCase()),
+          )
+          .map(userData => userData.userGroupHeader),
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  ),
 
   /**
    * Return a presigned URL for the current mock user's profile image, and a 404 for every
