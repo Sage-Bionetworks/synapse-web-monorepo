@@ -10,18 +10,26 @@ import { getContentSecurityPolicyResponseHeaders } from 'vite-config/contentSecu
 import { getSynapseWebClientContentSecurityPolicy } from 'vite-config/synapseWebClientContentSecurityPolicy'
 import { NonceProvider } from './nonce'
 import { setSecurityHeaders } from './server/securityHeaders.server'
-import { SYNAPSE_STACK } from './synapseStack'
-
-// Server renders call the build's stack too, so links rendered on the server match the browser's. Each build serves
-// one stack, so the setting is process-wide.
-globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = SYNAPSE_STACK
+import {
+  getRequestSynapseStack,
+  memoizeByStack,
+} from './server/synapseStack.server'
+import {
+  installSynapseStackEndpointResolver,
+  synapseStackInstrumentation,
+} from './server/synapseStackInstrumentation.server'
 
 export const streamTimeout = 5_000
 
-const contentSecurityPolicy = getSynapseWebClientContentSecurityPolicy({
-  repo: SYNAPSE_STACK.REPO,
-  portal: SYNAPSE_STACK.PORTAL,
-})
+installSynapseStackEndpointResolver()
+export const instrumentations = [synapseStackInstrumentation]
+
+const getContentSecurityPolicy = memoizeByStack(stack =>
+  getSynapseWebClientContentSecurityPolicy({
+    repo: stack.REPO,
+    portal: stack.PORTAL,
+  }),
+)
 
 export default function handleRequest(
   request: Request,
@@ -43,7 +51,10 @@ export default function handleRequest(
   // The development server sends no policy: Vite's HMR client needs inline scripts and a localhost WebSocket
   if (!import.meta.env.DEV) {
     for (const [name, value] of Object.entries(
-      getContentSecurityPolicyResponseHeaders(contentSecurityPolicy, nonce),
+      getContentSecurityPolicyResponseHeaders(
+        getContentSecurityPolicy(getRequestSynapseStack(request)),
+        nonce,
+      ),
     )) {
       responseHeaders.set(name, value)
     }

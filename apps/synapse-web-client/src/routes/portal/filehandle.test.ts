@@ -2,10 +2,7 @@
 import { http, HttpResponse } from 'msw'
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router'
 import { server } from 'synapse-react-client/mocks/msw/server'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from 'synapse-react-client/utils/functions/getEndpoint'
+import { STACK_MAP } from 'synapse-react-client/utils/functions/getEndpoint'
 import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
 import {
   PREVIEW_RETRY_DELAY_MS,
@@ -15,15 +12,19 @@ import { GET_ALLOWED_METHODS } from '../../server/cors.server'
 import { NO_CACHE_CONTROL } from '../../server/securityHeaders.server'
 import { action, loader } from './filehandle'
 
-const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const REPO = STACK_MAP.production.REPO
 const SERVLET_URL = 'https://www.synapse.org/Portal/filehandle'
 const PRESIGNED_URL =
   'https://s3.amazonaws.com/proddata.sagebase.org/file?X-Amz-Signature=abc'
 const TOKEN = 'user-access-token'
 
-function get(params: Record<string, string>, headers: HeadersInit = {}) {
+function get(
+  params: Record<string, string>,
+  headers: HeadersInit = {},
+  servletUrl = SERVLET_URL,
+) {
   const request = new Request(
-    `${SERVLET_URL}?${new URLSearchParams(params).toString()}`,
+    `${servletUrl}?${new URLSearchParams(params).toString()}`,
     { headers },
   )
   return loader({
@@ -34,10 +35,10 @@ function get(params: Record<string, string>, headers: HeadersInit = {}) {
 }
 
 /** Answers a URL operation with the presigned URL, recording each request Synapse got */
-function serveUrl(path: string) {
+function serveUrl(path: string, repo = REPO) {
   const requests: Request[] = []
   server.use(
-    http.get(`${REPO}${path}`, ({ request }) => {
+    http.get(`${repo}${path}`, ({ request }) => {
       requests.push(request)
       return HttpResponse.text(PRESIGNED_URL)
     }),
@@ -86,6 +87,22 @@ describe('/Portal/filehandle', () => {
     )
     expect(new URL(requests[0].url).searchParams.get('redirect')).toBe('false')
     expect(requests[0].headers.get('Authorization')).toBe(`Bearer ${TOKEN}`)
+  })
+
+  it("asks the request host's stack for the file", async () => {
+    const requests = serveUrl(
+      '/file/v1/fileHandle/:id/url',
+      STACK_MAP.development.REPO,
+    )
+
+    const response = await get(
+      { rawFileHandleId: '789' },
+      {},
+      'https://dev.synapse.org/Portal/filehandle',
+    )
+
+    expect(redirectLocation(response)).toBe(PRESIGNED_URL)
+    expect(requests).toHaveLength(1)
   })
 
   it.each([

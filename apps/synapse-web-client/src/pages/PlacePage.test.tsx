@@ -13,10 +13,7 @@ import {
 } from 'react-router'
 import { server } from 'synapse-react-client/mocks/msw/server'
 import { MOCK_TEAM_ID } from 'synapse-react-client/mocks/team/mockTeam'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from 'synapse-react-client/utils/functions/getEndpoint'
+import { STACK_MAP } from 'synapse-react-client/utils/functions/getEndpoint'
 import type { PlaceMetadata } from '../placeMetadata'
 import { meta as rootMeta } from '../root'
 import { BROWSER_USER_AGENT, CRAWLER_USER_AGENT } from '../test/userAgents'
@@ -27,7 +24,7 @@ import {
   meta as placeMeta,
 } from './PlacePage'
 
-const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const REPO = STACK_MAP.production.REPO
 
 function loadPlace(
   path: string,
@@ -109,6 +106,22 @@ describe('PlacePage', () => {
       expect((answer.metadata?.summary?.links ?? []).length > 0).toBe(getsLinks)
     },
   )
+
+  it("describes a place from the request host's stack", async () => {
+    server.use(
+      http.get(`${STACK_MAP.development.REPO}/repo/v1/team/:id`, ({ params }) =>
+        HttpResponse.json({ id: params.id, name: 'A dev stack team' }),
+      ),
+    )
+
+    const answer = (await loadPlace(
+      `/Team:${MOCK_TEAM_ID}`,
+      { 'User-Agent': BROWSER_USER_AGENT },
+      'https://dev.synapse.org',
+    )) as PlaceLoaderData
+
+    expect(answer.metadata?.title).toContain('A dev stack team')
+  })
 
   it('answers a place with what the page is about, at its public URL without the query', async () => {
     expect(

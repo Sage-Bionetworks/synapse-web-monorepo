@@ -3,8 +3,8 @@
  * supply script, frames, and other content to it (NIST SP 800-53 SC-18, SWC-8037). It is sent as a response header
  * (`contentSecurityPolicyHeader.ts`).
  *
- * Like the account apps, it is built once per Synapse stack, so its Synapse origins come from the build's
- * `VITE_SYNAPSE_REPO_ENDPOINT` and `VITE_SYNAPSE_PORTAL_ENDPOINT`. While pages move from the GWT web client, the GWT
+ * One server serves every Synapse stack and picks the stack of each request from its host, so the policy is built per
+ * stack from that stack's endpoints. While pages move from the GWT web client, the GWT
  * client's `ContentSecurityPolicy.ALLOWED_SOURCES` is the reference for the sources a ported page needs.
  */
 import {

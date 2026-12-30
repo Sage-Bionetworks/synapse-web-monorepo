@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
-    "build:staging": "react-router build --mode staging",
     "start": "NODE_ENV=production node server.js",
     "typegen": "react-router typegen",
     "type-check": "tsc --build",

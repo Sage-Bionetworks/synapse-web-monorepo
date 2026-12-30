@@ -3,30 +3,33 @@ import { getSynapsePlacePath } from 'synapse-react-client/utils/places/SynapsePl
 import { getErrorPlacePath } from './errorPlace.server'
 import { createServerSynapseClient } from './synapseClient.server'
 import { getSessionToken } from './requestContext.server'
-import { SYNAPSE_STACK } from '../synapseStack'
+import { getRequestSynapseStack } from './synapseStack.server'
 
 // GWT's ProjectAliasServlet answers a single path segment of word characters
 const PROJECT_ALIAS_PATH = /^\/(\w+)$/
 
 async function getEntityIdByAlias(
+  request: Request,
   alias: string,
   accessToken: string | undefined,
-  signal: AbortSignal,
 ): Promise<string | undefined> {
   const { id } = await createServerSynapseClient(
-    SYNAPSE_STACK,
+    getRequestSynapseStack(request),
     accessToken,
-  ).entityServicesClient.getRepoV1EntityAliasAlias({ alias }, { signal })
+  ).entityServicesClient.getRepoV1EntityAliasAlias(
+    { alias },
+    { signal: request.signal },
+  )
   return id
 }
 
 async function getEntityIdByAliasForUser(
+  request: Request,
   alias: string,
-  accessToken: string | undefined,
-  signal: AbortSignal,
 ): Promise<string | undefined> {
+  const accessToken = getSessionToken(request)
   try {
-    return await getEntityIdByAlias(alias, accessToken, signal)
+    return await getEntityIdByAlias(request, alias, accessToken)
   } catch (error) {
     // An expired or revoked session must not hide public projects
     if (
@@ -34,7 +37,7 @@ async function getEntityIdByAliasForUser(
       error instanceof SynapseClientError &&
       error.status === 401
     ) {
-      return getEntityIdByAlias(alias, undefined, signal)
+      return getEntityIdByAlias(request, alias, undefined)
     }
     throw error
   }
@@ -53,11 +56,7 @@ export async function findProjectAliasRedirect(
     return null
   }
   try {
-    const id = await getEntityIdByAliasForUser(
-      alias,
-      getSessionToken(request),
-      request.signal,
-    )
+    const id = await getEntityIdByAliasForUser(request, alias)
     return id ? getSynapsePlacePath({ entityId: id }) : null
   } catch (error) {
     if (error instanceof SynapseClientError) {

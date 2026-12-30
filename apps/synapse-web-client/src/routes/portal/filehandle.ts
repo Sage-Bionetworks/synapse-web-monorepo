@@ -18,7 +18,7 @@ import {
 } from '../../server/fileHandleUrls.server'
 import { createServerSynapseClient } from '../../server/synapseClient.server'
 import { getSessionToken } from '../../server/requestContext.server'
-import { SYNAPSE_STACK } from '../../synapseStack'
+import { getRequestSynapseStack } from '../../server/synapseStack.server'
 import {
   setNoCacheHeaders,
   TEXT_PLAIN_CONTENT_TYPE,
@@ -46,7 +46,7 @@ async function resolveWithPreviewRetry(
 ): Promise<string | null> {
   const params = new URL(request.url).searchParams
   const client = createServerSynapseClient(
-    SYNAPSE_STACK,
+    getRequestSynapseStack(request),
     getSessionToken(request),
   )
   try {

@@ -1,23 +1,38 @@
 // @vitest-environment node
 import { http, HttpResponse } from 'msw'
 import { server } from 'synapse-react-client/mocks/msw/server'
-import {
-  BackendDestinationEnum,
-  getEndpoint,
-} from 'synapse-react-client/utils/functions/getEndpoint'
+import { STACK_MAP } from 'synapse-react-client/utils/functions/getEndpoint'
 import { ACCESS_TOKEN_COOKIE_KEY } from 'synapse-react-client/utils/SynapseConstants'
 import { findProjectAliasRedirect } from './placeRedirects.server'
 
-const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
-const ALIAS_PATH = `${REPO}/repo/v1/entity/alias/:alias`
+const ALIAS_PATH = `${STACK_MAP.production.REPO}/repo/v1/entity/alias/:alias`
 
-function requestFor(path: string, token?: string) {
-  return new Request(`https://www.synapse.org${path}`, {
+function requestFor(
+  path: string,
+  token?: string,
+  origin = 'https://www.synapse.org',
+) {
+  return new Request(`${origin}${path}`, {
     headers: token ? { Cookie: `${ACCESS_TOKEN_COOKIE_KEY}=${token}` } : {},
   })
 }
 
 describe('findProjectAliasRedirect', () => {
+  it("looks the alias up on the request host's stack", async () => {
+    server.use(
+      http.get(
+        `${STACK_MAP.development.REPO}/repo/v1/entity/alias/:alias`,
+        () => HttpResponse.json({ id: 'syn456' }),
+      ),
+    )
+
+    await expect(
+      findProjectAliasRedirect(
+        requestFor('/myProject', undefined, 'https://dev.synapse.org'),
+      ),
+    ).resolves.toBe('/Synapse:syn456')
+  })
+
   it("redirects a project alias to the project, looked up with the user's session", async () => {
     let authorization: string | null = null
     server.use(

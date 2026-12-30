@@ -28,9 +28,10 @@ import {
   parsePlacePath,
   PLACE_ROUTES,
 } from '../placeRoutes'
-import { getPlaceMetadata } from '../server/placeMetadata/getPlaceMetadata.server'
+import { getPlaceMetadataSource } from '../server/placeMetadata/getPlaceMetadata.server'
 import { findProjectAliasRedirect } from '../server/placeRedirects.server'
 import { getPublicOrigin } from '../server/requestContext.server'
+import { getRequestSynapseStack } from '../server/synapseStack.server'
 import NotFoundPage from './NotFoundPage'
 
 /**
@@ -39,7 +40,8 @@ import NotFoundPage from './NotFoundPage'
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url)
-  const destination = getRedirect(url)
+  const stack = getRequestSynapseStack(request)
+  const destination = getPlaceRedirect({ url, repoEndpoint: stack.REPO })
   if (destination) {
     return redirect(destination)
   }
@@ -50,20 +52,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   return {
     // Crawlers also get the pages the place leads to, since they don't run the page's view
-    metadata: await getPlaceMetadata(found.place, url, {
+    metadata: await getPlaceMetadataSource(stack)(found.place, url, {
       isBot: isbot(request.headers.get('user-agent')),
     }),
     // Link previews name the page without its query, as SynapseWebClient did
     pageUrl: `${getPublicOrigin(request).origin}${url.pathname}`,
     path: `${url.pathname}${url.search}`,
   }
-}
-
-function getRedirect(url: URL) {
-  return getPlaceRedirect({
-    url,
-    repoEndpoint: getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
-  })
 }
 
 /**
@@ -76,7 +71,10 @@ export async function clientLoader({
   serverLoader,
 }: ClientLoaderFunctionArgs) {
   const url = new URL(request.url)
-  const destination = getRedirect(url)
+  const destination = getPlaceRedirect({
+    url,
+    repoEndpoint: getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+  })
   if (destination) {
     return redirect(destination)
   }

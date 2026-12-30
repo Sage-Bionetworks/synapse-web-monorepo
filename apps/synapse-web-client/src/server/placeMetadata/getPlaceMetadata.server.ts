@@ -9,7 +9,7 @@ import {
   truncate,
 } from '../../placeMetadata'
 import { createServerSynapseClient } from '../synapseClient.server'
-import { SYNAPSE_STACK } from '../../synapseStack'
+import { memoizeByStack } from '../synapseStack.server'
 import { abortAfter } from './crawlerBudget.server'
 import { createCroissantJsonLdReader } from './croissantJsonLd.server'
 import { getDataCatalogMetadata } from './dataCatalogMetadata.server'
@@ -191,8 +191,11 @@ export function createPlaceMetadataSource({
   }
 }
 
-// Anonymous, so every visitor and link preview gets the same answer and no private name is cached or shared. Pages are
-// rendered per request (their nonce prevents caching them at the edge), so crawler bursts reach this server.
-export const getPlaceMetadata = createPlaceMetadataSource({
-  synapse: createServerSynapseClient(SYNAPSE_STACK),
-})
+/**
+ * The metadata source for pages on a stack; each stack's answers are cached apart. Anonymous, so every visitor and link
+ * preview gets the same answer and no private name is cached or shared. Pages are rendered per request (their nonce
+ * prevents caching them at the edge), so crawler bursts reach this server.
+ */
+export const getPlaceMetadataSource = memoizeByStack(stack =>
+  createPlaceMetadataSource({ synapse: createServerSynapseClient(stack) }),
+)
