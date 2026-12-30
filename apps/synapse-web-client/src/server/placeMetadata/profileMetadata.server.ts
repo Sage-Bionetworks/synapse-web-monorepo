@@ -1,3 +1,4 @@
+import type { SynapseClient } from '@sage-bionetworks/synapse-client'
 import {
   getProfilePageTitle,
   getUserDisplayName,
@@ -10,6 +11,7 @@ import {
   parseProfilePlaceToken,
 } from 'synapse-react-client/utils/places/ProfilePlaceToken'
 import type { PlaceSummaryLink } from '../../placeMetadata'
+import { withinBudget } from './crawlerBudget.server'
 import type { PlaceMetadataLoader } from './PlaceMetadataLoader.server'
 
 /** A link to a user's profile, named as page titles name them */
@@ -22,6 +24,29 @@ export function getUserProfileLink(
     label: getUserDisplayName(user),
     description,
   }
+}
+
+/** A link to the profile of who created something, or none when no user is named or it can't be read in time */
+export async function getCreatorLinks(
+  userId: string | undefined,
+  synapse: SynapseClient,
+  signal: AbortSignal,
+): Promise<PlaceSummaryLink[]> {
+  return userId
+    ? withinBudget(
+        signal,
+        async () => [
+          getUserProfileLink(
+            await synapse.userProfileServicesClient.getRepoV1UserProfileProfileId(
+              { profileId: userId },
+              { signal },
+            ),
+            'Created by',
+          ),
+        ],
+        [],
+      )
+    : []
 }
 
 /**

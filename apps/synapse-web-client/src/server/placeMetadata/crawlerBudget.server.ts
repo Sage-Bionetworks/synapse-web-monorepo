@@ -31,3 +31,13 @@ export async function withinBudget<T>(
     signal.removeEventListener('abort', onAbort)
   }
 }
+
+/** The items `collect` gathered before it finished, failed, or `signal` aborted: a paged list keeps the pages it read. */
+export async function collectWithinBudget<T>(
+  signal: AbortSignal,
+  collect: (items: T[]) => Promise<void>,
+): Promise<T[]> {
+  const items: T[] = []
+  await withinBudget(signal, () => collect(items), undefined)
+  return [...items]
+}
