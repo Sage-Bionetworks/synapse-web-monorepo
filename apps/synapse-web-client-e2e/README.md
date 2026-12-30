@@ -79,3 +79,7 @@ Traces record network requests and API calls, including the session cookies the 
 - Wait for elements in the order they appear; CI is slower than a laptop.
 - Check an input's value (`toHaveValue`) before submitting its form, so a fast test doesn't submit an empty field.
 - Close pages and contexts you open yourself.
+
+## CI
+
+`.github/workflows/end-to-end-test-synapse-web-client.yml` runs on pull requests to `main` and pushes to `main` when this project is affected (`nx.implicitDependencies` in `package.json` names `synapse-web-client` and `SageAccountWeb`, so any change to either app or their dependencies counts). It builds with `pnpm app:build` in the Playwright container matching the locked `@playwright/test` version, then always runs the `server` project. With the `ADMIN_PAT` secret, it also runs Chromium on pull requests and every browser on `main`; pull requests from forks get no secrets and run only the `server` project. The HTML report is the `html-report--attempt-N` artifact, uploaded unless the run was cancelled.
