@@ -1,10 +1,12 @@
 import { getNoChallengeHandler } from '@/mocks/msw/handlers/challengeHandlers'
 import { server } from '@/mocks/msw/server'
 import {
+  MOCK_EVALUATION_ID,
   MOCK_EVALUATION_NAME,
   MOCK_EVALUATION_RECEIPT_MESSAGE,
   mockEvaluationQueue,
 } from '@/mocks/entity/mockEvaluationQueue'
+import { EntityFinderModalProps } from '@/components/EntityFinder/EntityFinderModal'
 import { MOCK_TEAM_ID, mockTeamData } from '@/mocks/team/mockTeam'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
 import { MOCK_ELIGIBILITY_STATE_HASH } from '@/mocks/msw/handlers/evaluationHandlers'
@@ -19,23 +21,32 @@ import {
   Entity,
   FILE_ENTITY_CONCRETE_TYPE_VALUE,
   FileEntity,
+  Reference,
 } from '@sage-bionetworks/synapse-types'
 import {
   getDefaultNormalizer,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import userEvent, { UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import SubmitToChallengeDialog, {
+  ENTITY_FINDER_PROMPT,
+  FIND_ENTITY_BUTTON_TEXT,
   getChallengeLookupErrorMessage,
+  getSubmitStep,
   NEXT_BUTTON_TEXT,
   OK_BUTTON_TEXT,
   NO_COMMITS_SELECTED_MESSAGE,
   NO_ELIGIBLE_CONTRIBUTORS_MESSAGE,
+  NO_ENTITY_SELECTED_MESSAGE,
   NO_EVALUATION_SELECTED_MESSAGE,
   NOT_PARTICIPATING_MESSAGE,
+  PLEASE_MAKE_SELECTION_MESSAGE,
+  SELECT_COMMIT_PROMPT,
+  SELECT_ENTITY_LABEL,
   SELECT_EVALUATIONS_LABEL,
   SINGLE_EVALUATION_LABEL,
   SUBMISSION_NAME_LABEL,
@@ -51,6 +62,29 @@ import {
   SUBMIT_AS_INDIVIDUAL_LABEL,
   SUBMIT_AS_TEAM_LABEL,
 } from './TeamSubmissionFields'
+
+const FAKE_FINDER_CONFIRM = 'Confirm finder selection'
+// What the fake entity finder reports as selected when confirmed
+let finderSelection: Reference[] = []
+
+vi.mock(
+  import('@/components/EntityFinder/EntityFinderModal'),
+  async importOriginal => ({
+    ...(await importOriginal()),
+    EntityFinderModal: ({
+      show,
+      promptCopy,
+      onConfirm,
+    }: EntityFinderModalProps) =>
+      show ? (
+        <dialog open aria-label={promptCopy}>
+          <button onClick={() => onConfirm(finderSelection)}>
+            {FAKE_FINDER_CONFIRM}
+          </button>
+        </dialog>
+      ) : null,
+  }),
+)
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const CURRENT_ETAG = 'current-etag'
@@ -509,5 +543,161 @@ describe('SubmitToChallengeDialog', () => {
         screen.getByRole('button', { name: NEXT_BUTTON_TEXT }),
       ).toBeEnabled(),
     )
+  })
+
+  describe('without an entity', () => {
+    function renderWithoutEntity() {
+      render(
+        <SubmitToChallengeDialog
+          open
+          onClose={vi.fn()}
+          evaluationIds={[MOCK_EVALUATION_ID]}
+        />,
+        { wrapper: createWrapper() },
+      )
+    }
+
+    async function findEntity(user: UserEvent, selection: Reference[]) {
+      finderSelection = selection
+      await user.click(
+        screen.getByRole('button', { name: FIND_ENTITY_BUTTON_TEXT }),
+      )
+      const finder = screen.getByRole('dialog', { name: ENTITY_FINDER_PROMPT })
+      await user.click(
+        within(finder).getByRole('button', { name: FAKE_FINDER_CONFIRM }),
+      )
+    }
+
+    it('submits the entity the user finds to the given queue', async () => {
+      server.use(getNoChallengeHandler(REPO))
+      const requestedEvaluationIds: (string | null)[] = []
+      server.use(
+        http.get(`${REPO}/repo/v1/evaluation/available`, ({ request }) => {
+          requestedEvaluationIds.push(
+            new URL(request.url).searchParams.get('evaluationIds'),
+          )
+          return HttpResponse.json({
+            results: [mockEvaluationQueue],
+            totalNumberOfResults: 1,
+          })
+        }),
+      )
+      const submissions = captureSubmissions(fileEntity)
+      server.use(
+        http.get(`${REPO}/repo/v1/entity/:id/version/1`, () =>
+          HttpResponse.json({ ...fileEntity, versionNumber: 1 }),
+        ),
+      )
+      const user = userEvent.setup()
+      renderWithoutEntity()
+
+      screen.getByText(SELECT_ENTITY_LABEL)
+      await user.click(screen.getByRole('button', { name: NEXT_BUTTON_TEXT }))
+      screen.getByText(NO_ENTITY_SELECTED_MESSAGE)
+
+      await findEntity(user, [])
+      screen.getByText(PLEASE_MAKE_SELECTION_MESSAGE)
+
+      // Not the current version, which captureSubmissions serves
+      await findEntity(user, [
+        { targetId: fileEntity.id!, targetVersionNumber: 1 },
+      ])
+      screen.getByText(`${fileEntity.id}/version/1`)
+      await clickNext(user)
+      await screen.findByText(MOCK_EVALUATION_NAME)
+      await clickNext(user)
+
+      await screen.findByRole('heading', {
+        name: THANK_YOU_FOR_SUBMISSION_TITLE,
+      })
+      expect(requestedEvaluationIds).toEqual([MOCK_EVALUATION_ID])
+      expect(submissions[0].body).toMatchObject({
+        entityId: fileEntity.id,
+        evaluationId: mockEvaluationQueue.id,
+        versionNumber: 1,
+      })
+    })
+
+    it('asks for a commit of a Docker repository the user finds', async () => {
+      server.use(
+        http.get(`${REPO}/repo/v1/entity/:id/dockerTag`, () =>
+          HttpResponse.json({
+            results: [
+              {
+                tag: 'latest',
+                digest: DOCKER_DIGEST,
+                createdOn: '2026-01-01T00:00:00.000Z',
+              },
+            ],
+            totalNumberOfResults: 1,
+          }),
+        ),
+      )
+      captureSubmissions(dockerRepository)
+      const user = userEvent.setup()
+      renderWithoutEntity()
+
+      await findEntity(user, [{ targetId: dockerRepository.id! }])
+      await clickNext(user)
+
+      await screen.findByText(SELECT_COMMIT_PROMPT)
+      expect(await screen.findByRole('radio')).toBeInTheDocument()
+    })
+
+    it('shows why the entity the user found could not be loaded', async () => {
+      const reason = 'The resource you are attempting to access cannot be found'
+      server.use(
+        http.get(`${REPO}/repo/v1/entity/:id`, () =>
+          HttpResponse.json(
+            {
+              concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+              reason,
+            },
+            // Not a status the client retries, and its reason is shown in full
+            { status: 404 },
+          ),
+        ),
+      )
+      const user = userEvent.setup()
+      renderWithoutEntity()
+
+      await findEntity(user, [{ targetId: fileEntity.id! }])
+
+      expect(await screen.findByText(reason)).toBeVisible()
+    })
+
+    it('forgets the entity the user found when it is closed', async () => {
+      captureSubmissions(fileEntity)
+      const user = userEvent.setup()
+      const onClose = vi.fn()
+      const { rerender } = render(
+        <SubmitToChallengeDialog open onClose={onClose} />,
+        { wrapper: createWrapper() },
+      )
+
+      await findEntity(user, [{ targetId: fileEntity.id! }])
+      screen.getByText(fileEntity.id!)
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(onClose).toHaveBeenCalledTimes(1)
+      rerender(<SubmitToChallengeDialog open={false} onClose={onClose} />)
+      rerender(<SubmitToChallengeDialog open onClose={onClose} />)
+
+      await screen.findByText(SELECT_ENTITY_LABEL)
+      expect(screen.queryByText(fileEntity.id!)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('getSubmitStep', () => {
+    it.each([
+      { given: 'no entity', entity: undefined, step: 'pick' },
+      {
+        given: 'a Docker repository',
+        entity: dockerRepository,
+        step: 'commit',
+      },
+      { given: 'a file', entity: fileEntity, step: 'evaluation' },
+    ])('starts with $step for $given', ({ entity, step }) => {
+      expect(getSubmitStep(entity)).toEqual({ id: step })
+    })
   })
 })

@@ -1,4 +1,5 @@
 import mockFileEntityData from '@/mocks/entity/mockFileEntity'
+import { MOCK_EVALUATION_ID } from '@/mocks/entity/mockEvaluationQueue'
 import getAllChallengeHandlers from '@/mocks/msw/handlers/challengeHandlers'
 import { getEntityHandlers } from '@/mocks/msw/handlers/entityHandlers'
 import { MOCK_TEAM_ID } from '@/mocks/team/mockTeam'
@@ -119,5 +120,13 @@ export const NoAvailableQueues: Story = {
         ],
       },
     },
+  },
+}
+
+/** Opened from an evaluation queue's card: the user first finds the entity to submit */
+export const FromEvaluationQueue: Story = {
+  args: {
+    entity: undefined,
+    evaluationIds: [MOCK_EVALUATION_ID],
   },
 }
