@@ -1,18 +1,38 @@
+import type { Mock } from 'vitest'
 import {
   getMockDiscussionMessage,
+  mockDeletedDiscussionThreadBundle,
   mockDiscussionReplyBundle,
   mockDiscussionReplyBundle2,
   mockDiscussionThreadBundle,
   mockDiscussionThreadBundle2,
 } from '@/mocks/discussion/mock_discussion'
+import mockProject from '@/mocks/entity/mockProject'
+import { getEntityPermissionsHandler } from '@/mocks/msw/handlers/entityHandlers'
 import { resetDiscussionMockData } from '@/mocks/msw/handlers/discussionHandlers'
-import '@/mocks/msw/server'
+import { server } from '@/mocks/msw/server'
 import { mockUserProfileData2 } from '@/mocks/user/mock_user_profile'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { DiscussionThread, DiscussionThreadProps } from './DiscussionThread'
+import { displayToast } from '../ToastMessage/ToastMessage'
+import {
+  DELETED_THREAD_TEXT,
+  DiscussionThread,
+  DiscussionThreadProps,
+  THREAD_TOAST,
+} from './DiscussionThread'
 
+vi.mock(import('../ToastMessage/ToastMessage'), async importOriginal => ({
+  ...(await importOriginal()),
+  displayToast: vi.fn(),
+}))
+
+const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const THREAD_MESSAGE = getMockDiscussionMessage(
   mockDiscussionThreadBundle.messageKey,
 )
@@ -20,6 +40,18 @@ const REPLY_2_MESSAGE = getMockDiscussionMessage(
   mockDiscussionReplyBundle2.messageKey,
 )
 const REPLY_PLACEHOLDER = 'Write a reply...'
+
+/** Serves the permissions of the thread's project; returns a spy of the requests for them */
+function mockPermissions(canModerate: boolean) {
+  const onRequest = vi.fn()
+  server.use(getEntityPermissionsHandler(REPO, { canModerate }))
+  server.events.on('request:start', ({ request }) => {
+    if (request.url.endsWith(`/entity/${mockProject.id}/permissions`)) {
+      onRequest()
+    }
+  })
+  return onRequest
+}
 
 function renderComponent(
   props: Partial<DiscussionThreadProps> = {},
@@ -49,7 +81,12 @@ async function findThreadCommands() {
 }
 
 describe('DiscussionThread', () => {
+  let permissionsRequest: Mock
+  beforeEach(() => {
+    permissionsRequest = mockPermissions(false)
+  })
   afterEach(() => {
+    server.events.removeAllListeners()
     resetDiscussionMockData()
     sessionStorage.clear()
   })
@@ -70,6 +107,7 @@ describe('DiscussionThread', () => {
     expect(
       await screen.findAllByText(`@${mockUserProfileData2.userName}`),
     ).not.toHaveLength(0)
+    expect(screen.queryByText(DELETED_THREAD_TEXT)).not.toBeInTheDocument()
   })
 
   it('shows an error when the thread cannot be loaded', async () => {
@@ -186,5 +224,143 @@ describe('DiscussionThread', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit thread' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('hides moderator commands without the canModerate permission', async () => {
+    renderComponent()
+    await findThreadCommands()
+    await waitFor(() => expect(permissionsRequest).toHaveBeenCalled())
+    await screen.findByText(REPLY_2_MESSAGE)
+    expect(
+      screen.queryByRole('button', { name: 'Delete thread' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Pin thread' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Delete reply' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("shows moderator commands from the project's canModerate permission", async () => {
+    mockPermissions(true)
+    renderComponent()
+
+    await screen.findByRole('button', { name: 'Delete thread' })
+    expect(screen.getByRole('button', { name: 'Pin thread' })).toBeVisible()
+    expect(
+      await screen.findAllByRole('button', { name: 'Delete reply' }),
+    ).toHaveLength(2)
+  })
+
+  it('uses the canModerate prop instead of the permission', async () => {
+    mockPermissions(true)
+    renderComponent({ canModerate: false })
+
+    await findThreadCommands()
+    await screen.findByText(REPLY_2_MESSAGE)
+    expect(
+      screen.queryByRole('button', { name: 'Delete thread' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Delete reply' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('pins and unpins the thread', async () => {
+    const { user } = renderComponent({ canModerate: true })
+
+    await user.click(await screen.findByRole('button', { name: 'Pin thread' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Unpin thread' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Pin thread' }),
+    ).toBeVisible()
+  })
+
+  it('deletes the thread after confirming, then calls onDeletedOrRestored', async () => {
+    const onDeletedOrRestored = vi.fn()
+    const { user } = renderComponent({ canModerate: true, onDeletedOrRestored })
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete thread' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(
+      'Are you sure you want to delete this thread?',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(onDeletedOrRestored).toHaveBeenCalledTimes(1))
+    expect(displayToast).toHaveBeenCalledWith(
+      THREAD_TOAST.deleted.message,
+      'info',
+      { title: THREAD_TOAST.deleted.title },
+    )
+    await screen.findByText(DELETED_THREAD_TEXT)
+  })
+
+  describe('a deleted thread', () => {
+    function renderDeletedThread(props: Partial<DiscussionThreadProps> = {}) {
+      return renderComponent({
+        threadId: mockDeletedDiscussionThreadBundle.id,
+        ...props,
+      })
+    }
+
+    it('shows the banner and hides the reply boxes and commands', async () => {
+      renderDeletedThread({ canModerate: true })
+
+      await screen.findByText(DELETED_THREAD_TEXT)
+      await screen.findByText(mockDeletedDiscussionThreadBundle.title)
+      expect(
+        screen.queryByPlaceholderText(REPLY_PLACEHOLDER),
+      ).not.toBeInTheDocument()
+      for (const name of [
+        /follow thread/i,
+        'Edit thread',
+        'Delete thread',
+        'Pin thread',
+      ]) {
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+      }
+    })
+
+    it('offers restore only to moderators', async () => {
+      renderDeletedThread()
+
+      await screen.findByText(DELETED_THREAD_TEXT)
+      await waitFor(() => expect(permissionsRequest).toHaveBeenCalled())
+      expect(
+        screen.queryByRole('button', { name: 'Restore deleted thread' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('restores the thread after confirming, then calls onDeletedOrRestored', async () => {
+      mockPermissions(true)
+      const onDeletedOrRestored = vi.fn()
+      const { user } = renderDeletedThread({ onDeletedOrRestored })
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Restore deleted thread' }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog).toHaveTextContent('Confirm Restoration')
+      expect(dialog).toHaveTextContent(
+        'Are you sure you want to restore this thread?',
+      )
+      await user.click(within(dialog).getByRole('button', { name: 'Restore' }))
+
+      await waitFor(() => expect(onDeletedOrRestored).toHaveBeenCalledTimes(1))
+      expect(displayToast).toHaveBeenCalledWith(
+        THREAD_TOAST.restored.message,
+        'info',
+        { title: THREAD_TOAST.restored.title },
+      )
+      await waitFor(() =>
+        expect(screen.queryByText(DELETED_THREAD_TEXT)).not.toBeInTheDocument(),
+      )
+    })
   })
 })
