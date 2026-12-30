@@ -427,6 +427,22 @@ export function getOpenMembershipRequestCountHandler(
   )
 }
 
+/** Serves `GET /teams`: the mock teams whose name contains `fragment`, by offset and limit */
+export function getSearchTeamsHandler(backendOrigin: string) {
+  return http.get(`${backendOrigin}/repo/v1/teams`, ({ request }) => {
+    const searchParams = new URL(request.url).searchParams
+    const fragment = searchParams.get('fragment')?.toLowerCase() ?? ''
+    const teams = mockTeamState.teams
+      .getAll()
+      .filter(team => team.name.toLowerCase().includes(fragment))
+    const response: SynapseApiResponse<PaginatedResults<Team>> = getPage(
+      teams,
+      searchParams,
+    )
+    return HttpResponse.json(response, { status: 200 })
+  })
+}
+
 /**
  * The mock team services. They share the mock team state; the invitations are `initialInvitations` when given,
  * otherwise the default mock invitations. {@link resetMockTeamData} restores both.
@@ -443,6 +459,7 @@ export default function getAllTeamHandlers(
     getTeamHandler(backendOrigin),
     getTeamListHandler(backendOrigin),
     getCreateTeamHandler(backendOrigin),
+    getSearchTeamsHandler(backendOrigin),
     getTeamMembershipStatusHandler(backendOrigin),
     getUpdateTeamMembershipStatusHandler(backendOrigin, invitations),
     getCreateTeamMembershipRequestHandler(backendOrigin),
