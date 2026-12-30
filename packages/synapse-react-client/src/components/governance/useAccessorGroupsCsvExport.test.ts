@@ -7,9 +7,14 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { AccessorGroupRequest } from '@sage-bionetworks/synapse-client'
+import {
+  AccessorGroup,
+  AccessorGroupRequest,
+} from '@sage-bionetworks/synapse-client'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { InfiniteQueryObserver } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
+import { getAccessorGroupsCsv } from './getAccessorGroupsCsv'
 import { useAccessorGroupsCsvExport } from './useAccessorGroupsCsvExport'
 
 const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
@@ -89,6 +94,66 @@ describe('useAccessorGroupsCsvExport', () => {
       expect(result.current.csvExport.csvUrl).toBe('blob:accessors'),
     )
     expect(headerRequests).not.toHaveBeenCalled()
+  })
+
+  it('joins a refetch in flight (as after a revoke), so the file lists the refetched groups', async () => {
+    const revokedGroup: AccessorGroup = { submitterId: '1', accessorIds: ['1'] }
+    const remainingGroup: AccessorGroup = {
+      submitterId: '2',
+      accessorIds: ['2'],
+    }
+    let isRevoked = false
+    const refetchRequested = vi.fn()
+    const { promise: refetchHeld, resolve: releaseRefetch } =
+      Promise.withResolvers<void>()
+    server.use(
+      // One group per page, and page tokens are offsets: the revoke moves the remaining group to the first page
+      http.post<never, AccessorGroupRequest>(
+        GROUPS_URL,
+        async ({ request }) => {
+          const { nextPageToken } = await request.json()
+          if (!isRevoked) {
+            return HttpResponse.json(
+              nextPageToken
+                ? { results: [remainingGroup] }
+                : { results: [revokedGroup], nextPageToken: '2' },
+            )
+          }
+          if (nextPageToken) {
+            return HttpResponse.json({ results: [] })
+          }
+          refetchRequested()
+          await refetchHeld
+          return HttpResponse.json({ results: [remainingGroup] })
+        },
+      ),
+      http.get(`${REPO_ORIGIN}${USER_GROUP_HEADERS_BATCH}`, () =>
+        HttpResponse.json({ children: [] }),
+      ),
+    )
+    const fetchNextPage = vi.spyOn(
+      InfiniteQueryObserver.prototype,
+      'fetchNextPage',
+    )
+    const { result, queryClient } = renderExport()
+    await waitFor(() => expect(result.current.groupsQuery.data).toBeDefined())
+    isRevoked = true
+    act(() => {
+      void queryClient.invalidateQueries()
+    })
+    await waitFor(() => expect(refetchRequested).toHaveBeenCalled())
+
+    act(() => result.current.csvExport.exportCsv())
+    await waitFor(() => expect(fetchNextPage).toHaveBeenCalled())
+    releaseRefetch()
+
+    await waitFor(() =>
+      expect(result.current.csvExport.csvUrl).toBe('blob:accessors'),
+    )
+    const csvFile = createObjectURL.mock.calls[0][0] as Blob
+    expect(await csvFile.text()).toBe(
+      getAccessorGroupsCsv([remainingGroup], new Map()),
+    )
   })
 
   it('stops an export when the request changes: it loads none of the new request’s pages and makes no file', async () => {
