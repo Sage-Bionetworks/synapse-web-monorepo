@@ -1,9 +1,9 @@
+import { SubscriberPagedResults as SubscriberPagedResultsGenerated } from '@sage-bionetworks/synapse-client'
 import SynapseClient from '@/synapse-client'
 import { SynapseClientError, useSynapseContext } from '@/utils'
 import {
   Direction,
   SortByType,
-  SubscriberPagedResults,
   Subscription,
   SubscriptionObjectType,
   SubscriptionPagedResults,
@@ -25,23 +25,7 @@ import {
 import { isEmpty } from 'lodash-es'
 import { useCallback } from 'react'
 
-export function useGetSubscribers(
-  topic: Topic,
-  options?: Partial<
-    UseQueryOptions<SubscriberPagedResults, SynapseClientError>
-  >,
-) {
-  const { accessToken, keyFactory } = useSynapseContext()
-  return useQuery({
-    ...options,
-    queryKey: keyFactory.getSubscribersQueryKey(
-      topic.objectId,
-      topic.objectType,
-    ),
-    queryFn: () => SynapseClient.getSubscribers(accessToken, topic),
-  })
-}
-
+/** The user's subscription to the topic, or null if they don't follow it; not fetched for anonymous users */
 export function useGetSubscription(
   objectId: string,
   objectType: SubscriptionObjectType,
@@ -67,8 +51,65 @@ export function useGetSubscription(
   }
   return useQuery<Subscription | null, SynapseClientError>({
     ...options,
+    enabled: Boolean(accessToken) && (options?.enabled ?? true),
     queryKey: keyFactory.getSubscriptionQueryKey(objectId, objectType),
     queryFn,
+  })
+}
+
+export function useGetSubscriberCount(
+  topic: Topic,
+  options?: Partial<UseQueryOptions<number, SynapseClientError>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getSubscriberCountQueryKey(
+      topic.objectId,
+      topic.objectType,
+    ),
+    queryFn: async () =>
+      (
+        await synapseClient.subscriptionServicesClient.postRepoV1SubscriptionSubscribersCount(
+          { topic },
+        )
+      ).count ?? 0,
+  })
+}
+
+export function useGetSubscribersInfinite<
+  TData = InfiniteData<SubscriberPagedResultsGenerated>,
+>(
+  topic: Topic,
+  options?: Partial<
+    UseInfiniteQueryOptions<
+      SubscriberPagedResultsGenerated,
+      SynapseClientError,
+      TData,
+      QueryKey,
+      string | undefined
+    >
+  >,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useInfiniteQuery<
+    SubscriberPagedResultsGenerated,
+    SynapseClientError,
+    TData,
+    QueryKey,
+    string | undefined
+  >({
+    ...options,
+    queryKey: keyFactory.getSubscribersInfiniteQueryKey(
+      topic.objectId,
+      topic.objectType,
+    ),
+    queryFn: context =>
+      synapseClient.subscriptionServicesClient.postRepoV1SubscriptionSubscribers(
+        { topic, nextPageToken: context.pageParam },
+      ),
+    initialPageParam: undefined,
+    getNextPageParam: page => page.nextPageToken,
   })
 }
 

@@ -300,7 +300,6 @@ import {
   SubmissionSearchRequest,
   SubmissionSearchResponse,
   SubmissionStateChangeRequest,
-  SubscriberPagedResults,
   Subscription,
   SubscriptionPagedResults,
   SubscriptionQuery,
@@ -5227,22 +5226,6 @@ export function getSubscription(
 ) {
   return doGet<Subscription>(
     `/repo/v1/subscription/${subscriptionId}`,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-/**
- * Retrieve subscribers for a given topic.
- * https://rest-docs.synapse.org/rest/POST/subscription/subscribers.html
- * @param accessToken
- * @param topic
- * @returns
- */
-export function getSubscribers(accessToken: string | undefined, topic: Topic) {
-  return doPost<SubscriberPagedResults>(
-    '/repo/v1/subscription/subscribers',
-    topic,
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
   )

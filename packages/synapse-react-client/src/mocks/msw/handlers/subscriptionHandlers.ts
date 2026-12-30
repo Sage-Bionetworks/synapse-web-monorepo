@@ -1,3 +1,4 @@
+import { SubscriberCount } from '@sage-bionetworks/synapse-client'
 import {
   SortDirection,
   SubscriberPagedResults,
@@ -55,6 +56,17 @@ function getSubscriptions(
     results: allResults.slice(offset, offset + limit),
     totalNumberOfResults,
   }
+}
+
+/** Page size of the mocked subscribers list */
+export const MOCK_SUBSCRIBERS_PAGE_SIZE = 10
+
+function getSubscriberIds(topic: Topic) {
+  return subscriptionService
+    .getMany(
+      s => s.objectType === topic.objectType && s.objectId === topic.objectId,
+    )
+    .map(s => s.subscriberId)
 }
 
 export function getSubscriptionHandlers(backendOrigin: string) {
@@ -118,15 +130,25 @@ export function getSubscriptionHandlers(backendOrigin: string) {
       `${backendOrigin}/repo/v1/subscription/subscribers`,
       async ({ request }) => {
         const topic: Topic = await request.json()
-
-        const matchingSubscriptions = subscriptionService.getMany(
-          s =>
-            s.objectType === topic.objectType && s.objectId === topic.objectId,
+        const nextPageToken = new URL(request.url).searchParams.get(
+          'nextPageToken',
         )
+        const offset = nextPageToken ? Number.parseInt(nextPageToken) : 0
+        const end = offset + MOCK_SUBSCRIBERS_PAGE_SIZE
+        const subscribers = getSubscriberIds(topic)
 
         const resp: SubscriberPagedResults = {
-          subscribers: matchingSubscriptions.map(s => s.subscriberId),
+          subscribers: subscribers.slice(offset, end),
+          nextPageToken: end < subscribers.length ? String(end) : undefined,
         }
+        return HttpResponse.json(resp, { status: 200 })
+      },
+    ),
+    http.post<never, Topic>(
+      `${backendOrigin}/repo/v1/subscription/subscribers/count`,
+      async ({ request }) => {
+        const topic: Topic = await request.json()
+        const resp: SubscriberCount = { count: getSubscriberIds(topic).length }
         return HttpResponse.json(resp, { status: 200 })
       },
     ),

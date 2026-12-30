@@ -926,6 +926,20 @@ export class KeyFactory {
     return this.getKey('reply', threadId, 'count', filter)
   }
 
+  public getSubscriberCountQueryKey(
+    objectId: string,
+    objectType: SubscriptionObjectType,
+  ) {
+    return this.getKey('subscribers', objectId, objectType, 'count')
+  }
+
+  public getSubscribersInfiniteQueryKey(
+    objectId: string,
+    objectType: SubscriptionObjectType,
+  ) {
+    return this.getKey('subscribers', objectId, objectType, 'infinite')
+  }
+
   public getEntityThreadsQueryKey(
     entityId: string,
     limit: number,
