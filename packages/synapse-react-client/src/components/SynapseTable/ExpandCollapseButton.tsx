@@ -8,7 +8,7 @@ type ExpandCollapseButtonProps = {
 export default function ExpandCollapseButton(props: ExpandCollapseButtonProps) {
   const { isExpanded, ...buttonProps } = props
   return (
-    <button {...buttonProps}>
+    <button aria-label={isExpanded ? 'Collapse' : 'Expand'} {...buttonProps}>
       <IconSvg
         icon={isExpanded ? 'minusBoxOutline' : 'addBoxOutline'}
         sx={{

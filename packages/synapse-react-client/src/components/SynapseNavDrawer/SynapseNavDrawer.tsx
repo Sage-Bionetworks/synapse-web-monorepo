@@ -16,6 +16,7 @@ import { ONE_SAGE_ACCOUNT_SETTINGS_PATH } from '@/utils/SynapseConstants'
 import {
   Badge,
   Drawer,
+  IconButton,
   InputAdornment,
   List,
   ListItemButton,
@@ -376,15 +377,16 @@ export function SynapseNavDrawer({
               <>
                 <div className="header projectHeader">Projects</div>
                 <Tooltip title="Create a New Project" placement="right">
-                  <a
+                  <IconButton
                     className="createProjectLink"
+                    size="small"
                     onClick={() => {
                       setIsShowingCreateProjectModal(true)
                       handleDrawerClose()
                     }}
                   >
                     <IconSvg icon="addCircleOutline" />
-                  </a>
+                  </IconButton>
                 </Tooltip>
                 <TextField
                   type="search"
