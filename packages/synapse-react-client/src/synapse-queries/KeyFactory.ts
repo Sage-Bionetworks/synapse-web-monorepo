@@ -1163,6 +1163,10 @@ export class KeyFactory {
     return this.getKey('subscription', objectId, objectType)
   }
 
+  public getSubscriptionByIdQueryKey(subscriptionId: string) {
+    return this.getKey('subscription', 'id', subscriptionId)
+  }
+
   public getSearchEntitiesQueryKey(query: SearchQuery) {
     return this.getKey('searchEntities', query)
   }

@@ -61,6 +61,10 @@ function getSubscriptions(
 /** Page size of the mocked subscribers list */
 export const MOCK_SUBSCRIBERS_PAGE_SIZE = 10
 
+/** Why the mocked repository can't get a subscription that doesn't exist */
+export const MOCK_SUBSCRIPTION_NOT_FOUND_REASON =
+  'The subscription does not exist.'
+
 function getSubscriberIds(topic: Topic) {
   return subscriptionService
     .getMany(
@@ -89,6 +93,18 @@ export function getSubscriptionHandlers(backendOrigin: string) {
         getSubscriptions(objectType ?? undefined, sortDirection, offset, limit)
 
       return HttpResponse.json(resp, { status: 200 })
+    }),
+    http.get(`${backendOrigin}/repo/v1/subscription/:id`, ({ params }) => {
+      const subscription = subscriptionService.getOneById(params.id as string)
+      if (!subscription) {
+        return HttpResponse.json(
+          { reason: MOCK_SUBSCRIPTION_NOT_FOUND_REASON },
+          { status: 404 },
+        )
+      }
+      return HttpResponse.json<SynapseApiResponse<Subscription>>(subscription, {
+        status: 200,
+      })
     }),
     http.post<never, SubscriptionRequest>(
       `${backendOrigin}/repo/v1/subscription/list`,
