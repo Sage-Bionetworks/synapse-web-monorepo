@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{b as t}from"./SynapseContext-DrW54-x5.js";function n(){return(n=e((()=>{t()})))()}export{n as t};
