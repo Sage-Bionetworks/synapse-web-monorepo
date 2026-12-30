@@ -107,8 +107,9 @@ import Root, {
   ErrorBoundary,
   Layout,
   loader as rootLoader,
-  SYNAPSE_DESCRIPTION,
+  meta as rootMeta,
 } from './root'
+import { SYNAPSE_DESCRIPTION } from './placeMetadata'
 import { PLACE_ROUTES } from './placeRoutes'
 import { setSignedOutNotice, SIGNED_OUT_TEXT } from './signOutNotice'
 import { CHALLENGES_TITLE } from './places/ChallengesPage'
@@ -1206,5 +1207,41 @@ describe('Layout', () => {
 
   it('leaves a page hash alone', () => {
     expect(runDocumentScripts('#query/abc')).not.toHaveBeenCalled()
+  })
+})
+
+describe('meta', () => {
+  it("keeps SynapseWebClient's site-wide tags, including the search engines' ownership verification", () => {
+    expect(rootMeta()).toEqual(
+      expect.arrayContaining([
+        {
+          name: 'google-site-verification',
+          content: 'KIO5H8Bg3i0oAEAzTEMK5qIlYJLbd2zogLs_-im4rI0',
+        },
+        { name: 'msvalidate.01', content: 'E37AC1589F823723B64275D4BC890B1A' },
+        { name: 'author', content: 'Sage Bionetworks, info@sagebase.org' },
+        {
+          property: 'og:logo',
+          content: 'https://www.synapse.org/images/synapselogo.png',
+        },
+        { name: 'twitter:title', content: 'Synapse | Sage Bionetworks' },
+        { name: 'twitter:creator', content: '@Sagebio' },
+      ]),
+    )
+  })
+
+  it('shortens the description for link previews as SynapseWebClient did', () => {
+    const previewDescriptions = rootMeta().filter(
+      descriptor =>
+        ('property' in descriptor &&
+          descriptor.property === 'og:description') ||
+        ('name' in descriptor && descriptor.name === 'twitter:description'),
+    )
+    expect(previewDescriptions).toHaveLength(2)
+    for (const descriptor of previewDescriptions) {
+      expect(descriptor).toMatchObject({
+        content: `${SYNAPSE_DESCRIPTION.substring(0, 197)}...`,
+      })
+    }
   })
 })

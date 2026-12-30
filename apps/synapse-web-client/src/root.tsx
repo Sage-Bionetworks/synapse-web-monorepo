@@ -34,23 +34,48 @@ import { useSignedOutNotice } from './signOutNotice'
 import { SYNAPSE_STACK } from './synapseStack'
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
 import { useLegacyHashLinks } from './useLegacyHashLinks'
+import {
+  MAX_SOCIAL_DESCRIPTION_LENGTH,
+  MAX_SOCIAL_TITLE_LENGTH,
+  SYNAPSE_DESCRIPTION,
+  SYNAPSE_TITLE,
+  truncate,
+} from './placeMetadata'
 import './App.scss'
 
-const SYNAPSE_TITLE = 'Synapse | Sage Bionetworks'
-export const SYNAPSE_DESCRIPTION =
-  'Synapse is a platform for supporting scientific collaborations centered around shared biomedical data sets. Our goal is to make biomedical research more transparent, more reproducible, and more accessible to a broader audience of scientists. Synapse serves as the host site for a variety of scientific collaborations, individual research projects, and DREAM challenges.'
 const SOCIAL_IMAGE = 'https://www.synapse.org/images/ogimage.png'
+const SOCIAL_DESCRIPTION = truncate(
+  SYNAPSE_DESCRIPTION,
+  MAX_SOCIAL_DESCRIPTION_LENGTH,
+)
 
 export function meta(): MetaDescriptor[] {
   return [
     { title: SYNAPSE_TITLE },
     { name: 'description', content: SYNAPSE_DESCRIPTION },
+    { name: 'author', content: 'Sage Bionetworks, info@sagebase.org' },
+    // Search Console and Bing Webmaster Tools verify the site's ownership by these
+    {
+      name: 'google-site-verification',
+      content: 'KIO5H8Bg3i0oAEAzTEMK5qIlYJLbd2zogLs_-im4rI0',
+    },
+    { name: 'msvalidate.01', content: 'E37AC1589F823723B64275D4BC890B1A' },
     { property: 'og:title', content: SYNAPSE_TITLE },
-    { property: 'og:description', content: SYNAPSE_DESCRIPTION },
+    { property: 'og:description', content: SOCIAL_DESCRIPTION },
     { property: 'og:type', content: 'website' },
     { property: 'og:image', content: SOCIAL_IMAGE },
+    {
+      property: 'og:logo',
+      content: 'https://www.synapse.org/images/synapselogo.png',
+    },
+    {
+      name: 'twitter:title',
+      content: truncate(SYNAPSE_TITLE, MAX_SOCIAL_TITLE_LENGTH),
+    },
+    { name: 'twitter:description', content: SOCIAL_DESCRIPTION },
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:site', content: '@Sagebio' },
+    { name: 'twitter:creator', content: '@Sagebio' },
     { name: 'twitter:image', content: SOCIAL_IMAGE },
   ]
 }
