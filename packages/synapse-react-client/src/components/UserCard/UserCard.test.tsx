@@ -3,7 +3,10 @@ import {
   mockUserProfileData,
   mockUserProfileData2,
 } from '@/mocks/user/mock_user_profile'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
 import { SynapseConstants } from '@/utils'
 import { PROFILE_IMAGE_PREVIEW } from '@/utils/APIConstants'
 import {
@@ -164,7 +167,10 @@ describe('UserCard tests', () => {
         }),
       )
       renderAvatar({
-        ...props,
+        userProfile: {
+          ...mockUserProfileData,
+          profilePicureFileHandleId: '1234',
+        },
       })
 
       const imageElement = await screen.findByRole('img')
@@ -177,6 +183,27 @@ describe('UserCard tests', () => {
       await waitFor(() =>
         expect(getComputedStyle(imageElement).backgroundImage).toBeTruthy(),
       )
+    })
+
+    it("doesn't ask for the picture of a given profile that has none", async () => {
+      const onPictureRequest = vi.fn()
+      server.use(
+        http.get(
+          `${getEndpoint(
+            BackendDestinationEnum.REPO_ENDPOINT,
+          )}${PROFILE_IMAGE_PREVIEW(':userId')}`,
+          () => {
+            onPictureRequest()
+            return new Response(null, { status: 404 })
+          },
+        ),
+      )
+      const { wrapperFn, queryClient } = createWrapperAndQueryClient()
+      render(<UserCard {...props} size={AVATAR} />, { wrapper: wrapperFn })
+
+      expect(await screen.findByText(firstName[0])).toBeVisible()
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+      expect(onPictureRequest).not.toHaveBeenCalled()
     })
   })
 
