@@ -1,5 +1,7 @@
+import { getEntityEvaluationsHandler } from '@/mocks/msw/handlers/evaluationHandlers'
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
+import { useGetShareableEvaluations } from '@/synapse-queries/entity/useGetShareableEvaluations'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { EVALUATION, EVALUATION_BY_ID } from '@/utils/APIConstants'
 import {
@@ -291,6 +293,45 @@ describe('test EvaluationEditor', () => {
     await user.click(deleteButton)
     await waitFor(() => expect(onDeleteEvaluation).toHaveBeenCalled())
     await waitFor(() => expect(mockOnDeleteSuccess).toHaveBeenCalled())
+  })
+
+  test("deleting refreshes the queue's project's shareable queues", async () => {
+    function ShareableQueueIds() {
+      const { data } = useGetShareableEvaluations(entityId)
+      return <p>Shareable: {data?.map(({ id }) => id).join(',')}</p>
+    }
+    server.use(
+      getEntityEvaluationsHandler(
+        getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+        [evaluation],
+      ),
+    )
+    render(
+      <>
+        <EvaluationEditor {...props} />
+        <ShareableQueueIds />
+      </>,
+      { wrapper: createWrapper() },
+    )
+    await screen.findByText(`Shareable: ${evaluationId}`)
+    await screen.findByText('Edit Evaluation Queue')
+
+    server.use(
+      getEntityEvaluationsHandler(
+        getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+        [],
+      ),
+    )
+    await user.click(screen.getByRole('button', { name: 'Options' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    const warningDialog = await screen.findByRole('dialog')
+    await user.click(within(warningDialog).getByRole('checkbox'))
+    await user.click(
+      within(warningDialog).getByRole('button', { name: 'Delete' }),
+    )
+
+    await screen.findByText('Shareable:')
+    expect(mockOnDeleteSuccess).toHaveBeenCalled()
   })
 
   test('dropdown menu evaluation has id - delete failed', async () => {

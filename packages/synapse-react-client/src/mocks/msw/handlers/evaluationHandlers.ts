@@ -194,6 +194,13 @@ export function getUpdateEvaluationAclHandler(backendOrigin: string) {
   )
 }
 
+export function getDeleteEvaluationHandler(backendOrigin: string) {
+  return http.delete(
+    `${backendOrigin}${EVALUATION_BY_ID(':evaluationId')}`,
+    () => new HttpResponse(null, { status: 200 }),
+  )
+}
+
 export function getEvaluationHandlers(backendOrigin: string) {
   return [
     // Before "Get by ID", which would otherwise match "available" as an ID
@@ -204,6 +211,7 @@ export function getEvaluationHandlers(backendOrigin: string) {
     getEvaluationAclHandler(backendOrigin),
     getUpdateEvaluationAclHandler(backendOrigin),
     getEvaluationByIdHandler(backendOrigin),
+    getDeleteEvaluationHandler(backendOrigin),
     getEntityEvaluationsHandler(backendOrigin),
     getEvaluationsHandler(backendOrigin),
   ]

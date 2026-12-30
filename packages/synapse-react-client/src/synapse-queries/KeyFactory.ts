@@ -1337,6 +1337,11 @@ export class KeyFactory {
     return this.getKey('evaluation', evalId, 'permissions')
   }
 
+  /** Prefix of every evaluation query */
+  public getAllEvaluationsQueryKey() {
+    return this.getKey('evaluation')
+  }
+
   public chatAgentSessionHistoryQueryKey(params?: SessionHistoryRequest) {
     return this.getKey('chatHistory', params)
   }
