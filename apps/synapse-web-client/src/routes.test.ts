@@ -1,0 +1,98 @@
+// @vitest-environment node
+import type { RouteConfigEntry } from '@react-router/dev/routes'
+import {
+  createStaticHandler,
+  type RouteObject,
+  type StaticHandler,
+} from 'react-router'
+import routes from './routes'
+
+const ORIGIN = 'https://www.synapse.org'
+// Importing every route module (the pages pull in synapse-react-client) can take many seconds in a full suite run
+const ROUTE_MODULES_LOAD_TIMEOUT_MS = 60_000
+
+type RouteModule = {
+  loader?: RouteObject['loader']
+  action?: RouteObject['action']
+}
+
+// Every module routes.ts may name, by its path from src
+const ROUTE_MODULES = import.meta.glob<RouteModule>([
+  './routes/**/*.ts',
+  './layouts/*.tsx',
+  './pages/*.tsx',
+  '!**/*.test.*',
+])
+
+/** The app's route table as React Router builds it from routes.ts: each entry's module, in order, by file */
+async function toRouteObjects(
+  entries: RouteConfigEntry[],
+): Promise<RouteObject[]> {
+  return Promise.all(
+    entries.map(async ({ id, file, path, index, children }) => {
+      const loadModule = ROUTE_MODULES[`./${file}`]
+      if (!loadModule) {
+        throw new Error(`routes.ts names a module that doesn't exist: ${file}`)
+      }
+      const module = await loadModule()
+      const route = {
+        id: id ?? file,
+        path,
+        loader: module.loader,
+        action: module.action,
+      }
+      return index
+        ? { ...route, index: true }
+        : { ...route, children: await toRouteObjects(children ?? []) }
+    }),
+  )
+}
+
+describe('routes', () => {
+  let handler: StaticHandler
+
+  beforeAll(async () => {
+    handler = createStaticHandler(await toRouteObjects(routes))
+  }, ROUTE_MODULES_LOAD_TIMEOUT_MS)
+
+  it('answers a CORS preflight to a /Portal route', async () => {
+    const response = (await handler.queryRoute(
+      new Request(`${ORIGIN}/Portal/log`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://nf.synapse.org',
+          'Access-Control-Request-Method': 'POST',
+        },
+      }),
+    )) as Response
+
+    expect(response.status).toBe(204)
+    expect(response.headers.get('Access-Control-Allow-Methods')).toContain(
+      'POST',
+    )
+  })
+
+  it.each([['/Portal/log', 204, 1]])(
+    'answers a JSON log record POSTed to %s with %i',
+    async (path, status, loggedLines) => {
+      const consoleLog = vi
+        .spyOn(console, 'log')
+        .mockImplementation(() => undefined)
+      try {
+        const response = (await handler.queryRoute(
+          new Request(`${ORIGIN}${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ eventName: 'swc.uncaught_error' }),
+          }),
+          { requestContext: { clientAddress: '1.2.3.4' } },
+        )) as Response
+
+        expect(response.status).toBe(status)
+        expect(consoleLog).toHaveBeenCalledTimes(loggedLines)
+      } finally {
+        consoleLog.mockRestore()
+      }
+    },
+  )
+})
