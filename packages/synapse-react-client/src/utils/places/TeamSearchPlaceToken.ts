@@ -1,4 +1,5 @@
 import { parseSynId } from '@/utils/functions/RegularExpressions'
+import { getPeopleSearchPath } from './PeopleSearchPlaceToken'
 import { getPlacePath } from './PlaceUrl'
 import {
   getSearchPlaceToken,
@@ -36,10 +37,7 @@ export function getTeamSearchRedirectPath(searchTerm: string): string | null {
     })
   }
   if (normalizedTerm.startsWith('@')) {
-    return getPlacePath(
-      'PeopleSearch',
-      encodeURIComponent(normalizedTerm.substring(1)),
-    )
+    return getPeopleSearchPath(normalizedTerm.substring(1))
   }
   return null
 }
