@@ -244,7 +244,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  Error: {},
+  Error: {
+    view: {
+      Component: lazy(() => import('./places/ErrorPlacePage')),
+      isOpenToAnyone: true,
+    },
+  },
   ACT: {
     view: { Component: lazy(() => import('./places/ActPage')) },
   },
