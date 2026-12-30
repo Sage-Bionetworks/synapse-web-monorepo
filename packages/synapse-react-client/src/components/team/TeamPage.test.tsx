@@ -1,5 +1,5 @@
 import { server } from '@/mocks/msw/server'
-import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
+import { MOCK_USER_ID, mockUserBundle } from '@/mocks/user/mock_user_profile'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import {
   BackendDestinationEnum,
@@ -16,8 +16,21 @@ import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { DELETE_TEAM_TITLE } from './DeleteTeamDialog'
+import { EDIT_TEAM_TITLE } from './EditTeamDialog'
+import { INVITE_USER_TITLE } from './InviteToTeamDialog'
+import { LEAVE_TEAM_TITLE } from './LeaveTeamDialog'
 import { PENDING_INVITATIONS_TITLE } from './TeamOpenInvitations'
 import { PENDING_JOIN_REQUESTS_TITLE } from './TeamOpenRequests'
+import {
+  DELETE_TEAM_TEXT,
+  EDIT_TEAM_TEXT,
+  INVITE_USER_TEXT,
+  LEAVE_TEAM_TEXT,
+  MANAGE_ACCESS_REQUIREMENTS_TEXT,
+  TEAM_ACTIONS_TEXT,
+  VIEW_ASSOCIATED_PROJECTS_TEXT,
+} from './TeamActionsMenu'
 import { TEAM_EMAIL_LABEL } from './TeamHeaderBadge'
 import { TEAM_MANAGER_LABEL } from './TeamMemberList'
 import TeamPage, {
@@ -31,6 +44,7 @@ import TeamPage, {
   TeamViewerState,
   TeamViewerStateInput,
 } from './TeamPage'
+import { getTeamProjectsTitle } from './TeamProjectsDialog'
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 const TEAM_ID = '5001'
@@ -307,6 +321,26 @@ describe('TeamPage', () => {
     expect(screen.queryByText(userName('7003'))).not.toBeInTheDocument()
   })
 
+  it("offers an ACT member the team's access requirements", async () => {
+    usePageHandlers()
+    server.use(
+      http.get(`${REPO}/user/bundle`, () =>
+        HttpResponse.json({ ...mockUserBundle, isACTMember: true }),
+      ),
+    )
+    renderPage()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: TEAM_ACTIONS_TEXT }),
+    )
+
+    expect(
+      await screen.findByRole('menuitem', {
+        name: MANAGE_ACCESS_REQUIREMENTS_TEXT,
+      }),
+    ).toBeVisible()
+  })
+
   it('shows the team members on a map', async () => {
     usePageHandlers()
     server.use(
@@ -323,7 +357,25 @@ describe('TeamPage', () => {
     expect(await screen.findByRole('dialog', { name: TEAM.name })).toBeVisible()
   })
 
-  it('shows an anonymous user the team, its managers and members, and a way to join', async () => {
+  it.each([
+    [INVITE_USER_TEXT, INVITE_USER_TITLE],
+    [EDIT_TEAM_TEXT, EDIT_TEAM_TITLE],
+    [DELETE_TEAM_TEXT, DELETE_TEAM_TITLE],
+    [LEAVE_TEAM_TEXT, LEAVE_TEAM_TITLE],
+    [VIEW_ASSOCIATED_PROJECTS_TEXT, getTeamProjectsTitle(TEAM.name)],
+  ])('opens its dialog from the Team Actions item %s', async (item, title) => {
+    usePageHandlers({ status: MEMBER_STATUS, viewerIsAdmin: true })
+    renderPage()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: TEAM_ACTIONS_TEXT }),
+    )
+    await userEvent.click(await screen.findByRole('menuitem', { name: item }))
+
+    expect(await screen.findByRole('dialog', { name: title })).toBeVisible()
+  })
+
+  it('shows an anonymous user the team, its managers and members, and a way to join, but no team actions', async () => {
     usePageHandlers()
     renderPage({ signedIn: false })
 
@@ -337,6 +389,9 @@ describe('TeamPage', () => {
     expect(await screen.findByText(userName(MANAGER_ID))).toBeVisible()
     expect(await screen.findByText(userName('7001'))).toBeVisible()
     expect(await screen.findByRole('button', { name: 'Join' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: TEAM_ACTIONS_TEXT }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText(TEAM_EMAIL_LABEL)).not.toBeInTheDocument()
     expect(screen.queryByText(PUBLIC_JOIN_TEXT)).not.toBeInTheDocument()
     expect(screen.queryByText(TEAM_CLOSED_TEXT)).not.toBeInTheDocument()
@@ -389,10 +444,13 @@ describe('TeamPage', () => {
     expect(await screen.findByRole('button', { name: 'Join' })).toBeVisible()
   })
 
-  it("shows a member the team's email list, but no way to join and no pending requests", async () => {
+  it("shows a member the team's actions and email list, but no way to join and no pending requests", async () => {
     usePageHandlers({ status: MEMBER_STATUS })
     renderPage()
 
+    expect(
+      await screen.findByRole('button', { name: TEAM_ACTIONS_TEXT }),
+    ).toBeVisible()
     expect(await screen.findByText(TEAM_EMAIL_LABEL)).toBeVisible()
     expect(screen.getByDisplayValue('PageTeam@synapse.org')).toBeVisible()
     expect(
