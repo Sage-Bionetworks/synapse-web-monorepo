@@ -119,7 +119,7 @@ import { SYNAPSE_FORUM_TITLE } from './places/SynapseForumPage'
 import {
   DATA_CATALOG_DESCRIPTION,
   DATA_CATALOG_TITLE,
-} from './places/DataCatalogPage'
+} from './places/dataCatalogPageMetadata'
 
 // jsdom has no matchMedia, which the toast container needs to show a toast
 vi.mock(

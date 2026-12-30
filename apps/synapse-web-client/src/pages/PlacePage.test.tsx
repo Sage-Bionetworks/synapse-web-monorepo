@@ -114,14 +114,14 @@ describe('PlacePage', () => {
     expect(
       // The request's URL is the public one: the server resolves it from the proxies it trusts
       await loadPlace(
-        '/Trash:0?utm_source=x',
+        '/DataCatalog:0?utm_source=x',
         undefined,
         'https://staging.synapse.org',
       ),
     ).toMatchObject({
-      metadata: null,
-      pageUrl: 'https://staging.synapse.org/Trash:0',
-      path: '/Trash:0?utm_source=x',
+      metadata: { title: 'Synapse Data Catalog' },
+      pageUrl: 'https://staging.synapse.org/DataCatalog:0',
+      path: '/DataCatalog:0?utm_source=x',
     })
   })
 
