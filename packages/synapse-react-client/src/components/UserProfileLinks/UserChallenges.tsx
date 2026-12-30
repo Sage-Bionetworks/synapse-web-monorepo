@@ -1,5 +1,5 @@
 import { useGetUserChallengesInfinite } from '@/synapse-queries/user/useGetUserChallenges'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
 import { ChallengeWithProjectHeader } from '@sage-bionetworks/synapse-types'
 import { useEffect } from 'react'
 import { useErrorHandler } from 'react-error-boundary'
@@ -57,7 +57,10 @@ export default function UserChallenges({ userId }: UserChallengesProps) {
                   <a
                     target="_self"
                     rel="noopener noreferrer"
-                    href={`${PRODUCTION_ENDPOINT_CONFIG.PORTAL}Synapse:${item.challenge.projectId}/challenge`}
+                    href={getSynapsePlacePath({
+                      entityId: item.challenge.projectId,
+                      area: 'challenge',
+                    })}
                   >
                     {item.projectHeader.name}
                   </a>

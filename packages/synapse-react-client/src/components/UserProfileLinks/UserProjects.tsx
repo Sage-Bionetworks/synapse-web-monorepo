@@ -1,5 +1,5 @@
 import { useGetUserProjectsInfinite } from '@/synapse-queries/user/useGetUserProjects'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
 import {
   GetProjectsParameters,
   ProjectHeader,
@@ -61,7 +61,7 @@ export default function UserProjects({ userId }: UserProjectsProps) {
                   <a
                     target="_self"
                     rel="noopener noreferrer"
-                    href={`${PRODUCTION_ENDPOINT_CONFIG.PORTAL}Synapse:${item.id}`}
+                    href={getSynapsePlacePath({ entityId: item.id })}
                   >
                     {item.name}
                   </a>
