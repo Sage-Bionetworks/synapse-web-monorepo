@@ -4,7 +4,7 @@ The React Router (framework mode) Synapse web client, replacing the GWT SynapseW
 
 ## Logs
 
-The server writes to stdout; ship it to CloudWatch Logs with the `awslogs` log driver. Each browser error sent to `/Portal/log` is one line, `[org.sagebionetworks.web.ClientLog] - {json}`, the same prefix and JSON GWT wrote. The CloudWatch Logs Insights queries in GWT's `devdocs/ClientLogs.md` work unchanged once you select the ECS service's log group instead of the Beanstalk `SERVICE` group, e.g.:
+The server writes to stdout; ship it to CloudWatch Logs with the `awslogs` log driver. Each browser error sent to `/Portal/log` and each CSP report sent to `/Portal/csp-report` is one line, `[org.sagebionetworks.web.ClientLog] - {json}`, the same prefix and JSON GWT wrote. The CloudWatch Logs Insights queries in GWT's `devdocs/ClientLogs.md` work unchanged once you select the ECS service's log group instead of the Beanstalk `SERVICE` group, e.g.:
 
 ```
 fields @timestamp, @message
@@ -17,9 +17,10 @@ fields @timestamp, @message
 
 Every `/Portal/*` endpoint answers CORS preflights. Allowlisted `*.synapse.org` origins (the CORS allowlist ported from GWT's `CORSFilter`) get their origin echoed, with credentials where the endpoint uses cookies; other origins get `*`.
 
-| Path          | Methods | Replaces     | Behaviour                                  |
-| ------------- | ------- | ------------ | ------------------------------------------ |
-| `/Portal/log` | POST    | `LogServlet` | Browser error log → stdout (64 KiB limit). |
+| Path                 | Methods | Replaces           | Behaviour                                                                                                                                                                                 |
+| -------------------- | ------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/Portal/log`        | POST    | `LogServlet`       | Browser error log → stdout (64 KiB limit).                                                                                                                                                |
+| `/Portal/csp-report` | POST    | `CSPReportServlet` | CSP violation reports → stdout (256 KiB limit): 204 for every well-formed report (including skipped non-CSP entries), 400 for a wrong content type or malformed body, 413 over the limit. |
 
 ### Not ported
 

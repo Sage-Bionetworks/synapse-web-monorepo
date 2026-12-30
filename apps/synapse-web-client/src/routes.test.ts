@@ -72,7 +72,11 @@ describe('routes', () => {
     )
   })
 
-  it.each([['/Portal/log', 204, 1]])(
+  // The same log record: the client log accepts it, the CSP report endpoint rejects its content type
+  it.each([
+    ['/Portal/log', 204, 1],
+    ['/Portal/csp-report', 400, 0],
+  ])(
     'answers a JSON log record POSTed to %s with %i',
     async (path, status, loggedLines) => {
       const consoleLog = vi
