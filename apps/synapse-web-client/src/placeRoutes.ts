@@ -208,7 +208,9 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
     },
   },
   Error: {},
-  ACT: {},
+  ACT: {
+    view: { Component: lazy(() => import('./places/ActPage')) },
+  },
   SynapseForum: {
     view: {
       Component: lazy(() => import('./places/SynapseForumPage')),
@@ -228,9 +230,23 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  ACTDataAccessSubmissions: {},
-  ACTDataAccessSubmissionDashboard: {},
-  ACTAccessApprovals: {},
+  ACTDataAccessSubmissions: {
+    view: {
+      Component: lazy(() => import('./places/ActDataAccessSubmissionsPage')),
+    },
+  },
+  ACTDataAccessSubmissionDashboard: {
+    view: {
+      Component: lazy(
+        () => import('./places/ActDataAccessSubmissionDashboardPage'),
+      ),
+    },
+  },
+  ACTAccessApprovals: {
+    view: {
+      Component: lazy(() => import('./places/ActAccessApprovalsPage')),
+    },
+  },
   EmailInvitation: {
     view: {
       Component: lazy(() => import('./places/EmailInvitationPage')),
