@@ -1,7 +1,10 @@
-import { updateVerificationSubmissionState } from '@/synapse-client'
 import { SynapseClientError, useSynapseContext } from '@/utils'
 import { ProfileValidationFilters } from '@/utils/places/ActPlaceToken'
-import { VerificationPagedResults } from '@sage-bionetworks/synapse-client'
+import { getSignedTokenEndpoint } from '@/utils/places/SignedTokenPlaceToken'
+import {
+  VerificationPagedResults,
+  VerificationStateStateEnum,
+} from '@sage-bionetworks/synapse-client'
 import { VerificationState } from '@sage-bionetworks/synapse-types'
 import {
   InfiniteData,
@@ -10,6 +13,7 @@ import {
   UseInfiniteQueryOptions,
   useMutation,
   UseMutationOptions,
+  useQueryClient,
 } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
@@ -60,6 +64,7 @@ type UseUpdateVerificationSubmissionArgs = {
   verificationState: Pick<VerificationState, 'state' | 'reason' | 'notes'>
 }
 
+/** Sets a profile validation submission's state; its email's unsubscribe link goes to this app's SignedToken place */
 export function useUpdateVerificationSubmission(
   options?: Partial<
     UseMutationOptions<
@@ -69,7 +74,8 @@ export function useUpdateVerificationSubmission(
     >
   >,
 ) {
-  const { accessToken } = useSynapseContext()
+  const queryClient = useQueryClient()
+  const { keyFactory, synapseClient } = useSynapseContext()
   return useMutation<
     void,
     SynapseClientError,
@@ -77,6 +83,22 @@ export function useUpdateVerificationSubmission(
   >({
     ...options,
     mutationFn: ({ id, verificationState }) =>
-      updateVerificationSubmissionState(id, verificationState, accessToken!),
+      synapseClient.verificationServicesClient.postRepoV1VerificationSubmissionIdState(
+        {
+          id: Number(id),
+          verificationState: {
+            ...verificationState,
+            // The legacy and generated enums have the same values
+            state: verificationState.state as VerificationStateStateEnum,
+          },
+          notificationUnsubscribeEndpoint: getSignedTokenEndpoint(),
+        },
+      ),
+    onSuccess: async (data, variables, ...rest) => {
+      await queryClient.invalidateQueries({
+        queryKey: keyFactory.getAllVerificationSubmissionsQueryKey(),
+      })
+      await options?.onSuccess?.(data, variables, ...rest)
+    },
   })
 }

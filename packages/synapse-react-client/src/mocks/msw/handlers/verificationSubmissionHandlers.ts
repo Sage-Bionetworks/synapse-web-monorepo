@@ -1,7 +1,13 @@
-import { VERIFICATION_SUBMISSION } from '@/utils/APIConstants'
-import { VerificationPagedResults } from '@sage-bionetworks/synapse-client'
+import {
+  VERIFICATION_SUBMISSION,
+  VERIFICATION_SUBMISSION_STATE,
+} from '@/utils/APIConstants'
+import {
+  VerificationPagedResults,
+  VerificationState,
+} from '@sage-bionetworks/synapse-client'
 import { http, HttpResponse } from 'msw'
-import { getPage } from '../util/mockResponses'
+import { getPage, notFound } from '../util/mockResponses'
 import { mockGovernanceState } from './governanceMockState'
 
 /** The ACT's review of profile validation (verification) submissions */
@@ -19,5 +25,24 @@ export function getVerificationSubmissionHandlers(backendOrigin: string) {
       const response: VerificationPagedResults = getPage(matches, searchParams)
       return HttpResponse.json(response)
     }),
+    http.post<{ id: string }, VerificationState>(
+      `${backendOrigin}${VERIFICATION_SUBMISSION_STATE(':id')}`,
+      async ({ request, params }) => {
+        const verificationState = await request.json()
+        const submission = mockGovernanceState.verificationSubmissions.find(
+          submission => submission.id === params.id,
+        )
+        if (!submission) {
+          return notFound(
+            `Mock Service worker could not find a verification submission with ID ${params.id}`,
+          )
+        }
+        submission.stateHistory = [
+          ...(submission.stateHistory ?? []),
+          { ...verificationState, createdOn: new Date().toISOString() },
+        ]
+        return new HttpResponse(null, { status: 201 })
+      },
+    ),
   ]
 }
