@@ -1329,6 +1329,14 @@ export class KeyFactory {
     return this.getKey('evaluation', evalId, 'access', accessType)
   }
 
+  public getEvaluationAclQueryKey(evalId: string) {
+    return this.getKey('evaluation', evalId, 'acl')
+  }
+
+  public getUserEvaluationPermissionsQueryKey(evalId: string) {
+    return this.getKey('evaluation', evalId, 'permissions')
+  }
+
   public chatAgentSessionHistoryQueryKey(params?: SessionHistoryRequest) {
     return this.getKey('chatHistory', params)
   }
