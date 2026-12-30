@@ -13,9 +13,9 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { getTeamSearchPageTitle } from './teamPageTitles'
 import TeamSearchPage, {
   FIND_TEAMS_LABEL,
-  getTeamSearchPageTitle,
   NO_TEAMS_FOUND_TEXT,
   TEAM_SEARCH_TITLE,
 } from './TeamSearchPage'
@@ -74,13 +74,23 @@ describe('TeamSearchPage', () => {
   })
 
   it('titles the page with the search term', async () => {
-    expect(getTeamSearchPageTitle('')).toBe('Team Search')
-    expect(getTeamSearchPageTitle('cancer')).toBe("Team Search 'cancer'")
-
     serveTeams(ALL_TEAMS)
     renderPage('cancer')
 
-    await waitFor(() => expect(document.title).toBe("Team Search 'cancer'"))
+    await waitFor(() =>
+      expect(document.title).toBe(getTeamSearchPageTitle('cancer')),
+    )
+    expect(document.title).toBe('Searching for Team: cancer')
+  })
+
+  it("leaves the app's title without a search term", async () => {
+    document.title = 'The app'
+    serveTeams(ALL_TEAMS)
+    renderPage('')
+
+    expect(await screen.findByText('Team 0')).toBeVisible()
+    expect(getTeamSearchPageTitle('')).toBeUndefined()
+    expect(document.title).toBe('The app')
   })
 
   it('lists the matching teams as cards linking to their Team places', async () => {

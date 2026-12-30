@@ -20,8 +20,10 @@ export type SearchPlaceQuery = FetchNextPageWhenInViewOptions & {
 }
 
 export type SearchPlacePageProps<TItem> = {
-  /** The page heading, and the document title before the search term */
+  /** The page heading, and the document title before the search term unless `getDocumentTitle` titles the page */
   title: string
+  /** The document title for the search term; `undefined` leaves the app's default */
+  getDocumentTitle?: (searchTerm: string) => string | undefined
   /** The label of the search box */
   searchLabel: string
   /** Shown when the search has no results */
@@ -48,6 +50,7 @@ export const getSearchPlacePageTitle = (title: string, searchTerm: string) =>
  */
 export default function SearchPlacePage<TItem>({
   title,
+  getDocumentTitle,
   searchLabel,
   noResultsText,
   place,
@@ -62,7 +65,9 @@ export default function SearchPlacePage<TItem>({
   const navigate = useNavigate()
   const [searchText, setSearchText] = useState(place.searchTerm)
   useDocumentMetadata({
-    title: getSearchPlacePageTitle(title, place.searchTerm),
+    title: getDocumentTitle
+      ? getDocumentTitle(place.searchTerm)
+      : getSearchPlacePageTitle(title, place.searchTerm),
   })
 
   const ref = useFetchNextPageWhenInView({

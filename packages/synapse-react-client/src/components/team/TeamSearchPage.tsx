@@ -1,6 +1,4 @@
-import SearchPlacePage, {
-  getSearchPlacePageTitle,
-} from '@/components/SearchPlacePage/SearchPlacePage'
+import SearchPlacePage from '@/components/SearchPlacePage/SearchPlacePage'
 import { TeamAvatarIcon } from '@/components/UserOrTeamBadge/useUserOrTeam'
 import { useSearchTeamsInfinite } from '@/synapse-queries/team/useTeam'
 import { useGetTeamMemberCount } from '@/synapse-queries/team/useTeamMembers'
@@ -12,15 +10,13 @@ import {
 import { Card, Link, Stack, Typography } from '@mui/material'
 import { Team } from '@sage-bionetworks/synapse-client'
 import { Link as RouterLink } from 'react-router'
+import { getTeamSearchPageTitle } from './teamPageTitles'
 
 export type TeamSearchPageProps = { place: TeamSearchPlace }
 
 export const TEAM_SEARCH_TITLE = 'Team Search'
 export const FIND_TEAMS_LABEL = 'Find teams'
 export const NO_TEAMS_FOUND_TEXT = 'No teams found.'
-
-export const getTeamSearchPageTitle = (term: string) =>
-  getSearchPlacePageTitle(TEAM_SEARCH_TITLE, term)
 
 function TeamSearchResultCard({ team }: { team: Team }) {
   const { data: memberCount } = useGetTeamMemberCount(team.id!)
@@ -53,6 +49,7 @@ export default function TeamSearchPage({ place }: TeamSearchPageProps) {
   return (
     <SearchPlacePage
       title={TEAM_SEARCH_TITLE}
+      getDocumentTitle={getTeamSearchPageTitle}
       searchLabel={FIND_TEAMS_LABEL}
       noResultsText={NO_TEAMS_FOUND_TEXT}
       place={place}

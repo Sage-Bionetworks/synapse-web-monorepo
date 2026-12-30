@@ -175,6 +175,10 @@ describe('entityPageAreas', () => {
     )
   })
 
+  it('titles a page that names no tab by its entity alone', () => {
+    expect(getEntityPageTitle('Name', 'syn1')).toBe('Name - syn1')
+  })
+
   describe('getEntityAreaPath', () => {
     it.each(ENTITY_AREAS)('names the %s tab of a project', area => {
       expect(

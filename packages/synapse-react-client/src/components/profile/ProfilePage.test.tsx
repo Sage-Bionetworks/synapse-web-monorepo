@@ -241,7 +241,7 @@ describe('ProfilePage', () => {
     expect(await screen.findByText(`Details of ${ME}, owner`)).toBeVisible()
   })
 
-  it("titles the owner's profile and the page with their username", async () => {
+  it("titles the owner's profile, and the page with their name and username", async () => {
     renderPage(`/Profile:${ME}/profile`)
 
     expect(
@@ -251,7 +251,9 @@ describe('ProfilePage', () => {
       }),
     ).toBeVisible()
     expect(screen.getByText(`Details of ${ME}, owner`)).toBeVisible()
-    await waitFor(() => expect(document.title).toBe(MOCK_USER_NAME))
+    await waitFor(() =>
+      expect(document.title).toBe(`First Last (${MOCK_USER_NAME})`),
+    )
   })
 
   it.each([
