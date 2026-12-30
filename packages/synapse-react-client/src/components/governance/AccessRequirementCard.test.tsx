@@ -19,7 +19,13 @@ import {
   AccessRequirement,
   RestrictableObjectType,
 } from '@sage-bionetworks/synapse-client'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  getDefaultNormalizer,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -51,6 +57,12 @@ import {
   DELETE_AR_FIRST_CONFIRM_TEXT,
   DELETE_AR_SUCCESS_TEXT,
 } from './DeleteAccessRequirementButton'
+import {
+  MIGRATE_AR_BUTTON_TEXT,
+  MIGRATE_AR_CONFIRM_TEXT,
+  MIGRATE_AR_HAS_CONTACT_INFO_TEXT,
+  MIGRATE_AR_SUCCESS_TEXT,
+} from './MigrateAccessRequirementButton'
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 
@@ -71,6 +83,7 @@ const EXPECTED_ACT_ACTIONS: Record<ConcreteType, string[] | null> = {
     GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT,
   ],
   'org.sagebionetworks.repo.model.ACTAccessRequirement': [
+    MIGRATE_AR_BUTTON_TEXT,
     REVIEW_DATA_REQUESTORS_TEXT,
     EDIT_AR_TEXT,
   ],
@@ -106,6 +119,7 @@ const EXPECTED_ACTION_IDS: Record<
     'iduReport',
   ],
   'org.sagebionetworks.repo.model.ACTAccessRequirement': [
+    'migrate',
     'reviewDataRequestors',
     'edit',
   ],
@@ -588,6 +602,90 @@ describe('AccessRequirementCard', () => {
       await userEvent.click(
         within(dialog).getByRole('button', { name: 'Delete' }),
       )
+      expect(await within(dialog).findByText(reason)).toBeInTheDocument()
+      expect(displayToast).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Migrate', () => {
+    function serveConversionHandler() {
+      const onConvert = vi.fn()
+      server.use(
+        http.put(
+          `${REPO}/accessRequirement/conversion`,
+          async ({ request }) => {
+            onConvert(await request.json())
+            return HttpResponse.json(MANAGED)
+          },
+        ),
+      )
+      return onConvert
+    }
+
+    it('refuses to migrate a requirement that still has HTML instructions', async () => {
+      serveCardHandlers({ isACT: true })
+      const onConvert = serveConversionHandler()
+      renderCard(LEGACY_ACT)
+      await userEvent.click(
+        await screen.findByRole('button', { name: MIGRATE_AR_BUTTON_TEXT }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        within(dialog).getByText(MIGRATE_AR_HAS_CONTACT_INFO_TEXT, {
+          normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+        }),
+      ).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
+      expect(onConvert).not.toHaveBeenCalled()
+    })
+
+    it('converts a requirement with no HTML instructions once confirmed', async () => {
+      serveCardHandlers({ isACT: true })
+      const onConvert = serveConversionHandler()
+      const accessRequirement = {
+        ...LEGACY_ACT,
+        actContactInfo: '  ',
+      } as AccessRequirement
+      const { queryClient } = renderCard(accessRequirement)
+      queryClient.setQueryData(SUBJECT_LIST_KEY, [accessRequirement])
+      await userEvent.click(
+        await screen.findByRole('button', { name: MIGRATE_AR_BUTTON_TEXT }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        within(dialog).getByText(MIGRATE_AR_CONFIRM_TEXT),
+      ).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
+      await waitFor(() =>
+        expect(onConvert).toHaveBeenCalledWith({
+          accessRequirementId: String(LEGACY_ACT.id),
+          currentVersion: LEGACY_ACT.versionNumber,
+          etag: LEGACY_ACT.etag,
+        }),
+      )
+      await waitFor(() =>
+        expect(displayToast).toHaveBeenCalledWith(
+          MIGRATE_AR_SUCCESS_TEXT,
+          'success',
+        ),
+      )
+      expect(isSubjectListInvalidated(queryClient)).toBe(true)
+    })
+
+    it('shows why the migration failed and reports no success', async () => {
+      serveCardHandlers({ isACT: true })
+      const reason = 'The requirement was modified'
+      server.use(
+        http.put(`${REPO}/accessRequirement/conversion`, () =>
+          HttpResponse.json({ reason }, { status: 409 }),
+        ),
+      )
+      renderCard({ ...LEGACY_ACT, actContactInfo: '' } as AccessRequirement)
+      await userEvent.click(
+        await screen.findByRole('button', { name: MIGRATE_AR_BUTTON_TEXT }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
       expect(await within(dialog).findByText(reason)).toBeInTheDocument()
       expect(displayToast).not.toHaveBeenCalled()
     })

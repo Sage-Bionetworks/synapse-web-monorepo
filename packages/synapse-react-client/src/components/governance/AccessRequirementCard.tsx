@@ -57,7 +57,7 @@ const CARD_LAYOUTS: Record<
     REVIEWED_IN_SYNAPSE_LAYOUT,
   'org.sagebionetworks.repo.model.ACTAccessRequirement': {
     idLabel: AR_ID_LABEL,
-    actions: ['reviewDataRequestors', 'edit'],
+    actions: ['migrate', 'reviewDataRequestors', 'edit'],
   },
   'org.sagebionetworks.repo.model.TermsOfUseAccessRequirement':
     CLICK_WRAP_LAYOUT,
