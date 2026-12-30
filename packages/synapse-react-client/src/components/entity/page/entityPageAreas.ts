@@ -106,6 +106,13 @@ export function isProjectListArea(area: EntityArea): area is ProjectListArea {
   return 'childTypes' in ENTITY_AREA_FACTS[area]
 }
 
+/** The tabs that query a table, view or dataset */
+export type TableArea = Extract<EntityArea, 'tables' | 'datasets'>
+
+export function isTableArea(area: EntityArea): area is TableArea {
+  return area === 'tables' || area === 'datasets'
+}
+
 /** The child types a project-level list tab shows. */
 export function getProjectListTypes(
   area: ProjectListArea,

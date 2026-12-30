@@ -57,7 +57,7 @@ import {
   CHALLENGE_PARTICIPANTS_TITLE,
   EVALUATION_QUEUES_TITLE,
 } from './areas/ChallengeArea'
-import { TABLE_PAGE_SIZE } from './areas/TablesArea'
+import { TABLE_PAGE_SIZE } from './areas/tables/tableQueryHash'
 import EntityPage from './EntityPage'
 import { getProjectListTypes } from './entityPageAreas'
 
