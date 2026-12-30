@@ -517,6 +517,9 @@ export function useCreateAccessApproval(
             String(variables.requirementId),
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllAccessApprovalInfoQueryKey(),
+        }),
         // changes to access requirement eligibility may impact entity actions required
         ...getAllActionsRequiredQueryFilters(keyFactory).map(filter =>
           queryClient.invalidateQueries(filter),
