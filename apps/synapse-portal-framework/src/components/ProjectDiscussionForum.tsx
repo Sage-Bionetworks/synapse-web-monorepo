@@ -1,66 +1,75 @@
-import React from 'react'
-import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import { Box, IconButton } from '@mui/material'
-import { useLocation, useNavigate } from 'react-router'
-import {
-  DiscussionThread,
-  ForumPage,
-} from 'synapse-react-client/components/Forum/index'
+import { useCallback, useMemo } from 'react'
+import { useLocation } from 'react-router'
+import { ErrorBanner } from 'synapse-react-client/components/error/ErrorBanner'
+import { DiscussionForum } from 'synapse-react-client/components/Forum/index'
+import { SynapseSpinner } from 'synapse-react-client/components/LoadingScreen/LoadingScreen'
 import { useGetEntityForum } from 'synapse-react-client/synapse-queries/entity/useGetEntityForum'
 import { getIgnoredQueryFilterSearchParamKey } from 'synapse-react-client/utils/functions/SqlFunctions'
+import type { DiscussionLocation } from 'synapse-react-client/utils/places/DiscussionPlaceToken'
 
-const ProjectDiscussionForum = (): React.ReactNode => {
-  const location = useLocation()
-  const urlSearchParams = new URLSearchParams(location.search)
-  const entityId = urlSearchParams.get('id') ?? ''
-  const threadIdSearchParamKey: string = getIgnoredQueryFilterSearchParamKey(
-    'threadId',
-    'forum',
-  )
-  const threadId = urlSearchParams.get(threadIdSearchParamKey) ?? ''
-  const navigate = useNavigate()
-  const { data: forum } = useGetEntityForum(entityId)
-  const updateThreadId = (threadId?: string) => {
-    const searchParams = new URLSearchParams(location.search)
-    if (threadId) {
-      searchParams.append(threadIdSearchParamKey, threadId)
-    } else {
-      searchParams.delete(threadIdSearchParamKey)
-    }
-    navigate(
-      {
-        pathname: location.pathname,
-        search: searchParams.toString(),
-      },
-      { replace: true },
-    )
+export const THREAD_ID_SEARCH_PARAM_KEY = getIgnoredQueryFilterSearchParamKey(
+  'threadId',
+  'forum',
+)
+export const REPLY_ID_SEARCH_PARAM_KEY = getIgnoredQueryFilterSearchParamKey(
+  'replyId',
+  'forum',
+)
+
+/** The forum location kept in a URL's search parameters */
+export function parseForumSearch(search: string): DiscussionLocation {
+  const searchParams = new URLSearchParams(search)
+  return {
+    threadId: searchParams.get(THREAD_ID_SEARCH_PARAM_KEY) ?? undefined,
+    replyId: searchParams.get(REPLY_ID_SEARCH_PARAM_KEY) ?? undefined,
   }
+}
+
+/** The path that shows `location`, keeping the URL's other search parameters */
+export function getForumSearchPath(
+  pathname: string,
+  search: string,
+  { threadId, replyId }: DiscussionLocation,
+): string {
+  const params = new URLSearchParams(search)
+  params.delete(THREAD_ID_SEARCH_PARAM_KEY)
+  params.delete(REPLY_ID_SEARCH_PARAM_KEY)
   if (threadId) {
-    return (
-      <Box>
-        <IconButton
-          onClick={() => {
-            updateThreadId()
-          }}
-        >
-          <ArrowBackIcon />
-        </IconButton>
-        <DiscussionThread threadId={threadId} limit={20} />
-      </Box>
-    )
-  } else if (forum?.id) {
-    return (
-      <ForumPage
-        forumId={forum.id}
-        limit={20}
-        onClickLink={threadId => {
-          updateThreadId(threadId)
-        }}
-      />
-    )
-  } else {
-    return <></>
+    params.set(THREAD_ID_SEARCH_PARAM_KEY, threadId)
   }
+  if (replyId) {
+    params.set(REPLY_ID_SEARCH_PARAM_KEY, replyId)
+  }
+  return `${pathname}?${params.toString()}`
+}
+
+/** The forum of the project named by the `id` search parameter; the thread shown is kept in the search parameters */
+const ProjectDiscussionForum = () => {
+  const { pathname, search } = useLocation()
+  const projectId = new URLSearchParams(search).get('id') ?? ''
+  const location = useMemo(() => parseForumSearch(search), [search])
+  const { data: forum, isLoading, error } = useGetEntityForum(projectId)
+
+  const getPath = useCallback(
+    (location: DiscussionLocation) =>
+      getForumSearchPath(pathname, search, location),
+    [pathname, search],
+  )
+
+  if (error) {
+    return <ErrorBanner error={error} />
+  }
+  if (isLoading || !forum?.id) {
+    return <SynapseSpinner />
+  }
+  return (
+    <DiscussionForum
+      forumId={forum.id}
+      projectId={projectId}
+      location={location}
+      getPath={getPath}
+    />
+  )
 }
 
 export default ProjectDiscussionForum
