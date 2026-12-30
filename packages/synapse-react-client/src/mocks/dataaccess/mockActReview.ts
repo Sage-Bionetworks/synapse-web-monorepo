@@ -1,11 +1,14 @@
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
 import { mockJsonSchemaAR1 } from '@/mocks/accessRequirement/mockJsonSchemaAccessRequirements'
-import { AccessorGroup } from '@sage-bionetworks/synapse-client'
+import { AccessorGroup, OpenSubmission } from '@sage-bionetworks/synapse-client'
 import {
   MOCK_USER_ID,
   MOCK_USER_ID_2,
   MOCK_USER_ID_3,
 } from '../user/mock_user_profile'
+
+/** The discussion thread of `mockSubmittedSubmission` */
+export const MOCK_SUBMISSION_THREAD_ID = '7001'
 
 const managedArId = String(mockManagedACTAccessRequirement.id)
 
@@ -26,5 +29,13 @@ export const mockAccessorGroups: AccessorGroup[] = [
     accessRequirementId: String(mockJsonSchemaAR1.id),
     submitterId: String(MOCK_USER_ID_3),
     accessorIds: [String(MOCK_USER_ID_3), String(MOCK_USER_ID)],
+  },
+]
+
+export const mockOpenSubmissions: OpenSubmission[] = [
+  { accessRequirementId: managedArId, numberOfSubmittedSubmission: 2 },
+  {
+    accessRequirementId: String(mockJsonSchemaAR1.id),
+    numberOfSubmittedSubmission: 1,
   },
 ]

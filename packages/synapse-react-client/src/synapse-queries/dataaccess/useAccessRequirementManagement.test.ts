@@ -1,4 +1,6 @@
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
+import { MOCK_SUBMISSION_THREAD_ID } from '@/mocks/dataaccess/mockActReview'
+import { mockSubmittedSubmission } from '@/mocks/dataaccess/MockSubmission'
 import { server } from '@/mocks/msw/server'
 import { MOCK_TEAM_ID } from '@/mocks/team/mockTeam'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
@@ -20,6 +22,7 @@ import {
   useGetAccessRequirementPermissions,
   useGetGeneratedAccessRequirement,
   useGetSubjectAccessRequirements,
+  useGetSubmissionForThread,
 } from './useAccessRequirementManagement'
 import { useCreateAccessApproval } from './useAccessRequirements'
 
@@ -229,5 +232,32 @@ describe('useGetAccessRequirementPermissions', () => {
       expect(result.current.data).toEqual({ canReviewSubmissions: true }),
     )
     expect(requestedIds).toEqual([AR_ID])
+  })
+})
+
+describe('useGetSubmissionForThread', () => {
+  it("fetches the thread's submission", async () => {
+    const { result } = renderHook(
+      () => useGetSubmissionForThread(MOCK_SUBMISSION_THREAD_ID),
+      { wrapper: createWrapper() },
+    )
+
+    await waitFor(() =>
+      expect(result.current.data?.id).toBe(mockSubmittedSubmission.id),
+    )
+  })
+
+  it('returns the server error for a non-reviewer', async () => {
+    server.use(
+      http.get(`${REPO}/repo/v1/dataAccessSubmission/thread/:threadId`, () =>
+        HttpResponse.json({ reason: ERROR_REASON }, { status: 403 }),
+      ),
+    )
+    const { result } = renderHook(
+      () => useGetSubmissionForThread(MOCK_SUBMISSION_THREAD_ID),
+      { wrapper: createWrapper() },
+    )
+
+    await waitFor(() => expect(result.current.error?.reason).toBe(ERROR_REASON))
   })
 })

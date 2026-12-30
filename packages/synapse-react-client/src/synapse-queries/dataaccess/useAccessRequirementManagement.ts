@@ -6,6 +6,7 @@ import {
   AccessRequirement,
   AccessRequirementPermissions,
   BatchAccessApprovalInfoResponse,
+  DataaccessSubmission,
   PaginatedResultsOfAccessRequirement,
   RestrictableObjectType,
   SynapseClient,
@@ -127,5 +128,27 @@ export function useGetAccessRequirementPermissions(
       synapseClient.accessRequirementServicesClient.getRepoV1AccessRequirementRequirementIdPermissions(
         { requirementId: accessRequirementId },
       ),
+  })
+}
+
+/** The data access submission a discussion thread belongs to; only reviewers of its access requirement may read it */
+export function getSubmissionForThread(
+  threadId: string,
+  client: SynapseClient,
+): Promise<DataaccessSubmission> {
+  return client.dataAccessServicesClient.getRepoV1DataAccessSubmissionThreadThreadId(
+    { threadId },
+  )
+}
+
+export function useGetSubmissionForThread(
+  threadId: string,
+  options?: Partial<UseQueryOptions<DataaccessSubmission, SynapseClientError>>,
+) {
+  const { keyFactory, synapseClient } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getDataAccessSubmissionForThreadQueryKey(threadId),
+    queryFn: () => getSubmissionForThread(threadId, synapseClient),
   })
 }

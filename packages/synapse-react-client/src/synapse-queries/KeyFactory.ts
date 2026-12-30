@@ -15,6 +15,7 @@ import {
   AccessRequestListRequest,
   AddToDownloadListStatsRequest,
   type RestrictableObjectType,
+  type SubmissionPageRequest,
   DiscussionFilter as DiscussionFilterGenerated,
   DiscussionSearchRequest,
   DiscussionThreadOrder as DiscussionThreadOrderGenerated,
@@ -715,6 +716,33 @@ export class KeyFactory {
 
   public getPublicSubmissionInfoQueryKey(accessRequirementId: string) {
     return this.getKey('publicSubmissionInfo', accessRequirementId)
+  }
+
+  /** Under the reviewer search key, so submission state changes refresh it */
+  public getAccessRequirementSubmissionsQueryKey(
+    request: Omit<SubmissionPageRequest, 'nextPageToken'>,
+  ) {
+    return this.getKey(
+      DATA_ACCESS_SUBMISSION_QUERY_KEY,
+      'search',
+      'reviewer',
+      'accessRequirementSubmissions',
+      request,
+    )
+  }
+
+  /** Under the reviewer search key, so submission state changes refresh it */
+  public getOpenSubmissionsQueryKey() {
+    return this.getKey(
+      DATA_ACCESS_SUBMISSION_QUERY_KEY,
+      'search',
+      'reviewer',
+      'openSubmissions',
+    )
+  }
+
+  public getDataAccessSubmissionForThreadQueryKey(threadId: string) {
+    return this.getKey(DATA_ACCESS_SUBMISSION_QUERY_KEY, 'thread', threadId)
   }
 
   /**
