@@ -54,7 +54,11 @@ import {
   getSynapsePlacePath,
 } from '@/utils/places/SynapsePlaceToken'
 import { REPORT_VIOLATION_URL } from '@/utils/SynapseConstants'
-import { EntityType } from '@sage-bionetworks/synapse-client'
+import {
+  EntityType,
+  RestrictableObjectType,
+} from '@sage-bionetworks/synapse-client'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
 import {
   ENTITY_VIEW_TYPE_MASK_FILE,
   Entity,
@@ -101,7 +105,6 @@ import { ENTITY_ACTION_GUARDS } from './entityActionGuards'
 import { getEntityActionMenuLayout } from './entityActionMenuLayouts'
 import { HOST_OWNED_ENTITY_ACTIONS } from './entityActionNames'
 import {
-  getAccessRequirementsPath,
   getGridSessionPath,
   getSnapshotPath,
   LOGIN_PATH,
@@ -1229,9 +1232,10 @@ describe('useEntityActions', () => {
     const { MANAGE_ACCESS_REQUIREMENTS, REPORT_VIOLATION } =
       result.current.actionConfiguration
     const openWindow = vi.spyOn(window, 'open').mockReturnValue(null)
-    const accessRequirementsPath = getAccessRequirementsPath(
-      MOCK_ENTITY_ACTIONS_ENTITY_ID,
-    )
+    const accessRequirementsPath = getAccessRequirementsPath({
+      id: MOCK_ENTITY_ACTIONS_ENTITY_ID,
+      type: RestrictableObjectType.ENTITY,
+    })
 
     expect(MANAGE_ACCESS_REQUIREMENTS.href).toBe(accessRequirementsPath)
     click(MANAGE_ACCESS_REQUIREMENTS.onClick)
@@ -1594,7 +1598,10 @@ describe('an action the page requests', () => {
 
     await waitFor(() =>
       expect(getLocation().pathname).toBe(
-        getAccessRequirementsPath(bundle.entity.id!),
+        getAccessRequirementsPath({
+          id: bundle.entity.id!,
+          type: RestrictableObjectType.ENTITY,
+        }),
       ),
     )
   })

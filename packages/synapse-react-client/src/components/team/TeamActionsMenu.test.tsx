@@ -1,12 +1,12 @@
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
-import { Team } from '@sage-bionetworks/synapse-client'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { RestrictableObjectType, Team } from '@sage-bionetworks/synapse-client'
 import { render, screen } from '@testing-library/react'
 import userEvent, { UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import TeamActionsMenu, {
   DELETE_TEAM_TEXT,
   EDIT_TEAM_TEXT,
-  getTeamAccessRequirementsPath,
   INVITE_USER_TEXT,
   LEAVE_TEAM_TEXT,
   MANAGE_ACCESS_REQUIREMENTS_TEXT,
@@ -99,10 +99,10 @@ describe('TeamActionsMenu', () => {
       screen.getByRole('menuitem', { name: MANAGE_ACCESS_REQUIREMENTS_TEXT }),
     )
     expect(router.state.location.pathname).toBe(
-      getTeamAccessRequirementsPath(TEAM_ID),
-    )
-    expect(getTeamAccessRequirementsPath(TEAM_ID)).toBe(
-      '/AccessRequirements:ID=9001&TYPE=TEAM',
+      getAccessRequirementsPath({
+        id: TEAM_ID,
+        type: RestrictableObjectType.TEAM,
+      }),
     )
   })
 

@@ -28,11 +28,9 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { MouseEvent } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import {
-  DOWNLOAD_CART_PATH,
-  getAccessRequirementsPath,
-  LOGIN_PATH,
-} from '../entityActionPaths'
+import { DOWNLOAD_CART_PATH, LOGIN_PATH } from '../entityActionPaths'
+import { getAccessRequirementsPath } from '@/utils/places/AccessRequirementPlaceToken'
+import { RestrictableObjectType } from '@sage-bionetworks/synapse-client'
 import { getPortalFileHandleServletUrl } from '@/synapse-client/SynapseClient'
 import {
   CONTAINER_PROGRAMMATIC_OPTIONS_TITLE,
@@ -226,10 +224,14 @@ describe('useEntityDownloadActions', () => {
 
       expect(result.current.actions.DOWNLOAD_FILE).toEqual({ disabled: true })
       const openExternalFile = result.current.actions.OPEN_EXTERNAL_FILE!
-      expect(openExternalFile.href).toBe(getAccessRequirementsPath(FILE_ID))
+      const accessRequirementsPath = getAccessRequirementsPath({
+        id: FILE_ID,
+        type: RestrictableObjectType.ENTITY,
+      })
+      expect(openExternalFile.href).toBe(accessRequirementsPath)
       const preventDefault = click(openExternalFile.onClick)
       expect(preventDefault).toHaveBeenCalled()
-      expectLocation(getAccessRequirementsPath(FILE_ID))
+      expectLocation(accessRequirementsPath)
     })
 
     it('asks for keys to the bucket of a file in an external object store', async () => {
