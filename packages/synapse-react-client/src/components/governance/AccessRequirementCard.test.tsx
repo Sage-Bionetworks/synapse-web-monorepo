@@ -22,6 +22,7 @@ import AccessRequirementCard, {
   CLICK_WRAP_AR_ID_LABEL,
   UNSUPPORTED_AR_TYPE_TEXT,
 } from './AccessRequirementCard'
+import { ENTITIES_COVERED_TITLE } from './AccessRequirementSubjectsCovered'
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 
@@ -53,6 +54,10 @@ const JSON_SCHEMA =
 const LEGACY_ACT =
   mockAccessRequirementsByType[
     'org.sagebionetworks.repo.model.ACTAccessRequirement'
+  ]
+const LOCK =
+  mockAccessRequirementsByType[
+    'org.sagebionetworks.repo.model.LockAccessRequirement'
   ]
 const SUBJECT = { id: 'syn12664802', type: RestrictableObjectType.ENTITY }
 
@@ -109,7 +114,7 @@ describe('AccessRequirementCard', () => {
     const accessRequirement = mockAccessRequirementsByType[concreteType]
     const isSupported = !UNSUPPORTED_TYPES[concreteType]
 
-    it('shows the ACT its ID', async () => {
+    it('shows the ACT its ID and what it covers', async () => {
       serveCardHandlers({ isACT: true })
       renderCard(accessRequirement)
       if (!isSupported) {
@@ -123,6 +128,9 @@ describe('AccessRequirementCard', () => {
         : AR_ID_LABEL
       expect(
         await screen.findByText(`${idLabel} ${accessRequirement.id}`),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { name: ENTITIES_COVERED_TITLE }),
       ).toBeInTheDocument()
     })
 
@@ -139,6 +147,7 @@ describe('AccessRequirementCard', () => {
       await waitFor(() =>
         expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
       )
+      expect(screen.queryByText(ENTITIES_COVERED_TITLE)).not.toBeInTheDocument()
       expect(
         screen.queryByText(
           new RegExp(`${AR_ID_LABEL}|${CLICK_WRAP_AR_ID_LABEL}`),
@@ -167,6 +176,16 @@ describe('AccessRequirementCard', () => {
       ).not.toBeInTheDocument()
     },
   )
+
+  it('links each team the requirement covers to its Team page', async () => {
+    serveCardHandlers({ isACT: true })
+    renderCard(LOCK)
+    const team = await screen.findByRole('list', { name: 'Teams covered' })
+    expect(within(team).getByRole('link')).toHaveAttribute(
+      'href',
+      `/Team:${MOCK_TEAM_ID}`,
+    )
+  })
 
   it('opens the ACT service desk to request a legacy ACT requirement', async () => {
     serveCardHandlers({ isACT: false })
