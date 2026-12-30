@@ -110,9 +110,7 @@ export function useGetEntityHeaders(
 export function useGetEntityHeader(
   entityId: string = '',
   versionNumber?: number,
-  options?: Partial<
-    UseQueryOptions<EntityHeader | undefined, SynapseClientError>
-  >,
+  options?: Partial<UseQueryOptions<EntityHeader | null, SynapseClientError>>,
 ) {
   const { accessToken, keyFactory } = useSynapseContext()
   if (entityId) {

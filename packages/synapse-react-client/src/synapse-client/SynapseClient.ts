@@ -1302,19 +1302,19 @@ export const getEntityAlias = (alias: string, accessToken?: string) => {
 /**
  * Get the EntityHeader for a single entity.
  *
- * Note that this will not throw an error if not found or unauthorized.
- * See https://sagebionetworks.jira.com/browse/PLFM-7989
+ * Resolves to `null`, rather than throwing, if the entity is not found or the caller cannot read it
+ * (a query cache cannot hold `undefined`). See https://sagebionetworks.jira.com/browse/PLFM-7989
  */
 export const getEntityHeader = async (
   entityId: string,
   versionNumber?: number,
   accessToken?: string,
-): Promise<EntityHeader | undefined> => {
+): Promise<EntityHeader | null> => {
   const batchResult = await getEntityHeaders(
     [{ targetId: entityId, targetVersionNumber: versionNumber }],
     accessToken,
   )
-  return batchResult.results[0]
+  return batchResult.results[0] ?? null
 }
 
 /**
