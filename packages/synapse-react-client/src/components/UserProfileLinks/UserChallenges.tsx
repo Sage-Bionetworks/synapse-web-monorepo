@@ -47,32 +47,28 @@ export default function UserChallenges({ userId }: UserChallengesProps) {
 
   return (
     <>
-      {allRows.length > 0 && (
-        <>
-          {allRows.map((item: ChallengeWithProjectHeader) => {
-            if (item && item.challenge && item.projectHeader) {
-              // another option may be to use an EntityLink
-              return (
-                <p key={`user-challenge-list-item-${item.challenge.projectId}`}>
-                  <a
-                    target="_self"
-                    rel="noopener noreferrer"
-                    href={getSynapsePlacePath({
-                      entityId: item.challenge.projectId,
-                      area: 'challenge',
-                    })}
-                  >
-                    {item.projectHeader.name}
-                  </a>
-                </p>
-              )
-            } else return false
-          })}
-          {/* To trigger loading the next page */}
-          <div ref={ref} />
-        </>
-      )}
-      {!isFetching && allRows.length == 0 && <div>Empty</div>}
+      {allRows.map((item: ChallengeWithProjectHeader) => {
+        if (item && item.challenge && item.projectHeader) {
+          // another option may be to use an EntityLink
+          return (
+            <p key={`user-challenge-list-item-${item.challenge.projectId}`}>
+              <a
+                target="_self"
+                rel="noopener noreferrer"
+                href={getSynapsePlacePath({
+                  entityId: item.challenge.projectId,
+                  area: 'challenge',
+                })}
+              >
+                {item.projectHeader.name}
+              </a>
+            </p>
+          )
+        } else return false
+      })}
+      {/* To trigger loading the next page, even after a page whose challenges were all left out */}
+      {hasNextPage && <div ref={ref} />}
+      {!isFetching && !hasNextPage && allRows.length == 0 && <div>Empty</div>}
       {isLoading && <SkeletonTable numRows={5} numCols={1} />}
     </>
   )
