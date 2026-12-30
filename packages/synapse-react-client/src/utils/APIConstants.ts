@@ -161,16 +161,7 @@ export const TEAM_ID_MEMBER_ID = (
 export const TEAM_MEMBERS = (teamId: string | number) =>
   `${REPO}/teamMembers/${teamId}`
 
-const notificationUnsubscribeEndpoint = 'https://www.synapse.org/SignedToken:'
-const teamEndpoint = 'https://www.synapse.org/Team:'
-
-export const TEAM_MEMBER = `${REPO}/teamMember/?teamEndpoint=${teamEndpoint}&notificationUnsubscribeEndpoint=${notificationUnsubscribeEndpoint}`
-export const TEAM_ID_MEMBER_ID_WITH_NOTIFICATION = (
-  teamId: string | number,
-  memberId: string | number,
-) =>
-  TEAM_ID_MEMBER_ID(teamId, memberId) +
-  `?teamEndpoint=${teamEndpoint}&notificationUnsubscribeEndpoint=${notificationUnsubscribeEndpoint}`
+export const TEAM_MEMBER = `${REPO}/teamMember`
 export const MEMBERSHIP_INVITATION = (id: string) =>
   `${REPO}/membershipInvitation/${id}`
 export const INVITEE_VERIFICATION_SIGNED_TOKEN = (id: string) =>

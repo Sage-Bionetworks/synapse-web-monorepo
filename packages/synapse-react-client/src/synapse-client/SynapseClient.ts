@@ -70,7 +70,6 @@ import {
   SEARCH_QUERY_ASYNC_START,
   TEAM,
   TEAM_ID_MEMBER_ID,
-  TEAM_ID_MEMBER_ID_WITH_NOTIFICATION,
   TEAM_MEMBER,
   TEAM_MEMBERS,
   TERMS_OF_USE,
@@ -103,6 +102,11 @@ import { calculateFriendlyFileSize } from '@/utils/functions/calculateFriendlyFi
 import { dispatchDownloadListChangeEvent } from '@/utils/functions/dispatchDownloadListChangeEvent'
 import { removeUndefined } from '@/utils/functions/ObjectUtils'
 import { sanitize } from '@/utils/functions/SanitizeHtmlUtils'
+import {
+  getMembershipRequestEmailEndpoints,
+  getSignedTokenEndpoint,
+  getTeamMemberEmailEndpoints,
+} from '@/utils/places/SignedTokenPlaceToken'
 import * as SynapseConstants from '@/utils/SynapseConstants'
 import {
   ACCESS_TOKEN_COOKIE_KEY,
@@ -1708,7 +1712,7 @@ export const addTeamMemberWithToken = (
   joinTeamSignedToken: JoinTeamSignedToken,
 ): Promise<ResponseMessage> => {
   return doPut<ResponseMessage>(
-    TEAM_MEMBER,
+    `${TEAM_MEMBER}?${new URLSearchParams(getTeamMemberEmailEndpoints()).toString()}`,
     joinTeamSignedToken,
     undefined,
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -1725,7 +1729,7 @@ export const addTeamMemberAsAuthenticatedUserOrAdmin = (
   accessToken: string,
 ) => {
   return doPut<void>(
-    TEAM_ID_MEMBER_ID_WITH_NOTIFICATION(teamId, memberId),
+    `${TEAM_ID_MEMBER_ID(teamId, memberId)}?${new URLSearchParams(getTeamMemberEmailEndpoints()).toString()}`,
     undefined,
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
@@ -1853,7 +1857,7 @@ export const createMembershipRequest = (
   membershipRequest: CreateMembershipRequestRequest,
   accessToken?: string,
 ): Promise<MembershipRequest> => {
-  const url = `/repo/v1/membershipRequest`
+  const url = `${REPO}/membershipRequest?${new URLSearchParams(getMembershipRequestEmailEndpoints()).toString()}`
   return doPost<MembershipRequest>(
     url,
     membershipRequest,
@@ -5511,9 +5515,7 @@ const getMessageToUser = async (
   const messageToUser: Partial<MessageToUser> = {
     recipients,
     subject,
-    notificationUnsubscribeEndpoint: `${getEndpoint(
-      BackendDestinationEnum.PORTAL_ENDPOINT,
-    )}SignedToken:`,
+    notificationUnsubscribeEndpoint: getSignedTokenEndpoint(),
     fileHandleId: uploadedFileResult.fileHandleId,
   }
   return messageToUser

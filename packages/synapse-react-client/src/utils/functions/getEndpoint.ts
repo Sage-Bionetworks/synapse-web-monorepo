@@ -61,6 +61,17 @@ export const getEndpoint = (endpoint: BackendDestinationEnum): string => {
   return REPO
 }
 
+/**
+ * The portal endpoint as an absolute URL, for links that leave the page, such as the ones Synapse puts in emails. The
+ * portal endpoint is the current origin's root (`/`) on synapse.org hosts.
+ */
+export function getAbsolutePortalEndpoint(): string {
+  return new URL(
+    getEndpoint(BackendDestinationEnum.PORTAL_ENDPOINT),
+    globalThis.location?.origin,
+  ).href
+}
+
 export type SynapseStack =
   | 'production'
   | 'staging'

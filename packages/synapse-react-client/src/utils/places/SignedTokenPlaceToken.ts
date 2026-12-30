@@ -1,3 +1,4 @@
+import { getAbsolutePortalEndpoint } from '@/utils/functions/getEndpoint'
 import { SignedTokenInterface } from '@sage-bionetworks/synapse-client'
 import { splitPlaceToken } from './PlaceUrl'
 
@@ -38,4 +39,38 @@ export function decodeSignedToken<T = SignedTokenInterface>(hex: string): T {
 /** Whether a principal or team ID from an untrusted source, such as a signed token, is a Synapse ID (digits only) */
 export function isNumericId(id: unknown): id is string {
   return typeof id === 'string' && NUMERIC_ID_REGEX.test(id)
+}
+
+/** The endpoint Synapse emails append a signed token to, e.g. to unsubscribe or to accept an invitation or request */
+export function getSignedTokenEndpoint(): string {
+  return `${getAbsolutePortalEndpoint()}SignedToken:`
+}
+
+/** The endpoint Synapse emails append a team ID to, to link to the team */
+export function getTeamEndpoint(): string {
+  return `${getAbsolutePortalEndpoint()}Team:`
+}
+
+/** The links of the email Synapse sends when a user joins a team */
+export function getTeamMemberEmailEndpoints() {
+  return {
+    teamEndpoint: getTeamEndpoint(),
+    notificationUnsubscribeEndpoint: getSignedTokenEndpoint(),
+  }
+}
+
+/** The links of the email Synapse sends a team invitation's invitee */
+export function getInvitationEmailEndpoints() {
+  return {
+    acceptInvitationEndpoint: getSignedTokenEndpoint(),
+    notificationUnsubscribeEndpoint: getSignedTokenEndpoint(),
+  }
+}
+
+/** The links of the email Synapse sends a team's managers about a request to join */
+export function getMembershipRequestEmailEndpoints() {
+  return {
+    acceptRequestEndpoint: getSignedTokenEndpoint(),
+    notificationUnsubscribeEndpoint: getSignedTokenEndpoint(),
+  }
 }
