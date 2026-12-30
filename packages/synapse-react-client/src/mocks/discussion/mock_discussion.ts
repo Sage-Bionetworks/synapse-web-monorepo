@@ -66,6 +66,24 @@ export const mockDiscussionReplyBundle: DiscussionReplyBundle = {
   threadId: mockDiscussionThreadBundle.id,
 }
 
+export const mockDiscussionReplyBundle2: DiscussionReplyBundle = {
+  ...mockDiscussionReplyBundle,
+  id: '124',
+  createdBy: mockUserProfileData.ownerId,
+  createdOn: '2022-09-29',
+  modifiedOn: '2022-09-29',
+  messageKey: 'reply-124-message',
+}
+
+export const mockDeletedDiscussionReplyBundle: DiscussionReplyBundle = {
+  ...mockDiscussionReplyBundle,
+  id: '125',
+  createdOn: '2022-09-30',
+  modifiedOn: '2022-09-30',
+  messageKey: 'reply-125-message',
+  isDeleted: true,
+}
+
 export const mockDeletedDiscussionThreadBundle: DiscussionThreadBundle = {
   ...mockDiscussionThreadBundle,
   id: '777',
@@ -80,6 +98,12 @@ export const mockDiscussionThreadBundles: DiscussionThreadBundle[] = [
   mockDiscussionThreadBundle,
   mockDiscussionThreadBundle2,
   mockDeletedDiscussionThreadBundle,
+]
+
+export const mockDiscussionReplyBundles: DiscussionReplyBundle[] = [
+  mockDiscussionReplyBundle,
+  mockDiscussionReplyBundle2,
+  mockDeletedDiscussionReplyBundle,
 ]
 
 /** The markdown the mocked message store serves for a message key it was not given a body for */
