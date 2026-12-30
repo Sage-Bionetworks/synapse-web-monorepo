@@ -48,9 +48,9 @@ type RestoredQuery = {
 
 /**
  * The query of a table's Tables or Datasets tab, kept in the URL's hash as SynapseWebClient does (SWC-6854): each query
- * that succeeds adds a history entry naming it, unless it is the default query or the one the hash already names, and
- * Back or Forward shows the query of the hash they go to. A query of another entity or version opens its page
- * (SWC-4942).
+ * that succeeds adds a history entry naming it, unless it is the one the hash already names, and Back or Forward shows
+ * the query of the hash they go to. The default query's entry has no hash. A query of another entity or version opens
+ * its page (SWC-4942).
  */
 export function useTableEntityQuery(
   target: ReadyEntityPageTarget,
@@ -140,12 +140,10 @@ export function useTableEntityQuery(
       // Writing the query already shown would add an entry that drops the Forward history. Queries are compared, not
       // tokens: SynapseWebClient writes its JSON differently, and a browser may escape a token.
       const shownQuery = decodeTableQueryHash(shownHash) ?? defaultQuery
-      if (
-        !isSameTableQuery(query, defaultQuery) &&
-        !isSameTableQuery(query, shownQuery)
-      ) {
-        setWrittenHash(hash)
-        void navigate({ pathname, search, hash })
+      if (!isSameTableQuery(query, shownQuery)) {
+        const newHash = isSameTableQuery(query, defaultQuery) ? '' : hash
+        setWrittenHash(newHash)
+        void navigate({ pathname, search, hash: newHash })
       }
     },
     [

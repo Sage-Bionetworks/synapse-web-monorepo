@@ -208,18 +208,28 @@ describe('useTableEntityQuery', () => {
     expect(state.initQuery).toEqual(DEFAULT_QUERY)
   })
 
-  it('adds no history entry for the default query or the query the hash already names', async () => {
+  it('adds no history entry for the query the hash already names', async () => {
     const hash = encodeTableQueryHash(SORTED_QUERY)
     const router = renderQuery(TABLE_PATH + hash)
     const { key } = router.state.location
 
     await runQuery(SORTED_QUERY)
-    expect(router.state.location.key).toBe(key)
 
-    const defaultWithoutOffset = { ...DEFAULT_QUERY, offset: undefined }
-    await runQuery(defaultWithoutOffset)
     expect(router.state.location.key).toBe(key)
     expect(router.state.location.hash).toBe(hash)
+  })
+
+  it('adds a history entry with no hash when the query returns to the default', async () => {
+    const router = renderQuery(TABLE_PATH + encodeTableQueryHash(SORTED_QUERY))
+
+    await runQuery({ ...DEFAULT_QUERY, offset: undefined })
+
+    // Reloading or sharing the URL shows the default query, not the one before it
+    expect(router.state.location.hash).toBe('')
+    expect(router.state.location.pathname).toBe(TABLE_PATH)
+    expect(router.state.historyAction).toBe('PUSH')
+    // The query shown is the one written, so it isn't started over
+    expect(state.restoreCount).toBe(0)
   })
 
   it.each([
