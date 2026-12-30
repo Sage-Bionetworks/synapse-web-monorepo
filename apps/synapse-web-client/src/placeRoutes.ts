@@ -211,7 +211,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   ACTDataAccessSubmissions: {},
   ACTDataAccessSubmissionDashboard: {},
   ACTAccessApprovals: {},
-  EmailInvitation: {},
+  EmailInvitation: {
+    view: {
+      Component: lazy(() => import('./places/EmailInvitationPage')),
+      isOpenToAnyone: true,
+    },
+  },
   // The token is hex, which needs no decoding
   PasswordResetSignedToken: {
     redirect: (token, request) =>
