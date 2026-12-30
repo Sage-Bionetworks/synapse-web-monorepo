@@ -48,6 +48,8 @@ Release images are published to ECR by `.github/workflows/publish-synapse-web-cl
 
 That `sub` condition is only as strong as the control over who can create those tags: anyone who can push a `synapse-web-client/v*` tag can run the workflow from it and push to ECR. The repository therefore needs a tag ruleset (Settings → Rules → Rulesets) targeting `synapse-web-client/v*` that restricts creation, update and deletion to the release maintainers (its bypass list).
 
+Pull requests that touch the app, the workspace packages or the lockfile check the image (built the same way) with `.github/workflows/synapse-web-client-image.yml`.
+
 ## Environment variables (runtime)
 
 | Variable                  | Default                                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
