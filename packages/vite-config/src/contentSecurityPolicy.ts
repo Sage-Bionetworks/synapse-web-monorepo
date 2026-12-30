@@ -278,12 +278,21 @@ export function getSynapseEndpointsFromEnv(
   return { repo, portal }
 }
 
-// Host of the presigned URLs that each stack's repo returns for Synapse-managed files. Stacks not listed (e.g. a
-// local repo) get no file download host.
 const FILE_DOWNLOAD_ORIGIN_BY_REPO_ORIGIN: Record<string, string> = {
   'https://repo-prod.prod.sagebase.org': 'https://data.prod.sagebase.org',
   'https://repo-staging.prod.sagebase.org': 'https://data.prod.sagebase.org',
   'https://repo-dev.dev.sagebase.org': 'https://data.dev.sagebase.org',
+}
+
+/**
+ * The origin of the presigned URLs a stack's repo returns for Synapse-managed files (CloudFront), e.g.
+ * `https://data.prod.sagebase.org` for prod. Undefined for stacks without one, e.g. a local repo.
+ * @param repoEndpoint any URL on the stack's repo
+ */
+export function getSynapseFileDownloadOrigin(
+  repoEndpoint: string,
+): string | undefined {
+  return FILE_DOWNLOAD_ORIGIN_BY_REPO_ORIGIN[new URL(repoEndpoint).origin]
 }
 
 /** The Synapse REST API, web client servlets, and file download host of a stack. */
@@ -292,7 +301,7 @@ export function getSynapseSources(
 ): AllowedSource[] {
   const repo = new URL(endpoints.repo).origin
   const portal = new URL(endpoints.portal).origin
-  const fileDownloads = FILE_DOWNLOAD_ORIGIN_BY_REPO_ORIGIN[repo]
+  const fileDownloads = getSynapseFileDownloadOrigin(repo)
   return [
     {
       source: repo,
