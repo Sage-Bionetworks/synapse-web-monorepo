@@ -36,6 +36,11 @@ import {
   mockEntityWikiPage,
 } from 'synapse-react-client/mocks/mockWiki'
 import { WIKI_ALIASES } from 'synapse-react-client/utils/places/WikiPlaceToken'
+import { SYNAPSE_FORUM_PROJECT_ID } from 'synapse-react-client/utils/places/DiscussionPlaceToken'
+import {
+  MOCK_FORUM_ID,
+  mockDiscussionThreadBundle,
+} from 'synapse-react-client/mocks/discussion/mock_discussion'
 import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
   AGENT_SESSION,
@@ -72,6 +77,7 @@ import Root, {
 import { PLACE_ROUTES } from './placeRoutes'
 import { CURATOR_DASHBOARD_TITLE } from './places/CuratorDashboardPage'
 import { GRID_TITLE } from './places/GridPage'
+import { SYNAPSE_FORUM_TITLE } from './places/SynapseForumPage'
 import {
   DATA_CATALOG_DESCRIPTION,
   DATA_CATALOG_TITLE,
@@ -337,6 +343,22 @@ const PLACE_PAGES = {
     token: `${MOCK_FILE_ENTITY_ID}/ENTITY/${mockEntityWikiPage.id}`,
     content: mockEntityWikiPage.markdown,
     handlers: [],
+  },
+  SynapseForum: {
+    token: 'default',
+    title: SYNAPSE_FORUM_TITLE,
+    // A thread of the mock forum, whose threads the default discussion handlers serve
+    content: mockDiscussionThreadBundle.title,
+    handlers: [
+      http.get(
+        `${REPO}/repo/v1/project/${SYNAPSE_FORUM_PROJECT_ID}/forum`,
+        () =>
+          HttpResponse.json({
+            id: MOCK_FORUM_ID,
+            projectId: SYNAPSE_FORUM_PROJECT_ID,
+          }),
+      ),
+    ],
   },
 } satisfies Partial<Record<PlacePrefix, PageExpectation>>
 

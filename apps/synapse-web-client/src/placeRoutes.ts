@@ -177,7 +177,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
   SignedToken: {},
   Error: {},
   ACT: {},
-  SynapseForum: {},
+  SynapseForum: {
+    view: {
+      Component: lazy(() => import('./places/SynapseForumPage')),
+      isOpenToAnyone: true,
+    },
+  },
   Subscription: {},
   AccessRequirements: {},
   AccessRequirement: {},
