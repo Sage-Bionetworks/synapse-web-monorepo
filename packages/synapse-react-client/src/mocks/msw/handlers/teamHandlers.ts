@@ -537,6 +537,30 @@ export function getTeamMemberCountHandler(backendOrigin: string) {
   )
 }
 
+/**
+ * Serves `PUT /team/:id/member/:principalId/permission?isAdmin=`. The path is not in the OpenAPI spec (PLFM-10244);
+ * the client calls it through the hand-written TeamMemberPermissionServicesApi.
+ */
+export function getSetTeamMemberPermissionHandler(backendOrigin: string) {
+  return http.put(
+    `${backendOrigin}/repo/v1/team/:teamId/member/:memberId/permission`,
+    ({ params, request }) => {
+      const teamMember = findTeamMember(
+        params.teamId as string,
+        params.memberId as string,
+      )
+      if (!teamMember) {
+        return notFound(
+          `${params.memberId} is not a member of team ${params.teamId}`,
+        )
+      }
+      teamMember.isAdmin =
+        new URL(request.url).searchParams.get('isAdmin') === 'true'
+      return new HttpResponse(null, { status: 200 })
+    },
+  )
+}
+
 /** Serves `DELETE /team/:id/member/:principalId`: removes the member from the team */
 export function getDeleteTeamMemberHandler(backendOrigin: string) {
   return http.delete(
@@ -652,6 +676,7 @@ export default function getAllTeamHandlers(
     getSearchTeamsHandler(backendOrigin),
     getTeamMembershipStatusHandler(backendOrigin),
     getTeamMemberHandler(backendOrigin),
+    getSetTeamMemberPermissionHandler(backendOrigin),
     getUpdateTeamMembershipStatusHandler(backendOrigin, invitations),
     getDeleteTeamMemberHandler(backendOrigin),
     getTeamMembersHandler(backendOrigin),
