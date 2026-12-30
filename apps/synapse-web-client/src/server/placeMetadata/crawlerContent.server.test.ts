@@ -15,6 +15,7 @@ import {
 } from '../../placeMetadata'
 import { findPlaceView } from '../../placeRoutes'
 import { createServerSynapseClient } from '../synapseClient.server'
+import { MAX_CONCURRENT_CRAWLER_REQUESTS } from './crawlerBudget.server'
 import {
   MAX_CHILD_PAGES,
   MAX_THREAD_PAGES,
@@ -24,10 +25,16 @@ import {
   createPlaceMetadataSource,
   CRAWLER_CONTENT_TIMEOUT_MS,
   type GetPlaceMetadata,
+  MAX_DETAILS_LENGTH,
 } from './getPlaceMetadata.server'
+import {
+  CRAWLER_REPLY_COUNT,
+  MAX_REPLY_TEXT_LENGTH,
+} from './synapseMetadata.server'
 import { CRAWLER_MEMBER_COUNT } from './teamMetadata.server'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const MESSAGE_ORIGIN = 'https://discussion-messages.example.org'
 
 let getPlaceMetadata: GetPlaceMetadata
 
@@ -189,6 +196,37 @@ describe('getPlaceMetadata for crawlers', () => {
     expect(unhandledRequests.splice(0)).toEqual([])
   })
 
+  it("gives a crawler a long wiki's and a thread message's whole text", async () => {
+    const text = Array.from(
+      { length: 2_000 },
+      (_, index) => `word${index}`,
+    ).join(' ')
+    mockEntity('syn5800', { wikiMarkdown: text })
+    mockNoChildren('syn5800')
+    mockForum('syn5800', () => threadPage(0, 0))
+    server.use(
+      http.get(`${REPO}/repo/v1/thread/7800`, () =>
+        HttpResponse.json({ id: '7800', title: 'Long', messageKey: 'long' }),
+      ),
+      http.get(`${REPO}/repo/v1/thread/messageUrl`, () =>
+        HttpResponse.json({ messageUrl: `${MESSAGE_ORIGIN}/long` }),
+      ),
+      http.get(`${MESSAGE_ORIGIN}/long`, () => HttpResponse.text(text)),
+      http.get(`${REPO}/repo/v1/thread/7800/replies`, () =>
+        HttpResponse.json({ results: [] }),
+      ),
+    )
+
+    for (const path of [
+      '/Synapse:syn5800',
+      '/Synapse:syn5800/discussion/threadId=7800',
+    ]) {
+      const metadata = await loadForCrawler(path)
+      expect(metadata?.description).toBe(text)
+      expect(metadata?.summary?.text).toBe(text)
+    }
+  })
+
   it("describes an entity with its facts, creator, project's threads and children", async () => {
     mockEntity('syn5000', {
       description: 'A study of cells',
@@ -297,6 +335,113 @@ describe('getPlaceMetadata for crawlers', () => {
         details: ['syn5100', 'Stable description', 'release: 3', 'noindex: '],
       },
     })
+  })
+
+  it("reads a thread's replies a few at a time, and keeps each reply's text and all of them within their limits", async () => {
+    let inFlight = 0
+    let maxInFlight = 0
+    mockEntity('syn5400')
+    server.use(
+      http.get(`${REPO}/repo/v1/thread/7400`, () =>
+        HttpResponse.json({ id: '7400', title: 'Busy' }),
+      ),
+      http.get(`${REPO}/repo/v1/thread/7400/replies`, () =>
+        HttpResponse.json({
+          results: Array.from({ length: CRAWLER_REPLY_COUNT }, (_, index) => ({
+            messageKey: `reply${index}`,
+          })),
+        }),
+      ),
+      http.get(`${REPO}/repo/v1/reply/messageUrl`, ({ request }) =>
+        HttpResponse.json({
+          messageUrl: `${MESSAGE_ORIGIN}/${new URL(request.url).searchParams.get('messageKey')}`,
+        }),
+      ),
+      http.get(`${MESSAGE_ORIGIN}/:reply`, async () => {
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        await delay(5)
+        inFlight--
+        return HttpResponse.text('x'.repeat(2 * MAX_REPLY_TEXT_LENGTH))
+      }),
+    )
+
+    const details =
+      (await loadForCrawler('/Synapse:syn5400/discussion/threadId=7400'))
+        ?.summary?.details ?? []
+
+    expect(maxInFlight).toBe(MAX_CONCURRENT_CRAWLER_REQUESTS)
+    expect(details.length).toBeGreaterThan(0)
+    expect(details.every(text => text.length <= MAX_REPLY_TEXT_LENGTH)).toBe(
+      true,
+    )
+    expect(details.join('').length).toBe(MAX_DETAILS_LENGTH)
+  })
+
+  it("describes a thread with its message, its author and its newest replies' text", async () => {
+    const replyParameters: Record<string, string>[] = []
+    mockProfile('4300', ADA)
+    server.use(
+      http.get(`${REPO}/repo/v1/thread/7300`, () =>
+        HttpResponse.json({
+          id: '7300',
+          title: 'How do I upload?',
+          messageKey: 'thread7300',
+          createdBy: '4300',
+        }),
+      ),
+      http.get(`${REPO}/repo/v1/thread/messageUrl`, ({ request }) =>
+        HttpResponse.json({
+          messageUrl: `${MESSAGE_ORIGIN}/${new URL(request.url).searchParams.get('messageKey')}`,
+        }),
+      ),
+      http.get(`${REPO}/repo/v1/thread/7300/replies`, ({ request }) => {
+        replyParameters.push(
+          Object.fromEntries(new URL(request.url).searchParams.entries()),
+        )
+        return HttpResponse.json({
+          results: [{ messageKey: 'reply1' }, { messageKey: 'reply2' }],
+        })
+      }),
+      http.get(`${REPO}/repo/v1/reply/messageUrl`, ({ request }) =>
+        HttpResponse.json({
+          messageUrl: `${MESSAGE_ORIGIN}/${new URL(request.url).searchParams.get('messageKey')}`,
+        }),
+      ),
+      http.get(`${MESSAGE_ORIGIN}/thread7300`, () =>
+        HttpResponse.text('Use the *upload* button.'),
+      ),
+      http.get(`${MESSAGE_ORIGIN}/reply1`, () =>
+        HttpResponse.text('It worked.'),
+      ),
+      http.get(`${MESSAGE_ORIGIN}/reply2`, () =>
+        HttpResponse.text('**Thanks**'),
+      ),
+    )
+
+    expect(
+      await loadForCrawler('/Synapse:syn5300/discussion/threadId=7300'),
+    ).toMatchObject({
+      title: 'How do I upload?',
+      summary: {
+        heading: 'How do I upload?',
+        text: 'Use the upload button.',
+        details: ['It worked.', 'Thanks'],
+        links: [
+          {
+            href: '/Profile:4300',
+            label: 'Ada Lovelace (ada)',
+            description: 'Created by',
+          },
+        ],
+      },
+    })
+    expect(replyParameters).toEqual([
+      expect.objectContaining({
+        limit: String(CRAWLER_REPLY_COUNT),
+        ascending: 'false',
+      }),
+    ])
   })
 
   it("links a team's page to its first members", async () => {

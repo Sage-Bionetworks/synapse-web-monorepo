@@ -24,6 +24,7 @@ import {
 } from './getPlaceMetadata.server'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const MESSAGE_ORIGIN = 'https://discussion-messages.example.org'
 const ENTITY_ID = 'syn1001'
 const TEAM_ID = '3001'
 const USER_ID = '4001'
@@ -147,6 +148,33 @@ describe('getPlaceMetadata', () => {
       expect((await loadMetadata(`/Synapse:${ENTITY_ID}`))?.robots).toBe(robots)
     },
   )
+
+  it("titles a project's forum thread by the thread, as its view does, and describes it by its message", async () => {
+    server.use(
+      http.get(`${REPO}/repo/v1/thread/messageUrl`, ({ request }) =>
+        HttpResponse.json({
+          messageUrl: `${MESSAGE_ORIGIN}/${new URL(request.url).searchParams.get('messageKey')}`,
+        }),
+      ),
+      http.get(`${REPO}/repo/v1/thread/2001`, () =>
+        HttpResponse.json({
+          id: '2001',
+          title: 'How do I upload?',
+          messageKey: 'key2001',
+        }),
+      ),
+      http.get(`${MESSAGE_ORIGIN}/key2001`, () =>
+        HttpResponse.text('Use the *upload* button.'),
+      ),
+    )
+
+    expect(
+      await loadMetadata(`/Synapse:${ENTITY_ID}/discussion/threadId=2001`),
+    ).toMatchObject({
+      title: 'How do I upload?',
+      description: 'Use the upload button.',
+    })
+  })
 
   it("titles a team's page as its view does, `Team - <name>`, and describes it by its description", async () => {
     mockTeam({ name: 'Curators', description: 'We curate.' })

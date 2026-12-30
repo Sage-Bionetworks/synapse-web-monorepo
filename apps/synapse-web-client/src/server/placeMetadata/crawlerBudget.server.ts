@@ -1,3 +1,8 @@
+import pLimit from 'p-limit'
+
+/** How many of a list's requests a crawler's page makes at once */
+export const MAX_CONCURRENT_CRAWLER_REQUESTS = 8
+
 /** An abort signal that aborts after `ms`, and the cancel that stops its timer once it isn't needed */
 export function abortAfter(ms: number, message: string) {
   const controller = new AbortController()
@@ -40,4 +45,27 @@ export async function collectWithinBudget<T>(
   const items: T[] = []
   await withinBudget(signal, () => collect(items), undefined)
   return [...items]
+}
+
+/**
+ * The answers of `work` for each item that it gave before `signal` aborted, in the items' order. At most
+ * {@link MAX_CONCURRENT_CRAWLER_REQUESTS} items are worked on at once.
+ */
+export async function mapWithinBudget<I, T>(
+  signal: AbortSignal,
+  items: readonly I[],
+  work: (item: I) => Promise<T | undefined>,
+): Promise<T[]> {
+  const limit = pLimit(MAX_CONCURRENT_CRAWLER_REQUESTS)
+  const answers = await Promise.all(
+    items.map(item =>
+      withinBudget(
+        signal,
+        // An item still queued when the time is up starts no requests
+        () => limit(() => (signal.aborted ? undefined : work(item))),
+        undefined,
+      ),
+    ),
+  )
+  return answers.filter(answer => answer !== undefined)
 }

@@ -1868,6 +1868,9 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
+      p-limit:
+        specifier: ^6.2.0
+        version: 6.2.0
       react:
         specifier: 'catalog:'
         version: 19.2.7
