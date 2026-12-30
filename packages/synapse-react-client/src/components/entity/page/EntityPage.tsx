@@ -1,5 +1,3 @@
-import ErrorPage, { SynapseErrorType } from '@/components/error/ErrorPage'
-import { ErrorBanner } from '@/components/error/ErrorBanner'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import {
@@ -10,16 +8,8 @@ import {
 } from '@/utils/places/SynapsePlaceToken'
 import { Box, Tab, Tabs } from '@mui/material'
 import { EntityType } from '@sage-bionetworks/synapse-client'
-import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
-import { DoiObjectType } from '@sage-bionetworks/synapse-client/generated/models/DoiObjectType'
 import { ReactNode, useCallback, useRef, useState } from 'react'
-import {
-  createPath,
-  Link,
-  Navigate,
-  useLocation,
-  useNavigate,
-} from 'react-router'
+import { createPath, Link, Navigate, useLocation } from 'react-router'
 import ChallengeArea from './areas/ChallengeArea'
 import DiscussionArea from './areas/DiscussionArea'
 import DockerArea from './areas/docker/DockerArea'
@@ -31,6 +21,7 @@ import ProjectAreaList from './areas/ProjectAreaList'
 import TablesArea from './areas/TablesArea'
 import WikiArea from './areas/WikiArea'
 import styles from './EntityPage.module.scss'
+import EntityPageError from './EntityPageError'
 import {
   EMPTY_ENTITY_AREA_PATHS,
   ENTITY_AREA_TITLES,
@@ -58,35 +49,6 @@ export type EntityPageProps = {
   place: SynapsePlace
   /** The project's Tasks and Actions tab: the host mounts the project's metadata task routes at `basename` */
   renderMetadataArea: (area: EntityPageMetadataArea) => ReactNode
-}
-
-function EntityPageError({
-  error,
-  place,
-}: {
-  error: SynapseClientError | Error
-  place: SynapsePlace
-}) {
-  const navigate = useNavigate()
-  if (
-    error instanceof SynapseClientError &&
-    (error.status === 404 || error.status === 403)
-  ) {
-    return (
-      <ErrorPage
-        type={
-          error.status === 404
-            ? SynapseErrorType.NOT_FOUND
-            : SynapseErrorType.ACCESS_DENIED
-        }
-        id={place.entityId}
-        version={place.versionNumber}
-        objectType={DoiObjectType.ENTITY}
-        gotoPlace={path => void navigate(path)}
-      />
-    )
-  }
-  return <ErrorBanner error={error} />
 }
 
 type ReadyEntityPageProps = Pick<EntityPageProps, 'renderMetadataArea'> & {
