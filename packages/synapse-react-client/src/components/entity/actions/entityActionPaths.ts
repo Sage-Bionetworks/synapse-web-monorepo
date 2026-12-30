@@ -84,11 +84,6 @@ export function getSnapshotPath(
   })
 }
 
-/** The Challenge area of a project */
-export function getChallengePath(projectId: string): string {
-  return getSynapsePlacePath({ entityId: projectId, area: 'challenge' })
-}
-
 /** The page that edits a Working Copy (grid session) */
 export function getGridSessionPath(sessionId: string): string {
   return getPlacePath(

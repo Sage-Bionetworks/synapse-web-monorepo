@@ -4,7 +4,6 @@ import {
   CERTIFICATION_QUIZ_PATH,
   DOWNLOAD_CART_PATH,
   getAccessRequirementsPath,
-  getChallengePath,
   getDeleteRedirectPath,
   getGridSessionPath,
   getLinkContainerPath,
@@ -57,7 +56,6 @@ describe('entityActionPaths', () => {
     expect(CERTIFICATION_QUIZ_PATH).toBe('/Quiz:Certification')
     expect(DOWNLOAD_CART_PATH).toBe('/DownloadCart:0')
     expect(getLinkContainerPath('syn9')).toBe('/Synapse:syn9/files/')
-    expect(getChallengePath('syn9')).toBe('/Synapse:syn9/challenge/')
     expect(getAccessRequirementsPath('syn9')).toBe(
       '/AccessRequirements:ID=syn9&TYPE=ENTITY',
     )
