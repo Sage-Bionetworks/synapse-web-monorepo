@@ -20,6 +20,7 @@ import {
 } from './tables/tableEntityState'
 import { TablePanelFeature } from './tables/TablePanelFeature'
 import { useDatasetItemsFeature } from './tables/useDatasetItemsFeature'
+import { useEditTableRowsFeature } from './tables/useEditTableRowsFeature'
 import { useTableEntityQuery } from './tables/useTableEntityQuery'
 import { useTableHeaderControls } from './tables/useTableHeaderControls'
 import { useTableSchemaFeature } from './tables/useTableSchemaFeature'
@@ -76,6 +77,7 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
     schema: useTableSchemaFeature(target),
     datasetItems: useDatasetItemsFeature(target, header),
     workingCopy: useTableWorkingCopyFeature(query),
+    editTableRows: useEditTableRowsFeature(target, query),
   } satisfies Record<string, TablePanelFeature>)
   const hostActions = features.reduce<EntityActionConfigurationMap>(
     (actions, [, feature]) => ({ ...actions, ...feature.hostActions }),
