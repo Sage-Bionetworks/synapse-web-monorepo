@@ -3,6 +3,7 @@ import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockA
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID } from '@/mocks/user/mock_user_profile'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import { ENTITY_HEADERS } from '@/utils/APIConstants'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -15,6 +16,9 @@ import {
 } from '@/utils/places/ActPlaceToken'
 import {
   DataaccessSubmission,
+  EntityType,
+  ManagedACTAccessRequirement,
+  RestrictableObjectType,
   SubmissionPage,
   SubmissionPageRequest,
   SubmissionState,
@@ -250,5 +254,62 @@ describe('AccessRequirementSubmissionsPage', () => {
         content.startsWith(EXPIRES_ON_IF_APPROVED_TEXT),
       ),
     ).toBeVisible()
+  })
+
+  it('fetches the headers of every covered entity in one request', async () => {
+    const coveringAr: ManagedACTAccessRequirement = {
+      ...mockManagedACTAccessRequirement,
+      subjectIds: [
+        { id: 'syn1', type: RestrictableObjectType.ENTITY },
+        { id: 'syn2', type: RestrictableObjectType.ENTITY },
+      ],
+    }
+    mockAccessRequirementResponse(coveringAr)
+    mockSubmissionsResponses([{ results: [] }])
+    const headerRequests: unknown[] = []
+    server.use(
+      http.post(`${REPO}${ENTITY_HEADERS}`, async ({ request }) => {
+        headerRequests.push(await request.json())
+        return HttpResponse.json({
+          totalNumberOfResults: 2,
+          results: ['syn1', 'syn2'].map(id => ({
+            id,
+            name: `File ${id}`,
+            type: EntityType.file,
+          })),
+        })
+      }),
+    )
+    renderPage({ accessRequirementId: AR_ID })
+
+    expect(await screen.findByText('File syn1')).toBeVisible()
+    expect(screen.getByText('File syn2')).toBeVisible()
+    expect(headerRequests).toEqual([
+      { references: [{ targetId: 'syn1' }, { targetId: 'syn2' }] },
+    ])
+  })
+
+  it('shows a covered entity whose header is not returned as its ID', async () => {
+    const coveringAr: ManagedACTAccessRequirement = {
+      ...mockManagedACTAccessRequirement,
+      subjectIds: [
+        { id: 'syn1', type: RestrictableObjectType.ENTITY },
+        { id: 'syn2', type: RestrictableObjectType.ENTITY },
+      ],
+    }
+    mockAccessRequirementResponse(coveringAr)
+    mockSubmissionsResponses([{ results: [] }])
+    server.use(
+      http.post(`${REPO}${ENTITY_HEADERS}`, () =>
+        HttpResponse.json({
+          totalNumberOfResults: 1,
+          results: [{ id: 'syn1', name: 'File syn1', type: EntityType.file }],
+        }),
+      ),
+    )
+    renderPage({ accessRequirementId: AR_ID })
+
+    expect(await screen.findByText('File syn1')).toBeVisible()
+    expect(screen.getByText('syn2')).toBeVisible()
   })
 })
