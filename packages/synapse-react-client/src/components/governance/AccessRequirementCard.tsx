@@ -64,7 +64,7 @@ const CARD_LAYOUTS: Record<
   'org.sagebionetworks.repo.model.SelfSignAccessRequirement': CLICK_WRAP_LAYOUT,
   'org.sagebionetworks.repo.model.LockAccessRequirement': {
     idLabel: AR_ID_LABEL,
-    actions: [],
+    actions: ['delete'],
   },
   'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
 }

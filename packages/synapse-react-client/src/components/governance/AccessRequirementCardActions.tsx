@@ -13,6 +13,7 @@ import {
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 import AccessRequirementIduReportDialog from './AccessRequirementIduReportDialog'
+import DeleteAccessRequirementButton from './DeleteAccessRequirementButton'
 
 export const REVIEW_REQUESTS_TEXT = 'Review Requests'
 export const REVIEW_DATA_REQUESTORS_TEXT = 'Review Data Requestors'
@@ -27,6 +28,7 @@ export type AccessRequirementCardAction =
   | 'reviewDataRequestors'
   | 'edit'
   | 'iduReport'
+  | 'delete'
 
 export type AccessRequirementCardActionsProps = {
   accessRequirement: AccessRequirement
@@ -93,6 +95,12 @@ export default function AccessRequirementCardActions({
               ? GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT
               : GENERATE_IDU_REPORT_TEXT}
           </Button>
+        )
+      case 'delete':
+        return (
+          <DeleteAccessRequirementButton
+            accessRequirementId={accessRequirementId}
+          />
         )
     }
   }

@@ -20,6 +20,7 @@ import {
   RestrictableObjectType,
 } from '@sage-bionetworks/synapse-client'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -44,6 +45,12 @@ import {
   IDU_REPORT_TITLE,
 } from './AccessRequirementIduReportDialog'
 import { ENTITIES_COVERED_TITLE } from './AccessRequirementSubjectsCovered'
+import {
+  DELETE_AR_BUTTON_TEXT,
+  DELETE_AR_CONFIRM_TEXT,
+  DELETE_AR_FIRST_CONFIRM_TEXT,
+  DELETE_AR_SUCCESS_TEXT,
+} from './DeleteAccessRequirementButton'
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 
@@ -75,7 +82,9 @@ const EXPECTED_ACT_ACTIONS: Record<ConcreteType, string[] | null> = {
     REVIEW_DATA_REQUESTORS_TEXT,
     EDIT_AR_TEXT,
   ],
-  'org.sagebionetworks.repo.model.LockAccessRequirement': [],
+  'org.sagebionetworks.repo.model.LockAccessRequirement': [
+    DELETE_AR_BUTTON_TEXT,
+  ],
   'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
 }
 
@@ -108,7 +117,7 @@ const EXPECTED_ACTION_IDS: Record<
     'reviewDataRequestors',
     'edit',
   ],
-  'org.sagebionetworks.repo.model.LockAccessRequirement': [],
+  'org.sagebionetworks.repo.model.LockAccessRequirement': ['delete'],
   'org.sagebionetworks.repo.model.PostMessageContentAccessRequirement': null,
 }
 
@@ -230,6 +239,14 @@ async function getActionNames() {
   const actions = await screen.findByRole('group', { name: AR_ACTIONS_LABEL })
   return Array.from(actions.children, action => action.textContent ?? '')
 }
+
+vi.mock(
+  import('@/components/ToastMessage/ToastMessage'),
+  async importOriginal => ({
+    ...(await importOriginal()),
+    displayToast: vi.fn(),
+  }),
+)
 
 describe('getAccessRequirementCardActions', () => {
   it.each(Object.keys(EXPECTED_ACTION_IDS) as ConcreteType[])(
@@ -482,6 +499,97 @@ describe('AccessRequirementCard', () => {
         screen.queryByRole('button', { name: WIZARD_CANCEL_TEXT }),
       ).not.toBeInTheDocument()
       expect(isSubjectListInvalidated(queryClient)).toBe(true)
+    })
+  })
+
+  describe('Delete', () => {
+    it('deletes a Lock requirement after two confirmations and refreshes the lists', async () => {
+      serveCardHandlers({ isACT: true })
+      const onDelete = vi.fn()
+      server.use(
+        http.delete(`${REPO}/accessRequirement/:id`, ({ params }) => {
+          onDelete(params.id)
+          return new HttpResponse(null, { status: 200 })
+        }),
+      )
+      const { queryClient } = renderCard(LOCK)
+      queryClient.setQueryData(SUBJECT_LIST_KEY, [LOCK])
+      await userEvent.click(
+        await screen.findByRole('button', { name: DELETE_AR_BUTTON_TEXT }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        within(dialog).getByText(DELETE_AR_FIRST_CONFIRM_TEXT),
+      ).toBeInTheDocument()
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Delete' }),
+      )
+      expect(
+        within(dialog).getByText(DELETE_AR_CONFIRM_TEXT),
+      ).toBeInTheDocument()
+      expect(onDelete).not.toHaveBeenCalled()
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Delete' }),
+      )
+      await waitFor(() =>
+        expect(onDelete).toHaveBeenCalledWith(String(LOCK.id)),
+      )
+      await waitFor(() =>
+        expect(displayToast).toHaveBeenCalledWith(
+          DELETE_AR_SUCCESS_TEXT,
+          'success',
+        ),
+      )
+      expect(isSubjectListInvalidated(queryClient)).toBe(true)
+    })
+
+    it('deletes nothing when the second confirmation is cancelled', async () => {
+      serveCardHandlers({ isACT: true })
+      const onDelete = vi.fn()
+      server.use(
+        http.delete(`${REPO}/accessRequirement/:id`, () => {
+          onDelete()
+          return new HttpResponse(null, { status: 200 })
+        }),
+      )
+      renderCard(LOCK)
+      await userEvent.click(
+        await screen.findByRole('button', { name: DELETE_AR_BUTTON_TEXT }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Delete' }),
+      )
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      expect(onDelete).not.toHaveBeenCalled()
+    })
+
+    it('shows why the delete failed and reports no success', async () => {
+      serveCardHandlers({ isACT: true })
+      const reason = 'You lack DELETE permission'
+      server.use(
+        http.delete(`${REPO}/accessRequirement/:id`, () =>
+          HttpResponse.json({ reason }, { status: 403 }),
+        ),
+      )
+      renderCard(LOCK)
+      await userEvent.click(
+        await screen.findByRole('button', { name: DELETE_AR_BUTTON_TEXT }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Delete' }),
+      )
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Delete' }),
+      )
+      expect(await within(dialog).findByText(reason)).toBeInTheDocument()
+      expect(displayToast).not.toHaveBeenCalled()
     })
   })
 })
