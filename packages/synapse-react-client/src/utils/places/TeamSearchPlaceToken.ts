@@ -30,8 +30,16 @@ export function parseTeamSearchPlaceToken(token: string): TeamSearchPlace {
     return { searchTerm: decodePlaceTokenValue(token), start: 0 }
   }
   const [term, startText] = parts
-  const start = /^\d+$/.test(startText) ? Number(startText) : 0
-  return { searchTerm: decodePlaceTokenValue(term), start }
+  return {
+    searchTerm: decodePlaceTokenValue(term),
+    start: parseOffset(startText),
+  }
+}
+
+/** A result offset written as digits, or 0 when it is not one */
+function parseOffset(text: string): number {
+  const offset = /^\d+$/.test(text) ? Number(text) : Number.NaN
+  return Number.isSafeInteger(offset) ? offset : 0
 }
 
 /**

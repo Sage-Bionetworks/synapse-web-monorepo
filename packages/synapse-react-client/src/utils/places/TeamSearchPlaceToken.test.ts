@@ -25,6 +25,8 @@ describe('parseTeamSearchPlaceToken', () => {
     // A start that isn't a number is ignored
     ['alpha/start/abc', { searchTerm: 'alpha', start: 0 }],
     ['alpha/start/-5', { searchTerm: 'alpha', start: 0 }],
+    // An offset too large to be exact is ignored
+    ['alpha/start/99999999999999999999', { searchTerm: 'alpha', start: 0 }],
     // With more than one delimiter, the whole token is the term, as in SynapseWebClient
     ['a/start/1/start/2', { searchTerm: 'a/start/1/start/2', start: 0 }],
     ['alpha/start/', { searchTerm: 'alpha/start/', start: 0 }],
