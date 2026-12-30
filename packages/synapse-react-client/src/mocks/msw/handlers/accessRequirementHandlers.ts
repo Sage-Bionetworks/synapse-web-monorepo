@@ -22,6 +22,7 @@ import {
 import { http, HttpResponse } from 'msw'
 import {
   AccessApprovalInfo,
+  AccessRequirementConversionRequest,
   AccessRequirementPermissions,
   BatchAccessApprovalInfoRequest,
   BatchAccessApprovalInfoResponse,
@@ -39,6 +40,7 @@ import { mockJsonSchemaAccessRequirements } from '../../accessRequirement/mockJs
 import { mockApprovedSubmission } from '../../dataaccess/MockSubmission'
 import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
+import { notFound } from '../util/mockResponses'
 import { mockGovernanceState } from './governanceMockState'
 
 const accessRequirementStatuses: Map<string, AccessRequirementStatus> =
@@ -272,6 +274,35 @@ export function getAccessRequirementPermissionsHandler(backendOrigin: string) {
   )
 }
 
+export function getDeleteAccessRequirementHandler(backendOrigin: string) {
+  return http.delete(
+    `${backendOrigin}${ACCESS_REQUIREMENT_BY_ID(':requirementId')}`,
+    () => new HttpResponse(null, { status: 200 }),
+  )
+}
+
+export function getConvertAccessRequirementHandler(backendOrigin: string) {
+  return http.put<never, AccessRequirementConversionRequest>(
+    `${backendOrigin}${ACCESS_REQUIREMENT}/conversion`,
+    async ({ request }) => {
+      const { accessRequirementId } = await request.json()
+      const accessRequirement = mockAccessRequirements.find(
+        ar => String(ar.id) === accessRequirementId,
+      )
+      if (!accessRequirement) {
+        return notFound(
+          `Mock Service worker could not find an access requirement with ID ${accessRequirementId}`,
+        )
+      }
+      return HttpResponse.json({
+        ...accessRequirement,
+        concreteType: MANAGED_ACT_ACCESS_REQUIREMENT_CONCRETE_TYPE_VALUE,
+        versionNumber: accessRequirement.versionNumber + 1,
+      })
+    },
+  )
+}
+
 /** Whether a user holds an approval for each access requirement, from the mock accessor groups */
 export function getAccessApprovalInfoHandler(backendOrigin: string) {
   return http.post<never, BatchAccessApprovalInfoRequest>(
@@ -299,7 +330,10 @@ export function getAllAccessRequirementHandlers(backendOrigin: string) {
   return [
     ...getAccessRequirementHandlers(backendOrigin),
     createAccessRequirement(backendOrigin),
+    // Before `updateAccessRequirement`, whose `PUT accessRequirement/:id` would also match it
+    getConvertAccessRequirementHandler(backendOrigin),
     updateAccessRequirement(backendOrigin),
+    getDeleteAccessRequirementHandler(backendOrigin),
     getAccessRequirementPermissionsHandler(backendOrigin),
     ...getAccessRequirementEntityBindingHandlers(backendOrigin),
     getAccessRequirementsBoundToTeamHandler(backendOrigin),

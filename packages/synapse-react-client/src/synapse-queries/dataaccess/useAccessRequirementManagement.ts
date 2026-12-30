@@ -1,9 +1,11 @@
 import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
 import { getAllOfPaginatedService } from '@/synapse-client/SynapseClient'
+import { getAllActionsRequiredQueryFilters } from '@/synapse-queries/QueryFilterUtils'
 import { SynapseClientError, useSynapseContext } from '@/utils'
 import { AccessRequirementSubject } from '@/utils/places/AccessRequirementPlaceToken'
 import {
   AccessRequirement,
+  AccessRequirementConversionRequest,
   AccessRequirementPermissions,
   BatchAccessApprovalInfoResponse,
   DataaccessSubmission,
@@ -11,7 +13,14 @@ import {
   RestrictableObjectType,
   SynapseClient,
 } from '@sage-bionetworks/synapse-client'
-import { useQuery, UseQueryOptions } from '@tanstack/react-query'
+import {
+  useMutation,
+  UseMutationOptions,
+  useQuery,
+  useQueryClient,
+  UseQueryOptions,
+} from '@tanstack/react-query'
+import { useMemo } from 'react'
 
 export const SUBJECT_ACCESS_REQUIREMENTS_PAGE_SIZE = 30
 
@@ -128,6 +137,79 @@ export function useGetAccessRequirementPermissions(
       synapseClient.accessRequirementServicesClient.getRepoV1AccessRequirementRequirementIdPermissions(
         { requirementId: accessRequirementId },
       ),
+  })
+}
+
+/**
+ * Refreshes every cached read an access requirement change can affect: all access requirements (by ID, by subject,
+ * by team, search, statuses and restriction information), entity requirement lists, and the actions required.
+ */
+export function useInvalidateAccessRequirementQueries(): () => Promise<void> {
+  const queryClient = useQueryClient()
+  const { keyFactory } = useSynapseContext()
+  return useMemo(
+    () => async () => {
+      await Promise.all([
+        // Also covers each team's requirement list
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAccessRequirementQueryKey(),
+        }),
+        // Also covers each entity's requirement list, and its actions required
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllEntityDataQueryKey(),
+        }),
+        ...getAllActionsRequiredQueryFilters(keyFactory).map(filter =>
+          queryClient.invalidateQueries(filter),
+        ),
+      ])
+    },
+    [queryClient, keyFactory],
+  )
+}
+
+/** Deletes an access requirement (and its approvals) by ID */
+export function useDeleteAccessRequirement(
+  options?: Partial<UseMutationOptions<void, SynapseClientError, string>>,
+) {
+  const { synapseClient } = useSynapseContext()
+  const invalidateAccessRequirementQueries =
+    useInvalidateAccessRequirementQueries()
+  return useMutation({
+    ...options,
+    mutationFn: accessRequirementId =>
+      synapseClient.accessRequirementServicesClient.deleteRepoV1AccessRequirementRequirementId(
+        { requirementId: accessRequirementId },
+      ),
+    onSuccess: async (data, accessRequirementId, ...rest) => {
+      await invalidateAccessRequirementQueries()
+      await options?.onSuccess?.(data, accessRequirementId, ...rest)
+    },
+  })
+}
+
+/** Converts a legacy ACT access requirement to a managed one */
+export function useConvertAccessRequirement(
+  options?: Partial<
+    UseMutationOptions<
+      AccessRequirement,
+      SynapseClientError,
+      AccessRequirementConversionRequest
+    >
+  >,
+) {
+  const { synapseClient } = useSynapseContext()
+  const invalidateAccessRequirementQueries =
+    useInvalidateAccessRequirementQueries()
+  return useMutation({
+    ...options,
+    mutationFn: accessRequirementConversionRequest =>
+      synapseClient.accessRequirementServicesClient.putRepoV1AccessRequirementConversion(
+        { accessRequirementConversionRequest },
+      ),
+    onSuccess: async (data, request, ...rest) => {
+      await invalidateAccessRequirementQueries()
+      await options?.onSuccess?.(data, request, ...rest)
+    },
   })
 }
 
