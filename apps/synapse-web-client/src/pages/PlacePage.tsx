@@ -21,9 +21,13 @@ import {
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import { mergeMeta } from 'synapse-react-client/utils/functions/mergeMeta'
 import { useIsHydrated } from 'synapse-react-client/utils/hooks/useIsHydrated'
-import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
 import { getPlaceMetaDescriptors, type PlaceMetadata } from '../placeMetadata'
-import { findPlaceView, getPlaceRedirect, PLACE_ROUTES } from '../placeRoutes'
+import {
+  findPlaceView,
+  getPlaceRedirect,
+  parsePlacePath,
+  PLACE_ROUTES,
+} from '../placeRoutes'
 import { getPlaceMetadata } from '../server/placeMetadata/getPlaceMetadata.server'
 import { findProjectAliasRedirect } from '../server/placeRedirects.server'
 import { getPublicOrigin } from '../server/requestContext.server'
@@ -91,7 +95,7 @@ function staysInView(currentUrl: URL, nextUrl: URL) {
   const next = findPlaceView(nextUrl.pathname)
   return (
     next !== null &&
-    parsePlaceUrl(currentUrl.pathname)?.prefix === next.place.prefix &&
+    parsePlacePath(currentUrl.pathname)?.prefix === next.place.prefix &&
     !PLACE_ROUTES[next.place.prefix].redirect
   )
 }

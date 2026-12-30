@@ -1,5 +1,5 @@
 import type { RouteConfig } from '@react-router/dev/routes'
-import { layout, route } from '@react-router/dev/routes'
+import { index, layout, route } from '@react-router/dev/routes'
 
 export default [
   route('Portal/sessioncookie', 'routes/portal/sessioncookie.ts'),
@@ -15,6 +15,8 @@ export default [
   route('healthz', 'routes/healthz.ts'),
   layout('layouts/AppShell.tsx', [
     route('Portal/aliasredirector', 'pages/AliasRedirectorPage.tsx'),
+    // The layout alone would match the site root before the splat does, leaving the page empty
+    index('pages/PlacePage.tsx', { id: 'pages/PlacePage/root' }),
     route('*', 'pages/PlacePage.tsx'),
   ]),
 ] satisfies RouteConfig

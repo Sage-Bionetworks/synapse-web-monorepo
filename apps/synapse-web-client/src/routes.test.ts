@@ -11,6 +11,7 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
+import { SYNAPSE_TITLE } from './placeMetadata'
 import routes from './routes'
 
 const ORIGIN = 'https://www.synapse.org'
@@ -59,7 +60,10 @@ describe('routes', () => {
   let handler: StaticHandler
 
   beforeAll(async () => {
-    handler = createStaticHandler(await toRouteObjects(routes))
+    // React Router mounts routes.ts under the root route (root.tsx), whose path is the site root
+    handler = createStaticHandler([
+      { id: 'root', path: '', children: await toRouteObjects(routes) },
+    ])
   }, ROUTE_MODULES_LOAD_TIMEOUT_MS)
 
   beforeEach(() => {
@@ -151,8 +155,38 @@ describe('routes', () => {
     const { statusCode, matches } = context as Exclude<typeof context, Response>
     expect(statusCode).toBe(404)
     expect(matches.map(match => match.route.id)).toEqual([
+      'root',
       'layouts/AppShell.tsx',
       'pages/AliasRedirectorPage.tsx',
     ])
+  })
+
+  it('answers the site root with the place page, 200, as the home page', async () => {
+    const context = await handler.query(
+      new Request(`${ORIGIN}/`, {
+        headers: { 'User-Agent': 'Googlebot/2.1' },
+      }),
+    )
+
+    expect(context).not.toBeInstanceOf(Response)
+    const { statusCode, matches, loaderData } = context as Exclude<
+      typeof context,
+      Response
+    >
+    expect(statusCode).toBe(200)
+    const placeRoute = matches.at(-1)!.route
+    expect(matches.map(match => match.route.id)).toEqual([
+      'root',
+      'layouts/AppShell.tsx',
+      placeRoute.id,
+    ])
+    expect(placeRoute.loader).toBe(
+      (await ROUTE_MODULES['./pages/PlacePage.tsx']()).loader,
+    )
+    // A crawler gets the home page's summary
+    expect(loaderData[placeRoute.id]).toMatchObject({
+      metadata: { summary: { heading: SYNAPSE_TITLE } },
+      pageUrl: `${ORIGIN}/`,
+    })
   })
 })
