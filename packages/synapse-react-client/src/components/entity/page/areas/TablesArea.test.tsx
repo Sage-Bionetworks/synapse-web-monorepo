@@ -49,6 +49,8 @@ import {
   TABLE_SCHEMA_COLUMN_HEADERS,
   TABLE_SCHEMA_TITLE,
 } from './tables/TableSchemaPanel'
+import { getViewScopeActionText } from './tables/useViewScopeFeature'
+import * as ViewScopePanelModule from './tables/ViewScopePanel'
 import {
   encodeTableQueryHash,
   getDefaultTableQuery,
@@ -160,6 +162,9 @@ vi.spyOn(EntityPageEntityHeaderModule, 'default').mockImplementation(
     </div>
   ),
 )
+vi.spyOn(ViewScopePanelModule, 'default').mockImplementation(() => (
+  <section aria-label="Scope" />
+))
 vi.spyOn(ProvenanceGraphModule, 'default').mockImplementation(() => (
   <p>Provenance graph</p>
 ))
@@ -270,6 +275,32 @@ describe('TablesArea', () => {
       expect(QueryWrapperPlotNavModule.default).not.toHaveBeenCalled()
     },
   )
+
+  describe('composition', () => {
+    it('shows the scope above the schema', async () => {
+      renderArea(
+        getBundle(EntityType.entityview, {
+          entity: { scopeIds: ['syn1'], viewTypeMask: 1 },
+        }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: getViewScopeActionText(false, 'File View'),
+        }),
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: SHOW_SCHEMA_TEXT }),
+      )
+
+      expect(
+        screen
+          .getByRole('region', { name: 'Scope' })
+          .compareDocumentPosition(
+            screen.getByRole('region', { name: TABLE_SCHEMA_TITLE }),
+          ),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+  })
 
   describe('schema', () => {
     async function showSchema() {

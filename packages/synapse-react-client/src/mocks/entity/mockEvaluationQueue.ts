@@ -27,6 +27,12 @@ export const mockEvaluationQueue: Evaluation = {
 
 export const mockEvaluations: Evaluation[] = [mockEvaluationQueue]
 
+/** Queues with different names, such as those in a submission view's scope */
+export const mockNamedEvaluationQueues: Evaluation[] = [
+  { ...mockEvaluationQueue, id: '9614001', name: 'Round 1 queue' },
+  { ...mockEvaluationQueue, id: '9614002', name: 'Round 2 queue' },
+]
+
 export const generatedEvaulations: Evaluation[] = times(10, () =>
   generateEvaluation(),
 )

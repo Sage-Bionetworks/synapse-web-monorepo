@@ -1,0 +1,10 @@
+.containerList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.container {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--synapse-gray-300);
+}
