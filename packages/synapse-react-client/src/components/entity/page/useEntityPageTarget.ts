@@ -101,7 +101,7 @@ function planEntityPageTarget(
     )
   }
 
-  // A link to the current version opens the editable current entity
+  // A link to the current version opens the editable current entity; on the Datasets tab, a dataset's draft
   if (
     versionNumber != null &&
     isVersionableEntity(bundle.entity) &&
@@ -109,7 +109,12 @@ function planEntityPageTarget(
   ) {
     return done({
       status: 'redirect',
-      path: getSynapsePlacePath({ entityId, area, areaToken }),
+      path: getSynapsePlacePath({
+        entityId,
+        isDraft: isDataset(bundle.entity) && area === 'datasets',
+        area,
+        areaToken,
+      }),
     })
   }
 

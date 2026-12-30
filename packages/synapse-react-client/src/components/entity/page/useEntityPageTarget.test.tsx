@@ -223,6 +223,43 @@ describe('resolveEntityPageTarget', () => {
     })
   })
 
+  it("redirects a request for a dataset's current version to its draft on the Datasets tab", () => {
+    // Otherwise the unversioned path would open the latest stable version, whose query of the draft's version opens
+    // this path again
+    const draftBundle = bundleOf(
+      {
+        id: 'syn4',
+        name: 'Dataset',
+        concreteType: DATASET_CONCRETE_TYPE_VALUE,
+        versionNumber: 4,
+        isLatestVersion: true,
+      } as Partial<Entity> & { id: string },
+      [PROJECT],
+    )
+    expect(
+      resolveLoaded(
+        { entityId: 'syn4', versionNumber: 4, area: 'datasets' },
+        draftBundle,
+      ),
+    ).toEqual({
+      status: 'redirect',
+      path: getSynapsePlacePath({
+        entityId: 'syn4',
+        isDraft: true,
+        area: 'datasets',
+      }),
+    })
+    expect(
+      resolveLoaded(
+        { entityId: 'syn4', versionNumber: 4, area: 'files' },
+        draftBundle,
+      ),
+    ).toEqual({
+      status: 'redirect',
+      path: getSynapsePlacePath({ entityId: 'syn4', area: 'files' }),
+    })
+  })
+
   it('redirects a Link to its target', () => {
     expect(resolveLoaded({ entityId: 'syn5' }, linkBundle)).toEqual({
       status: 'redirect',
