@@ -980,12 +980,12 @@ describe('the app shell', () => {
     } as LoaderFunctionArgs)
   }
 
-  it('answers a place with a view with HTTP 200', () => {
-    expect(loadPlace('/Trash:0')).toBeNull()
+  it('answers a place with a view with HTTP 200', async () => {
+    expect(await loadPlace('/Trash:0')).toBeNull()
   })
 
-  it('answers a path the app has no view for with HTTP 404', () => {
-    expect(loadPlace('/Unknown:1')).toMatchObject({
+  it('answers a path the app has no view for with HTTP 404', async () => {
+    expect(await loadPlace('/Unknown:1')).toMatchObject({
       init: { status: 404 },
     })
   })
@@ -1119,8 +1119,8 @@ describe('the app shell', () => {
     2 * PAGE_LOAD_WAIT.timeout,
   )
 
-  it('forwards a SynapseWebClient alias', () => {
-    const response = loadPlace('/Governance:0')
+  it('forwards a SynapseWebClient alias', async () => {
+    const response = await loadPlace('/Governance:0')
     if (!(response instanceof Response)) {
       throw new Error('Expected a redirect')
     }
