@@ -1,4 +1,5 @@
 import { CANCEL_BUTTON_TEXT } from '@/components/ConfirmationDialog/ConfirmationDialog'
+import DateTimePicker from '@/components/DateTimePicker/DateTimePicker'
 import { YOU_ARE_NOT_AUTHORIZED_MESSAGE } from '@/components/error/ErrorBanner'
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { mockAccessorGroups } from '@/mocks/dataaccess/mockActReview'
@@ -7,7 +8,10 @@ import { server } from '@/mocks/msw/server'
 import {
   MOCK_USER_ID,
   MOCK_USER_ID_2,
+  MOCK_USER_ID_3,
+  MOCK_USER_NAME,
   MOCK_USER_NAME_2,
+  MOCK_USER_NAME_3,
 } from '@/mocks/user/mock_user_profile'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { USER_GROUP_HEADERS_BATCH } from '@/utils/APIConstants'
@@ -21,17 +25,32 @@ import {
   parseActAccessApprovalsPlaceToken,
 } from '@/utils/places/ActPlaceToken'
 import { parsePlaceUrl } from '@/utils/places/PlaceUrl'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import dayjs from 'dayjs'
 import { http, HttpResponse } from 'msw'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import {
+  createMemoryRouter,
+  DataRouter,
+  RouterProvider,
+  useLocation,
+} from 'react-router'
 import {
   REVOKE_CONFIRM_TEXT,
   REVOKE_SUCCESS_TEXT,
   REVOKE_TEXT,
 } from './AccessorGroupRow'
-import AccessorGroupsPage from './AccessorGroupsPage'
-import { LOAD_MORE_TEXT } from './governanceTexts'
+import AccessorGroupsPage, {
+  CLEAR_EXPIRES_BEFORE_LABEL,
+  EXPAND_SEARCH_TEXT,
+  SUBMITTER_FILTER_LABEL,
+} from './AccessorGroupsPage'
+import {
+  ACCESSOR_FILTER_LABEL,
+  HIDE_AR_TEXT,
+  LOAD_MORE_TEXT,
+  SHOW_AR_TEXT,
+} from './governanceTexts'
 
 vi.mock(
   import('@/components/ToastMessage/ToastMessage'),
@@ -40,6 +59,12 @@ vi.mock(
     displayToast: vi.fn(),
   }),
 )
+// The MUI picker can't be driven in jsdom; the page's contract is what it does with the accepted value
+vi.mock('@/components/DateTimePicker/DateTimePicker', () => ({
+  default: vi.fn(() => null),
+}))
+const mockDateTimePicker = vi.mocked(DateTimePicker)
+
 const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const GROUPS_PATH = '/repo/v1/accessApproval/group'
 const REVOKE_PATH = '/repo/v1/accessApproval/group/revoke'
@@ -95,6 +120,11 @@ function renderPage(filters: AccessorGroupFilters) {
   return { user: userEvent.setup(), router, unmount }
 }
 
+function getLocation(router: DataRouter) {
+  const { pathname, search } = router.state.location
+  return pathname + search
+}
+
 async function waitForRevokeButtons(count: number) {
   await waitFor(() =>
     expect(screen.getAllByRole('button', { name: REVOKE_TEXT })).toHaveLength(
@@ -136,6 +166,17 @@ async function revokeFirstGroup(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(dialog).getByRole('button', { name: REVOKE_TEXT }))
   // Until the dialog has closed, the page behind it is hidden from queries
   await waitFor(() => expect(dialog).not.toBeInTheDocument())
+}
+
+async function chooseUser(
+  user: ReturnType<typeof userEvent.setup>,
+  filterLabel: string,
+  userName: string,
+) {
+  await user.type(screen.getByLabelText(filterLabel), userName)
+  await user.click(
+    await screen.findByRole('option', { name: new RegExp(userName) }),
+  )
 }
 
 describe('AccessorGroupsPage', () => {
@@ -187,6 +228,80 @@ describe('AccessorGroupsPage', () => {
     ).toBe(true)
   })
 
+  it('shows each filter’s user in that filter', async () => {
+    // No rows, so the only user badges are the filters'
+    server.use(
+      http.post(`${REPO_ORIGIN}${GROUPS_PATH}`, () =>
+        HttpResponse.json({ results: [] }),
+      ),
+    )
+    renderPage({
+      submitterId: String(MOCK_USER_ID),
+      accessorId: String(MOCK_USER_ID_2),
+    })
+
+    // UserSearchBox resolves the user's header, then its badge loads the profile
+    const submitterFilter = screen.getByText(
+      SUBMITTER_FILTER_LABEL,
+    ).parentElement!
+    const accessorFilter = screen.getByText(
+      ACCESSOR_FILTER_LABEL,
+    ).parentElement!
+    expect(
+      await within(submitterFilter).findByText(
+        new RegExp(`@${MOCK_USER_NAME}\\b`),
+        undefined,
+        { timeout: 15000 },
+      ),
+    ).toBeVisible()
+    expect(
+      await within(accessorFilter).findByText(
+        new RegExp(`@${MOCK_USER_NAME_2}\\b`),
+        undefined,
+        { timeout: 15000 },
+      ),
+    ).toBeVisible()
+  })
+
+  it.each([
+    ['submitter', SUBMITTER_FILTER_LABEL, 'submitterId'],
+    ['accessor', ACCESSOR_FILTER_LABEL, 'accessorId'],
+  ] as const)(
+    'writes the chosen %s to the URL',
+    async (_name, label, filter) => {
+      const { user, router } = renderPage({})
+
+      await chooseUser(user, label, MOCK_USER_NAME_3)
+
+      await waitFor(() =>
+        expect(getLocation(router)).toBe(
+          getActAccessApprovalsPath({ [filter]: String(MOCK_USER_ID_3) }),
+        ),
+      )
+      expect(router.state.historyAction).toBe('REPLACE')
+    },
+  )
+
+  it('writes the accepted expiration date to the URL in epoch milliseconds', () => {
+    const { router } = renderPage({ submitterId: String(MOCK_USER_ID) })
+    const expiresBefore = Date.parse('2029-05-06T07:08:00.000Z')
+
+    act(() =>
+      mockDateTimePicker.mock.lastCall![0].onAccept!(dayjs(expiresBefore), {
+        validationError: null,
+        source: 'view',
+      }),
+    )
+
+    expect(getLocation(router)).toBe(
+      getActAccessApprovalsPath({
+        submitterId: String(MOCK_USER_ID),
+        expiresBefore,
+      }),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+  })
+
   it('loads more groups', async () => {
     const { user } = renderPage({})
     await waitForRevokeButtons(2)
@@ -212,6 +327,46 @@ describe('AccessorGroupsPage', () => {
 
     expect(await screen.findByText(FAILURE_REASON)).toBeVisible()
     expect(screen.getAllByRole('button', { name: REVOKE_TEXT })).toHaveLength(2)
+    expect(screen.getByText(SUBMITTER_FILTER_LABEL)).toBeVisible()
+  })
+
+  it('shows and hides the access requirement', async () => {
+    const { user } = renderPage({ accessRequirementId: MANAGED_AR_ID })
+    const arPath = `/repo/v1/accessRequirement/${MANAGED_AR_ID}`
+
+    await user.click(screen.getByRole('button', { name: SHOW_AR_TEXT }))
+    await waitFor(() => expect(getSent('GET', arPath)).toHaveLength(1))
+    expect(screen.getByRole('button', { name: HIDE_AR_TEXT })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: HIDE_AR_TEXT }))
+    expect(screen.getByRole('button', { name: SHOW_AR_TEXT })).toBeVisible()
+  })
+
+  it('expands the search to all access requirements in place', async () => {
+    const { user, router } = renderPage({
+      accessRequirementId: MANAGED_AR_ID,
+      submitterId: String(MOCK_USER_ID),
+    })
+
+    await user.click(screen.getByRole('button', { name: EXPAND_SEARCH_TEXT }))
+
+    expect(getLocation(router)).toBe(
+      getActAccessApprovalsPath({ submitterId: String(MOCK_USER_ID) }),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+  })
+
+  it('clears the expiration filter', async () => {
+    const { user, router } = renderPage({
+      expiresBefore: Date.parse('2028-01-01T00:00:00.000Z'),
+    })
+
+    await user.click(
+      screen.getByRole('button', { name: CLEAR_EXPIRES_BEFORE_LABEL }),
+    )
+
+    expect(getLocation(router)).toBe(getActAccessApprovalsPath({}))
+    expect(router.state.historyAction).toBe('REPLACE')
   })
 
   it('revokes a group after confirming, then reloads the groups', async () => {
@@ -258,6 +413,22 @@ describe('AccessorGroupsPage', () => {
     expect(screen.getAllByRole('button', { name: REVOKE_TEXT })).toHaveLength(2)
   })
 
+  it('keeps the access requirement shown when a filter changes', async () => {
+    const { user } = renderPage({ accessRequirementId: MANAGED_AR_ID })
+    await user.click(screen.getByRole('button', { name: SHOW_AR_TEXT }))
+
+    await chooseUser(user, SUBMITTER_FILTER_LABEL, MOCK_USER_NAME_3)
+
+    // The mounted page now lists the new filters' groups
+    await waitFor(async () =>
+      expect(await getSentBodies('POST', GROUPS_PATH)).toContainEqual({
+        accessRequirementId: MANAGED_AR_ID,
+        submitterId: String(MOCK_USER_ID_3),
+      }),
+    )
+    expect(screen.getByRole('button', { name: HIDE_AR_TEXT })).toBeVisible()
+  })
+
   it('shows only the server’s error when the user may not review access', async () => {
     serveFailure('post', GROUPS_PATH, 403)
     renderPage({ accessRequirementId: MANAGED_AR_ID })
@@ -265,9 +436,10 @@ describe('AccessorGroupsPage', () => {
     expect(
       await screen.findByText(YOU_ARE_NOT_AUTHORIZED_MESSAGE),
     ).toBeVisible()
-    for (const name of [REVOKE_TEXT]) {
+    for (const name of [SHOW_AR_TEXT, REVOKE_TEXT]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
+    expect(screen.queryByText(SUBMITTER_FILTER_LABEL)).not.toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })

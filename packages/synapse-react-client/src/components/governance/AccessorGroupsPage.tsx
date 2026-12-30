@@ -1,39 +1,89 @@
+import DateTimePicker from '@/components/DateTimePicker/DateTimePicker'
 import { ErrorBanner } from '@/components/error/ErrorBanner'
 import PlacePageLayout from '@/components/layout/PlacePageLayout'
 import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import UserSearchBox from '@/components/UserSearchBox/UserSearchBox'
 import { useListAccessorGroupsInfinite } from '@/synapse-queries/dataaccess/useActReview'
 import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
 import {
   ACT_DATA_ACCESS_SUBMISSION_DASHBOARD_PATH,
   AccessorGroupFilters,
+  getActAccessApprovalsPath,
 } from '@/utils/places/ActPlaceToken'
+import Clear from '@mui/icons-material/Clear'
 import {
   Box,
   Button,
   Chip,
+  Grid,
+  IconButton,
   Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Typography,
 } from '@mui/material'
-import { ReactNode, useMemo } from 'react'
-import { Link as RouterLink } from 'react-router'
+import { TYPE_FILTER } from '@sage-bionetworks/synapse-types'
+import { ReactNode, useMemo, useState } from 'react'
+import dayjs from 'dayjs'
+import { Link as RouterLink, useNavigate } from 'react-router'
 import AccessorGroupRow from './AccessorGroupRow'
-import { ACT_DASHBOARD_LINK_TEXT, LOAD_MORE_TEXT } from './governanceTexts'
+import AccessRequirementCardById from './AccessRequirementCardById'
+import {
+  ACCESSOR_FILTER_LABEL,
+  ACT_DASHBOARD_LINK_TEXT,
+  HIDE_AR_TEXT,
+  LOAD_MORE_TEXT,
+  SHOW_AR_TEXT,
+  USER_FILTER_PLACEHOLDER,
+} from './governanceTexts'
 
 export type AccessorGroupsPageProps = { filters: AccessorGroupFilters }
 
 export const REVIEW_CURRENT_ACCESS_TITLE = 'Review Current Access'
+export const EXPAND_SEARCH_TEXT = 'Expand search to all Access Requirements'
+export const SUBMITTER_FILTER_LABEL = 'Submitter Filter'
+export const EXPIRES_FILTER_LABEL = 'Expires...'
+export const EXPIRES_BEFORE_LABEL = 'before'
+export const CLEAR_EXPIRES_BEFORE_LABEL = 'Clear expiration filter'
+const SUBMITTER_FILTER_INPUT_ID = 'submitter-filter'
+const ACCESSOR_FILTER_INPUT_ID = 'accessor-filter'
+
+function AccessRequirementFilter({
+  accessRequirementId,
+  onExpandSearch,
+}: {
+  accessRequirementId: string
+  onExpandSearch: () => void
+}) {
+  const [isVisible, setIsVisible] = useState(false)
+  return (
+    <Stack sx={{ gap: 1 }}>
+      <Stack direction="row" sx={{ gap: 1 }}>
+        <Button variant="outlined" onClick={() => setIsVisible(v => !v)}>
+          {isVisible ? HIDE_AR_TEXT : SHOW_AR_TEXT}
+        </Button>
+        <Button variant="outlined" onClick={onExpandSearch}>
+          {EXPAND_SEARCH_TEXT}
+        </Button>
+      </Stack>
+      {isVisible && (
+        <AccessRequirementCardById accessRequirementId={accessRequirementId} />
+      )}
+    </Stack>
+  )
+}
 
 /**
- * The ACT's review of current access at an `ACTAccessApprovals:` place: accessor groups filtered by the access
- * requirement, submitter, accessor and expiration of its URL, with revoke.
+ * The ACT's review of current access at an `ACTAccessApprovals:` place: accessor groups filtered by access requirement,
+ * submitter, accessor and expiration, with revoke.
  */
 export default function AccessorGroupsPage({
   filters,
 }: AccessorGroupsPageProps) {
+  const navigate = useNavigate()
   useDocumentMetadata({ title: REVIEW_CURRENT_ACCESS_TITLE })
   const request = useMemo(
     () => ({
@@ -61,6 +111,12 @@ export default function AccessorGroupsPage({
     [data],
   )
 
+  const setFilters = (changes: Partial<AccessorGroupFilters>) => {
+    void navigate(getActAccessApprovalsPath({ ...filters, ...changes }), {
+      replace: true,
+    })
+  }
+
   const renderPage = (content: ReactNode) => (
     <PlacePageLayout
       header={{
@@ -84,13 +140,69 @@ export default function AccessorGroupsPage({
     </PlacePageLayout>
   )
 
-  // A user who may not review access (Synapse's 403) gets no list
+  // A user who may not review access (Synapse's 403) gets nothing to filter
   if (error && !data) {
     return renderPage(<ErrorBanner error={error} />)
   }
 
   return renderPage(
     <Stack sx={{ gap: 2 }}>
+      {filters.accessRequirementId && (
+        <AccessRequirementFilter
+          accessRequirementId={filters.accessRequirementId}
+          onExpandSearch={() => setFilters({ accessRequirementId: undefined })}
+        />
+      )}
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <Typography component="label" htmlFor={SUBMITTER_FILTER_INPUT_ID}>
+            {SUBMITTER_FILTER_LABEL}
+          </Typography>
+          <UserSearchBox
+            inputId={SUBMITTER_FILTER_INPUT_ID}
+            placeholder={USER_FILTER_PLACEHOLDER}
+            typeFilter={TYPE_FILTER.USERS_ONLY}
+            value={filters.submitterId ?? null}
+            onChange={id => setFilters({ submitterId: id ?? undefined })}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <Typography component="label" htmlFor={ACCESSOR_FILTER_INPUT_ID}>
+            {ACCESSOR_FILTER_LABEL}
+          </Typography>
+          <UserSearchBox
+            inputId={ACCESSOR_FILTER_INPUT_ID}
+            placeholder={USER_FILTER_PLACEHOLDER}
+            typeFilter={TYPE_FILTER.USERS_ONLY}
+            value={filters.accessorId ?? null}
+            onChange={id => setFilters({ accessorId: id ?? undefined })}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <Typography>{EXPIRES_FILTER_LABEL}</Typography>
+          <Stack direction="row" sx={{ alignItems: 'center' }}>
+            <DateTimePicker
+              label={EXPIRES_BEFORE_LABEL}
+              value={
+                filters.expiresBefore === undefined
+                  ? null
+                  : dayjs(filters.expiresBefore)
+              }
+              onAccept={value =>
+                setFilters({ expiresBefore: value?.valueOf() ?? undefined })
+              }
+            />
+            {filters.expiresBefore !== undefined && (
+              <IconButton
+                aria-label={CLEAR_EXPIRES_BEFORE_LABEL}
+                onClick={() => setFilters({ expiresBefore: undefined })}
+              >
+                <Clear />
+              </IconButton>
+            )}
+          </Stack>
+        </Grid>
+      </Grid>
       <Table>
         <TableHead>
           <TableRow>
