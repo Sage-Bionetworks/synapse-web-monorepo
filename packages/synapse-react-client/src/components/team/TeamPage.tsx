@@ -23,6 +23,7 @@ import { useState } from 'react'
 import TeamHeaderBadge from './TeamHeaderBadge'
 import TeamMapDialog from './TeamMapDialog'
 import TeamMemberList from './TeamMemberList'
+import TeamOpenInvitations from './TeamOpenInvitations'
 import TeamOpenRequests from './TeamOpenRequests'
 
 export type TeamPageProps = { teamId: string }
@@ -89,8 +90,8 @@ export function getTeamViewerState({
 type TeamDialog = 'map'
 
 /**
- * A team's page at a `Team:` place: its badge, the viewer's way to join, its managers and members, and for managers its pending
- * requests.
+ * A team's page at a `Team:` place: its badge, the viewer's way to join, its managers and members, and for managers its
+ * pending requests and invitations.
  */
 export default function TeamPage({ teamId }: TeamPageProps) {
   const { isAuthenticated: isSignedIn } = useSynapseContext()
@@ -147,7 +148,12 @@ export default function TeamPage({ teamId }: TeamPageProps) {
           </Box>
         )}
         {isLockedDown && <Alert severity="info">{TEAM_CLOSED_TEXT}</Alert>}
-        {isAdmin && <TeamOpenRequests teamId={teamId} />}
+        {isAdmin && (
+          <>
+            <TeamOpenInvitations teamId={teamId} />
+            <TeamOpenRequests teamId={teamId} />
+          </>
+        )}
         <Typography variant="headline3" component="h3">
           {MANAGERS_TITLE}
         </Typography>
