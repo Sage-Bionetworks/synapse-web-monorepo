@@ -28,10 +28,8 @@ import dayjs from 'dayjs'
 import { http, HttpResponse } from 'msw'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import ProfileProjectsArea, {
-  FAVORITES_HELP_TEXT,
-  PROJECTS_PAGE_SIZE,
-} from './ProfileProjectsArea'
+import { PROJECTS_PAGE_SIZE } from '@/components/ProjectList/ProjectList'
+import ProfileProjectsArea, { FAVORITES_HELP_TEXT } from './ProfileProjectsArea'
 
 const backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const ME = String(MOCK_USER_ID)
