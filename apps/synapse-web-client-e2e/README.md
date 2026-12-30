@@ -24,7 +24,7 @@ Playwright tests for [synapse-web-client](../synapse-web-client), the React Syna
 
    `ADMIN_PAT` is only needed by the tests that sign in; they fail with a message naming it when it is missing. The app and the helpers always call the dev stack: it is the only stack whose admin API creates test users, and OneSage is built for it.
 
-3. Build the app and OneSage: `pnpm app:build` (from this directory). It runs `nx run synapse-web-client:build` and `nx run SageAccountWeb:build --mode=development`. Playwright doesn't build; rebuild after changing the app.
+3. Build the app and OneSage: `pnpm app:build` (from this directory). It runs `nx run synapse-web-client:build` and `nx run SageAccountWeb:build --mode=development`, which also builds `@sage-bionetworks/synapse-client`, the generated client the helpers call. Playwright doesn't build; rebuild after changing the app.
 4. Run the tests:
 
    ```bash
@@ -39,6 +39,17 @@ Playwright's `webServer` starts the app at `http://127.0.0.1:8889` (`PORT=8889 T
 The origins live in `src/helpers/origins.ts`, the only place with `http://` URLs. Port 8889 rather than GWT's 8888, which is tinyproxy's default port. On `127.0.0.1`, synapse-react-client sends sign-in to OneSage on port 3000 of the same host (`getOneSageBaseUrl`), and keeps the session in a JavaScript cookie that both ports share. The app is started with its own origin as its portal endpoint (`SYNAPSE_PORTAL_ENDPOINT`), so the browser calls the app's `/Portal/*` endpoints rather than GWT's on dev.synapse.org, and the Content Security Policy allows that origin.
 
 Reports: `pnpm e2e:report` opens the HTML report. To view a CI report, download the `html-report--attempt-N` artifact from the workflow run, unzip it into `playwright-report/` and run `pnpm e2e:report`.
+
+## Helpers and fixtures
+
+### Helpers (`src/helpers/`)
+
+- `synapseApi.ts`: `createSynapseClient(accessToken?)`, the generated `SynapseClient` of `@sage-bionetworks/synapse-client` for the dev stack, signed in as the token's user or anonymous; a non-2xx response rejects with a `SynapseClientError`. The helpers call its operations, which replace GWT's `window.SRC` calls: the React app exposes no such global, so every API call runs in Node. Only the admin API that creates and deletes test users isn't in the OpenAPI spec, so `testUser.ts` calls it with a Playwright request.
+- `testUser.ts`: `getAdminPAT`, user creation/certification/deletion, `signInWithSessionCookie`, `loginTestUser`, `acceptSiteCookies`, `expectAuthenticatedNavDrawerLoaded`, `DASHBOARD_PATH`, `goToDashboard`/`goToDashboardPage`/`reloadDashboardPage`.
+- `utils.ts`: `waitForAppReady` (replaces GWT's wait for its "Loading…" page: waits until the page's `main` has no spinner left, which means the page hydrated and its view loaded), `dismissAlert`, `dismissHoverCards`.
+- `origins.ts`: `APP_ORIGIN`, `ONE_SAGE_ORIGIN`, `DEV_REPO_ENDPOINT`.
+
+Spec-specific helpers go in their own files under `src/helpers/`. `playwright.config.ts` exports `defaultExpectTimeout` (60 s on CI, 5 s locally) and `defaultTestTimeout` (2 min) for helpers that need longer waits.
 
 ## Writing tests
 
