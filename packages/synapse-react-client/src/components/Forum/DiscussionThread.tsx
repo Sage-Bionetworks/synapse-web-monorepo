@@ -6,6 +6,7 @@ import { useGetModerators } from '@/synapse-queries/forum/useForum'
 import {
   useGetRepliesInfinite,
   useGetReplyBundle,
+  useGetThreadReplyCount,
 } from '@/synapse-queries/forum/useReply'
 import {
   useDeleteThread,
@@ -34,11 +35,13 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
+import { DiscussionFilter } from '@sage-bionetworks/synapse-client'
 import {
   DiscussionReplyBundle,
   ObjectType,
   SubscriptionObjectType,
 } from '@sage-bionetworks/synapse-types'
+import { useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
 import { ErrorBanner } from '../error/ErrorBanner'
@@ -49,6 +52,7 @@ import { displayToast } from '../ToastMessage/ToastMessage'
 import { UserBadge } from '../UserCard/UserBadge'
 import CommandButton from './CommandButton'
 import { DiscussionReply } from './DiscussionReply'
+import ForumCountAlert from './ForumCountAlert'
 import { ForumThreadEditor } from './ForumThreadEditor'
 import { SubscribersModal } from './SubscribersModal'
 
@@ -95,9 +99,10 @@ const INPUT_PLACEHOLDER = 'Write a reply...'
 type ReplyBoxProps = {
   threadId: string
   onSignInRequired: () => void
+  onPosted: () => void
 }
 
-function ReplyBox({ threadId, onSignInRequired }: ReplyBoxProps) {
+function ReplyBox({ threadId, onSignInRequired, onPosted }: ReplyBoxProps) {
   const { isAuthenticated } = useSynapseContext()
   const [showEditor, setShowEditor] = useState(false)
   if (showEditor) {
@@ -105,6 +110,7 @@ function ReplyBox({ threadId, onSignInRequired }: ReplyBoxProps) {
       <ForumThreadEditor
         id={threadId}
         isReply={true}
+        onSaved={onPosted}
         onClose={() => setShowEditor(false)}
         isDialog={false}
       />
@@ -138,13 +144,18 @@ export function DiscussionThread(props: DiscussionThreadProps) {
   } = props
   const defaultMargin = '16px'
 
-  const { isAuthenticated } = useSynapseContext()
+  const { isAuthenticated, keyFactory } = useSynapseContext()
+  const queryClient = useQueryClient()
   const [orderByDatePosted, setOrderByDatePosted] = useState(true)
   const [showThreadModal, setShowThreadModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showSignInModal, setShowSignInModal] = useState(false)
   const [showRestoreModal, setShowRestoreModal] = useState(false)
   const [showSubscriberModal, setShowSubscriberModal] = useState(false)
+  // Remounts the count alert after a refresh or the user's own reply change, so it compares later counts with the
+  // current one
+  const [refreshCount, setRefreshCount] = useState(0)
+  const resetCountAlert = () => setRefreshCount(count => count + 1)
 
   const { data: threadData, error: threadError } = useGetThreadBundle(threadId)
   const { data: threadBody } = useGetThreadBody(threadData, {
@@ -186,6 +197,11 @@ export function DiscussionThread(props: DiscussionThreadProps) {
       onDeletedOrRestored?.()
     },
   })
+
+  const { data: replyCount } = useGetThreadReplyCount(
+    threadId,
+    DiscussionFilter.NO_FILTER,
+  )
 
   const {
     data: replyData,
@@ -229,12 +245,29 @@ export function DiscussionThread(props: DiscussionThreadProps) {
     }
   }
 
+  async function onRefresh() {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: keyFactory.getThreadQueryKey(threadId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: keyFactory.getAllRepliesQueryKey(threadId),
+      }),
+    ])
+    resetCountAlert()
+  }
+
   if (threadError) {
     return <ErrorBanner error={threadError} />
   }
 
   return (
     <div className="DiscussionThread" role={'article'}>
+      <ForumCountAlert
+        key={refreshCount}
+        count={replyCount}
+        onRefresh={() => void onRefresh()}
+      />
       {isDeleted && (
         <Alert severity="warning" icon={false} sx={{ mb: 2 }}>
           {DELETED_THREAD_TEXT}
@@ -387,6 +420,7 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           <ReplyBox
             threadId={threadId}
             onSignInRequired={() => setShowSignInModal(true)}
+            onPosted={resetCountAlert}
           />
         </Box>
       )}
@@ -410,6 +444,7 @@ export function DiscussionThread(props: DiscussionThreadProps) {
             isThreadDeleted={isDeleted}
             isHighlighted={reply.id === replyId}
             isReplyAuthorModerator={moderatorList?.includes(reply.createdBy)}
+            onDeleted={resetCountAlert}
           />
         ))}
       </div>
@@ -428,6 +463,7 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           <ReplyBox
             threadId={threadId}
             onSignInRequired={() => setShowSignInModal(true)}
+            onPosted={resetCountAlert}
           />
         </Box>
       )}

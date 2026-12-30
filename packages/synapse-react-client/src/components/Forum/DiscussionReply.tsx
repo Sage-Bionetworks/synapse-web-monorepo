@@ -38,6 +38,8 @@ export type DiscussionReplyProps = {
   isThreadDeleted?: boolean
   /** Draws attention to the reply, e.g. when a link to it was followed */
   isHighlighted?: boolean
+  /** Called once the reply has been deleted */
+  onDeleted?: () => void
 }
 
 export function DiscussionReply(props: DiscussionReplyProps) {
@@ -48,6 +50,7 @@ export function DiscussionReply(props: DiscussionReplyProps) {
     canModerate = false,
     isThreadDeleted = false,
     isHighlighted = false,
+    onDeleted,
   } = props
   const [showReplyModal, setShowReplyModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -60,6 +63,7 @@ export function DiscussionReply(props: DiscussionReplyProps) {
       displayToast(REPLY_DELETED_TOAST.message, 'info', {
         title: REPLY_DELETED_TOAST.title,
       })
+      onDeleted?.()
     },
   })
 

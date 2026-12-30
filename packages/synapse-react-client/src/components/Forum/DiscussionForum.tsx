@@ -1,5 +1,6 @@
 import ForumSearch from '@/components/ForumSearch/ForumSearch'
 import { SignInRequiredModal } from '@/components/SignInRequiredModal/SignInRequiredModal'
+import { useGetForumThreadCount } from '@/synapse-queries/forum/useForum'
 import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { DiscussionLocation } from '@/utils/places/DiscussionPlaceToken'
@@ -9,9 +10,12 @@ import {
   DiscussionFilter,
   SubscriptionObjectType,
 } from '@sage-bionetworks/synapse-types'
+import { DiscussionFilter as DiscussionFilterGenerated } from '@sage-bionetworks/synapse-client'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 import { DiscussionThread } from './DiscussionThread'
+import ForumCountAlert from './ForumCountAlert'
 import { ForumTable } from './ForumTable'
 import { ForumThreadEditor } from './ForumThreadEditor'
 import { SubscribersModal } from './SubscribersModal'
@@ -50,15 +54,21 @@ export default function DiscussionForum(props: DiscussionForumProps) {
   } = props
   const { threadId, replyId } = location
   const navigate = useNavigate()
-  const { accessToken } = useSynapseContext()
+  const queryClient = useQueryClient()
+  const { accessToken, keyFactory } = useSynapseContext()
   const isSignedIn = accessToken != null
   const [isShowingSearchResults, setIsShowingSearchResults] = useState(false)
   const [isShowingFollowers, setIsShowingFollowers] = useState(false)
   const [isShowingSignIn, setIsShowingSignIn] = useState(false)
   const [isEditingThread, setIsEditingThread] = useState(false)
+  const [countAlertKey, setCountAlertKey] = useState(0)
   const { subscription, isLoading, toggleSubscribed } = useSubscription(
     forumId,
     SubscriptionObjectType.FORUM,
+  )
+  const { data: threadCount } = useGetForumThreadCount(
+    forumId,
+    DiscussionFilterGenerated.NO_FILTER,
   )
   // Stable, so the thread tables keep their rows across renders
   const openThread = useCallback(
@@ -70,6 +80,17 @@ export default function DiscussionForum(props: DiscussionForumProps) {
       new URL(getPath({ threadId, replyId: id }), window.location.origin).href,
     [getPath, threadId],
   )
+  // The alert compares later counts with the first it sees, so it restarts whenever the shown list is current
+  const resetCountAlert = () => setCountAlertKey(key => key + 1)
+
+  // The thread count is cached under the forum's threads, so this reloads both
+  const refresh = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: keyFactory.getAllForumThreadsQueryKey(forumId),
+    })
+    resetCountAlert()
+  }
+
   const requireSignIn = (action: () => void) => {
     if (isSignedIn) {
       action()
@@ -160,17 +181,26 @@ export default function DiscussionForum(props: DiscussionForumProps) {
         )}
       </Stack>
       {!isShowingSearchResults && (
-        <ThreadList
-          forumId={forumId}
-          showDeletedThreads={showDeletedThreads}
-          onClickThread={openThread}
-        />
+        <>
+          <ForumCountAlert
+            key={countAlertKey}
+            count={threadCount}
+            onRefresh={() => void refresh()}
+          />
+          <ThreadList
+            forumId={forumId}
+            showDeletedThreads={showDeletedThreads}
+            onClickThread={openThread}
+          />
+        </>
       )}
+      {/* Creating the thread has already reloaded the lists and the count */}
       <ForumThreadEditor
         isReply={false}
         id={forumId}
         isDialog
         openDialog={isEditingThread}
+        onSaved={resetCountAlert}
         onClose={() => setIsEditingThread(false)}
       />
       <SignInRequiredModal
