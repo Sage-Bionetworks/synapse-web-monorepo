@@ -5,10 +5,19 @@ import {
   useAddMemberToTeam,
   useDeleteMembershipInvitation,
   useGetAllOpenMembershipInvitations,
+  useGetMembershipStatus,
 } from '@/synapse-queries/team/useTeamMembers'
 import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
+import { getPlacePath } from '@/utils/places/PlaceUrl'
 import ChatTwoTone from '@mui/icons-material/ChatTwoTone'
-import { Card, CardProps, Collapse, Divider, Tooltip } from '@mui/material'
+import {
+  Card,
+  CardProps,
+  Collapse,
+  Divider,
+  Link,
+  Tooltip,
+} from '@mui/material'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
@@ -24,6 +33,11 @@ import styles from './OpenInvitationsToUserCard.module.scss'
 
 function InvitationRow(props: { invitation: MembershipInvitation }) {
   const { invitation } = props
+  // Adding a member who hasn't met the team's access requirements fails, so they join from the team page,
+  // which takes them through the requirements first
+  const { data: membershipStatus, isLoading: membershipStatusIsLoading } =
+    useGetMembershipStatus(invitation.teamId!, invitation.inviteeId!)
+  const joinFromTeamPage = membershipStatus?.hasUnmetAccessRequirement
 
   const { mutate: acceptInvitation, isPending: acceptIsPending } =
     useAddMemberToTeam({
@@ -51,7 +65,10 @@ function InvitationRow(props: { invitation: MembershipInvitation }) {
   return (
     <div key={invitation.id} className={styles.row}>
       <span className={styles.teamName}>
-        <UserOrTeamBadge principalId={invitation.teamId} />
+        {/* Only SynapseWebClient hosts this card, so the team page is on the same site */}
+        <Link href={getPlacePath('Team', invitation.teamId!)}>
+          <UserOrTeamBadge principalId={invitation.teamId} disableHref />
+        </Link>
       </span>
       <div className={styles.invitationMessage}>
         {invitation.message && (
@@ -85,14 +102,18 @@ function InvitationRow(props: { invitation: MembershipInvitation }) {
       <Button
         variant="contained"
         color="primary"
-        loading={acceptIsPending}
+        loading={acceptIsPending || membershipStatusIsLoading}
         disabled={deleteIsPending}
-        onClick={() => {
-          acceptInvitation({
-            teamId: invitation.teamId!,
-            userId: invitation.inviteeId!,
-          })
-        }}
+        {...(joinFromTeamPage
+          ? { href: getPlacePath('Team', invitation.teamId!) }
+          : {
+              onClick: () => {
+                acceptInvitation({
+                  teamId: invitation.teamId!,
+                  userId: invitation.inviteeId!,
+                })
+              },
+            })}
       >
         Join
       </Button>
