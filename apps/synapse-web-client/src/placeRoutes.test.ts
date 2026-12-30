@@ -164,6 +164,11 @@ describe('getPlaceRedirect', () => {
     expect(redirectFrom('/dream')).toBe('https://dreamchallenges.org/')
   })
 
+  it('opens the entity a team search names, and shows any other team search', () => {
+    expect(redirectFrom('/TeamSearch:syn123')).toBe('/Synapse:syn123')
+    expect(redirectFrom('/TeamSearch:cancer/start/30')).toBeNull()
+  })
+
   it('opens the entity a legacy search names', () => {
     expect(redirectFrom('/Search:SYN123.4%20')).toBe('/Synapse:syn123.4')
   })
