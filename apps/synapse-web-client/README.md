@@ -22,6 +22,8 @@ fields @timestamp, @message
 | stats count(*) by eventName, bin(1d)
 ```
 
+When one of the server's own deadlines cuts a Synapse read short (a page's metadata), it writes one warning line, `[place-metadata] <what> gave up after <ms> ms`, so a slow Synapse shows in the log.
+
 ## Server endpoints
 
 Every `/Portal/*` endpoint except `aliasredirector` answers CORS preflights. Allowlisted `*.synapse.org` origins (the CORS allowlist ported from GWT's `CORSFilter`) get their origin echoed, with credentials where the endpoint uses cookies; other origins get `*`.

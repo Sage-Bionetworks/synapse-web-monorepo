@@ -1,3 +1,10 @@
+/** What a place's page tells crawlers and link previews about itself, from the server's anonymous view of Synapse. */
+export type PlaceMetadata = {
+  title: string
+  description?: string
+  robots?: 'noindex'
+}
+
 /** The first sentence of the app's description, which SynapseWebClient appended to an entity's generic description */
 export const SYNAPSE_PLATFORM_DESCRIPTION =
   'Synapse is a platform for supporting scientific collaborations centered around shared biomedical data sets.'
@@ -10,6 +17,8 @@ export const SYNAPSE_DESCRIPTION = `${SYNAPSE_PLATFORM_DESCRIPTION} Our goal is 
 // SynapseWebClient's limits for link previews (HtmlInjectionFilter)
 export const MAX_SOCIAL_TITLE_LENGTH = 70
 export const MAX_SOCIAL_DESCRIPTION_LENGTH = 200
+// SynapseWebClient sent the whole text, which can be a long wiki; search engines show far less
+export const MAX_DESCRIPTION_LENGTH = 300
 
 const ELLIPSIS = '...'
 
