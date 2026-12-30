@@ -5,6 +5,7 @@ import SearchQueryWrapperPlotNav from '@/components/SearchQueryWrapperPlotNav/Se
 import { useGetFeatureFlag } from '@/synapse-queries/featureflags/useGetFeatureFlag'
 import { FeatureFlagEnum } from '@/utils/featureflag/FeatureFlags'
 import { isEntityRefCollectionViewType } from '@/utils/functions/EntityTypeUtils'
+import { Box } from '@mui/material'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import { Fragment, useMemo } from 'react'
 import { TableArea } from '../entityPageAreas'
@@ -18,7 +19,9 @@ import {
   getTableTypeName,
 } from './tables/tableEntityState'
 import { TablePanelFeature } from './tables/TablePanelFeature'
+import { useDatasetItemsFeature } from './tables/useDatasetItemsFeature'
 import { useTableEntityQuery } from './tables/useTableEntityQuery'
+import { useTableHeaderControls } from './tables/useTableHeaderControls'
 import { useTableSchemaFeature } from './tables/useTableSchemaFeature'
 import { useTableWorkingCopyFeature } from './tables/useTableWorkingCopyFeature'
 import { useViewScopeFeature } from './tables/useViewScopeFeature'
@@ -66,10 +69,12 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   const showQueryBuilderControl = useGetFeatureFlag(
     FeatureFlagEnum.QUERY_BUILDER_CONTROL,
   )
-  // In SynapseWebClient's order: scope, then schema
+  const header = useTableHeaderControls(target.isCurrentVersion)
+  // In SynapseWebClient's order: scope, schema, then the dataset's items
   const features = Object.entries({
     viewScope: useViewScopeFeature(target),
     schema: useTableSchemaFeature(target),
+    datasetItems: useDatasetItemsFeature(target, header),
     workingCopy: useTableWorkingCopyFeature(query),
   } satisfies Record<string, TablePanelFeature>)
   const hostActions = features.reduce<EntityActionConfigurationMap>(
@@ -78,6 +83,7 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   )
 
   const emptyState = getTableEntityEmptyState(bundle)
+  const isQueryReplaced = features.some(([, feature]) => feature.replacesQuery)
 
   const { restoreCount, initQuery, onQueryChange, onQueryResultBundleChange } =
     query
@@ -109,12 +115,20 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   )
 
   return (
-    <EntityAreaLayout target={target} area={area} hostActions={hostActions}>
+    <EntityAreaLayout
+      target={target}
+      area={area}
+      hostActions={hostActions}
+      {...header.headerControls}
+    >
+      {features.map(([featureName, feature]) => (
+        <Fragment key={featureName}>{feature.alert}</Fragment>
+      ))}
       <EntityWiki bundle={bundle} />
       {features.map(([featureName, feature]) => (
         <Fragment key={featureName}>{feature.panel}</Fragment>
       ))}
-      {emptyState && (
+      {!isQueryReplaced && emptyState && (
         <FullWidthAlert
           variant="info"
           isGlobal={false}
@@ -126,7 +140,10 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
           )}
         />
       )}
-      {!emptyState && queryResults}
+      {!emptyState && (
+        // Hidden, not unmounted, while a feature replaces it, so that it keeps the query it shows
+        <Box hidden={isQueryReplaced}>{queryResults}</Box>
+      )}
       <TableProvenance target={target} />
       {features.map(([featureName, feature]) => (
         <Fragment key={featureName}>{feature.dialogs}</Fragment>
@@ -137,7 +154,7 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
 
 /**
  * The Tables or Datasets tab of a table, view or dataset: its header, with the actions of the table's own panels,
- * then its wiki, its panels, its query (or why there is nothing to query) and its provenance
+ * then its panels' alerts, its wiki, its panels, its query (or why there is nothing to query) and its provenance
  */
 export default function TablesArea(props: TablesAreaProps) {
   if (props.target.bundle.entityType === EntityType.searchindex) {
