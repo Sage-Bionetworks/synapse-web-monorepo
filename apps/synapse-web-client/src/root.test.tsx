@@ -35,6 +35,8 @@ import { mockPaginatedEntityHeaders } from 'synapse-react-client/mocks/entity/mo
 import { MOCK_TEAM_ID } from 'synapse-react-client/mocks/team/mockTeam'
 import { encodeSignedToken } from 'synapse-react-client/mocks/team/mockSignedToken'
 import { MANAGERS_TITLE } from 'synapse-react-client/components/team/TeamPage'
+import { mockToUAccessRequirement } from 'synapse-react-client/mocks/accessRequirement/mockAccessRequirements'
+import { ACCESS_REQUIREMENT_TITLE } from 'synapse-react-client/components/governance/AccessRequirementPage'
 import { MOCK_FILE_ENTITY_ID } from 'synapse-react-client/mocks/entity/mockFileEntity'
 import { FILE_PROVENANCE_TITLE } from 'synapse-react-client/components/entity/page/areas/FilesArea'
 import {
@@ -197,7 +199,8 @@ type PageExpectation = {
   token?: string
   /** The page header's title, for pages with one */
   title?: string
-  content: string
+  /** Text the page shows, for pages whose title alone doesn't show what the token named */
+  content?: string
   handlers: HttpHandler[]
 }
 
@@ -217,6 +220,17 @@ const PLACE_PAGES = {
         HttpResponse.json({ results: [], totalNumberOfResults: 0 }),
       ),
     ],
+  },
+  // Each token names a valid subject or access requirement, so the page shows what the wrapper parsed from it
+  AccessRequirements: {
+    token: 'ID=syn12664802&TYPE=ENTITY',
+    content: 'What do I need to do?',
+    handlers: [],
+  },
+  AccessRequirement: {
+    token: `AR_ID=${mockToUAccessRequirement.id}`,
+    title: `${ACCESS_REQUIREMENT_TITLE}: ${mockToUAccessRequirement.name}`,
+    handlers: [],
   },
   SignedToken: {
     token: encodeSignedToken({
@@ -509,9 +523,11 @@ describe('the app shell', () => {
           ),
         ).toBeVisible()
       }
-      expect(
-        await screen.findByText(page.content, undefined, PAGE_LOAD_WAIT),
-      ).toBeVisible()
+      if (page.content) {
+        expect(
+          await screen.findByText(page.content, undefined, PAGE_LOAD_WAIT),
+        ).toBeVisible()
+      }
     },
     2 * PAGE_LOAD_WAIT.timeout,
   )
