@@ -4,6 +4,7 @@ import { getPlacePath } from 'synapse-react-client/utils/places/PlaceUrl'
 import { getErrorPlacePath } from '../server/errorPlace.server'
 import { setNoCacheHeaders } from '../server/securityHeaders.server'
 import { createServerSynapseClient } from '../server/synapseClient.server'
+import { SYNAPSE_STACK } from '../synapseStack'
 import NotFoundPage from './NotFoundPage'
 
 async function findAliasPlacePath(
@@ -15,11 +16,12 @@ async function findAliasPlacePath(
   }
   try {
     // User and team names are public, so no session is sent
-    const { list } =
-      await createServerSynapseClient().userProfileServicesClient.postRepoV1UserGroupHeadersAliases(
-        { aliasList: { list: [alias] } },
-        { signal },
-      )
+    const { list } = await createServerSynapseClient(
+      SYNAPSE_STACK,
+    ).userProfileServicesClient.postRepoV1UserGroupHeadersAliases(
+      { aliasList: { list: [alias] } },
+      { signal },
+    )
     const header = list?.[0]
     if (!header?.ownerId) {
       return null

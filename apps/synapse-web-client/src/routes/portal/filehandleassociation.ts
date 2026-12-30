@@ -8,6 +8,10 @@ import {
   redirect,
 } from 'react-router'
 import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from 'synapse-react-client/utils/functions/getEndpoint'
+import {
   GET_ALLOWED_METHODS,
   getMethodNotAllowedResponse,
   withCors,
@@ -21,6 +25,7 @@ import {
 } from '../../server/fileHandleUrls.server'
 import { createServerSynapseClient } from '../../server/synapseClient.server'
 import { getSessionToken } from '../../server/requestContext.server'
+import { SYNAPSE_STACK } from '../../synapseStack'
 import { TEXT_PLAIN_CONTENT_TYPE } from '../../server/securityHeaders.server'
 
 // The eDUC preview fetches attachments as a blob, with credentials, from portal hosts
@@ -66,7 +71,10 @@ async function getFileResponse(request: Request): Promise<Response> {
   if (!fileHandleId) {
     return badRequest('fileHandleId is required')
   }
-  const client = createServerSynapseClient(getSessionToken(request))
+  const client = createServerSynapseClient(
+    SYNAPSE_STACK,
+    getSessionToken(request),
+  )
   try {
     if (!associateObjectId || !associatedObjectTypeParam) {
       // Only works for the file handle's creator
@@ -89,7 +97,12 @@ async function getFileResponse(request: Request): Promise<Response> {
     )
     const cacheControl = getCacheControlForStreamedFile(associateObjectType)
     return cacheControl
-      ? await streamFile(url, cacheControl, request.signal)
+      ? await streamFile(
+          url,
+          getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+          cacheControl,
+          request.signal,
+        )
       : redirectTo(url)
   } catch (error) {
     if (error instanceof SynapseClientError) {

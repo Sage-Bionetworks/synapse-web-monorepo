@@ -20,6 +20,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
+import { PRODUCTION_SYNAPSE_ENDPOINTS } from 'vite-config/contentSecurityPolicy'
 import { getInlineScriptHashes } from 'vite-config/contentSecurityPolicyHtml'
 import { getPortalAllowedSources } from 'vite-config/portalContentSecurityPolicy'
 import { getSynapseWebClientContentSecurityPolicy } from 'vite-config/synapseWebClientContentSecurityPolicy'
@@ -219,10 +220,8 @@ describe('HTML Preview tests', () => {
     ['portal', getPortalAllowedSources()],
     [
       'web client',
-      getSynapseWebClientContentSecurityPolicy({
-        VITE_SYNAPSE_REPO_ENDPOINT: 'https://repo-prod.prod.sagebase.org',
-        VITE_SYNAPSE_PORTAL_ENDPOINT: 'https://www.synapse.org',
-      }).allowedSources,
+      getSynapseWebClientContentSecurityPolicy(PRODUCTION_SYNAPSE_ENDPOINTS)
+        .allowedSources,
     ],
   ])(
     'Height reporter is allowed by the %s Content Security Policy that the srcdoc frame inherits',

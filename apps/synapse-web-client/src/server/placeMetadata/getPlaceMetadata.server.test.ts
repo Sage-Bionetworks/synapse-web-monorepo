@@ -11,6 +11,7 @@ import { server } from 'synapse-react-client/mocks/msw/server'
 import {
   BackendDestinationEnum,
   getEndpoint,
+  STACK_MAP,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
 import {
@@ -43,7 +44,7 @@ let getPlaceMetadata: GetPlaceMetadata
 beforeEach(() => {
   time = 0
   getPlaceMetadata = createPlaceMetadataSource({
-    synapse: createServerSynapseClient(),
+    synapse: createServerSynapseClient(STACK_MAP.production),
     now: () => time,
   })
 })

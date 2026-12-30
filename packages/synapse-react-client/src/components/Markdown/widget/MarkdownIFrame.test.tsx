@@ -9,7 +9,10 @@ import {
 } from '@/utils/functions/getEndpoint'
 import { render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { serializeContentSecurityPolicy } from 'vite-config/contentSecurityPolicy'
+import {
+  PRODUCTION_SYNAPSE_ENDPOINTS,
+  serializeContentSecurityPolicy,
+} from 'vite-config/contentSecurityPolicy'
 import { getSynapseWebClientContentSecurityPolicy } from 'vite-config/synapseWebClientContentSecurityPolicy'
 import MarkdownIFrame, {
   getIFrameWidgetFrame,
@@ -155,10 +158,9 @@ describe('MarkdownIFrame', () => {
   })
 
   it("is allowed by the web client's Content Security Policy to frame every allowed site", () => {
-    const { allowedSources } = getSynapseWebClientContentSecurityPolicy({
-      VITE_SYNAPSE_REPO_ENDPOINT: 'https://repo-prod.prod.sagebase.org',
-      VITE_SYNAPSE_PORTAL_ENDPOINT: 'https://www.synapse.org',
-    })
+    const { allowedSources } = getSynapseWebClientContentSecurityPolicy(
+      PRODUCTION_SYNAPSE_ENDPOINTS,
+    )
     const frameSrc = serializeContentSecurityPolicy(allowedSources)
       .split('; ')
       .find(directive => directive.startsWith('frame-src '))!

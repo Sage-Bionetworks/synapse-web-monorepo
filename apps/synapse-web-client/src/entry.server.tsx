@@ -18,9 +18,10 @@ globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG = SYNAPSE_STACK
 
 export const streamTimeout = 5_000
 
-const contentSecurityPolicy = getSynapseWebClientContentSecurityPolicy(
-  import.meta.env,
-)
+const contentSecurityPolicy = getSynapseWebClientContentSecurityPolicy({
+  repo: SYNAPSE_STACK.REPO,
+  portal: SYNAPSE_STACK.PORTAL,
+})
 
 export default function handleRequest(
   request: Request,

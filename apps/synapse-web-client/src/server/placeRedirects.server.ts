@@ -3,6 +3,7 @@ import { getSynapsePlacePath } from 'synapse-react-client/utils/places/SynapsePl
 import { getErrorPlacePath } from './errorPlace.server'
 import { createServerSynapseClient } from './synapseClient.server'
 import { getSessionToken } from './requestContext.server'
+import { SYNAPSE_STACK } from '../synapseStack'
 
 // GWT's ProjectAliasServlet answers a single path segment of word characters
 const PROJECT_ALIAS_PATH = /^\/(\w+)$/
@@ -13,6 +14,7 @@ async function getEntityIdByAlias(
   signal: AbortSignal,
 ): Promise<string | undefined> {
   const { id } = await createServerSynapseClient(
+    SYNAPSE_STACK,
     accessToken,
   ).entityServicesClient.getRepoV1EntityAliasAlias({ alias }, { signal })
   return id
