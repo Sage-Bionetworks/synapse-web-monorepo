@@ -1,3 +1,5 @@
+import { getGridSessionPath } from '@/components/entity/actions/entityActionPaths'
+import { CREATING_WORKING_COPY_TITLE } from '@/components/entity/actions/WorkingCopyProgressDialog'
 import * as EntityPageEntityHeaderModule from '@/components/entity/page/header/EntityPageEntityHeader'
 import * as ProvenanceGraphModule from '@/components/ProvenanceGraph/ProvenanceGraph'
 import * as QueryWrapperPlotNavModule from '@/components/QueryWrapperPlotNav/QueryWrapperPlotNav'
@@ -11,9 +13,17 @@ import {
   MOCK_ENTITY_ACTIONS_ENTITY_ID,
   MOCK_ENTITY_ACTIONS_PROJECT_ID,
 } from '@/mocks/entity/mockEntityActionBundles'
-import '@/mocks/msw/server'
+import {
+  dispatchEntry,
+  generateAsyncJobHandlers,
+} from '@/mocks/msw/handlers/asyncJobHandlers'
+import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { createIsEditingStore } from '@/utils/context/GlobalIsEditingContext'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { EntityType } from '@sage-bionetworks/synapse-client'
 import {
   ColumnModel,
@@ -24,6 +34,7 @@ import {
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
+import { http } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { ReadyEntityPageTarget } from './EntityAreaProps'
 import {
@@ -44,6 +55,7 @@ import {
 } from './tables/tableQueryHash'
 import TablesArea from './TablesArea'
 
+const REPO_ORIGIN = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const TABLE_ID = MOCK_ENTITY_ACTIONS_ENTITY_ID
 const TABLE_PATH = `/Synapse:${TABLE_ID}/tables/`
 const COLUMN: ColumnModel = {
@@ -365,5 +377,59 @@ describe('TablesArea', () => {
         screen.queryByRole('button', { name: EDIT_SCHEMA_BUTTON_TEXT }),
       ).not.toBeInTheDocument()
     })
+  })
+
+  it('creates a working copy of the query on screen, then opens it', async () => {
+    const sessionId = 'grid-session-8192'
+    const { promise: jobStarted, resolve: startJob } =
+      Promise.withResolvers<void>()
+    const initialQueries: unknown[] = []
+    server.use(
+      // Holds the job's start until the progress dialog is checked, then lets the job handlers answer
+      http.post(`${REPO_ORIGIN}/repo/v1/grid/session/async/start`, async () => {
+        await jobStarted
+      }),
+      ...generateAsyncJobHandlers(
+        dispatchEntry(
+          'org.sagebionetworks.repo.model.grid.CreateGridRequest',
+          request => {
+            initialQueries.push(request.initialQuery)
+            return {
+              concreteType:
+                'org.sagebionetworks.repo.model.grid.CreateGridResponse',
+              gridSession: { sessionId },
+            }
+          },
+        ),
+        {
+          asyncTypeServicePaths: {
+            requestPath: '/repo/v1/grid/session/async/start',
+            responsePath: token => `/repo/v1/grid/session/async/get/${token}`,
+          },
+          backendOrigin: REPO_ORIGIN,
+        },
+      ),
+    )
+    const router = renderArea()
+    await screen.findByText(`Query SELECT * FROM ${TABLE_ID}`)
+    await act(async () => {
+      queryProps.onQueryChange!(JSON.stringify(SORTED_QUERY))
+      await Promise.resolve()
+    })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'CREATE_NEW_GRID' }),
+    )
+    expect(
+      await screen.findByRole('dialog', { name: CREATING_WORKING_COPY_TITLE }),
+    ).toBeVisible()
+    startJob()
+
+    await waitFor(() =>
+      expect(
+        `${router.state.location.pathname}${router.state.location.search}`,
+      ).toBe(getGridSessionPath(sessionId)),
+    )
+    expect(initialQueries).toEqual([SORTED_QUERY])
   })
 })

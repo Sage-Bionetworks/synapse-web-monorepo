@@ -20,6 +20,7 @@ import {
 import { TablePanelFeature } from './tables/TablePanelFeature'
 import { useTableEntityQuery } from './tables/useTableEntityQuery'
 import { useTableSchemaFeature } from './tables/useTableSchemaFeature'
+import { useTableWorkingCopyFeature } from './tables/useTableWorkingCopyFeature'
 
 export const TABLE_PROVENANCE_HEIGHT = '500px'
 const TABLE_CONFIGURATION = {}
@@ -66,6 +67,7 @@ function TableEntityArea({ target, area }: TablesAreaProps) {
   )
   const features = Object.entries({
     schema: useTableSchemaFeature(target),
+    workingCopy: useTableWorkingCopyFeature(query),
   } satisfies Record<string, TablePanelFeature>)
   const hostActions = features.reduce<EntityActionConfigurationMap>(
     (actions, [, feature]) => ({ ...actions, ...feature.hostActions }),
