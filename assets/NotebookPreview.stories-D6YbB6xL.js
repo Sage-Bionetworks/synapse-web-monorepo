@@ -1,0 +1,11 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{_n as t,gn as n,hn as r,pn as i,sn as a}from"./useLogin-DNd3dsWR.js";import{n as o,t as s}from"./http-CxG-vg61.js";import{n as c,t as l}from"./HttpResponse-Pqk-xchL.js";import{X as u,t as d}from"./dist-Ds8zUrYM.js";import{Jn as f,Nn as p}from"./synapse-client-9bCqxFP0.js";import{in as m,un as h}from"./SynapseConstants-IATyzLlM.js";import{p as g,v as _}from"./PlaceUrl-D2EQvN17.js";import{o as v,r as y}from"./mock_user_profile-BXxtC20U.js";import{c as b,d as x}from"./mock_file_handle-jv8LNCly.js";import{n as S,t as C}from"./filePreviewHandlers-CLGse_zE.js";import{r as w,t as T}from"./NotebookPreview-DqsqSuhb.js";function E(e){return{file:C(g,[{fileHandleId:A.id,preSignedURL:D,body:`{"cells": []}`,contentType:`application/x-ipynb+json`}]),nbconvert:[s.get(O,e)],trustedCreator:[s.get(`${g}${p(m,A.createdBy)}`,()=>{let e={teamId:m.toString(),member:{ownerId:A.createdBy,userName:y,isIndividual:!0},isAdmin:!1};return l.json(e)})]}}var D,O,k,A,j,M,N,P,F;function I(){return(I=e((()=>{b(),S(),v(),f(),_(),h(),d(),o(),c(),t(),w(),i(),D=`https://mock-data.sagebase.org/analysis.ipynb`,O=r(n(g)),k=`
+<div class="cell border-box-sizing code_cell rendered">
+  <div class="input">
+    <div class="prompt input_prompt">In&nbsp;[1]:</div>
+    <div class="inner_cell"><div class="input_area"><pre>print("Hello, Synapse")</pre></div></div>
+  </div>
+  <div class="output_wrapper"><div class="output"><div class="output_area">
+    <div class="prompt"></div>
+    <div class="output_subarea output_stream output_stdout output_text"><pre>Hello, Synapse</pre></div>
+  </div></div></div>
+</div>`,A={...x,fileName:`analysis.ipynb`,contentType:`application/x-ipynb+json`,contentSize:2048},j={title:`Synapse/FilePreview/NotebookPreview`,component:T,parameters:{stack:`mock`,msw:{handlers:E(()=>l.html(k))}},args:{fileHandle:A,fileHandleAssociation:{associateObjectId:`syn123`,associateObjectType:u.FileEntity,fileHandleId:A.id}}},M={},N={args:{fileHandle:{...A,contentSize:a}}},P={parameters:{msw:{handlers:E(()=>new l(null,{status:502,statusText:`Bad Gateway`}))}}},F=[`Notebook`,`TooLarge`,`ConversionFailed`]})))()}I();export{P as ConversionFailed,M as Notebook,N as TooLarge,F as __namedExportsOrder,j as default};

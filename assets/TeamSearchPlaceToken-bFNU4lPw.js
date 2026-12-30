@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{i as t,o as n}from"./PlaceUrl-D2EQvN17.js";import{p as r}from"./StringUtils-pa3MwWZP.js";import{r as i}from"./SynapsePlaceToken-CX5yZvjV.js";function a(e){return t(`TeamSearch`,encodeURIComponent(e))}function o(){return(o=e((()=>{r(),n(),i()})))()}export{o as n,a as t};

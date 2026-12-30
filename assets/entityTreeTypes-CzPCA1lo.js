@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{Z as t,t as n}from"./dist-B_QGqsyI.js";var r,i,a,o,s;function c(){return(c=e((()=>{n(),r=[t.folder,t.file,t.link,t.recordset],i={files:[],tables:[{id:`createdOn`,desc:!0}],datasets:[{id:`createdOn`,desc:!0}]},a=`Type`,o=`Item Count`,s=`Created By`})))()}export{a,o as i,r as n,c as o,i as r,s as t};

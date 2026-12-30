@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";function t(e){return Array.from(new TextEncoder().encode(JSON.stringify(e)),e=>e.toString(16).padStart(2,`0`)).join(``)}function n(){return(n=e((()=>{})))()}export{n,t};

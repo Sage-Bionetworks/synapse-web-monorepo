@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{n as t,t as n}from"./FavoritesPage-23FaT_eg.js";var r,i,a;function o(){return(o=e((()=>{t(),r={title:`Synapse/FavoritesPage`,component:n,parameters:{requireLogin:!0}},i={},a=[`Demo`]})))()}o();export{i as Demo,a as __namedExportsOrder,r as default};

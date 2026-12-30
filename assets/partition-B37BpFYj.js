@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{n as t,t as n}from"./_createAggregator-BytfMPVf.js";var r;function i(){return(i=e((()=>{t(),r=n(function(e,t,n){e[+!n].push(t)},function(){return[[],[]]})})))()}export{r as n,i as t};
