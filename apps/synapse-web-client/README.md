@@ -2,6 +2,15 @@
 
 The React Router (framework mode) Synapse web client, replacing the GWT SynapseWebClient. It server-renders every page and answers the `/Portal/*` endpoints that the GWT servlets used to serve.
 
+## Environment variables (runtime)
+
+| Variable                 | Default | Purpose                                                                                                                                                                                                                                                                                             |
+| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SYNAPSE_STACK`          | unset   | Backend stack (e.g. `prod`, `dev`). With `SYNAPSE_STACK_INSTANCE`, names the AppConfig application the feature flags come from: `${SYNAPSE_STACK}-${SYNAPSE_STACK_INSTANCE}-portal-AppConfigApp`, environment `…-portal-environment`, profile `…-portal-configurations` (the same flags GWT reads). |
+| `SYNAPSE_STACK_INSTANCE` | unset   | Backend stack instance (e.g. `614`). It changes with every weekly backend release, so it is set at deploy. If either stack variable is unset, or AppConfig can't be read, every feature flag is off (`{}`).                                                                                         |
+
+AWS credentials come from the SDK's default provider chain (the ECS task role in production). Feature flags are read from AppConfig in `us-east-1`.
+
 ## Logs
 
 The server writes to stdout; ship it to CloudWatch Logs with the `awslogs` log driver. Each browser error sent to `/Portal/log` and each CSP report sent to `/Portal/csp-report` is one line, `[org.sagebionetworks.web.ClientLog] - {json}`, the same prefix and JSON GWT wrote. The CloudWatch Logs Insights queries in GWT's `devdocs/ClientLogs.md` work unchanged once you select the ECS service's log group instead of the Beanstalk `SERVICE` group, e.g.:
