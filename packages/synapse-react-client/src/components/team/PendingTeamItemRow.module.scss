@@ -1,0 +1,32 @@
+@use '../../style/abstracts/variables' as SrcVariables;
+@use 'sass:map';
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0;
+
+  @media (min-width: map.get(SrcVariables.$breakpoints, 'medium')) {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.who {
+  flex: 0 0 200px;
+}
+
+.message {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.createdOn {
+  font-style: italic;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
