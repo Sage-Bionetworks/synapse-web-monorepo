@@ -19,12 +19,14 @@ import {
   OAUTH_BOUND_TOKEN,
   parseProfilePlaceToken,
 } from '@/utils/places/ProfilePlaceToken'
+import { getTeamSearchPath } from '@/utils/places/TeamSearchPlaceToken'
 import {
   getDefaultNormalizer,
   render,
   screen,
   waitFor,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import {
   createMemoryRouter,
@@ -33,11 +35,13 @@ import {
   useLocation,
 } from 'react-router'
 import ProfilePage, {
+  AREA_BANNERS,
   getOtherUserProfileTitle,
   getProfileDisplayName,
   OAUTH_BOUND_TEXT,
   PLEASE_LOGIN_TEXT,
   PROFILE_AREA_TITLES,
+  SEARCH_TEAMS_TEXT,
 } from './ProfilePage'
 import type { ProfileProjectsAreaProps } from './ProfileProjectsArea'
 import type { ProfileTeamsAreaProps } from './ProfileTeamsArea'
@@ -210,6 +214,7 @@ describe('ProfilePage', () => {
       await expectReplacedWith(`/Profile:${OTHER}/profile`)
       expect(await screen.findByText(`Details of ${OTHER}`)).toBeVisible()
       expect(screen.queryByText(/^Teams of/)).toBeNull()
+      expect(screen.queryByText(AREA_BANNERS.teams!.title)).toBeNull()
     },
   )
 
@@ -258,7 +263,7 @@ describe('ProfilePage', () => {
     ],
     ['favorites', 'Favorites list'],
   ] as const)(
-    "shows the owner's %s area under its header",
+    "shows the owner's %s area under its header and banner",
     async (area, content) => {
       renderPage(`/Profile:${ME}/${area}`)
 
@@ -268,6 +273,7 @@ describe('ProfilePage', () => {
           name: PROFILE_AREA_TITLES[area],
         }),
       ).toBeVisible()
+      expect(screen.getByText(AREA_BANNERS[area]!.title)).toBeVisible()
       // The display name's spaces are non-breaking, as the page writes them
       expect(
         screen.getByText(content, {
@@ -279,4 +285,18 @@ describe('ProfilePage', () => {
       )
     },
   )
+
+  it("searches the Teams area's team name from its banner", async () => {
+    const user = userEvent.setup()
+    renderPage(`/Profile:${ME}/teams`)
+
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Team name' }),
+      'cancer',
+    )
+    await user.click(screen.getByRole('button', { name: SEARCH_TEAMS_TEXT }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(getTeamSearchPath('cancer')),
+    )
+  })
 })
