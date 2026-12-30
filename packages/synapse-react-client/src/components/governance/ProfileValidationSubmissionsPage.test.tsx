@@ -1,5 +1,10 @@
 import { server } from '@/mocks/msw/server'
-import { MOCK_USER_ID_2, MOCK_USER_ID_3 } from '@/mocks/user/mock_user_profile'
+import {
+  MOCK_USER_ID_2,
+  MOCK_USER_NAME_2,
+  MOCK_USER_NAME_3,
+  MOCK_USER_ID_3,
+} from '@/mocks/user/mock_user_profile'
 import { VERIFICATION_SUBMISSIONS_PAGE_SIZE } from '@/synapse-queries/verificationSubmission/useVerificationSubmission'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
 import {
@@ -27,9 +32,12 @@ import {
   REJECTION_REASON_TITLE,
 } from './ProfileValidationSubmissionDialog'
 import ProfileValidationSubmissionsPage, {
+  CLEAR_STATE_FILTER_LABEL,
+  CLEAR_USER_FILTER_LABEL,
   PROFILE_VALIDATION_COLUMNS,
   PROFILE_VALIDATION_SUBMISSIONS_TITLE,
 } from './ProfileValidationSubmissionsPage'
+import { STATE_FILTER_PLACEHOLDER } from './governanceTexts'
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 const FILE = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/file/v1`
@@ -164,7 +172,7 @@ describe('ProfileValidationSubmissionsPage', () => {
     ).toBeVisible()
   })
 
-  it('requests the filters from the URL', async () => {
+  it('requests the filters from the URL and shows the selected user', async () => {
     serveSubmissions([SUBMITTED])
     renderPage(
       getActPath({
@@ -178,6 +186,74 @@ describe('ProfileValidationSubmissionsPage', () => {
     expect(listRequests[0].get('verifiedUserId')).toBe(String(MOCK_USER_ID_2))
     expect(listRequests[0].get('limit')).toBe(
       String(VERIFICATION_SUBMISSIONS_PAGE_SIZE),
+    )
+    const userFilter = screen
+      .getByRole('heading', { name: 'User Filter' })
+      .closest('section')!
+    expect(
+      await within(userFilter).findByText(`@${MOCK_USER_NAME_2}`),
+    ).toBeVisible()
+    const stateFilter = screen
+      .getByRole('heading', { name: 'State Filter' })
+      .closest('section')!
+    expect(within(stateFilter).getByText('SUBMITTED')).toBeVisible()
+  })
+
+  it('writes the state filter to the URL, replacing the history entry', async () => {
+    serveSubmissions([SUBMITTED])
+    const { router, user } = renderPage()
+    await findRow(SUBMITTED)
+
+    await user.click(
+      screen.getByRole('button', { name: STATE_FILTER_PLACEHOLDER }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: 'APPROVED' }))
+
+    expect(router.state.location.pathname).toBe(
+      getActPath({ state: VerificationStateEnum.APPROVED }),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+    await waitFor(() =>
+      expect(listRequests.at(-1)?.get('currentVerificationState')).toBe(
+        'APPROVED',
+      ),
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: CLEAR_STATE_FILTER_LABEL }),
+    )
+    expect(router.state.location.pathname).toBe(getActPath())
+  })
+
+  it('writes the user filter to the URL', async () => {
+    serveSubmissions([SUBMITTED])
+    const { router, user } = renderPage(
+      getActPath({ state: VerificationStateEnum.SUBMITTED }),
+    )
+    await findRow(SUBMITTED)
+
+    await user.type(screen.getByRole('combobox'), MOCK_USER_NAME_3)
+    await user.click(
+      await screen.findByRole('option', {
+        name: new RegExp(MOCK_USER_NAME_3),
+      }),
+    )
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        getActPath({
+          state: VerificationStateEnum.SUBMITTED,
+          submitterId: String(MOCK_USER_ID_3),
+        }),
+      ),
+    )
+    expect(router.state.historyAction).toBe('REPLACE')
+
+    await user.click(
+      await screen.findByRole('button', { name: CLEAR_USER_FILTER_LABEL }),
+    )
+    expect(router.state.location.pathname).toBe(
+      getActPath({ state: VerificationStateEnum.SUBMITTED }),
     )
   })
 
