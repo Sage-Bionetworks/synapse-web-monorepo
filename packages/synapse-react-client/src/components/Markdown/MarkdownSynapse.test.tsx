@@ -1,5 +1,6 @@
 import { MOCK_CONTEXT_VALUE } from '@/mocks/MockSynapseContext'
 import { mockEntityWikiPage } from '@/mocks/mockWiki'
+import { mockFileHandle } from '@/mocks/mock_file_handle'
 import { server } from '@/mocks/msw/server'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { SynapseContextType } from '@/utils/context/SynapseContext'
@@ -7,7 +8,11 @@ import {
   BackendDestinationEnum,
   getEndpoint,
 } from '@/utils/functions/getEndpoint'
-import { ObjectType, WikiPageKey } from '@sage-bionetworks/synapse-types'
+import {
+  ObjectType,
+  S3FileHandle,
+  WikiPageKey,
+} from '@sage-bionetworks/synapse-types'
 import { http, HttpResponse } from 'msw'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -21,6 +26,8 @@ import MarkdownSynapseImage from './widget/MarkdownSynapseImage'
 import MarkdownSynapsePlot from './widget/MarkdownSynapsePlot'
 import { MemoryRouter } from 'react-router'
 import * as MarkdownUtils from './MarkdownUtils'
+import { IFRAME_WIDGET_TITLE } from './widget/MarkdownIFrame'
+import { WIKI_ATTACHMENTS_HEADING } from './widget/MarkdownWikiFilesPreview'
 
 vi.mock('./widget/MarkdownSynapseImage')
 vi.mock('./widget/MarkdownSynapsePlot')
@@ -257,6 +264,56 @@ describe('MarkdownSynapse tests', () => {
     })
   })
 
+  it('renders an iframe widget', async () => {
+    mockWikiPageMarkdown(
+      '${iframe?site=https%3A%2F%2Fwww%2Esynapse%2Eorg%2F&height=500}',
+    )
+    renderComponent({ ownerId: '_', wikiId: '_' })
+    const frame = await screen.findByTitle(IFRAME_WIDGET_TITLE)
+    expect(frame).toHaveAttribute('src', 'https://www.synapse.org/')
+    expect(frame).toHaveAttribute('height', '500')
+  })
+
+  describe("renders the page's attachment widgets", () => {
+    const csvAttachment: S3FileHandle = {
+      ...mockFileHandle,
+      id: '2001',
+      fileName: 'samples.csv',
+      previewId: undefined,
+    }
+
+    beforeEach(() => {
+      server.use(
+        http.get(
+          `${REPO_ORIGIN}/repo/v1/:objectType/:objectId/wiki2/:wikiId/attachmenthandles`,
+          () => HttpResponse.json({ list: [csvAttachment] }),
+        ),
+      )
+    })
+
+    it('renders a previewattachment widget for the named attachment', async () => {
+      mockWikiPageMarkdown('${previewattachment?fileName=samples%2Ecsv}')
+      renderComponent({ ownerId: '_', wikiId: '_' })
+      expect(
+        await screen.findByRole('link', { name: 'samples.csv' }),
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining(`fileHandleId=${csvAttachment.id}`),
+      )
+    })
+
+    it("renders a wikifilepreview widget listing the page's attachments", async () => {
+      mockWikiPageMarkdown('${wikifilepreview}')
+      renderComponent({ ownerId: '_', wikiId: '_' })
+      expect(
+        await screen.findByRole('heading', { name: WIKI_ATTACHMENTS_HEADING }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'samples.csv' }),
+      ).toBeInTheDocument()
+    })
+  })
+
   it('renders the SynapsePlot component', async () => {
     mockWikiPageMarkdown(
       '${plot?query=select "Age"%2C "Insol" from syn9872596&title=&type=BAR&barmode=GROUP&horizontal=false&showlegend=true}',
@@ -435,7 +492,7 @@ describe('MarkdownSynapse tests', () => {
       })
       expect(container).toMatchSnapshot()
     })
-    it('supports bootstrap rows and columns', () => {
+    it('lays out bootstrap rows and columns with MUI Grid instead of Bootstrap classes', () => {
       const { container } = renderComponent({
         markdown:
           '{row}\n' +
@@ -450,7 +507,27 @@ describe('MarkdownSynapse tests', () => {
           ' {column}\n' +
           '{row}',
       })
-      expect(container).toMatchSnapshot()
+      // Hosts style the container by its class
+      const row = container.querySelector(
+        '.container-fluid > .MuiGrid-container',
+      )
+      const columns = [...row!.children]
+      expect(columns.map(column => column.textContent?.trim())).toEqual([
+        'Left',
+        'Center',
+        'Right',
+      ])
+      for (const column of columns) {
+        expect(column).toHaveClass('MuiGrid-grid-xs-12', 'MuiGrid-grid-sm-4')
+      }
+      expect(container.querySelector('.row, [class*="col-sm-"]')).toBeNull()
+    })
+
+    it('leaves a column outside a row as ordinary markup', () => {
+      renderComponent({ markdown: '<div class="col-sm-6">Alone</div>' })
+      const column = screen.getByText('Alone')
+      expect(column).toHaveClass('col-sm-6')
+      expect(column).not.toHaveClass('MuiGrid-root')
     })
 
     it('should not warn when a plot widget is a direct child of a paragraph', () => {

@@ -39,8 +39,7 @@ const sessionManager = new SynapseSessionManager({
 })
 
 function overrideEndpoint(stack: SynapseStack) {
-  const endpointConfig = STACK_MAP[stack]
-  ;(window as any)['SRC_OVERRIDE_ENDPOINT_CONFIG'] = endpointConfig
+  window.SRC_OVERRIDE_ENDPOINT_CONFIG = STACK_MAP[stack]
 }
 
 /**

@@ -276,9 +276,8 @@ function PlotsContainer(props: PlotsContainerProps) {
     <>
       {plotUiStateArray.length > 0 && (
         <div
-          className={`PlotsContainer ${showPlotVisualization ? '' : 'hidden'} ${
-            showMoreButtonState === 'LESS' ? 'less' : ''
-          }`}
+          hidden={!showPlotVisualization}
+          className={`PlotsContainer ${showMoreButtonState === 'LESS' ? 'less' : ''}`}
         >
           <div className="PlotsContainer__row" role="list">
             {plotUiStateArray.map(plotUiState => {

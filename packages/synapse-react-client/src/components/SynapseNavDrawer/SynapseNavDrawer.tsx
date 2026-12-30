@@ -12,6 +12,7 @@ import {
   useSynapseContext,
 } from '@/utils'
 import { useOneSageURL } from '@/utils/hooks/useOneSageURL'
+import { ONE_SAGE_ACCOUNT_SETTINGS_PATH } from '@/utils/SynapseConstants'
 import {
   Badge,
   Drawer,
@@ -229,7 +230,7 @@ export function SynapseNavDrawer({
   }
 
   const oneSageURL = useOneSageURL()
-  const accountSettingsURL = useOneSageURL('/authenticated/myaccount')
+  const accountSettingsURL = useOneSageURL(ONE_SAGE_ACCOUNT_SETTINGS_PATH)
 
   return (
     <>

@@ -5,11 +5,17 @@ import {
 import mockProject from '@/mocks/entity/mockProject'
 import { MOCK_TEAM_ID } from '@/mocks/team/mockTeam'
 import { mockUserProfileData } from '@/mocks/user/mock_user_profile'
+import { server } from '@/mocks/msw/server'
 import SynapseClient from '@/synapse-client'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { SynapseClientError } from '@sage-bionetworks/synapse-client/util/SynapseClientError'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import ChallengeRegisterButton, {
   ChallengeRegisterButtonProps,
 } from './ChallengeRegisterButton'
@@ -19,7 +25,6 @@ const mockOnJoinClick = vi.fn()
 const mockOnLeaveClick = vi.fn()
 
 vi.spyOn(SynapseClient, 'getUserProfile').mockResolvedValue(mockUserProfileData)
-vi.spyOn(SynapseClient, 'getEntityChallenge').mockResolvedValue(mockChallenge)
 const mockGetIsUserMemberOfTeam = vi.spyOn(
   SynapseClient,
   'getIsUserMemberOfTeam',
@@ -45,6 +50,12 @@ function renderComponent() {
 describe('ChallengeRegisterButton', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    server.use(
+      http.get(
+        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1/entity/:id/challenge`,
+        () => HttpResponse.json(mockChallenge),
+      ),
+    )
   })
 
   it('Prompts to register when not a member of the participant team or any submission teams', async () => {

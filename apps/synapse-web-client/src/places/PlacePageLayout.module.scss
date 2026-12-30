@@ -1,0 +1,10 @@
+// The space SynapseWebClient left between a page's header (or banner) and its content
+.content {
+  composes: pageContent from global;
+  margin-top: 60px;
+}
+
+.closeContent {
+  composes: pageContent from global;
+  margin-top: 30px;
+}

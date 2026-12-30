@@ -9,21 +9,29 @@ import {
   mockEntityRootWikiPageKey,
   mockEntityWikiPageKey,
 } from '@/mocks/mockWikiPageKey'
+import { resetMockWikiData } from '@/mocks/msw/handlers/wikiHandlers'
 import { server } from '@/mocks/msw/server'
 import SynapseClient from '@/synapse-client'
-import { CreateWikiPageInput } from '@/synapse-queries'
+import type { CreateWikiPageInput } from '@/synapse-queries/wiki/useWiki'
 import {
   confirmMarkdownSynapseIsShown,
   confirmMarkdownSynapseTextContent,
 } from '@/testutils/MarkdownSynapseUtils'
 import { createWrapper } from '@/testutils/TestingLibraryUtils'
 import { WIKI_PAGE } from '@/utils/APIConstants'
-import { BackendDestinationEnum, getEndpoint } from '@/utils/functions'
+import {
+  BackendDestinationEnum,
+  getEndpoint,
+} from '@/utils/functions/getEndpoint'
 import { ErrorResponse, ObjectType } from '@sage-bionetworks/synapse-types'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { NO_WIKI_CONTENT } from '../Markdown/MarkdownSynapse'
+import {
+  EDIT_WIDGET_LABEL,
+  INSERT_MENU_LABEL,
+} from '../WikiMarkdownEditor/widgets/WikiWidgetInsertMenu'
 import {
   DEFAULT_BUTTON_TEXT,
   WikiMarkdownEditorButton,
@@ -32,7 +40,6 @@ import {
 
 const getRootWikiPageKeySpy = vi.spyOn(SynapseClient, 'getRootWikiPageKey')
 const getWikiPageSpy = vi.spyOn(SynapseClient, 'getWikiPage')
-const createWikiPageSpy = vi.spyOn(SynapseClient, 'createWikiPage')
 
 const noRootProps: WikiMarkdownEditorButtonProps = {
   ownerObjectId: '10000',
@@ -53,6 +60,34 @@ const mockCreateRootWikiPage: CreateWikiPageInput['wikiPage'] = {
   title: '',
   markdown: '',
   attachmentFileHandleIds: [],
+}
+
+type CreateWikiPageRequest = { path: string; body: unknown }
+
+const expectedRootCreateRequest: CreateWikiPageRequest = {
+  path: `/repo/v1/entity/${noRootProps.ownerObjectId}/wiki`,
+  body: mockCreateRootWikiPage,
+}
+
+/** Records the wiki pages the component asks to create; without `respond`, the default handler creates them. */
+function recordCreateWikiPageRequests(respond?: () => Response) {
+  const requests: CreateWikiPageRequest[] = []
+  server.use(
+    http.post(
+      `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${WIKI_PAGE(
+        ObjectType.ENTITY,
+        ':ownerObjectId',
+      )}`,
+      async ({ request }) => {
+        requests.push({
+          path: new URL(request.url).pathname,
+          body: await request.clone().json(),
+        })
+        return respond?.()
+      },
+    ),
+  )
+  return requests
 }
 
 function renderComponent(props: WikiMarkdownEditorButtonProps) {
@@ -91,8 +126,10 @@ function getMarkdownField(dialog: HTMLElement) {
 
 describe('WikiMarkdownEditorButton', () => {
   beforeEach(() => vi.clearAllMocks())
+  afterEach(() => resetMockWikiData())
 
   test('creates a root WikiPage when there was not an existing root WikiPage after user clicks edit button', async () => {
+    const createRequests = recordCreateWikiPageRequests()
     const { button, user } = setUp(noRootProps)
 
     expect(button).toBeDisabled()
@@ -108,20 +145,14 @@ describe('WikiMarkdownEditorButton', () => {
 
     // root WikiPageKey not found
     expect(await getRootWikiPageKeySpy.mock.results[0].value).toBe(null)
-    expect(createWikiPageSpy).not.toHaveBeenCalled()
+    expect(createRequests).toHaveLength(0)
     expect(getWikiPageSpy).not.toHaveBeenCalled()
 
     await waitForNotDisabled(button)
     await user.click(button)
 
     await waitFor(() => {
-      expect(createWikiPageSpy).toHaveBeenCalledTimes(1)
-      expect(createWikiPageSpy).toHaveBeenCalledWith(
-        MOCK_ACCESS_TOKEN,
-        noRootProps.ownerObjectType,
-        noRootProps.ownerObjectId,
-        mockCreateRootWikiPage,
-      )
+      expect(createRequests).toEqual([expectedRootCreateRequest])
     })
 
     // should get new WikiPage from cache, so another call is not necessary
@@ -134,6 +165,7 @@ describe('WikiMarkdownEditorButton', () => {
   })
 
   test('finds and displays an existing root WikiPage after user clicks edit button', async () => {
+    const createRequests = recordCreateWikiPageRequests()
     const { button, user } = setUp(existingRootProps)
 
     expect(button).toBeDisabled()
@@ -163,7 +195,7 @@ describe('WikiMarkdownEditorButton', () => {
       mockEntityRootWikiPage,
     )
 
-    expect(createWikiPageSpy).not.toHaveBeenCalled()
+    expect(createRequests).toHaveLength(0)
 
     await waitForNotDisabled(button)
     await user.click(button)
@@ -181,16 +213,8 @@ describe('WikiMarkdownEditorButton', () => {
       concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
       reason: `User is not authorized to 'CREATE' a WikiPage with an ownerId: '${noRootProps.ownerObjectId}' of type: '${noRootProps.ownerObjectType}'`,
     }
-    server.use(
-      http.post(
-        `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}${WIKI_PAGE(
-          noRootProps.ownerObjectType,
-          ':ownerObjectId',
-        )}`,
-        () => {
-          return HttpResponse.json(errorResponse, { status: 403 })
-        },
-      ),
+    const createRequests = recordCreateWikiPageRequests(() =>
+      HttpResponse.json(errorResponse, { status: 403 }),
     )
 
     const { button, user } = setUp(noRootProps)
@@ -211,13 +235,7 @@ describe('WikiMarkdownEditorButton', () => {
     await user.click(button)
 
     await waitFor(() => {
-      expect(createWikiPageSpy).toHaveBeenCalledTimes(1)
-      expect(createWikiPageSpy).toHaveBeenCalledWith(
-        MOCK_ACCESS_TOKEN,
-        noRootProps.ownerObjectType,
-        noRootProps.ownerObjectId,
-        mockCreateRootWikiPage,
-      )
+      expect(createRequests).toEqual([expectedRootCreateRequest])
     })
 
     await waitForNotDisabled(button)
@@ -228,6 +246,7 @@ describe('WikiMarkdownEditorButton', () => {
   })
 
   test('displays an existing WikiPage after user clicks edit button', async () => {
+    const createRequests = recordCreateWikiPageRequests()
     const { button, user } = setUp(existingSubpageProps)
 
     expect(button).toBeDisabled()
@@ -244,7 +263,7 @@ describe('WikiMarkdownEditorButton', () => {
       mockEntityWikiPage,
     )
     expect(getRootWikiPageKeySpy).not.toHaveBeenCalled()
-    expect(createWikiPageSpy).not.toHaveBeenCalled()
+    expect(createRequests).toHaveLength(0)
 
     await waitForNotDisabled(button)
     await user.click(button)
@@ -343,5 +362,21 @@ describe('WikiMarkdownEditorButton', () => {
     await waitForNotDisabled(button)
     expect(screen.queryByLabelText('markdown')).toBeNull()
     expect(screen.queryByText(NO_WIKI_CONTENT)).toBeNull()
+  })
+
+  // SynapseWebClient's access requirement wiki editor had the full widget menus
+  test("offers the wiki widget commands in the editor's toolbar", async () => {
+    const { button, user } = setUp(existingRootProps)
+    await waitForNotDisabled(button)
+    await user.click(button)
+
+    const dialog = await findEditorDialog()
+
+    expect(
+      within(dialog).getByRole('button', { name: INSERT_MENU_LABEL }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: EDIT_WIDGET_LABEL }),
+    ).toBeInTheDocument()
   })
 })

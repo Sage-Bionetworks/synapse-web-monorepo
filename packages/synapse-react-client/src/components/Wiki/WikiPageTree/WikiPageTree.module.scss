@@ -1,0 +1,31 @@
+.panel {
+  background-color: var(--synapse-gray-200);
+  border-radius: 3px;
+  padding: 10px 5px 10px 10px;
+}
+
+.heading {
+  margin: 0 0 5px 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.link:global(.MuiListItemButton-root) {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+
+.link:global(.Mui-selected) :global(.MuiListItemText-primary) {
+  font-weight: 700;
+}
+
+.children {
+  padding-left: 15px;
+}

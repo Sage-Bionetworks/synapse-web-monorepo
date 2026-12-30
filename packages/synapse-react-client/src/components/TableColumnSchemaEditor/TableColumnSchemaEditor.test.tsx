@@ -12,7 +12,10 @@ import {
 import { server } from '@/mocks/msw/server'
 import defaultFileViewColumnModels from '@/mocks/query/defaultFileViewColumnModels'
 import { syn17328596 as mockTableQueryData } from '@/mocks/query/syn17328596'
-import { createWrapper } from '@/testutils/TestingLibraryUtils'
+import {
+  createWrapper,
+  createWrapperAndQueryClient,
+} from '@/testutils/TestingLibraryUtils'
 import {
   BackendDestinationEnum,
   getEndpoint,
@@ -109,6 +112,44 @@ describe('TableColumnSchemaEditor', () => {
     )
   })
   afterEach(() => vi.clearAllMocks())
+
+  it('renders nothing while closed, even while its table loads, and the form once opened', async () => {
+    server.use(
+      getEntityBundleHandler(
+        getEndpoint(BackendDestinationEnum.REPO_ENDPOINT),
+        {
+          entity: mockTableEntityData.entity,
+          tableBundle: {
+            columnModels: mockTableQueryData.columnModels!,
+            maxRowsPerPage: 25,
+          },
+        },
+      ),
+    )
+    const props: TableColumnSchemaEditorProps = {
+      entityId: mockTableEntityData.id,
+      open: false,
+    }
+    const { container, rerender } = renderComponent(props)
+
+    expect(container).toBeEmptyDOMElement()
+
+    rerender(<TableColumnSchemaEditor {...props} open />)
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeVisible()
+  })
+
+  it("doesn't request its table's columns while closed", () => {
+    const { wrapperFn: wrapper, queryClient } = createWrapperAndQueryClient()
+    render(
+      <TableColumnSchemaEditor
+        entityId={mockTableEntityData.id}
+        open={false}
+      />,
+      { wrapper },
+    )
+
+    expect(queryClient.isFetching()).toBe(0)
+  })
 
   it('Renders a form and preloads data', async () => {
     server.use(

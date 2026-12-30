@@ -15,6 +15,11 @@ export type EndpointObject = {
   PORTAL: string
 }
 
+declare global {
+  /** The Synapse stack an app calls, if not production. Set by the app before any synapse-react-client code runs. */
+  var SRC_OVERRIDE_ENDPOINT_CONFIG: EndpointObject | undefined
+}
+
 export const KNOWN_SYNAPSE_ORG_URLS = [
   'www.synapse.org',
   'staging.synapse.org',
@@ -42,16 +47,10 @@ export const PRODUCTION_ENDPOINT_CONFIG: EndpointObject = {
   },
 }
 
-// Given an endpoint will return the specific stack object
+// Given an endpoint will return the specific stack object. A server-rendered app sets the override on the server too.
 export const getEndpoint = (endpoint: BackendDestinationEnum): string => {
-  let endpoint_config = PRODUCTION_ENDPOINT_CONFIG
-  if (typeof window !== 'undefined') {
-    // @ts-expect-error if overriding endpoint config
-    if (window.SRC_OVERRIDE_ENDPOINT_CONFIG) {
-      // @ts-expect-error
-      endpoint_config = window.SRC_OVERRIDE_ENDPOINT_CONFIG
-    }
-  }
+  const endpoint_config =
+    globalThis.SRC_OVERRIDE_ENDPOINT_CONFIG ?? PRODUCTION_ENDPOINT_CONFIG
   const { PORTAL, REPO } = endpoint_config
   if (!PORTAL || !REPO) {
     throw new Error('Error failed to specify endpoints, cannot make call')

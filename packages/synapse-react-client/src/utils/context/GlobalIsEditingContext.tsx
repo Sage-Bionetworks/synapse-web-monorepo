@@ -7,6 +7,10 @@ import {
   useSyncExternalStore,
 } from 'react'
 
+/** What a host or editor asks before the user leaves unsaved changes. */
+export const NAVIGATE_AWAY_CONFIRMATION_MESSAGE =
+  'Any unsaved changes may be lost. Are you sure that you would like to navigate away from this editor?'
+
 type GlobalIsEditingContextType = {
   /** If true, the user is editing a resource and should be presented with a warning before navigating away or performing
    * some other action that will destroy the unsaved changes */

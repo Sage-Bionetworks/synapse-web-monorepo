@@ -227,6 +227,12 @@ export function getCreateAccessApprovalHandler(backendOrigin: string) {
   )
 }
 
+export function getRevokeAccessApprovalsHandler(backendOrigin: string) {
+  return http.delete(`${backendOrigin}/repo/v1/accessApproval`, () => {
+    return new HttpResponse(null, { status: 200 })
+  })
+}
+
 export function getAccessRequirementSearchHandler(backendOrigin: string) {
   return http.post<never, AccessRequirementSearchRequest>(
     `${backendOrigin}${ACCESS_REQUIREMENT_SEARCH}`,
@@ -255,6 +261,7 @@ export function getAllAccessRequirementHandlers(backendOrigin: string) {
     getAccessRequirementsBoundToTeamHandler(backendOrigin),
     ...getAccessRequirementStatusHandlers(backendOrigin),
     getCreateAccessApprovalHandler(backendOrigin),
+    getRevokeAccessApprovalsHandler(backendOrigin),
     getAccessRequirementSearchHandler(backendOrigin),
   ]
 }

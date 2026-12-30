@@ -3,7 +3,20 @@ import {
   SYNAPSE_BACKEND_PRODUCTION_URL,
   SYNAPSE_BACKEND_STAGING_URL,
 } from '../SynapseConstants'
-import { getOneSageUrl } from './useOneSageURL'
+import { getOneSageUrl, getSynapseWebClientOneSageAppId } from './useOneSageURL'
+
+describe('getSynapseWebClientOneSageAppId', () => {
+  it.each([
+    ['www.synapse.org', 'synapse.org'],
+    ['synapse.org', 'synapse.org'],
+    ['staging.synapse.org', 'staging.synapse.org'],
+    ['dev.synapse.org', 'dev.synapse.org'],
+    ['localhost', 'localhost'],
+    ['127.0.0.1', 'localhost'],
+  ])('names the web client on %s as %s', (hostname, appId) => {
+    expect(getSynapseWebClientOneSageAppId(hostname)).toBe(appId)
+  })
+})
 
 describe('OneSage URL tests', () => {
   describe('SynapseWebClient domains', () => {

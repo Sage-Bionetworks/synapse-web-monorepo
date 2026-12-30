@@ -10,7 +10,10 @@ import {
   MOCK_CHALLENGE_ID,
   mockRegisteredChallengeTeams,
 } from '../../challenge/mockChallenge'
-import { MOCK_CHALLENGE_PARTICIPANT_TEAM_ID } from '../../team/mockTeam'
+import {
+  MOCK_CHALLENGE_PARTICIPANT_TEAM_ID,
+  MOCK_TEAM_ID,
+} from '../../team/mockTeam'
 import { SynapseApiResponse } from '../handlers'
 import BasicMockedCrudService from '../util/BasicMockedCrudService'
 
@@ -36,6 +39,17 @@ export function getChallengeHandler(backendOrigin: string) {
       return HttpResponse.json(response, { status: 200 })
     },
   )
+}
+
+/** The project has no challenge */
+export function getNoChallengeHandler(backendOrigin: string) {
+  return http.get(`${backendOrigin}/repo/v1/entity/:id/challenge`, () => {
+    const response: SynapseApiResponse<Challenge> = {
+      concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+      reason: 'No challenge is associated with this project.',
+    }
+    return HttpResponse.json(response, { status: 404 })
+  })
 }
 
 export function getRegisteredChallengeTeamsHandler(backendOrigin: string) {
@@ -79,11 +93,49 @@ export function getSubmissionTeamsHandler(backendOrigin: string) {
   )
 }
 
+export function getCreateChallengeHandler(backendOrigin: string) {
+  return http.post<never, Challenge>(
+    `${backendOrigin}/repo/v1/challenge`,
+    async ({ request }) => {
+      const requestBody = await request.json()
+      const response: SynapseApiResponse<Challenge> = {
+        ...requestBody,
+        id: MOCK_CHALLENGE_ID,
+        etag: 'f5e9df54-360b-4ede-9a17-f7f5680c8dd4',
+      }
+      return HttpResponse.json(response, { status: 201 })
+    },
+  )
+}
+
+export function getDeleteChallengeHandler(backendOrigin: string) {
+  return http.delete(
+    `${backendOrigin}/repo/v1/challenge/:challengeId`,
+    () => new HttpResponse(null, { status: 200 }),
+  )
+}
+
+export function getRegistratableTeamsHandler(backendOrigin: string) {
+  return http.get(
+    `${backendOrigin}/repo/v1/challenge/:challengeId/registratableTeam`,
+    () => {
+      const response: SynapseApiResponse<PaginatedIds> = {
+        results: [String(MOCK_TEAM_ID)],
+        totalNumberOfResults: 1,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
 export default function getAllChallengeHandlers(backendOrigin: string) {
   return [
     getChallengeHandler(backendOrigin),
     getSubmissionTeamsHandler(backendOrigin),
     getRegisterTeamForChallengeHandler(backendOrigin),
     getRegisteredChallengeTeamsHandler(backendOrigin),
+    getCreateChallengeHandler(backendOrigin),
+    getDeleteChallengeHandler(backendOrigin),
+    getRegistratableTeamsHandler(backendOrigin),
   ]
 }

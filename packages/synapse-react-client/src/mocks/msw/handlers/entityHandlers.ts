@@ -460,3 +460,58 @@ export const getEntityHandlers = (backendOrigin: string) => [
     return HttpResponse.json(response, { status })
   }),
 ]
+
+/**
+ * The page of `versions` (newest first, as Synapse lists them) that a `GET /entity/:id/version` request asks for,
+ * `pageSize` at a time whatever limit the client asks for. Like Synapse, `totalNumberOfResults` exceeds the results
+ * so far only while more remain.
+ */
+export function getVersionsPage(
+  request: Request,
+  versions: VersionInfo[],
+  pageSize?: number,
+): PaginatedResults<VersionInfo> {
+  const params = new URL(request.url).searchParams
+  const offset = Number(params.get('offset') ?? 0)
+  const limit = pageSize ?? Number(params.get('limit') ?? versions.length)
+  const results = versions.slice(offset, offset + limit)
+  const hasMore = offset + results.length < versions.length
+  return {
+    results,
+    totalNumberOfResults: offset + results.length + (hasMore ? 1 : 0),
+  }
+}
+
+/** Serves `versions` for any entity's `GET /entity/:id/version`, paged by {@link getVersionsPage}. */
+export function getEntityVersionsHandler(
+  backendOrigin: string,
+  versions: VersionInfo[],
+  pageSize?: number,
+) {
+  return http.get(
+    `${backendOrigin}${ENTITY_ID_VERSIONS(':entityId')}`,
+    ({ request }) =>
+      HttpResponse.json(getVersionsPage(request, versions, pageSize)),
+  )
+}
+
+/** Handles `DELETE /entity/:id/version/:versionNumber`, or fails it with `reason` when `status` is 400 or more. */
+export function getDeleteEntityVersionHandler(
+  backendOrigin: string,
+  options: {
+    onRequest?: (entityId: string, versionNumber: number) => void
+    status?: number
+    reason?: string
+  } = {},
+) {
+  const { onRequest, status = 200, reason } = options
+  return http.delete<{ entityId: string; versionNumber: string }>(
+    `${backendOrigin}${ENTITY_ID_VERSION(':entityId', ':versionNumber')}`,
+    ({ params }) => {
+      onRequest?.(params.entityId, Number(params.versionNumber))
+      return status >= 400
+        ? HttpResponse.json({ reason }, { status })
+        : new HttpResponse(null, { status })
+    },
+  )
+}

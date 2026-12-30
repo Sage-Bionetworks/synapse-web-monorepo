@@ -1,11 +1,77 @@
 import { EVALUATION, EVALUATION_BY_ID } from '@/utils/APIConstants'
+import type {
+  ModelSubmission,
+  TeamSubmissionEligibility,
+} from '@sage-bionetworks/synapse-client'
 import { Evaluation, PaginatedResults } from '@sage-bionetworks/synapse-types'
 import { http, HttpResponse } from 'msw'
 import { mockEvaluations } from '../../entity/mockEvaluationQueue'
+import { MOCK_USER_ID } from '../../user/mock_user_profile'
 import { SynapseApiResponse } from '../handlers'
+
+export const MOCK_SUBMISSION_ID = '9876543'
+export const MOCK_ELIGIBILITY_STATE_HASH = 1357
+
+export function getAvailableEvaluationsHandler(backendOrigin: string) {
+  return http.get(`${backendOrigin}/repo/v1/evaluation/available`, () => {
+    const response: SynapseApiResponse<PaginatedResults<Evaluation>> = {
+      results: mockEvaluations,
+      totalNumberOfResults: mockEvaluations.length,
+    }
+    return HttpResponse.json(response, { status: 200 })
+  })
+}
+
+/** The team and the mock user are eligible */
+export function getTeamSubmissionEligibilityHandler(backendOrigin: string) {
+  return http.get(
+    `${backendOrigin}/repo/v1/evaluation/:evalId/team/:id/submissionEligibility`,
+    ({ params }) => {
+      const response: SynapseApiResponse<TeamSubmissionEligibility> = {
+        teamId: params.id as string,
+        evaluationId: params.evalId as string,
+        teamEligibility: {
+          isEligible: true,
+          isRegistered: true,
+          isQuotaFilled: false,
+        },
+        membersEligibility: [
+          {
+            principalId: MOCK_USER_ID,
+            isEligible: true,
+            isRegistered: true,
+            isQuotaFilled: false,
+            hasConflictingSubmission: false,
+          },
+        ],
+        eligibilityStateHash: MOCK_ELIGIBILITY_STATE_HASH,
+      }
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+export function getCreateSubmissionHandler(backendOrigin: string) {
+  return http.post<never, ModelSubmission>(
+    `${backendOrigin}/repo/v1/evaluation/submission`,
+    async ({ request }) => {
+      const requestBody = await request.json()
+      const response: SynapseApiResponse<ModelSubmission> = {
+        ...requestBody,
+        id: MOCK_SUBMISSION_ID,
+        createdOn: '2026-01-01T00:00:00.000Z',
+      }
+      return HttpResponse.json(response, { status: 201 })
+    },
+  )
+}
 
 export function getEvaluationHandlers(backendOrigin: string) {
   return [
+    // Before "Get by ID", which would otherwise match "available" as an ID
+    getAvailableEvaluationsHandler(backendOrigin),
+    getTeamSubmissionEligibilityHandler(backendOrigin),
+    getCreateSubmissionHandler(backendOrigin),
     /**
      * Get by ID
      */

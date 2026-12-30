@@ -226,7 +226,7 @@ function ChallengeTeamWizard(props: ChallengeTeamWizardProps) {
           }
         }
         return {
-          content: challenge && !isMemberOfSubmissionTeam && (
+          content: challenge?.id && !isMemberOfSubmissionTeam && (
             <SelectChallengeTeam
               challengeId={challenge.id}
               onCreateTeam={() =>

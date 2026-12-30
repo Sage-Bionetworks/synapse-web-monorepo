@@ -26,6 +26,7 @@ export type ActionConfiguration = {
   href?: string
 }
 
+/** Keyed by string because SynapseWebClient also supplies actions */
 export type ActionConfigurationMap = Record<string, ActionConfiguration>
 
 export type MenuConfigurationMap = Record<
@@ -156,20 +157,23 @@ export default function EntityActionMenu(props: EntityActionMenuProps) {
    * All actions should be specified in the layout, but this is not guaranteed at compile time.
    * Find all visible actions in the action configuration that are not in the layout.
    */
-  const unmappedActions = getUnmappedActions(actionConfiguration, layout)
-  // Warn if unmapped actions were found and push them on to the layout.
-  if (Object.entries(unmappedActions).length > 0) {
+  const unmappedActionNames = Object.keys(
+    getUnmappedActions(actionConfiguration, layout),
+  )
+  if (unmappedActionNames.length > 0) {
     console.warn(
       'Actions are visible but have not been configured in the layout:',
-      Object.entries(unmappedActions).map(entry => entry[0]),
-    )
-    // Modify the layout: put the unmapped actions in their own group at the top of the menu
-    layout.primaryMenuActions.unshift(
-      Object.entries(unmappedActions).map((entry): ActionViewProps => ({
-        action: entry[0],
-      })),
+      unmappedActionNames,
     )
   }
+  // Unmapped actions get their own group at the top of the menu; the layout prop is never modified
+  const primaryMenuActions: ActionViewProps[][] =
+    unmappedActionNames.length > 0
+      ? [
+          unmappedActionNames.map(action => ({ action })),
+          ...layout.primaryMenuActions,
+        ]
+      : layout.primaryMenuActions
 
   // Map button actions to a button configuration and omit non-visible actions
   const iconButtonConfigs: ComplexMenuButtonProps[] =
@@ -241,10 +245,7 @@ export default function EntityActionMenu(props: EntityActionMenuProps) {
         />
       ),
     },
-    items: mapAndFilterMenuGroups(
-      layout.primaryMenuActions,
-      actionConfiguration,
-    ),
+    items: mapAndFilterMenuGroups(primaryMenuActions, actionConfiguration),
   }
 
   const menuButtonSx = layout.menuButtonSx ?? {}

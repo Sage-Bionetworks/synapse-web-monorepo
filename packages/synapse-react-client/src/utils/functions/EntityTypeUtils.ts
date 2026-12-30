@@ -244,6 +244,25 @@ export function isVersionableEntityType(type: EntityType): boolean {
   }
 }
 
+/** Whether the type is a Dataset or Dataset Collection: a table of entity references (`EntityRefCollectionView`) */
+export function isEntityRefCollectionViewType(type: EntityType): boolean {
+  return type === EntityType.dataset || type === EntityType.datasetcollection
+}
+
+/** Whether the type is defined by a SQL query (`HasDefiningSql`) */
+export function hasDefiningSqlType(type: EntityType): boolean {
+  return (
+    type === EntityType.materializedview ||
+    type === EntityType.virtualtable ||
+    type === EntityType.searchindex
+  )
+}
+
+/** Whether the type is a `FileEntity`, which is backed by a data file; a Record Set is one */
+export function isFileBackedType(type: EntityType): boolean {
+  return type === EntityType.file || type === EntityType.recordset
+}
+
 export const isTable = isTypeViaConcreteTypeFactory<Table, Entity>(
   ...TABLE_CONCRETE_TYPE_VALUES,
 )

@@ -37,10 +37,17 @@ const renderUseEntityTreeState = (
   rootId = 'syn123',
   expandRootByDefault = true,
   showRootNode = true,
+  includeTypes?: readonly EntityType[],
 ) => {
   const { wrapperFn, queryClient } = createWrapperAndQueryClient()
   const renderResult = renderHook(
-    () => useEntityTreeState(rootId, expandRootByDefault, showRootNode),
+    () =>
+      useEntityTreeState(
+        rootId,
+        expandRootByDefault,
+        showRootNode,
+        includeTypes,
+      ),
     { wrapper: wrapperFn },
   )
 
@@ -488,6 +495,27 @@ describe('useEntityTreeState', () => {
             sortBy: SortBy.NAME,
             sortDirection: Direction.DESC,
           },
+          { enabled: true },
+        )
+      })
+    })
+
+    it('should request only the given child types', async () => {
+      mockUseGetEntityHeader.mockReturnValue(
+        createHeaderQueryResult(mockEntityHeader),
+      )
+      mockUseGetEntityChildren.mockReturnValue(
+        createChildrenQueryResult(mockChildrenResponse),
+      )
+
+      renderUseEntityTreeState('syn123', true, true, [EntityType.table])
+
+      await waitFor(() => {
+        expect(mockUseGetEntityChildren).toHaveBeenCalledWith(
+          expect.objectContaining({
+            parentId: 'syn123',
+            includeTypes: [EntityType.table],
+          }),
           { enabled: true },
         )
       })
