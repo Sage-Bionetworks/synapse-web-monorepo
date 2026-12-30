@@ -7,7 +7,6 @@ import {
   SynapseClientError,
 } from '@sage-bionetworks/synapse-client'
 import {
-  CreateMembershipInvitationRequest,
   CreateMembershipRequestRequest,
   MembershipInvitation,
   MembershipRequest,
@@ -185,28 +184,6 @@ export function useGetAllOpenMembershipInvitations(
         userId,
         accessToken!,
       ),
-  })
-}
-
-export function useInviteUserToTeam(
-  options?: Partial<
-    UseMutationOptions<
-      MembershipInvitation,
-      SynapseClientError,
-      CreateMembershipInvitationRequest
-    >
-  >,
-) {
-  const { accessToken } = useSynapseContext()
-
-  return useMutation<
-    MembershipInvitation,
-    SynapseClientError,
-    CreateMembershipInvitationRequest
-  >({
-    ...options,
-    mutationFn: invitation =>
-      SynapseClient.createMembershipInvitation(invitation, accessToken),
   })
 }
 
