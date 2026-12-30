@@ -1,4 +1,6 @@
+import { CreateOrUpdateAccessRequirementWizard } from '@/components/CreateOrUpdateAccessRequirementWizard/CreateOrUpdateAccessRequirementWizard'
 import { getDataAccessManagementSubmissionsPath } from '@/components/dataaccess/ReviewerDashboardPaths'
+import { useInvalidateAccessRequirementQueries } from '@/synapse-queries/dataaccess/useAccessRequirementManagement'
 import {
   getActAccessApprovalsPath,
   getActDataAccessSubmissionsPath,
@@ -14,6 +16,7 @@ import AccessRequirementIduReportDialog from './AccessRequirementIduReportDialog
 
 export const REVIEW_REQUESTS_TEXT = 'Review Requests'
 export const REVIEW_DATA_REQUESTORS_TEXT = 'Review Data Requestors'
+export const EDIT_AR_TEXT = 'Edit Access Requirement'
 export const GENERATE_IDU_REPORT_TEXT = 'Generate IDU Report'
 export const GENERATE_APPROVED_SUBMISSIONS_REPORT_TEXT =
   'Generate Approved Submissions Report'
@@ -22,6 +25,7 @@ export const AR_ACTIONS_LABEL = 'Access requirement actions'
 export type AccessRequirementCardAction =
   | 'reviewRequests'
   | 'reviewDataRequestors'
+  | 'edit'
   | 'iduReport'
 
 export type AccessRequirementCardActionsProps = {
@@ -35,9 +39,18 @@ export default function AccessRequirementCardActions({
   accessRequirement,
   actions,
 }: AccessRequirementCardActionsProps) {
+  const invalidateAccessRequirementQueries =
+    useInvalidateAccessRequirementQueries()
+  const [isEditing, setIsEditing] = useState(false)
   const [isShowingIduReport, setIsShowingIduReport] = useState(false)
   const accessRequirementId = String(accessRequirement.id)
   const isJsonSchema = instanceOfJsonSchemaAccessRequirement(accessRequirement)
+  // The wizard saves on its first step, so a cancelled edit may have changed the requirement too
+  const closeEditor = () => {
+    setIsEditing(false)
+    void invalidateAccessRequirementQueries()
+  }
+
   const renderAction = (action: AccessRequirementCardAction) => {
     switch (action) {
       case 'reviewRequests':
@@ -62,6 +75,12 @@ export default function AccessRequirementCardActions({
             to={getActAccessApprovalsPath({ accessRequirementId })}
           >
             {REVIEW_DATA_REQUESTORS_TEXT}
+          </Button>
+        )
+      case 'edit':
+        return (
+          <Button variant="outlined" onClick={() => setIsEditing(true)}>
+            {EDIT_AR_TEXT}
           </Button>
         )
       case 'iduReport':
@@ -90,6 +109,14 @@ export default function AccessRequirementCardActions({
           <Box key={action}>{renderAction(action)}</Box>
         ))}
       </Stack>
+      {isEditing && (
+        <CreateOrUpdateAccessRequirementWizard
+          open
+          accessRequirementId={accessRequirementId}
+          onCancel={closeEditor}
+          onComplete={closeEditor}
+        />
+      )}
       {actions.includes('iduReport') && (
         <AccessRequirementIduReportDialog
           accessRequirement={accessRequirement}
