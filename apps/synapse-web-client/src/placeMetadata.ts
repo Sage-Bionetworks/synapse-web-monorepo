@@ -12,6 +12,8 @@ export type PlaceMetadata = {
   title: string
   description?: string
   robots?: 'noindex'
+  /** Structured data about the page, e.g. a dataset's Croissant metadata; crawlers only */
+  jsonLd?: object
   /** The Open Graph profile of a user's page; crawlers only */
   profile?: { firstName?: string; lastName?: string; username?: string }
   /** The page in plain text, shown until the page runs in the browser */
@@ -63,7 +65,7 @@ export function getPlaceMetaDescriptors(
   if (!metadata) {
     return descriptors
   }
-  const { title, description, robots, profile } = metadata
+  const { title, description, robots, jsonLd, profile } = metadata
   descriptors.push(
     { title },
     { property: 'og:title', content: title },
@@ -98,6 +100,9 @@ export function getPlaceMetaDescriptors(
     if (content) {
       descriptors.push({ property, content })
     }
+  }
+  if (jsonLd) {
+    descriptors.push({ 'script:ld+json': jsonLd })
   }
   return descriptors
 }
