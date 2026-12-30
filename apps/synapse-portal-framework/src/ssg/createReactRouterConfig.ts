@@ -41,10 +41,10 @@ function encodePathSegment(id: string): string {
  * Builds a React Router framework-mode `Config` for an SSG portal.
  *
  * Encapsulates the portal-agnostic prerender pipeline: enumerate detail-page
- * record IDs, hydrate metadata caches in production, and exclude legacy
- * `/DetailsPage` paths (their prerendered directory output causes S3 to drop
- * the redirect query string). After prerendering, every HTML file gets the
- * portal Content Security Policy with hashes of that page's inline scripts.
+ * record IDs, hydrate metadata caches in production, and skip redirect routes
+ * that need their query string (`/DetailsPage` and `/doi`). After prerendering,
+ * every HTML file gets the portal Content Security Policy with hashes of that
+ * page's inline scripts.
  */
 export function createReactRouterConfig(
   options: CreateReactRouterConfigOptions,
@@ -107,15 +107,19 @@ export function createReactRouterConfig(
         dynamicRoutesPromise ??= resolveDynamicRoutes()
         const dynamicRoutes = await dynamicRoutesPromise
 
-        // Exclude legacy /DetailsPage redirect routes (and any sub-paths like
-        // /DetailsPage/Details) from prerendering.
-        // Prerendering them creates S3 directory structures (DetailsPage/index.html)
-        // that cause S3 to 302-redirect `/DetailsPage?id=X` → `/DetailsPage/`
-        // while dropping the query string, breaking the client-side redirect.
-        // CloudFront serves __spa-fallback.html for these 404s, so React Router
-        // handles them client-side with the full URL (including query) intact.
+        // Don't prerender redirect routes that read the query string: legacy
+        // `/DetailsPage?id=X` links (and sub-paths like `/DetailsPage/Details`)
+        // and portal DOIs (`/doi?objectId=X`).
+        // Prerendering `/doi` would write `doi/index.html`, and S3 website
+        // hosting would then redirect `/doi?objectId=X` to `/doi/`, dropping
+        // the query string. Without that file, CloudFront serves the root
+        // `index.html` at the original URL and the client handles the redirect.
+        //
+        // TODO: Once IT-5424 moves the remaining portals off S3 website hosting,
+        // check that prerendered redirect routes keep their query string, then
+        // remove this filter.
         const staticPaths = getStaticPaths().filter(
-          p => !p.includes('/DetailsPage'),
+          p => !p.includes('/DetailsPage') && p !== '/doi',
         )
 
         return [...staticPaths, ...dynamicRoutes]
