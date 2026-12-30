@@ -1,6 +1,11 @@
 import { mockManagedACTAccessRequirement } from '@/mocks/accessRequirement/mockAccessRequirements'
 import { mockJsonSchemaAR1 } from '@/mocks/accessRequirement/mockJsonSchemaAccessRequirements'
-import { AccessorGroup, OpenSubmission } from '@sage-bionetworks/synapse-client'
+import {
+  AccessApprovalNotification,
+  AccessApprovalNotificationNotificationTypeEnum,
+  AccessorGroup,
+  OpenSubmission,
+} from '@sage-bionetworks/synapse-client'
 import {
   MOCK_USER_ID,
   MOCK_USER_ID_2,
@@ -32,10 +37,29 @@ export const mockAccessorGroups: AccessorGroup[] = [
   },
 ]
 
+/** Accessor groups per page of the mock `accessApproval/group` service */
+export const MOCK_ACCESSOR_GROUPS_PAGE_SIZE = 2
+
 export const mockOpenSubmissions: OpenSubmission[] = [
   { accessRequirementId: managedArId, numberOfSubmittedSubmission: 2 },
   {
     accessRequirementId: String(mockJsonSchemaAR1.id),
     numberOfSubmittedSubmission: 1,
+  },
+]
+
+export const mockAccessApprovalNotifications: AccessApprovalNotification[] = [
+  {
+    notificationType:
+      AccessApprovalNotificationNotificationTypeEnum.FIRST_RENEWAL_REMINDER,
+    requirementId: mockManagedACTAccessRequirement.id,
+    recipientId: MOCK_USER_ID,
+    sentOn: '2026-11-10T15:50:19.275Z',
+  },
+  {
+    notificationType: AccessApprovalNotificationNotificationTypeEnum.REVOCATION,
+    requirementId: mockManagedACTAccessRequirement.id,
+    recipientId: MOCK_USER_ID_2,
+    sentOn: '2026-12-01T08:00:00.000Z',
   },
 ]

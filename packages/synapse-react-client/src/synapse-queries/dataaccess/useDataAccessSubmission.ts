@@ -146,10 +146,19 @@ export function useUpdateDataAccessSubmissionState(
     mutationFn: (request: SubmissionStateChangeRequest): Promise<Submission> =>
       SynapseClient.updateSubmissionStatus(request, accessToken),
     onSuccess: async (updatedSubmission, variables, ctx, ...rest) => {
-      // Invalidate all searches, since updating the status will affect filtered search results
-      await queryClient.invalidateQueries({
-        queryKey: keyFactory.searchDataAccessSubmissionQueryKey(),
-      })
+      await Promise.all([
+        // Invalidate all searches, since updating the status will affect filtered search results
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.searchDataAccessSubmissionQueryKey(),
+        }),
+        // Approving a submission grants its accessors access
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllAccessorGroupsQueryKey(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getAllAccessApprovalInfoQueryKey(),
+        }),
+      ])
       // Update the query data for the updated submission
       queryClient.setQueryData(
         keyFactory.getDataAccessSubmissionByIdQueryKey(variables.submissionId),

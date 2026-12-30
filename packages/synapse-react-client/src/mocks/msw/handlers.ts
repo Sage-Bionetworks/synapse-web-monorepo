@@ -15,6 +15,7 @@ import { getDiscussionHandlers } from './handlers/discussionHandlers'
 import { getDoiHandler } from './handlers/doiHandlers'
 import { getDockerHandlers } from './handlers/dockerHandlers'
 import { getEDucTemplateHandlers } from './handlers/eDucTemplateHandlers'
+import { getAccessorGroupHandlers } from './handlers/accessorGroupHandlers'
 import { getDataAccessSubmissionReviewHandlers } from './handlers/dataAccessSubmissionHandlers'
 import { getEntityHandlers } from './handlers/entityHandlers'
 import { getEvaluationHandlers } from './handlers/evaluationHandlers'
@@ -80,6 +81,7 @@ export function getHandlersForStorybook(
     ],
     wiki: getAllWikiHandlers(backendOrigin),
     dataAccessSubmission: getDataAccessSubmissionReviewHandlers(backendOrigin),
+    accessorGroup: getAccessorGroupHandlers(backendOrigin),
     accessRequirement: getAllAccessRequirementHandlers(backendOrigin),
     accessRequirementAcl: getAllAccessRequirementAclHandlers(backendOrigin),
     dataAccessRequest: getDataAccessRequestHandlers(backendOrigin),
