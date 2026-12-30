@@ -232,7 +232,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  PeopleSearch: {},
+  PeopleSearch: {
+    view: {
+      Component: lazy(() => import('./places/PeopleSearchPage')),
+      isOpenToAnyone: true,
+    },
+  },
   Quiz: { view: { Component: lazy(() => import('./places/QuizPage')) } },
   Account: { redirect: getAccountRedirect },
   ChangeUsername: { redirect: toOneSage(ONE_SAGE_ACCOUNT_SETTINGS_PATH) },

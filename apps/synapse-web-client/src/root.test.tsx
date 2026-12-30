@@ -70,6 +70,10 @@ import {
 import { ERROR_PLACE_BACK_TEXT } from 'synapse-react-client/components/error/ErrorPlacePage'
 import { ALL_USERS_MAP_TITLE } from 'synapse-react-client/components/GoogleMap/UserMapPage'
 import {
+  NO_PEOPLE_FOUND_TEXT,
+  PEOPLE_SEARCH_TITLE,
+} from 'synapse-react-client/components/PeopleSearch/PeopleSearchPage'
+import {
   ACCESS_REQUEST_SUBMISSION_SEARCH,
   AGENT_SESSION,
   TABLE_QUERY_ASYNC_GET,
@@ -499,6 +503,13 @@ const PLACE_PAGES = {
     token: 'all',
     title: ALL_USERS_MAP_TITLE,
     handlers: getGeoDataHandlers(),
+  },
+  PeopleSearch: {
+    // No mock user's name starts with the term
+    token: 'NoSuchPerson',
+    title: PEOPLE_SEARCH_TITLE,
+    content: NO_PEOPLE_FOUND_TEXT,
+    handlers: [],
   },
 } satisfies Partial<Record<PlacePrefix, PageExpectation>>
 
