@@ -1099,6 +1099,10 @@ export class KeyFactory {
     return this.getKey('team', teamId, 'openRequests')
   }
 
+  public getTeamOpenInvitationsQueryKey(teamId: string) {
+    return this.getKey('team', teamId, 'openInvitations')
+  }
+
   /** Every team search */
   public getAllTeamSearchQueryKey() {
     return this.getKey('teamSearch')

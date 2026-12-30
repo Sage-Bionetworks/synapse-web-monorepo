@@ -356,6 +356,11 @@ export function useDeleteMembershipInvitation(
             variables.membershipInvitation.inviteeId,
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getTeamOpenInvitationsQueryKey(
+            variables.membershipInvitation.teamId!,
+          ),
+        }),
       ])
       if (options?.onSuccess) {
         await options.onSuccess(data, variables, ctx, ...rest)

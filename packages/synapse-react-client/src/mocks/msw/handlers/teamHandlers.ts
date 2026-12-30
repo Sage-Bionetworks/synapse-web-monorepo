@@ -659,6 +659,44 @@ export function getTeamAclHandlers(backendOrigin: string) {
   ]
 }
 
+/** Serves `GET /team/:id/openInvitation`: the team's invitations, by offset and limit */
+export function getTeamOpenInvitationsHandler(
+  backendOrigin: string,
+  invitations: MockInvitationStore,
+) {
+  return http.get(
+    `${backendOrigin}/repo/v1/team/:teamId/openInvitation`,
+    ({ params, request }) => {
+      const teamInvitations = invitations.service.getMany(
+        invitation => invitation.teamId === params.teamId,
+      )
+      const response: SynapseApiResponse<
+        PaginatedResults<MembershipInvitation>
+      > = getPage(teamInvitations, new URL(request.url).searchParams)
+      return HttpResponse.json(response, { status: 200 })
+    },
+  )
+}
+
+/** Serves `POST /membershipInvitation`: creates the invitation */
+export function getCreateMembershipInvitationHandler(
+  backendOrigin: string,
+  invitations: MockInvitationStore,
+) {
+  return http.post<never, MembershipInvitation>(
+    `${backendOrigin}/repo/v1/membershipInvitation`,
+    async ({ request }) => {
+      const invitation = invitations.service.create({
+        ...(await request.json()),
+        id: uniqueId('invitation'),
+        createdOn: new Date().toISOString(),
+        createdBy: String(MOCK_USER_ID),
+      })
+      return HttpResponse.json(invitation, { status: 201 })
+    },
+  )
+}
+
 /** Serves `DELETE /membershipRequest/:id`: removes the request from the mock team state */
 export function getDeleteMembershipRequestHandler(backendOrigin: string) {
   return http.delete(
@@ -706,6 +744,8 @@ export default function getAllTeamHandlers(
     getCreateTeamMembershipRequestHandler(backendOrigin),
     getDeleteMembershipRequestHandler(backendOrigin),
     getOpenInvitationsForUserHandler(backendOrigin, invitations),
+    getTeamOpenInvitationsHandler(backendOrigin, invitations),
+    getCreateMembershipInvitationHandler(backendOrigin, invitations),
     getDeleteMembershipInvitationHandler(backendOrigin, invitations),
     getUserTeamIdsHandler(backendOrigin),
     getUserTeamsHandler(backendOrigin),
