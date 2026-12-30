@@ -1,127 +1,121 @@
+import { ErrorBanner } from '@/components/error/ErrorBanner'
+import IconSvg from '@/components/IconSvg/IconSvg'
+import { SkeletonParagraph } from '@/components/Skeleton/SkeletonParagraph'
+import { SmartLink } from '@/components/SmartLink/SmartLink'
+import { UserBadge } from '@/components/UserCard/UserBadge'
 import {
-  getReply,
-  getReplyMessageUrl,
-  getThread,
-  getThreadMessageUrl,
-  getUserProfileById,
-} from '@/synapse-client/SynapseClient'
-import React from 'react'
-import { useSynapseContext } from '@/utils/context/SynapseContext'
+  useGetReply,
+  useGetReplyBundle,
+} from '@/synapse-queries/forum/useReply'
+import {
+  useGetThreadBody,
+  useGetThreadBundle,
+} from '@/synapse-queries/forum/useThread'
 import { formatDate } from '@/utils/functions/DateFormatter'
-import { PRODUCTION_ENDPOINT_CONFIG } from '@/utils/functions/getEndpoint'
+import {
+  DiscussionLocation,
+  getDiscussionPath,
+} from '@/utils/places/DiscussionPlaceToken'
 import { Box, Skeleton, Typography } from '@mui/material'
 import {
   DiscussionReplyBundle,
   DiscussionThreadBundle,
-  UserProfile,
 } from '@sage-bionetworks/synapse-types'
 import dayjs from 'dayjs'
-import { useEffect, useState } from 'react'
-import IconSvg from '../IconSvg/IconSvg'
-import { SkeletonParagraph } from '../Skeleton/SkeletonParagraph'
-import { UserBadge } from '../UserCard/UserBadge'
-
-export const getMessage = async (url: string): Promise<string> => {
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      Accept: '*/*',
-      'Access-Control-Request-Headers': 'authorization',
-      'Content-Type': 'text/plain; charset=utf-8',
-    },
-  })
-  return response.text()
-}
+import { ReactNode } from 'react'
 
 export type DiscussionSearchResultProps = {
   threadId: string
   replyId?: string
+  /** The path of a location in the result's forum; defaults to its Synapse discussion path */
+  getPath?: (location: DiscussionLocation) => string
 }
 
-const DiscussionSearchResult = (
-  props: DiscussionSearchResultProps,
-): React.ReactNode => {
-  const { threadId, replyId } = props
-  const { accessToken } = useSynapseContext()
-  const [threadBundle, setThreadBundle] = useState<DiscussionThreadBundle>()
-  const [messageUrl, setMessageUrl] = useState<string>('')
-  const [replyBundle, setReplyBundle] = useState<DiscussionReplyBundle>()
-  const [replyAuthor, setReplyAuthor] = useState<UserProfile>()
-  const [isLoading, setIsLoading] = useState(false)
-
-  useEffect(() => {
-    const getThreadOrReply = async () => {
-      let newMessageUrl
-      setIsLoading(true)
-      const thread = await getThread(threadId, accessToken)
-      if (replyId) {
-        const reply = await getReply(replyId, accessToken)
-        newMessageUrl = await getReplyMessageUrl(reply.messageKey, accessToken)
-        setReplyAuthor(await getUserProfileById(reply.createdBy))
-        setReplyBundle(reply)
-      } else {
-        setReplyAuthor(await getUserProfileById(thread.createdBy))
-        newMessageUrl = await getThreadMessageUrl(
-          thread.messageKey,
-          accessToken,
-        )
-      }
-      setMessageUrl(await getMessage(newMessageUrl.messageUrl))
-      setThreadBundle(thread)
-      setIsLoading(false)
-    }
-    getThreadOrReply()
-  }, [accessToken, replyId, threadId])
-
-  const getUrl = (threadId: string, projectId: string, replyId?: string) => {
-    let url = `${PRODUCTION_ENDPOINT_CONFIG.PORTAL}Synapse:${projectId}/discussion/threadId=${threadId}`
-    if (replyId) {
-      url += `&replyId=${replyId}`
-    }
-    return url
+function SearchResultMessage({
+  message,
+  isLoading,
+}: {
+  message: string | undefined
+  isLoading: boolean
+}) {
+  if (isLoading) {
+    return <SkeletonParagraph numRows={2} />
   }
+  return (
+    <Typography variant="body1" gutterBottom>
+      {message}
+    </Typography>
+  )
+}
+
+function ThreadMessage({ thread }: { thread: DiscussionThreadBundle }) {
+  const { data, isLoading } = useGetThreadBody(thread)
+  return <SearchResultMessage message={data} isLoading={isLoading} />
+}
+
+function ReplyMessage({ reply }: { reply: DiscussionReplyBundle }) {
+  const { data, isLoading } = useGetReply(reply)
+  return <SearchResultMessage message={data} isLoading={isLoading} />
+}
+
+/** A thread or a reply that matched a forum search, linking to it in its forum */
+export default function DiscussionSearchResult({
+  threadId,
+  replyId,
+  getPath,
+}: DiscussionSearchResultProps): ReactNode {
+  const {
+    data: thread,
+    isLoading: isLoadingThread,
+    error: threadError,
+  } = useGetThreadBundle(threadId)
+  const {
+    data: reply,
+    isLoading: isLoadingReply,
+    error: replyError,
+  } = useGetReplyBundle(threadId, replyId ?? '', { enabled: !!replyId })
+
+  const error = threadError ?? replyError
+  if (error) {
+    return <ErrorBanner error={error} />
+  }
+
+  const isLoading = isLoadingThread || (!!replyId && isLoadingReply)
+  const post = reply ?? thread
+  const resultLocation: DiscussionLocation = { threadId, replyId: reply?.id }
+  const resultPath = getPath
+    ? getPath(resultLocation)
+    : thread && getDiscussionPath(thread.projectId, resultLocation)
 
   return (
     <div className="search-result-container">
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: '40px auto',
-        }}
-      >
+      <Box sx={{ display: 'grid', gridTemplateColumns: '40px auto' }}>
         <div>
           {isLoading ? (
-            <Skeleton variant="circular" width="30px" height={'30px'} />
+            <Skeleton variant="circular" width="30px" height="30px" />
           ) : (
             <IconSvg icon={replyId ? 'replyTwoTone' : 'chatTwoTone'} />
           )}
         </div>
         <div>
-          {isLoading ? (
+          {isLoading || !thread || !post || !resultPath ? (
             <SkeletonParagraph numRows={4} />
           ) : (
             <>
               <Typography variant="headline3" gutterBottom>
-                <a
-                  className="link"
-                  href={getUrl(
-                    threadBundle?.id!,
-                    threadBundle?.projectId!,
-                    replyBundle?.id,
-                  )}
-                >
-                  {threadBundle?.title}
-                </a>
+                <SmartLink href={resultPath}>{thread.title}</SmartLink>
               </Typography>
               <div className="truncated">
-                <Typography variant="body1" gutterBottom>
-                  {messageUrl}
-                </Typography>
+                {reply ? (
+                  <ReplyMessage reply={reply} />
+                ) : (
+                  <ThreadMessage thread={thread} />
+                )}
               </div>
               <div className="search-result-footer">
-                {replyId ? 'Reply' : 'Thread'} by{' '}
-                {<UserBadge userId={replyAuthor?.ownerId} />}{' '}
-                {formatDate(dayjs(replyBundle?.createdOn))}
+                {reply ? 'Reply' : 'Thread'} by{' '}
+                <UserBadge userId={post.createdBy} />{' '}
+                {formatDate(dayjs(post.createdOn))}
               </div>
             </>
           )}
@@ -130,5 +124,3 @@ const DiscussionSearchResult = (
     </div>
   )
 }
-
-export default DiscussionSearchResult

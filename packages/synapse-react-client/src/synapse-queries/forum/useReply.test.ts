@@ -18,6 +18,7 @@ import {
   useDeleteReply,
   useGetRepliesInfinite,
   useGetReply,
+  useGetReplyBundle,
   useGetThreadReplyCount,
   usePostReply,
 } from './useReply'
@@ -60,6 +61,24 @@ describe('useGetRepliesInfinite', () => {
       mockDiscussionReplyBundle2.id,
       mockDiscussionReplyBundle.id,
     ])
+  })
+})
+
+describe('useGetReplyBundle', () => {
+  it('gets the reply', async () => {
+    const { result } = renderHook(
+      () => useGetReplyBundle(THREAD_ID, mockDiscussionReplyBundle2.id),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data!.id).toBe(mockDiscussionReplyBundle2.id)
+  })
+
+  it('fails for a reply that does not exist', async () => {
+    const { result } = renderHook(() => useGetReplyBundle(THREAD_ID, '404'), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.isError).toBe(true))
   })
 })
 
@@ -172,5 +191,27 @@ describe('reply mutations', () => {
         result.current.replies.data!.pages[0].results.map(r => r.id),
       ).toEqual([mockDiscussionReplyBundle2.id]),
     )
+  })
+
+  it('deletes a reply, which refreshes that reply', async () => {
+    const { result } = renderHook(
+      () => ({
+        reply: useGetReplyBundle(THREAD_ID, mockDiscussionReplyBundle.id),
+        deleteReply: useDeleteReply(),
+      }),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.reply.isSuccess).toBe(true))
+    expect(result.current.reply.data!.isDeleted).toBe(false)
+
+    await act(() =>
+      result.current.deleteReply.mutateAsync({
+        forumId: mockDiscussionThreadBundle.forumId,
+        threadId: THREAD_ID,
+        replyId: mockDiscussionReplyBundle.id,
+      }),
+    )
+
+    await waitFor(() => expect(result.current.reply.data!.isDeleted).toBe(true))
   })
 })

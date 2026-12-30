@@ -219,3 +219,19 @@ export function useGetThreadReplyCount(
       ).count ?? 0,
   })
 }
+
+export function useGetReplyBundle(
+  threadId: string,
+  replyId: string,
+  options?: Partial<UseQueryOptions<DiscussionReplyBundle, SynapseClientError>>,
+) {
+  const { synapseClient, keyFactory } = useSynapseContext()
+  return useQuery({
+    ...options,
+    queryKey: keyFactory.getReplyBundleQueryKey(threadId, replyId),
+    queryFn: async () =>
+      (await synapseClient.discussionServicesClient.getRepoV1ReplyReplyId({
+        replyId,
+      })) as DiscussionReplyBundle,
+  })
+}

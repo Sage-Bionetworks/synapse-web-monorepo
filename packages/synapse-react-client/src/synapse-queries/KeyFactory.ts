@@ -926,6 +926,10 @@ export class KeyFactory {
     return this.getKey('reply', threadId, 'count', filter)
   }
 
+  public getReplyBundleQueryKey(threadId: string, replyId: string) {
+    return this.getKey('reply', threadId, 'bundle', replyId)
+  }
+
   public getSubscriberCountQueryKey(
     objectId: string,
     objectType: SubscriptionObjectType,
