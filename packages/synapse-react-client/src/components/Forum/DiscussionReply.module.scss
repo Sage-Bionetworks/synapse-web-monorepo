@@ -1,3 +1,14 @@
+@keyframes highlight {
+  from {
+    background-color: #fbf4e0;
+    border-color: #f4dda3;
+  }
+}
+
+.highlighted {
+  animation: highlight 1s ease 2s backwards;
+}
+
 .commands {
   display: flex;
   justify-content: flex-end;

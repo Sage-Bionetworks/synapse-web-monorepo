@@ -9,15 +9,15 @@ import {
   DiscussionReplyBundle,
   ObjectType,
 } from '@sage-bionetworks/synapse-types'
+import classNames from 'classnames'
 import dayjs from 'dayjs'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import MarkdownSynapse from '../Markdown/MarkdownSynapse'
 import { SkeletonTable } from '../Skeleton/SkeletonTable'
 import WarningDialog from '../SynapseForm/WarningDialog'
 import { displayToast } from '../ToastMessage/ToastMessage'
 import { UserBadge } from '../UserCard/UserBadge'
 import CommandButton from './CommandButton'
-import { REPLY_ID_PARAM_KEY } from './DiscussionConstants'
 import styles from './DiscussionReply.module.scss'
 import { ForumThreadEditor } from './ForumThreadEditor'
 
@@ -29,25 +29,30 @@ export const REPLY_DELETED_TOAST = {
 
 export type DiscussionReplyProps = {
   reply: DiscussionReplyBundle
+  /** Absolute URL of this reply, copied by the copy-link command; without it there is no copy-link command */
+  replyUrl?: string
   isReplyAuthorModerator?: boolean
   /** Whether the current user may delete the reply (the project's `canModerate` permission) */
   canModerate?: boolean
   /** Hides every command: the replies of a deleted thread can't be changed */
   isThreadDeleted?: boolean
+  /** Draws attention to the reply, e.g. when a link to it was followed */
+  isHighlighted?: boolean
 }
 
 export function DiscussionReply(props: DiscussionReplyProps) {
   const {
     reply,
+    replyUrl,
     isReplyAuthorModerator = false,
     canModerate = false,
     isThreadDeleted = false,
+    isHighlighted = false,
   } = props
   const [showReplyModal, setShowReplyModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const { data: currentUserProfile } = useGetCurrentUserProfile()
   const { data: message, isLoading } = useGetReply(reply)
-  const replyRef = useRef<HTMLDivElement>(null)
 
   const { mutate: deleteReply } = useDeleteReply({
     onSuccess: () => {
@@ -60,39 +65,18 @@ export function DiscussionReply(props: DiscussionReplyProps) {
 
   const isCurrentUserAuthor = reply.createdBy == currentUserProfile?.ownerId
 
-  const onCopyLink = async () => {
-    const baseUrl = `${window.location.origin}${window.location.pathname}`
-    await copyStringToClipboard(`${baseUrl}?${REPLY_ID_PARAM_KEY}=${reply.id}`)
+  const onCopyLink = async (url: string) => {
+    await copyStringToClipboard(url)
     displayToast(REPLY_LINK_COPIED_TEXT, 'info')
   }
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const replyId = params.get(REPLY_ID_PARAM_KEY)
-    let timerId: ReturnType<typeof setTimeout>
-    if (replyId === reply.id && replyRef.current) {
-      replyRef.current.style.transition = 'background-color 1s ease'
-      replyRef.current.style.backgroundColor = '#fbf4e0'
-      replyRef.current.style.borderColor = '#f4dda3'
-      timerId = setTimeout(() => {
-        if (replyRef.current) {
-          replyRef.current.style.backgroundColor = '#f9f9f9'
-          replyRef.current.style.borderColor = '#ccc'
-        }
-      }, 2000)
-    }
-    return () => {
-      if (timerId) {
-        clearTimeout(timerId)
-      }
-    }
-  }, [reply.id])
-
   return (
     <div
-      className="reply-container"
+      className={classNames(
+        'reply-container',
+        isHighlighted && styles.highlighted,
+      )}
       id={`reply._${reply.id}`}
-      ref={replyRef}
       role={'article'}
     >
       {isLoading ? (
@@ -119,12 +103,14 @@ export function DiscussionReply(props: DiscussionReplyProps) {
                 </span>
                 {!isThreadDeleted && (
                   <div className={styles.commands}>
-                    <CommandButton
-                      label="Copy link to this reply"
-                      onClick={() => void onCopyLink()}
-                    >
-                      <LinkTwoTone />
-                    </CommandButton>
+                    {replyUrl && (
+                      <CommandButton
+                        label="Copy link to this reply"
+                        onClick={() => void onCopyLink(replyUrl)}
+                      >
+                        <LinkTwoTone />
+                      </CommandButton>
+                    )}
                     {isCurrentUserAuthor && (
                       <CommandButton
                         label="Edit reply"

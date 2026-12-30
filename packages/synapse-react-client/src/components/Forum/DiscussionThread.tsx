@@ -3,7 +3,10 @@ import {
   useGetEntityPermissions,
 } from '@/synapse-queries'
 import { useGetModerators } from '@/synapse-queries/forum/useForum'
-import { useGetRepliesInfinite } from '@/synapse-queries/forum/useReply'
+import {
+  useGetRepliesInfinite,
+  useGetReplyBundle,
+} from '@/synapse-queries/forum/useReply'
 import {
   useDeleteThread,
   useGetThreadBody,
@@ -15,7 +18,6 @@ import {
 import { useSubscription } from '@/synapse-queries/subscription/useSubscription'
 import { useSynapseContext } from '@/utils/context/SynapseContext'
 import { formatDate } from '@/utils/functions/DateFormatter'
-import { useNativeSearchParams } from '@/utils/hooks/useNativeSearchParams'
 import ArrowBack from '@mui/icons-material/ArrowBack'
 import DeleteTwoTone from '@mui/icons-material/DeleteTwoTone'
 import EditTwoTone from '@mui/icons-material/EditTwoTone'
@@ -33,6 +35,7 @@ import {
   Typography,
 } from '@mui/material'
 import {
+  DiscussionReplyBundle,
   ObjectType,
   SubscriptionObjectType,
 } from '@sage-bionetworks/synapse-types'
@@ -45,7 +48,6 @@ import WarningDialog from '../SynapseForm/WarningDialog'
 import { displayToast } from '../ToastMessage/ToastMessage'
 import { UserBadge } from '../UserCard/UserBadge'
 import CommandButton from './CommandButton'
-import { REPLY_ID_PARAM_KEY } from './DiscussionConstants'
 import { DiscussionReply } from './DiscussionReply'
 import { ForumThreadEditor } from './ForumThreadEditor'
 import { SubscribersModal } from './SubscribersModal'
@@ -56,6 +58,15 @@ export type DiscussionThreadProps = {
   limit: number
   /** Shown as the thread's message while it has no body */
   emptyBodyContent?: string
+  /** Shows only this reply, highlighted, with a button to show all replies */
+  replyId?: string
+  /** Called to show every reply again when `replyId` is set ("Show all replies", or a change of the sort) */
+  onShowAllReplies?: () => void
+  /**
+   * The absolute URL of a reply, copied by its copy-link command. Replies have no copy-link command without it: only
+   * the host knows where it shows a reply.
+   */
+  getReplyUrl?: (replyId: string) => string
   /** Called once the thread has been deleted or restored, e.g. to show the thread list */
   onDeletedOrRestored?: () => void
   /**
@@ -119,6 +130,9 @@ export function DiscussionThread(props: DiscussionThreadProps) {
     threadId,
     limit,
     emptyBodyContent,
+    replyId,
+    onShowAllReplies,
+    getReplyUrl,
     onDeletedOrRestored,
     canModerate: canModerateProp,
   } = props
@@ -177,18 +191,24 @@ export function DiscussionThread(props: DiscussionThreadProps) {
     data: replyData,
     hasNextPage,
     fetchNextPage,
-  } = useGetRepliesInfinite(threadId, orderByDatePosted, limit)
+  } = useGetRepliesInfinite(
+    threadId,
+    orderByDatePosted,
+    limit,
+    undefined,
+    undefined,
+    { enabled: !replyId },
+  )
+  const { data: linkedReply } = useGetReplyBundle(threadId, replyId ?? '', {
+    enabled: !!replyId,
+  })
 
-  const [replyId, setReplyIdParam] = useNativeSearchParams(REPLY_ID_PARAM_KEY)
-
-  const replies = useMemo(() => {
-    const allReplies = replyData?.pages.flatMap(page => page.results) ?? []
+  const replies: DiscussionReplyBundle[] = useMemo(() => {
     if (replyId) {
-      return allReplies.filter(reply => reply.id === replyId)
-    } else {
-      return allReplies
+      return linkedReply ? [linkedReply] : []
     }
-  }, [replyData, replyId])
+    return replyData?.pages.flatMap(page => page.results) ?? []
+  }, [replyId, linkedReply, replyData])
 
   const isCurrentUserAuthor =
     threadData?.createdBy == currentUserProfile?.ownerId
@@ -199,6 +219,13 @@ export function DiscussionThread(props: DiscussionThreadProps) {
       toggleSubscribed()
     } else {
       setShowSignInModal(true)
+    }
+  }
+
+  function onSortChange(datePosted: boolean) {
+    setOrderByDatePosted(datePosted)
+    if (replyId) {
+      onShowAllReplies?.()
     }
   }
 
@@ -225,13 +252,13 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           >
             <ToggleButton
               value={'datePosted'}
-              onClick={() => setOrderByDatePosted(true)}
+              onClick={() => onSortChange(true)}
             >
               Date Posted
             </ToggleButton>
             <ToggleButton
               value={'mostRecent'}
-              onClick={() => setOrderByDatePosted(false)}
+              onClick={() => onSortChange(false)}
             >
               Most Recent
             </ToggleButton>
@@ -366,7 +393,7 @@ export function DiscussionThread(props: DiscussionThreadProps) {
       {replyId && (
         <Button
           variant="outlined"
-          onClick={() => setReplyIdParam(null)}
+          onClick={onShowAllReplies}
           startIcon={<ArrowBack />}
           sx={{ padding: '2px 8px', marginBottom: '12px' }}
         >
@@ -378,8 +405,10 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           <DiscussionReply
             key={reply.id}
             reply={reply}
+            replyUrl={getReplyUrl?.(reply.id)}
             canModerate={canModerate}
             isThreadDeleted={isDeleted}
+            isHighlighted={reply.id === replyId}
             isReplyAuthorModerator={moderatorList?.includes(reply.createdBy)}
           />
         ))}
@@ -402,7 +431,7 @@ export function DiscussionThread(props: DiscussionThreadProps) {
           />
         </Box>
       )}
-      {hasNextPage && (
+      {!replyId && hasNextPage && (
         <Button variant="outlined" onClick={() => void fetchNextPage()}>
           Show more results
         </Button>
