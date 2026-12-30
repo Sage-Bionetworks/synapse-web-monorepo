@@ -7,6 +7,7 @@ import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
 import ProfileSearchBar from '@/components/profile/ProfileSearchBar'
 import { UserBadge } from '@/components/UserCard/UserBadge'
 import { useGetFavorites } from '@/synapse-queries/user/useFavorites'
+import { useGetUserTeamsByNameInfinite } from '@/synapse-queries/user/useGetUserTeamIds'
 import { useGetProjectsInfinite } from '@/synapse-queries/user/useProjects'
 import { formatDate } from '@/utils/functions/DateFormatter'
 import { convertToEntityType } from '@/utils/functions/EntityTypeUtils'
@@ -17,10 +18,14 @@ import {
 import { getSynapsePlacePath } from '@/utils/places/SynapsePlaceToken'
 import { getProjectSearchPath } from '@/utils/searchDefaults'
 import Add from '@mui/icons-material/Add'
+import ArrowDropDown from '@mui/icons-material/ArrowDropDown'
 import {
   Box,
   Button,
+  Divider,
   Link,
+  Menu,
+  MenuItem,
   Stack,
   SxProps,
   Table,
@@ -295,6 +300,81 @@ function ProjectList({
   )
 }
 
+function TeamFilterMenu({
+  userId,
+  projectFilter,
+  teamId,
+}: ProfileProjectsAreaProps) {
+  const navigate = useNavigate()
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+  const { data, hasNextPage, fetchNextPage, isFetching, isFetchNextPageError } =
+    useGetUserTeamsByNameInfinite(userId)
+
+  // The menu lists every team, so every page is loaded. A failed page stops the loading, keeping the teams loaded so
+  // far, because queries don't retry.
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isFetchNextPageError) {
+      void fetchNextPage()
+    }
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
+
+  const teams = data?.pages.flatMap(page => page.teams) ?? []
+  if (teams.length === 0) {
+    return null
+  }
+  const choose = (filter: ProjectFilter, chosenTeamId?: string) => {
+    setAnchorEl(null)
+    void navigate(
+      getProfilePlacePath({
+        userId,
+        area: 'projects',
+        projectFilter: filter,
+        teamId: chosenTeamId,
+      }),
+    )
+  }
+  const isTeamFilter =
+    projectFilter === 'all_my_team_projects' || projectFilter === 'team'
+  return (
+    <>
+      <Button
+        variant={isTeamFilter ? 'contained' : 'outlined'}
+        endIcon={<ArrowDropDown />}
+        aria-haspopup="menu"
+        aria-expanded={anchorEl != null}
+        onClick={event => setAnchorEl(event.currentTarget)}
+      >
+        By Team
+      </Button>
+      <Menu
+        anchorEl={anchorEl}
+        open={anchorEl != null}
+        onClose={() => setAnchorEl(null)}
+      >
+        <MenuItem
+          selected={projectFilter === 'all_my_team_projects'}
+          onClick={() => choose('all_my_team_projects')}
+        >
+          All of my teams
+        </MenuItem>
+        <Divider />
+        {teams.map(team => (
+          <MenuItem
+            key={team.id}
+            selected={projectFilter === 'team' && teamId === team.id}
+            onClick={() => choose('team', team.id)}
+          >
+            {team.name}
+          </MenuItem>
+        ))}
+        {hasNextPage && !isFetchNextPageError && (
+          <MenuItem disabled>Loading...</MenuItem>
+        )}
+      </Menu>
+    </>
+  )
+}
+
 /**
  * The signed-in user's projects: a project search, project creation, and the projects of the chosen filter, sortable
  * by name or last activity and loading more as the end of the list comes into view.
@@ -356,6 +436,7 @@ export default function ProfileProjectsArea(props: ProfileProjectsAreaProps) {
             Shared directly with me
           </ToggleButton>
         </ToggleButtonGroup>
+        <TeamFilterMenu {...props} />
       </Stack>
       {projectFilter === 'favorites' ? (
         <FavoriteProjects />

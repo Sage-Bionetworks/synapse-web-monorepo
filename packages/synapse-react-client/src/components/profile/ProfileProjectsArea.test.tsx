@@ -1,4 +1,8 @@
 import { mockProjectHeader } from '@/mocks/entity/mockEntity'
+import {
+  getUserTeamIdsHandler,
+  UserTeamIdsHandlerOptions,
+} from '@/mocks/msw/handlers/teamHandlers'
 import { server } from '@/mocks/msw/server'
 import { MOCK_USER_ID, MOCK_USER_NAME } from '@/mocks/user/mock_user_profile'
 import { createWrapperAndQueryClient } from '@/testutils/TestingLibraryUtils'
@@ -18,7 +22,7 @@ import {
   PaginatedResults,
   ProjectHeaderList,
 } from '@sage-bionetworks/synapse-types'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import dayjs from 'dayjs'
 import { http, HttpResponse } from 'msw'
@@ -31,8 +35,16 @@ import ProfileProjectsArea, {
 
 const backendOrigin = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
 const ME = String(MOCK_USER_ID)
+const TEAM_LIST = `${backendOrigin}/repo/v1/teamList`
+
 const projectsPath = (projectFilter: ProjectFilter, teamId?: string) =>
   getProfilePlacePath({ userId: ME, area: 'projects', projectFilter, teamId })
+
+type MockTeam = { id: string; name: string }
+const teams: MockTeam[] = [
+  { id: '11', name: 'Alpha Team' },
+  { id: '22', name: 'Beta Team' },
+]
 
 function project(id: string, name: string) {
   return { ...mockProjectHeader, id, name }
@@ -47,6 +59,35 @@ function useProjectPages(pages: ProjectHeaderList[]) {
       requests.push(searchParams)
       const index = Number(searchParams.get('nextPageToken') ?? 0)
       return HttpResponse.json(pages[index])
+    }),
+  )
+  return requests
+}
+
+/**
+ * Serves `teamList` as the user's teams, a page of `pageSize` at a time. Returns the requests for team IDs, with
+ * their user and page token.
+ */
+function useTeams(
+  teamList: MockTeam[],
+  options: Pick<UserTeamIdsHandlerOptions, 'pageSize' | 'failingPages'> = {},
+) {
+  const requests: { userId: string; nextPageToken: string | null }[] = []
+  server.use(
+    getUserTeamIdsHandler(backendOrigin, {
+      ...options,
+      teamIds: teamList.map(team => team.id),
+      onRequest: (userId, searchParams) =>
+        requests.push({
+          userId,
+          nextPageToken: searchParams.get('nextPageToken'),
+        }),
+    }),
+    http.post<never, { list: number[] }>(TEAM_LIST, async ({ request }) => {
+      const { list } = await request.json()
+      return HttpResponse.json({
+        list: teamList.filter(team => list.includes(Number(team.id))),
+      })
     }),
   )
   return requests
@@ -77,6 +118,8 @@ function renderArea(projectFilter: ProjectFilter, teamId?: string) {
 }
 
 describe('ProfileProjectsArea', () => {
+  beforeEach(() => useTeams(teams))
+
   it.each<[ProjectFilter, string | undefined, Record<string, string>]>([
     ['all', undefined, { filter: 'ALL' }],
     ['created_by_me', undefined, { filter: 'CREATED' }],
@@ -106,6 +149,56 @@ describe('ProfileProjectsArea', () => {
     await user.click(screen.getByRole('button', { name: 'Created by me' }))
     expect(currentPath()).toBe(projectsPath('created_by_me'))
     expect(router.state.historyAction).toBe('PUSH')
+  })
+
+  it('lists the teams of every page in the By Team menu and navigates to their projects', async () => {
+    const requests = useTeams(teams, { pageSize: 1 })
+    useProjectPages([{ results: [] }])
+    const { user, router, currentPath } = renderArea('all')
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests).toEqual([
+      { userId: ME, nextPageToken: null },
+      { userId: ME, nextPageToken: '1' },
+    ])
+    await user.click(await screen.findByRole('button', { name: 'By Team' }))
+    const menu = screen.getByRole('menu')
+    await waitFor(() =>
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map(item => item.textContent ?? ''),
+      ).toEqual(['All of my teams', 'Alpha Team', 'Beta Team']),
+    )
+    await user.click(within(menu).getByRole('menuitem', { name: 'Beta Team' }))
+    expect(currentPath()).toBe(projectsPath('team', '22'))
+    expect(router.state.historyAction).toBe('PUSH')
+  })
+
+  it('stops loading teams after a page fails, keeping the teams loaded so far', async () => {
+    const requests = useTeams(teams, { pageSize: 1, failingPages: [1] })
+    useProjectPages([{ results: [] }])
+    const { user, queryClient } = renderArea('all')
+    await waitFor(() => expect(requests).toHaveLength(2))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(requests).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'By Team' }))
+    expect(
+      within(screen.getByRole('menu'))
+        .getAllByRole('menuitem')
+        .map(item => item.textContent ?? ''),
+    ).toEqual(['All of my teams', 'Alpha Team'])
+  })
+
+  it('hides By Team when the user has no teams', async () => {
+    useTeams([])
+    useProjectPages([{ results: [project('syn1', 'First project')] }])
+    const { queryClient } = renderArea('all')
+    await screen.findByRole('link', { name: 'First project' })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(
+      screen.queryByRole('button', { name: 'By Team' }),
+    ).not.toBeInTheDocument()
   })
 
   it('sorts a newly chosen column in its default direction and flips the same column, without navigating', async () => {
