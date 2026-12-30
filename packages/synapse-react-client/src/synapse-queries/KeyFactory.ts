@@ -16,6 +16,7 @@ import {
   AccessRequestListRequest,
   type AccessorGroupRequest,
   AddToDownloadListStatsRequest,
+  type GetRepoV1VerificationSubmissionRequest,
   type RestrictableObjectType,
   type SubmissionPageRequest,
   DiscussionFilter as DiscussionFilterGenerated,
@@ -645,6 +646,16 @@ export class KeyFactory {
     request: AccessApprovalNotificationRequest,
   ) {
     return this.getKey('accessApprovalNotifications', request)
+  }
+
+  public getAllVerificationSubmissionsQueryKey() {
+    return this.getKey('verificationSubmissions')
+  }
+
+  public getVerificationSubmissionsQueryKey(
+    request: Omit<GetRepoV1VerificationSubmissionRequest, 'limit' | 'offset'>,
+  ) {
+    return this.getKey('verificationSubmissions', request)
   }
 
   public getRestrictionInformationQueryKey(

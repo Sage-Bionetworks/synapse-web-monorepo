@@ -1,5 +1,6 @@
 import { mockAccessorGroups } from '@/mocks/dataaccess/mockActReview'
 import { mockSubmissions } from '@/mocks/dataaccess/MockSubmission'
+import { mockVerificationSubmissions } from '@/mocks/verification/mockVerificationSubmissions'
 import { DataaccessSubmission } from '@sage-bionetworks/synapse-client'
 import { cloneDeep } from 'lodash-es'
 
@@ -10,10 +11,11 @@ function createMockGovernanceState() {
       mockSubmissions,
     ) as unknown as DataaccessSubmission[],
     accessorGroups: cloneDeep(mockAccessorGroups),
+    verificationSubmissions: cloneDeep(mockVerificationSubmissions),
   }
 }
 
-/** The submissions and accessor groups the mock handlers read and change */
+/** The submissions, accessor groups and verification submissions the mock handlers read and change */
 export const mockGovernanceState = createMockGovernanceState()
 
 /** Restores the data the governance handlers change */
