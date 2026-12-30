@@ -6,5 +6,9 @@ export default [
   route('Portal/featureflags', 'routes/portal/featureflags.ts'),
   route('Portal/log', 'routes/portal/log.ts'),
   route('Portal/csp-report', 'routes/portal/csp-report.ts'),
+  route(
+    'Portal/filehandleassociation',
+    'routes/portal/filehandleassociation.ts',
+  ),
   layout('layouts/AppShell.tsx', [route('*', 'pages/PlacePage.tsx')]),
 ] satisfies RouteConfig

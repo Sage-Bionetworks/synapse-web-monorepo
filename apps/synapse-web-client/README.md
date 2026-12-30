@@ -26,12 +26,13 @@ fields @timestamp, @message
 
 Every `/Portal/*` endpoint answers CORS preflights. Allowlisted `*.synapse.org` origins (the CORS allowlist ported from GWT's `CORSFilter`) get their origin echoed, with credentials where the endpoint uses cookies; other origins get `*`.
 
-| Path                    | Methods   | Replaces             | Behaviour                                                                                                                                                                                     |
-| ----------------------- | --------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/Portal/sessioncookie` | GET, POST | `InitSessionServlet` | Reads (GET) or sets (POST `{"sessionToken"}`) the HttpOnly session cookie shared by every `*.synapse.org` app. POST answers 403 to an `Origin` that is neither allowlisted nor the app's own. |
-| `/Portal/featureflags`  | GET       | `AppConfigServlet`   | Feature flags from AppConfig as JSON, refreshed in the background every 5 minutes; the last flags read are served while a refresh runs or after it fails.                                     |
-| `/Portal/log`           | POST      | `LogServlet`         | Browser error log → stdout (64 KiB limit).                                                                                                                                                    |
-| `/Portal/csp-report`    | POST      | `CSPReportServlet`   | CSP violation reports → stdout (256 KiB limit): 204 for every well-formed report (including skipped non-CSP entries), 400 for a wrong content type or malformed body, 413 over the limit.     |
+| Path                            | Methods   | Replaces                       | Behaviour                                                                                                                                                                                     |
+| ------------------------------- | --------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/Portal/sessioncookie`         | GET, POST | `InitSessionServlet`           | Reads (GET) or sets (POST `{"sessionToken"}`) the HttpOnly session cookie shared by every `*.synapse.org` app. POST answers 403 to an `Origin` that is neither allowlisted nor the app's own. |
+| `/Portal/featureflags`          | GET       | `AppConfigServlet`             | Feature flags from AppConfig as JSON, refreshed in the background every 5 minutes; the last flags read are served while a refresh runs or after it fails.                                     |
+| `/Portal/log`                   | POST      | `LogServlet`                   | Browser error log → stdout (64 KiB limit).                                                                                                                                                    |
+| `/Portal/csp-report`            | POST      | `CSPReportServlet`             | CSP violation reports → stdout (256 KiB limit): 204 for every well-formed report (including skipped non-CSP entries), 400 for a wrong content type or malformed body, 413 over the limit.     |
+| `/Portal/filehandleassociation` | GET       | `FileHandleAssociationServlet` | Access-checked file URL: redirects to the presigned URL. Other methods get 405 (`Allow: GET, OPTIONS`).                                                                                       |
 
 ### Not ported
 

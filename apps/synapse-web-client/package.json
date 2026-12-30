@@ -16,6 +16,7 @@
     "@aws-sdk/client-appconfigdata": "^3.1189.0",
     "@mui/material": "catalog:",
     "@react-router/node": "catalog:",
+    "@sage-bionetworks/synapse-client": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "isbot": "^5.1.42",
     "jsdom": "^31.0.1",

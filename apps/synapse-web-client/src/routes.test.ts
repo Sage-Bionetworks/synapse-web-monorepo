@@ -118,6 +118,7 @@ describe('routes', () => {
   it.each([
     ['/Portal/featureflags', 200, '{}'],
     ['/Portal/sessioncookie', 401, 'token unavailable'],
+    ['/Portal/filehandleassociation', 400, 'fileHandleId is required'],
   ])('answers GET %s from its module: %i %j', async (path, status, body) => {
     const response = await get(path)
 
