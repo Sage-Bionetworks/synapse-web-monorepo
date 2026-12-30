@@ -1,11 +1,10 @@
 import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { UserBadge } from '@/components/UserCard/UserBadge'
 import UserOrTeamBadge from '@/components/UserOrTeamBadge/UserOrTeamBadge'
+import JoinTeamButton from '@/features/team/components/JoinTeamButton'
 import {
-  useAddMemberToTeam,
   useDeleteMembershipInvitation,
   useGetAllOpenMembershipInvitations,
-  useGetMembershipStatus,
 } from '@/synapse-queries/team/useTeamMembers'
 import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
 import { getPlacePath } from '@/utils/places/PlaceUrl'
@@ -22,34 +21,20 @@ import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { MembershipInvitation } from '@sage-bionetworks/synapse-client/generated/models/index'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import TransitionGroup from 'react-transition-group/TransitionGroup'
 import {
-  ACCEPT_TEAM_INVITATION_ERROR_MESSAGE,
   ACCEPT_TEAM_INVITATION_SUCCESS_MESSAGE,
   DECLINE_TEAM_INVITATION_ERROR_MESSAGE,
 } from '../utils/constants'
 import styles from './OpenInvitationsToUserCard.module.scss'
 
-function InvitationRow(props: { invitation: MembershipInvitation }) {
-  const { invitation } = props
-  // Adding a member who hasn't met the team's access requirements fails, so they join from the team page,
-  // which takes them through the requirements first
-  const { data: membershipStatus, isLoading: membershipStatusIsLoading } =
-    useGetMembershipStatus(invitation.teamId!, invitation.inviteeId!)
-  const joinFromTeamPage = membershipStatus?.hasUnmetAccessRequirement
-
-  const { mutate: acceptInvitation, isPending: acceptIsPending } =
-    useAddMemberToTeam({
-      onSuccess: () => {
-        displayToast(ACCEPT_TEAM_INVITATION_SUCCESS_MESSAGE, 'success')
-      },
-      onError: error => {
-        displayToast(error.message, 'danger', {
-          title: ACCEPT_TEAM_INVITATION_ERROR_MESSAGE,
-        })
-      },
-    })
+function InvitationRow(props: {
+  invitation: MembershipInvitation
+  onJoinedTeam?: (teamId: string) => void
+}) {
+  const { invitation, onJoinedTeam } = props
+  const [joinIsPending, setJoinIsPending] = useState(false)
   const { mutate: deleteMembershipInvitation, isPending: deleteIsPending } =
     useDeleteMembershipInvitation({
       onSuccess: () => {
@@ -99,28 +84,21 @@ function InvitationRow(props: { invitation: MembershipInvitation }) {
           </>
         )}
       </div>
-      <Button
-        variant="contained"
-        color="primary"
-        loading={acceptIsPending || membershipStatusIsLoading}
+      <JoinTeamButton
+        teamId={invitation.teamId!}
         disabled={deleteIsPending}
-        {...(joinFromTeamPage
-          ? { href: getPlacePath('Team', invitation.teamId!) }
-          : {
-              onClick: () => {
-                acceptInvitation({
-                  teamId: invitation.teamId!,
-                  userId: invitation.inviteeId!,
-                })
-              },
-            })}
-      >
-        Join
-      </Button>
+        onPendingChange={setJoinIsPending}
+        onJoined={status => {
+          if (status.isMember) {
+            displayToast(ACCEPT_TEAM_INVITATION_SUCCESS_MESSAGE, 'success')
+            onJoinedTeam?.(status.teamId)
+          }
+        }}
+      />
       <Button
         variant="outlined"
         loading={deleteIsPending}
-        disabled={acceptIsPending}
+        disabled={joinIsPending}
         onClick={() => {
           deleteMembershipInvitation({
             membershipInvitation: invitation,
@@ -135,6 +113,8 @@ function InvitationRow(props: { invitation: MembershipInvitation }) {
 
 type OpenInvitationsToUserCardProps = {
   cardProps?: CardProps
+  /** Called after the user joined one of the teams */
+  onJoinedTeam?: (teamId: string) => void
 }
 
 /**
@@ -143,7 +123,7 @@ type OpenInvitationsToUserCardProps = {
 export default function OpenInvitationsToUserCard(
   props: OpenInvitationsToUserCardProps,
 ) {
-  const { cardProps } = props
+  const { cardProps, onJoinedTeam } = props
   const { data: currentUser } = useGetCurrentUserProfile()
   const { data: openInvitations, isLoading } =
     useGetAllOpenMembershipInvitations(currentUser?.ownerId!, {
@@ -184,7 +164,10 @@ export default function OpenInvitationsToUserCard(
         >
           {openInvitations.map(invitation => (
             <Collapse key={invitation.id}>
-              <InvitationRow invitation={invitation} />
+              <InvitationRow
+                invitation={invitation}
+                onJoinedTeam={onJoinedTeam}
+              />
             </Collapse>
           ))}
         </Stack>
