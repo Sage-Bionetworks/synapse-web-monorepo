@@ -2,6 +2,7 @@ import { delay } from '@/synapse-client/HttpClient'
 import {
   Count,
   IdList,
+  InviteeVerificationSignedToken,
   PaginatedTeamIds,
 } from '@sage-bionetworks/synapse-client'
 import {
@@ -697,6 +698,65 @@ export function getCreateMembershipInvitationHandler(
   )
 }
 
+/**
+ * Serves the calls an email invitation makes: `POST /membershipInvitation/:id` (the invitation its signed token
+ * names), `GET /membershipInvitation/:id/inviteeVerificationSignedToken` (for the signed-in user) and
+ * `PUT /membershipInvitation/:id/inviteeId` (binds it to that user)
+ */
+export function getEmailInvitationHandlers(
+  backendOrigin: string,
+  invitations: MockInvitationStore,
+) {
+  return [
+    http.post(
+      `${backendOrigin}/repo/v1/membershipInvitation/:invitationId`,
+      ({ params }) => {
+        const invitation = invitations.service.getOneById(
+          params.invitationId as string,
+        )
+        if (!invitation) {
+          return notFound(
+            `Membership invitation with ID ${params.invitationId} not found`,
+          )
+        }
+        return HttpResponse.json(invitation, { status: 200 })
+      },
+    ),
+    http.get(
+      `${backendOrigin}/repo/v1/membershipInvitation/:invitationId/inviteeVerificationSignedToken`,
+      ({ params }) => {
+        const response: InviteeVerificationSignedToken = {
+          concreteType:
+            'org.sagebionetworks.repo.model.InviteeVerificationSignedToken',
+          hmac: 'mock-hmac',
+          version: 0,
+          inviteeId: String(MOCK_USER_ID),
+          membershipInvitationId: params.invitationId as string,
+        }
+        return HttpResponse.json(response, { status: 200 })
+      },
+    ),
+    http.put<{ invitationId: string }, InviteeVerificationSignedToken>(
+      `${backendOrigin}/repo/v1/membershipInvitation/:invitationId/inviteeId`,
+      async ({ params, request }) => {
+        const { inviteeId } = await request.json()
+        const invitation = invitations.service.getOneById(params.invitationId)
+        if (!invitation) {
+          return notFound(
+            `Membership invitation with ID ${params.invitationId} not found`,
+          )
+        }
+        invitations.service.update(params.invitationId, {
+          ...invitation,
+          inviteeId,
+          inviteeEmail: undefined,
+        })
+        return new HttpResponse(null, { status: 200 })
+      },
+    ),
+  ]
+}
+
 /** Serves `DELETE /membershipRequest/:id`: removes the request from the mock team state */
 export function getDeleteMembershipRequestHandler(backendOrigin: string) {
   return http.delete(
@@ -746,6 +806,7 @@ export default function getAllTeamHandlers(
     getOpenInvitationsForUserHandler(backendOrigin, invitations),
     getTeamOpenInvitationsHandler(backendOrigin, invitations),
     getCreateMembershipInvitationHandler(backendOrigin, invitations),
+    ...getEmailInvitationHandlers(backendOrigin, invitations),
     getDeleteMembershipInvitationHandler(backendOrigin, invitations),
     getUserTeamIdsHandler(backendOrigin),
     getUserTeamsHandler(backendOrigin),
