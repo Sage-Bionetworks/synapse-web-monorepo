@@ -14,9 +14,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import CreateChallengeDialog, {
   CHALLENGE_CREATED_MESSAGE,
   CREATE_CHALLENGE_BUTTON_TEXT,
+} from './CreateChallengeDialog'
+import {
   PARTICIPANT_TEAM_LABEL,
   SELECT_PARTICIPANT_TEAM_TITLE,
-} from './CreateChallengeDialog'
+} from './SelectParticipantTeamDialog'
 
 vi.mock(
   import('@/components/ToastMessage/ToastMessage'),
