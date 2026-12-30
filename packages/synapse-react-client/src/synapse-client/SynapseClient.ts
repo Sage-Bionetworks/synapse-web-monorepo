@@ -325,8 +325,6 @@ import {
   TYPE_FILTER,
   UpdateAgentSessionRequest,
   UpdateDiscussionReply,
-  UpdateThreadMessageRequest,
-  UpdateThreadTitleRequest,
   UploadDestination,
   UserBundle,
   UserEntityPermissions,
@@ -4823,44 +4821,6 @@ export const postThread = (
   return doPost<DiscussionThreadBundle>(
     THREAD,
     createDiscussionThread,
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-/**
- * This API is used to update the title of a thread.
- * Target users: only the author of the thread can update its title.
- * https://rest-docs.synapse.org/rest/PUT/thread/threadId/title.html
- * @param accessToken
- * @param request
- */
-export const putThreadTitle = (
-  accessToken: string | undefined,
-  request: UpdateThreadTitleRequest,
-) => {
-  return doPut<DiscussionThreadBundle>(
-    `${THREAD}/${request.threadId}/title`,
-    { title: request.title },
-    accessToken,
-    BackendDestinationEnum.REPO_ENDPOINT,
-  )
-}
-
-/**
- * This API is used to update the message of a thread.
- * Target users: only the author of the thread can update its message.
- * https://rest-docs.synapse.org/rest/PUT/thread/threadId/message.html
- * @param accessToken
- * @param request
- */
-export const putThreadMessage = (
-  accessToken: string | undefined,
-  request: UpdateThreadMessageRequest,
-) => {
-  return doPut<DiscussionThreadBundle>(
-    `${THREAD}/${request.threadId}/message`,
-    { messageMarkdown: request.messageMarkdown },
     accessToken,
     BackendDestinationEnum.REPO_ENDPOINT,
   )

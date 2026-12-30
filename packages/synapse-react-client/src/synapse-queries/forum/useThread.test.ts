@@ -12,6 +12,7 @@ import {
   useGetThreadBundle,
   usePinThread,
   useRestoreThread,
+  useUpdateThread,
 } from './useThread'
 
 afterEach(() => {
@@ -25,6 +26,39 @@ function useThreadWithBody(threadId: string) {
   })
   return { threadData, threadBody }
 }
+
+describe('useUpdateThread', () => {
+  it('saves the title and the message, and the thread then shows both', async () => {
+    const onSuccess = vi.fn()
+    const { result } = renderHook(
+      () => ({
+        thread: useThreadWithBody(mockDiscussionThreadBundle.id),
+        updateThread: useUpdateThread({ onSuccess }),
+      }),
+      { wrapper: createWrapper() },
+    )
+    await waitFor(() => expect(result.current.thread.threadBody).toBeDefined())
+
+    await act(() =>
+      result.current.updateThread.mutateAsync({
+        threadId: mockDiscussionThreadBundle.id,
+        title: 'New title',
+        messageMarkdown: 'New message',
+      }),
+    )
+
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess.mock.calls[0][0]).toMatchObject({
+      id: mockDiscussionThreadBundle.id,
+      title: 'New title',
+      isEdited: true,
+    })
+    await waitFor(() => {
+      expect(result.current.thread.threadData?.title).toBe('New title')
+      expect(result.current.thread.threadBody).toBe('New message')
+    })
+  })
+})
 
 describe('thread moderator mutations', () => {
   it('pins a thread', async () => {

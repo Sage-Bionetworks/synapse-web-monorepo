@@ -1,8 +1,7 @@
 import { usePostReply, usePutReply } from '@/synapse-queries/forum/useReply'
 import {
   useCreateThread,
-  useUpdateThreadMessage,
-  useUpdateThreadTitle,
+  useUpdateThread,
 } from '@/synapse-queries/forum/useThread'
 import { Box, TextField } from '@mui/material'
 import { CreateDiscussionThread } from '@sage-bionetworks/synapse-types'
@@ -37,12 +36,8 @@ export function ForumThreadEditor(props: ForumThreadEditorProps) {
 
   const [title, setTitle] = useState<string>(initialTitle ?? '')
   const [text, setText] = useState<string>(initialText ?? '')
-  const { mutate: updateTitle, isPending: titleUpdateIsPending } =
-    useUpdateThreadTitle({
-      onSuccess: () => onClose(),
-    })
-  const { mutate: updateMessage, isPending: messageUpdateIsPending } =
-    useUpdateThreadMessage({
+  const { mutate: updateThread, isPending: threadUpdateIsPending } =
+    useUpdateThread({
       onSuccess: () => onClose(),
     })
   const { mutate: createThread, isPending: createThreadIsPending } =
@@ -59,10 +54,9 @@ export function ForumThreadEditor(props: ForumThreadEditorProps) {
   })
 
   const updateIsPending =
-    messageUpdateIsPending ||
+    threadUpdateIsPending ||
     createReplyIsPending ||
     createThreadIsPending ||
-    titleUpdateIsPending ||
     updateReplyIsPending
 
   const isExistingThread = !isReply && initialTitle
@@ -84,13 +78,10 @@ export function ForumThreadEditor(props: ForumThreadEditorProps) {
       }
     } else if (isExistingThread) {
       // updating thread
-      updateTitle({
+      updateThread({
+        threadId: id,
         title: title,
-        threadId: id,
-      })
-      updateMessage({
         messageMarkdown: text,
-        threadId: id,
       })
     } else {
       // posting thread
@@ -110,6 +101,7 @@ export function ForumThreadEditor(props: ForumThreadEditorProps) {
           fullWidth
           sx={{ my: 1 }}
           placeholder="Title"
+          slotProps={{ htmlInput: { 'aria-label': 'Title' } }}
           value={title}
           onChange={e => setTitle(e.target.value)}
         />

@@ -1,10 +1,9 @@
 import SynapseClient from '@/synapse-client'
 import { SynapseClientError, useSynapseContext } from '@/utils'
+import { DiscussionThreadBundle as DiscussionThreadBundleGenerated } from '@sage-bionetworks/synapse-client'
 import {
   CreateDiscussionThread,
   DiscussionThreadBundle,
-  UpdateThreadMessageRequest,
-  UpdateThreadTitleRequest,
 } from '@sage-bionetworks/synapse-types'
 import {
   useMutation,
@@ -94,66 +93,6 @@ export function useGetThreadBody(
       threadData?.messageKey!,
     ),
     queryFn,
-  })
-}
-
-export function useUpdateThreadTitle(
-  options?: UseMutationOptions<
-    DiscussionThreadBundle,
-    SynapseClientError,
-    UpdateThreadTitleRequest
-  >,
-) {
-  const queryClient = useQueryClient()
-  const { accessToken, keyFactory } = useSynapseContext()
-  return useMutation<
-    DiscussionThreadBundle,
-    SynapseClientError,
-    UpdateThreadTitleRequest
-  >({
-    ...options,
-    mutationFn: (request: UpdateThreadTitleRequest) =>
-      SynapseClient.putThreadTitle(accessToken, request),
-    onSuccess: async (newThread, variables, ctx, ...rest) => {
-      await queryClient.invalidateQueries({
-        queryKey: keyFactory.getAllForumThreadsQueryKey(newThread.forumId),
-      })
-      await queryClient.invalidateQueries({
-        queryKey: keyFactory.getThreadQueryKey(variables.threadId),
-      })
-      if (options?.onSuccess) {
-        await options.onSuccess(newThread, variables, ctx, ...rest)
-      }
-    },
-  })
-}
-
-export function useUpdateThreadMessage(
-  options?: UseMutationOptions<
-    DiscussionThreadBundle,
-    SynapseClientError,
-    UpdateThreadMessageRequest
-  >,
-) {
-  const queryClient = useQueryClient()
-  const { accessToken, keyFactory } = useSynapseContext()
-
-  return useMutation<
-    DiscussionThreadBundle,
-    SynapseClientError,
-    UpdateThreadMessageRequest
-  >({
-    ...options,
-    mutationFn: (request: UpdateThreadMessageRequest) =>
-      SynapseClient.putThreadMessage(accessToken, request),
-    onSuccess: async (newThread, variables, ctx, ...rest) => {
-      await queryClient.invalidateQueries({
-        queryKey: keyFactory.getThreadQueryKey(variables.threadId),
-      })
-      if (options?.onSuccess) {
-        await options.onSuccess(newThread, variables, ctx, ...rest)
-      }
-    },
   })
 }
 
@@ -294,6 +233,57 @@ export function useUnPinThread(
       if (options?.onSuccess) {
         await options.onSuccess(updatedThread, threadBundle, ctx, ...rest)
       }
+    },
+  })
+}
+
+export type UpdateThreadRequest = {
+  threadId: string
+  title: string
+  messageMarkdown: string
+}
+
+/** Saves a thread's title and then its message, resolving with the thread as both changes left it */
+export function useUpdateThread(
+  options?: UseMutationOptions<
+    DiscussionThreadBundleGenerated,
+    SynapseClientError,
+    UpdateThreadRequest
+  >,
+) {
+  const queryClient = useQueryClient()
+  const { synapseClient, keyFactory } = useSynapseContext()
+
+  return useMutation<
+    DiscussionThreadBundleGenerated,
+    SynapseClientError,
+    UpdateThreadRequest
+  >({
+    ...options,
+    mutationFn: async ({ threadId, title, messageMarkdown }) => {
+      const { discussionServicesClient } = synapseClient
+      await discussionServicesClient.putRepoV1ThreadThreadIdTitle({
+        threadId,
+        updateThreadTitle: { title },
+      })
+      return discussionServicesClient.putRepoV1ThreadThreadIdMessage({
+        threadId,
+        updateThreadMessage: { messageMarkdown },
+      })
+    },
+    onSuccess: async (updatedThread, variables, ...rest) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          // The repository always returns the thread's forum; the spec marks every field optional
+          queryKey: keyFactory.getAllForumThreadsQueryKey(
+            updatedThread.forumId!,
+          ),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: keyFactory.getThreadQueryKey(variables.threadId),
+        }),
+      ])
+      await options?.onSuccess?.(updatedThread, variables, ...rest)
     },
   })
 }
