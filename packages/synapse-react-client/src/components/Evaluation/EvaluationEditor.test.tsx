@@ -239,7 +239,9 @@ describe('test EvaluationEditor', () => {
       wrapper: createWrapper(),
     })
 
-    const dropdownToggle = await screen.findByRole('button', { name: '' })
+    const dropdownToggle = await screen.findByRole('button', {
+      name: 'Options',
+    })
     await user.click(dropdownToggle)
 
     // the warning modal for delete should not be instantiated at all
@@ -261,7 +263,9 @@ describe('test EvaluationEditor', () => {
 
     await screen.findByText('Edit Evaluation Queue')
 
-    const dropdownToggle = await screen.findByRole('button', { name: '' })
+    const dropdownToggle = await screen.findByRole('button', {
+      name: 'Options',
+    })
     await user.click(dropdownToggle)
 
     const dropdownItems = await screen.findAllByRole('menuitem')
@@ -310,7 +314,9 @@ describe('test EvaluationEditor', () => {
 
     await screen.findByText('Edit Evaluation Queue')
 
-    const dropdownToggle = await screen.findByRole('button', { name: '' })
+    const dropdownToggle = await screen.findByRole('button', {
+      name: 'Options',
+    })
     await user.click(dropdownToggle)
 
     const dropdownItems = await screen.findAllByRole('menuitem')
