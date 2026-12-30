@@ -1,0 +1,127 @@
+import { ErrorBanner } from '@/components/error/ErrorBanner'
+import PlacePageLayout from '@/components/layout/PlacePageLayout'
+import { SynapseSpinner } from '@/components/LoadingScreen/LoadingScreen'
+import JoinTeamButton from '@/features/team/components/JoinTeamButton'
+import { useGetTeam } from '@/synapse-queries/team/useTeam'
+import {
+  useGetIsUserMemberOfTeam,
+  useGetMembershipStatus,
+} from '@/synapse-queries/team/useTeamMembers'
+import { useGetCurrentUserProfile } from '@/synapse-queries/user/useUserBundle'
+import { useDocumentMetadata } from '@/utils/context/DocumentMetadataContext'
+import { useSynapseContext } from '@/utils/context/SynapseContext'
+import { Alert, Box, Stack, Typography } from '@mui/material'
+import {
+  Team,
+  TeamMember,
+  TeamMembershipStatus,
+} from '@sage-bionetworks/synapse-client'
+import TeamHeaderBadge from './TeamHeaderBadge'
+
+export type TeamPageProps = { teamId: string }
+
+export const TEAM_CLOSED_TEXT = 'This team is closed to membership requests.'
+export const PUBLIC_JOIN_TEXT =
+  'Can be joined without team manager authorization'
+
+/** A team no one can join or ask to join: new members must be invited */
+export function isTeamLockedDown(
+  team: Pick<Team, 'canPublicJoin' | 'canRequestMembership'>,
+): boolean {
+  return !team.canPublicJoin && team.canRequestMembership === false
+}
+
+export type TeamViewerStateInput = {
+  team: Pick<Team, 'canPublicJoin' | 'canRequestMembership'>
+  isSignedIn: boolean
+  /** The viewer's membership status; undefined while it loads or for an anonymous viewer */
+  status?: Pick<
+    TeamMembershipStatus,
+    'isMember' | 'hasOpenInvitation' | 'canSendEmail'
+  >
+  /** The viewer's membership; null if they aren't a member, undefined while it loads */
+  teamMember?: Pick<TeamMember, 'isAdmin'> | null
+}
+
+export type TeamViewerState = {
+  isMember: boolean
+  isAdmin: boolean
+  isLockedDown: boolean
+  showJoin: boolean
+  showTeamEmail: boolean
+}
+
+/** What the team page shows the viewer, as SynapseWebClient decided it */
+export function getTeamViewerState({
+  team,
+  isSignedIn,
+  status,
+  teamMember,
+}: TeamViewerStateInput): TeamViewerState {
+  const isMember = status?.isMember ?? false
+  const isLockedDown = isTeamLockedDown(team)
+  // A signed-in user's join options wait for their membership status
+  const isStatusKnown = !isSignedIn || status !== undefined
+  return {
+    isMember,
+    isAdmin: isMember && Boolean(teamMember?.isAdmin),
+    isLockedDown,
+    showJoin:
+      isStatusKnown &&
+      !isMember &&
+      (!isLockedDown || Boolean(status?.hasOpenInvitation)),
+    showTeamEmail: isSignedIn && Boolean(status?.canSendEmail),
+  }
+}
+
+/**
+ * A team's page at a `Team:` place: its badge and the viewer's way to join.
+ */
+export default function TeamPage({ teamId }: TeamPageProps) {
+  const { isAuthenticated: isSignedIn } = useSynapseContext()
+  const { data: team, error: teamError } = useGetTeam(teamId)
+  const { data: currentUser } = useGetCurrentUserProfile({
+    enabled: isSignedIn,
+  })
+  const userId = currentUser?.ownerId ?? ''
+  const { data: status } = useGetMembershipStatus(teamId, userId, {
+    enabled: Boolean(userId),
+  })
+  // Asked alongside the status: a non-member's answer is null
+  const { data: teamMember } = useGetIsUserMemberOfTeam(teamId, userId, {
+    enabled: Boolean(userId),
+  })
+  useDocumentMetadata({ title: team?.name })
+
+  if (teamError) {
+    return <ErrorBanner error={teamError} />
+  }
+  if (!team) {
+    return <SynapseSpinner />
+  }
+  const { isLockedDown, showJoin, showTeamEmail } = getTeamViewerState({
+    team,
+    isSignedIn,
+    status,
+    teamMember,
+  })
+
+  return (
+    <PlacePageLayout header={{ title: team.name }}>
+      <Stack sx={{ gap: 2.5 }}>
+        <TeamHeaderBadge team={team} showTeamEmail={showTeamEmail} />
+        {team.canPublicJoin && (
+          <Typography variant="body1" sx={{ fontStyle: 'italic' }}>
+            {PUBLIC_JOIN_TEXT}
+          </Typography>
+        )}
+        {showJoin && (
+          <Box>
+            <JoinTeamButton teamId={teamId} />
+          </Box>
+        )}
+        {isLockedDown && <Alert severity="info">{TEAM_CLOSED_TEXT}</Alert>}
+      </Stack>
+    </PlacePageLayout>
+  )
+}
