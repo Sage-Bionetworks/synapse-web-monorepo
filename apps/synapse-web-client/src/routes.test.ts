@@ -128,6 +128,7 @@ describe('routes', () => {
     ['/Portal/filehandleassociation', 400, 'fileHandleId is required'],
     ['/Portal/filehandle', 404, 'No file named'],
     ['/robots.txt', 200, 'User-agent: *\nDisallow:\n'],
+    ['/healthz', 200, 'ok'],
   ])('answers GET %s from its module: %i %j', async (path, status, body) => {
     const response = await get(path)
 
