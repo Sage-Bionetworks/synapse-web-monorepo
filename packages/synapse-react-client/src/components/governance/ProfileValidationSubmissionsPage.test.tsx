@@ -1,4 +1,6 @@
 import { server } from '@/mocks/msw/server'
+import { registerTableQueryResult } from '@/mocks/msw/handlers/tableQueryService'
+import mockRejectionReasonsTableQueryResultBundle from '@/mocks/query/mockRejectionReasonsTableQueryResultBundle'
 import {
   MOCK_USER_ID_2,
   MOCK_USER_NAME_2,
@@ -14,16 +16,24 @@ import {
 import { getActPath, parseActPlaceToken } from '@/utils/places/ActPlaceToken'
 import { parsePlaceUrl } from '@/utils/places/PlaceUrl'
 import { getProfilePlacePath } from '@/utils/places/ProfilePlaceToken'
+import { getSignedTokenEndpoint } from '@/utils/places/SignedTokenPlaceToken'
+import { REJECT_VALIDATION_CANNED_RESPONSES_TABLE } from '@/utils/SynapseConstants'
 import {
   VerificationStateEnum,
   VerificationSubmission,
 } from '@sage-bionetworks/synapse-client'
 import { YOU_ARE_NOT_AUTHORIZED_MESSAGE } from '@/components/error/ErrorBanner'
+import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import {
+  ACT_NOTES_LABEL,
+  APPROVE_PROFILE_VALIDATION_TITLE,
+  SUBMISSION_STATE_UPDATED_TEXT,
+} from './ProfileValidationApproveDialog'
 import {
   HISTORY_COLUMNS,
   PRIVATE_PROFILE_INFORMATION_TITLE,
@@ -37,10 +47,24 @@ import ProfileValidationSubmissionsPage, {
   PROFILE_VALIDATION_COLUMNS,
   PROFILE_VALIDATION_SUBMISSIONS_TITLE,
 } from './ProfileValidationSubmissionsPage'
-import { STATE_FILTER_PLACEHOLDER } from './governanceTexts'
+import {
+  APPROVE_TEXT,
+  REJECT_TEXT,
+  STATE_FILTER_PLACEHOLDER,
+  SUSPEND_TEXT,
+} from './governanceTexts'
 
 const REPO = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/repo/v1`
 const FILE = `${getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)}/file/v1`
+
+vi.mock(
+  import('@/components/ToastMessage/ToastMessage'),
+  async importOriginal => ({
+    ...(await importOriginal()),
+    displayToast: vi.fn(),
+  }),
+)
+const mockedDisplayToast = vi.mocked(displayToast)
 
 function makeSubmission(
   id: number,
@@ -86,6 +110,8 @@ const SUSPENDED = makeSubmission(3, VerificationStateEnum.SUSPENDED)
 
 /** Requests to `GET /verificationSubmission`, by search params */
 let listRequests: URLSearchParams[]
+/** Requests to `POST /verificationSubmission/{id}/state` */
+let stateRequests: { id: string; params: URLSearchParams; body: unknown }[]
 
 function serveSubmissions(submissions: VerificationSubmission[]) {
   server.use(
@@ -99,6 +125,17 @@ function serveSubmissions(submissions: VerificationSubmission[]) {
         totalNumberOfResults: submissions.length,
       })
     }),
+    http.post(
+      `${REPO}/verificationSubmission/:id/state`,
+      async ({ request, params }) => {
+        stateRequests.push({
+          id: String(params.id),
+          params: new URL(request.url).searchParams,
+          body: await request.json(),
+        })
+        return new HttpResponse(null, { status: 201 })
+      },
+    ),
   )
 }
 
@@ -127,6 +164,8 @@ async function findRow(submission: VerificationSubmission) {
 describe('ProfileValidationSubmissionsPage', () => {
   beforeEach(() => {
     listRequests = []
+    stateRequests = []
+    mockedDisplayToast.mockClear()
   })
 
   it('lists the submissions with the GWT columns', async () => {
@@ -161,12 +200,28 @@ describe('ProfileValidationSubmissionsPage', () => {
       submittedRow.getByRole('button', { name: 'evidence1.pdf' }),
     ).toBeInTheDocument()
     expect(
+      submittedRow.getByRole('button', { name: APPROVE_TEXT }),
+    ).toBeVisible()
+    expect(
+      submittedRow.getByRole('button', { name: REJECT_TEXT }),
+    ).toBeVisible()
+    expect(
+      submittedRow.queryByRole('button', { name: SUSPEND_TEXT }),
+    ).toBeNull()
+    expect(
       submittedRow.getByRole('button', { name: 'More Info' }),
     ).toBeVisible()
 
-    // A suspended submission shows its reason
+    // A suspended submission shows its reason and has no review actions
     const suspendedRow = within(screen.getAllByRole('row')[2])
     expect(suspendedRow.getByText('Reason3')).toBeInTheDocument()
+    expect(
+      suspendedRow.queryByRole('button', { name: APPROVE_TEXT }),
+    ).toBeNull()
+    expect(suspendedRow.queryByRole('button', { name: REJECT_TEXT })).toBeNull()
+    expect(
+      suspendedRow.queryByRole('button', { name: SUSPEND_TEXT }),
+    ).toBeNull()
     expect(
       suspendedRow.getByRole('button', { name: 'More Info' }),
     ).toBeVisible()
@@ -257,6 +312,117 @@ describe('ProfileValidationSubmissionsPage', () => {
     )
   })
 
+  it('approves a submission with notes, then reloads the list', async () => {
+    serveSubmissions([SUBMITTED])
+    const { user } = renderPage()
+    const row = within(await findRow(SUBMITTED))
+
+    await user.click(row.getByRole('button', { name: APPROVE_TEXT }))
+    const dialog = await screen.findByRole('dialog', {
+      name: APPROVE_PROFILE_VALIDATION_TITLE,
+    })
+    await user.type(
+      within(dialog).getByRole('textbox', { name: ACT_NOTES_LABEL }),
+      'Looks good',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'OK' }))
+
+    await waitFor(() => expect(stateRequests).toHaveLength(1))
+    expect(stateRequests[0].id).toBe(SUBMITTED.id)
+    expect(stateRequests[0].body).toEqual({
+      state: 'APPROVED',
+      notes: 'Looks good',
+    })
+    expect(stateRequests[0].params.get('notificationUnsubscribeEndpoint')).toBe(
+      getSignedTokenEndpoint(),
+    )
+    await waitFor(() => expect(listRequests).toHaveLength(2))
+    expect(mockedDisplayToast).toHaveBeenCalledWith(
+      SUBMISSION_STATE_UPDATED_TEXT,
+      'success',
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it("shows the server's approve error, and clears it and the notes when the dialog is reopened", async () => {
+    const reason = 'You are not an ACT member'
+    serveSubmissions([SUBMITTED])
+    server.use(
+      http.post(`${REPO}/verificationSubmission/:id/state`, () =>
+        HttpResponse.json({ reason }, { status: 403 }),
+      ),
+    )
+    const { user } = renderPage()
+    const row = within(await findRow(SUBMITTED))
+
+    await user.click(row.getByRole('button', { name: APPROVE_TEXT }))
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: APPROVE_PROFILE_VALIDATION_TITLE,
+      }),
+    )
+    await user.type(
+      dialog.getByRole('textbox', { name: ACT_NOTES_LABEL }),
+      'Looks good',
+    )
+    await user.click(dialog.getByRole('button', { name: 'OK' }))
+    expect(await dialog.findByText(reason)).toBeInTheDocument()
+    expect(mockedDisplayToast).not.toHaveBeenCalled()
+
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(row.getByRole('button', { name: APPROVE_TEXT }))
+    const reopened = within(
+      await screen.findByRole('dialog', {
+        name: APPROVE_PROFILE_VALIDATION_TITLE,
+      }),
+    )
+    expect(reopened.queryByText(reason)).toBeNull()
+    expect(
+      reopened.getByRole('textbox', { name: ACT_NOTES_LABEL }),
+    ).toHaveValue('')
+  })
+
+  it.each([
+    {
+      submission: SUBMITTED,
+      action: REJECT_TEXT,
+      newState: 'REJECTED',
+    },
+    {
+      submission: APPROVED,
+      action: SUSPEND_TEXT,
+      newState: 'SUSPENDED',
+    },
+  ])(
+    '$action sends $newState with the drafted reason, then reloads the list',
+    async ({ submission, action, newState }) => {
+      registerTableQueryResult(
+        { sql: `SELECT * FROM ${REJECT_VALIDATION_CANNED_RESPONSES_TABLE}` },
+        mockRejectionReasonsTableQueryResultBundle,
+      )
+      serveSubmissions([submission])
+      const { user } = renderPage()
+      const row = within(await findRow(submission))
+
+      await user.click(row.getByRole('button', { name: action }))
+      const dialog = await screen.findByRole('dialog')
+      await user.click(
+        await within(dialog).findByRole('button', { name: 'Generate Email' }),
+      )
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Reject and Notify Requester',
+        }),
+      )
+
+      await waitFor(() => expect(stateRequests).toHaveLength(1))
+      expect(stateRequests[0].id).toBe(submission.id)
+      expect(stateRequests[0].body).toMatchObject({ state: newState })
+      await waitFor(() => expect(listRequests).toHaveLength(2))
+    },
+  )
+
   it('shows a submission in More Info, with its history and files', async () => {
     serveSubmissions([SUBMITTED, SUSPENDED])
     let fileRequest: URLSearchParams | undefined
@@ -292,6 +458,8 @@ describe('ProfileValidationSubmissionsPage', () => {
       dialog.getAllByRole('columnheader').map(header => header.textContent),
     ).toEqual([...HISTORY_COLUMNS])
     expect(dialog.getAllByRole('row')).toHaveLength(2)
+    expect(dialog.getByRole('button', { name: APPROVE_TEXT })).toBeVisible()
+    expect(dialog.getByRole('button', { name: REJECT_TEXT })).toBeVisible()
 
     await user.click(dialog.getByRole('button', { name: 'evidence1.pdf' }))
     await waitFor(() =>
@@ -321,12 +489,18 @@ describe('ProfileValidationSubmissionsPage', () => {
     expect(suspendedDialog.getByText('Notes3')).toBeVisible()
     expect(suspendedDialog.getAllByRole('row')).toHaveLength(3)
     expect(
+      suspendedDialog.queryByRole('button', { name: APPROVE_TEXT }),
+    ).toBeNull()
+    expect(
+      suspendedDialog.queryByRole('button', { name: SUSPEND_TEXT }),
+    ).toBeNull()
+    expect(
       suspendedDialog.queryByRole('button', { name: 'evidence3.pdf' }),
     ).toBeNull()
     openSpy.mockRestore()
   })
 
-  it('shows no uploaded files in the More Info dialog of an approved submission', async () => {
+  it('shows Suspend, and no uploaded files, in the More Info dialog of an approved submission', async () => {
     serveSubmissions([APPROVED])
     const { user } = renderPage()
 
@@ -340,6 +514,9 @@ describe('ProfileValidationSubmissionsPage', () => {
         name: PROFILE_VALIDATION_DIALOG_TITLES.APPROVED,
       }),
     )
+    expect(dialog.getByRole('button', { name: SUSPEND_TEXT })).toBeVisible()
+    expect(dialog.queryByRole('button', { name: APPROVE_TEXT })).toBeNull()
+    expect(dialog.queryByRole('button', { name: REJECT_TEXT })).toBeNull()
     expect(dialog.queryByRole('button', { name: 'evidence2.pdf' })).toBeNull()
   })
 

@@ -105,8 +105,8 @@ function FilterPanel({
 }
 
 /**
- * The ACT's list of profile validation submissions at the `ACT:` place, filtered by state and submitter. Filter
- * changes replace the place's URL.
+ * The ACT's list of profile validation submissions at the `ACT:` place, filtered by state and submitter, where a
+ * reviewer approves, rejects or suspends each one. Filter changes replace the place's URL.
  */
 export default function ProfileValidationSubmissionsPage({
   filters,
