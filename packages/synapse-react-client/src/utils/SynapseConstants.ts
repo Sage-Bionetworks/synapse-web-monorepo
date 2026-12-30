@@ -254,3 +254,7 @@ export const SEARCH_PAGE_QUERY_PARAM = 'query'
 export const TABLE_VERSION_IN_PROGRESS = 'in progress'
 
 export const CSRF_TOKEN_STORAGE_KEY = 'oauth2_csrf_token'
+
+/** NRGR Synapse glue service (IT-834): exchanges a data access approval token for Synapse access. One endpoint for every stack. */
+export const NRGR_SYNAPSE_GLUE_ENDPOINT =
+  'https://3vka2lc467.execute-api.us-east-1.amazonaws.com/prod'
