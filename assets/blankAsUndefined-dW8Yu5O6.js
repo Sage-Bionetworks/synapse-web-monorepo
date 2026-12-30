@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";function t(e){return e?.trim()?e:void 0}function n(){return(n=e((()=>{})))()}export{n,t};

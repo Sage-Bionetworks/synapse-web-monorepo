@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{t}from"./dist-Ds8zUrYM.js";function n(e){return e.concreteType===`org.sagebionetworks.repo.model.ManagedACTAccessRequirement`||e.concreteType===`org.sagebionetworks.repo.model.JsonSchemaAccessRequirement`}function r(){return(r=e((()=>{t()})))()}export{n,r as t};

@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";import{n as t,t as n}from"./ForumSearch-DHN3y_Mq.js";var r,i,a,o;function s(){return(s=e((()=>{t(),{fn:r}=__STORYBOOK_MODULE_TEST__,i={title:`Synapse/ForumSearch`,component:n},a={args:{forumId:`1032`,onSearchResultsVisible:r()}},o=[`Demo`]})))()}s();export{a as Demo,o as __namedExportsOrder,i as default};

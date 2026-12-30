@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-BCiCTKAo.js";var t,n,r;function i(){return(i=e((()=>{t=`Save`,n=`Name`,r=`Name must include at least one character.`})))()}export{i,r as n,t as r,n as t};
