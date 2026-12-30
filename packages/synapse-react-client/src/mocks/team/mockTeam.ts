@@ -1,6 +1,7 @@
 import { ACT_TEAM_ID } from '@/utils/SynapseConstants'
 import {
   MembershipInvitation,
+  MembershipRequest,
   Team,
   TeamMembershipStatus,
 } from '@sage-bionetworks/synapse-types'
@@ -8,6 +9,7 @@ import { uniqueId } from 'lodash-es'
 import {
   MOCK_USER_ID,
   MOCK_USER_ID_2,
+  MOCK_USER_ID_3,
   MockUserOrTeamData,
 } from '../user/mock_user_profile'
 
@@ -206,3 +208,22 @@ export const mockTeamMembershipInvitations: readonly Readonly<MembershipInvitati
         'Come join my cool team so we can submit to the challenge together!',
     },
   ]
+
+/** Requests to join {@link mockTeamData}, the team {@link MOCK_USER_ID} belongs to */
+export const mockTeamOpenRequests: readonly Readonly<MembershipRequest>[] = [
+  {
+    id: '7001',
+    teamId: mockTeamData.id,
+    userId: String(MOCK_USER_ID_2),
+    message: 'Please let me join',
+    createdOn: '2024-01-04T21:11:59.000Z',
+    createdBy: String(MOCK_USER_ID_2),
+  },
+  {
+    id: '7002',
+    teamId: mockTeamData.id,
+    userId: String(MOCK_USER_ID_3),
+    createdOn: '2024-01-05T21:11:59.000Z',
+    createdBy: String(MOCK_USER_ID_3),
+  },
+]
