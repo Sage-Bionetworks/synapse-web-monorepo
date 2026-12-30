@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { delay, http, HttpResponse } from 'msw'
+import { getEntityPageTitle } from 'synapse-react-client/components/entity/page/entityPageAreas'
 import { getProfilePageTitle } from 'synapse-react-client/components/profile/profilePageTitle'
 import { getTeamPageTitle } from 'synapse-react-client/components/team/teamPageTitles'
 import { server } from 'synapse-react-client/mocks/msw/server'
@@ -8,6 +9,11 @@ import {
   getEndpoint,
 } from 'synapse-react-client/utils/functions/getEndpoint'
 import { parsePlaceUrl } from 'synapse-react-client/utils/places/PlaceUrl'
+import {
+  MAX_DESCRIPTION_LENGTH,
+  SYNAPSE_PLATFORM_DESCRIPTION,
+  truncate,
+} from '../../placeMetadata'
 import { createServerSynapseClient } from '../synapseClient.server'
 import { DEADLINE_WARNING_PREFIX } from './deadlineWarning.server'
 import {
@@ -18,6 +24,7 @@ import {
 } from './getPlaceMetadata.server'
 
 const REPO = getEndpoint(BackendDestinationEnum.REPO_ENDPOINT)
+const ENTITY_ID = 'syn1001'
 const TEAM_ID = '3001'
 const USER_ID = '4001'
 
@@ -38,6 +45,32 @@ function loadMetadata(path: string) {
   return getPlaceMetadata(parsePlaceUrl(url.pathname)!, url, { isBot: false })
 }
 
+function mockEntity(
+  id: string,
+  {
+    wikiMarkdown,
+    annotations = {},
+  }: { wikiMarkdown?: string; annotations?: Record<string, unknown> },
+) {
+  server.use(
+    http.post(`${REPO}/repo/v1/entity/${id}/bundle2`, () =>
+      HttpResponse.json({
+        entity: {
+          concreteType: 'org.sagebionetworks.repo.model.Project',
+          id,
+          name: `Project ${id}`,
+        },
+        annotations: { id, etag: 'etag', annotations },
+      }),
+    ),
+    http.get(`${REPO}/repo/v1/entity/${id}/wiki`, () =>
+      wikiMarkdown === undefined
+        ? HttpResponse.json({ reason: 'No wiki' }, { status: 404 })
+        : HttpResponse.json({ id: '1', markdown: wikiMarkdown }),
+    ),
+  )
+}
+
 /** The team, counting the requests for it */
 function mockTeam(team: Record<string, string>) {
   const requests = { count: 0 }
@@ -51,6 +84,70 @@ function mockTeam(team: Record<string, string>) {
 }
 
 describe('getPlaceMetadata', () => {
+  it("titles an entity as its view does and describes it by its root wiki's plain text, without its widgets", async () => {
+    mockEntity(ENTITY_ID, {
+      wikiMarkdown:
+        '# About\n\nThe **study** of ${image?fileName=a.png} [cells](https://example.org).',
+    })
+    const title = getEntityPageTitle(`Project ${ENTITY_ID}`, ENTITY_ID, 'files')
+
+    expect(await loadMetadata(`/Synapse:${ENTITY_ID}/files`)).toEqual({
+      title,
+      description: 'About The study of cells.',
+      summary: { heading: title, text: 'About The study of cells.' },
+    })
+  })
+
+  it('titles a project that names no tab by its wiki, which its view opens on', async () => {
+    mockEntity(ENTITY_ID, { wikiMarkdown: 'About' })
+
+    expect(await loadMetadata(`/Synapse:${ENTITY_ID}`)).toMatchObject({
+      title: getEntityPageTitle(`Project ${ENTITY_ID}`, ENTITY_ID, 'wiki'),
+    })
+  })
+
+  it.each([`/Synapse:${ENTITY_ID}`, `/Synapse:${ENTITY_ID}/wiki`])(
+    "titles %s, of a project without a wiki, by the project alone, since the view doesn't show its Wiki tab",
+    async path => {
+      mockEntity(ENTITY_ID, {})
+
+      expect(await loadMetadata(path)).toMatchObject({
+        title: getEntityPageTitle(`Project ${ENTITY_ID}`, ENTITY_ID),
+      })
+    },
+  )
+
+  it('describes an entity without a wiki by what it is, as SynapseWebClient did (SWC-6862)', async () => {
+    mockEntity(ENTITY_ID, {})
+
+    expect(await loadMetadata(`/Synapse:${ENTITY_ID}`)).toMatchObject({
+      description: `'Project ${ENTITY_ID}' (Synapse ID: ${ENTITY_ID}) is a project on Synapse. ${SYNAPSE_PLATFORM_DESCRIPTION}`,
+    })
+  })
+
+  it("gives a visitor only the start of a long wiki, which the page's description shows", async () => {
+    const words = Array.from({ length: 2_000 }, (_, index) => `word${index}`)
+    mockEntity(ENTITY_ID, { wikiMarkdown: words.join(' ') })
+
+    const metadata = await loadMetadata(`/Synapse:${ENTITY_ID}`)
+
+    const description = truncate(words.join(' '), MAX_DESCRIPTION_LENGTH)
+    expect(metadata?.description).toBe(description)
+    expect(metadata?.summary?.text).toBe(description)
+  })
+
+  it.each([
+    ['with', { noindex: { type: 'STRING', value: [] } }, 'noindex'],
+    ['without', {}, undefined],
+  ])(
+    'asks crawlers not to index an entity %s a noindex annotation',
+    async (_, annotations, robots) => {
+      mockEntity(ENTITY_ID, { wikiMarkdown: 'Text', annotations })
+
+      expect((await loadMetadata(`/Synapse:${ENTITY_ID}`))?.robots).toBe(robots)
+    },
+  )
+
   it("titles a team's page as its view does, `Team - <name>`, and describes it by its description", async () => {
     mockTeam({ name: 'Curators', description: 'We curate.' })
 

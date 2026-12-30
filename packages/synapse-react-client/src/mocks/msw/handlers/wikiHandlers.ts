@@ -122,6 +122,33 @@ export function getRootWikiPageKeyHandler(backendOrigin: string) {
   })
 }
 
+/** The owner types whose root wiki page the API serves at `GET /<type>/{ownerId}/wiki` */
+const rootWikiPageOwnerObjectTypes = [ObjectType.ENTITY, ObjectType.EVALUATION]
+
+/** Serves `GET /entity/:id/wiki` and `GET /evaluation/:id/wiki`: the owner's root wiki page, or 404 when it has none */
+export function getRootWikiPageHandler(backendOrigin: string) {
+  return rootWikiPageOwnerObjectTypes.map(ownerObjectType =>
+    http.get(
+      `${backendOrigin}${WIKI_PAGE(ownerObjectType, ':ownerObjectId')}`,
+      ({ params }) => {
+        const wikiPageKey = mockWikiPageKeyService.getOneByPredicate(
+          key => key.ownerObjectId === params.ownerObjectId,
+        )
+        const wikiPage =
+          wikiPageKey && mockWikiPageService.getOneById(wikiPageKey.wikiPageId)
+        if (!wikiPage) {
+          const response: SynapseApiResponse<WikiPage> = {
+            concreteType: 'org.sagebionetworks.repo.model.ErrorResponse',
+            reason: `Mock Service worker could not find a root wiki page for ${ownerObjectType} ${params.ownerObjectId}`,
+          }
+          return HttpResponse.json(response, { status: 404 })
+        }
+        return HttpResponse.json(wikiPage, { status: 200 })
+      },
+    ),
+  )
+}
+
 export function createWikiPage(backendOrigin: string) {
   return wikiOwnerObjectTypes.map(ownerObjectType => {
     return http.post<{ ownerObjectId: string }, WikiPage>(
@@ -375,6 +402,7 @@ export function getAllWikiHandlers(backendOrigin: string) {
   return [
     ...getWikiHandlers(backendOrigin),
     ...getRootWikiPageKeyHandler(backendOrigin),
+    ...getRootWikiPageHandler(backendOrigin),
     ...createWikiPage(backendOrigin),
     ...updateWikiPage(backendOrigin),
     ...getWikiV2PageHandlers(backendOrigin),
