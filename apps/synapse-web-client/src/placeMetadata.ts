@@ -1,3 +1,5 @@
+import type { MetaDescriptor } from 'react-router'
+
 /** What a place's page tells crawlers and link previews about itself, from the server's anonymous view of Synapse. */
 export type PlaceMetadata = {
   title: string
@@ -27,4 +29,47 @@ export function truncate(text: string, maxLength: number): string {
   return text.length > maxLength
     ? text.substring(0, maxLength - ELLIPSIS.length) + ELLIPSIS
     : text
+}
+
+/**
+ * The page's meta tags for its metadata: the title and descriptions with SynapseWebClient's limits, the page's URL,
+ * and whether crawlers may index it. Tags the metadata has no value for are left to the app's defaults.
+ */
+export function getPlaceMetaDescriptors(
+  metadata: PlaceMetadata | null,
+  pageUrl: string,
+): MetaDescriptor[] {
+  const descriptors: MetaDescriptor[] = [
+    { property: 'og:url', content: pageUrl },
+  ]
+  if (!metadata) {
+    return descriptors
+  }
+  const { title, description, robots } = metadata
+  descriptors.push(
+    { title },
+    { property: 'og:title', content: title },
+    {
+      name: 'twitter:title',
+      content: truncate(title, MAX_SOCIAL_TITLE_LENGTH),
+    },
+  )
+  if (description) {
+    const socialDescription = truncate(
+      description,
+      MAX_SOCIAL_DESCRIPTION_LENGTH,
+    )
+    descriptors.push(
+      {
+        name: 'description',
+        content: truncate(description, MAX_DESCRIPTION_LENGTH),
+      },
+      { property: 'og:description', content: socialDescription },
+      { name: 'twitter:description', content: socialDescription },
+    )
+  }
+  if (robots) {
+    descriptors.push({ name: 'robots', content: robots })
+  }
+  return descriptors
 }
