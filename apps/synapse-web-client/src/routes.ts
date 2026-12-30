@@ -11,6 +11,7 @@ export default [
     'routes/portal/filehandleassociation.ts',
   ),
   route('Portal/filehandle', 'routes/portal/filehandle.ts'),
+  route('robots.txt', 'routes/robots.ts'),
   layout('layouts/AppShell.tsx', [
     route('Portal/aliasredirector', 'pages/AliasRedirectorPage.tsx'),
     route('*', 'pages/PlacePage.tsx'),
