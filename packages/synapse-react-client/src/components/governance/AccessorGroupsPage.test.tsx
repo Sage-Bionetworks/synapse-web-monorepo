@@ -45,10 +45,17 @@ import {
   REVOKE_TEXT,
 } from './AccessorGroupRow'
 import AccessorGroupsPage, {
+  ACCESSOR_GROUPS_CSV_FILE_NAME,
   CLEAR_EXPIRES_BEFORE_LABEL,
+  DOWNLOAD_CSV_TEXT,
   EXPAND_SEARCH_TEXT,
+  EXPORT_CSV_TEXT,
   SUBMITTER_FILTER_LABEL,
 } from './AccessorGroupsPage'
+import {
+  ACCESSOR_GROUPS_CSV_FIELDS,
+  getAccessorGroupExpiresOnText,
+} from './getAccessorGroupsCsv'
 import {
   ACCESSOR_FILTER_LABEL,
   HIDE_AR_TEXT,
@@ -137,6 +144,20 @@ async function waitForRevokeButtons(count: number) {
   )
 }
 
+function spyOnObjectUrls() {
+  const blobs: Blob[] = []
+  const createObjectURL = vi
+    .spyOn(URL, 'createObjectURL')
+    .mockImplementation(blob => {
+      blobs.push(blob as Blob)
+      return 'blob:accessors'
+    })
+  const revokeObjectURL = vi
+    .spyOn(URL, 'revokeObjectURL')
+    .mockImplementation(() => undefined)
+  return { blobs, createObjectURL, revokeObjectURL }
+}
+
 function serveFailure(
   method: 'get' | 'post' | 'put',
   path: string,
@@ -161,6 +182,11 @@ function serveNextPageFailure() {
         : undefined
     }),
   )
+}
+
+async function exportCsv(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: EXPORT_CSV_TEXT }))
+  return screen.findByRole('link', { name: DOWNLOAD_CSV_TEXT })
 }
 
 async function revokeFirstGroup(user: ReturnType<typeof userEvent.setup>) {
@@ -332,6 +358,7 @@ describe('AccessorGroupsPage', () => {
     expect(await screen.findByText(FAILURE_REASON)).toBeVisible()
     expect(screen.getAllByRole('button', { name: REVOKE_TEXT })).toHaveLength(2)
     expect(screen.getByText(SUBMITTER_FILTER_LABEL)).toBeVisible()
+    expect(screen.getByRole('button', { name: EXPORT_CSV_TEXT })).toBeVisible()
   })
 
   it('shows and hides the access requirement', async () => {
@@ -450,6 +477,67 @@ describe('AccessorGroupsPage', () => {
     expect(screen.getAllByRole('button', { name: REVOKE_TEXT })).toHaveLength(2)
   })
 
+  it('exports every group as CSV and revokes the file URL when it leaves', async () => {
+    const { blobs, createObjectURL, revokeObjectURL } = spyOnObjectUrls()
+    const { user, unmount } = renderPage({})
+    await waitForRevokeButtons(2)
+
+    const download = await exportCsv(user)
+
+    expect(download).toHaveAttribute('href', 'blob:accessors')
+    expect(download).toHaveAttribute('download', ACCESSOR_GROUPS_CSV_FILE_NAME)
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    const [first, second, third] = mockAccessorGroups
+    expect(await blobs[0].text()).toBe(
+      [
+        ACCESSOR_GROUPS_CSV_FIELDS.join(','),
+        `${MOCK_USER_NAME}@synapse.org,${MOCK_USER_NAME}@synapse.org ${MOCK_USER_NAME_2}@synapse.org,${getAccessorGroupExpiresOnText(first.expiredOn)}`,
+        `${MOCK_USER_NAME_2}@synapse.org,${MOCK_USER_NAME_2}@synapse.org,${getAccessorGroupExpiresOnText(second.expiredOn)}`,
+        `${MOCK_USER_NAME_3}@synapse.org,${MOCK_USER_NAME_3}@synapse.org ${MOCK_USER_NAME}@synapse.org,${getAccessorGroupExpiresOnText(third.expiredOn)}`,
+        '',
+      ].join('\n'),
+    )
+    const exportBatch = getSent('GET', USER_GROUP_HEADERS_BATCH).find(
+      r => (r.search.get('ids')?.split(',').length ?? 0) > 1,
+    )
+    expect(new Set(exportBatch?.search.get('ids')?.split(','))).toEqual(
+      new Set([MOCK_USER_ID, MOCK_USER_ID_2, MOCK_USER_ID_3].map(String)),
+    )
+
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+    unmount()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:accessors')
+  })
+
+  it('drops the exported file once a group is revoked', async () => {
+    const { revokeObjectURL } = spyOnObjectUrls()
+    const { user } = renderPage({ accessRequirementId: MANAGED_AR_ID })
+    await waitForRevokeButtons(2)
+    await exportCsv(user)
+
+    await revokeFirstGroup(user)
+
+    expect(
+      await screen.findByRole('button', { name: EXPORT_CSV_TEXT }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: DOWNLOAD_CSV_TEXT }),
+    ).not.toBeInTheDocument()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:accessors')
+  })
+
+  it('drops the exported file when a filter changes', async () => {
+    const { revokeObjectURL } = spyOnObjectUrls()
+    const { user } = renderPage({ accessRequirementId: MANAGED_AR_ID })
+    await waitForRevokeButtons(2)
+    await exportCsv(user)
+
+    await user.click(screen.getByRole('button', { name: EXPAND_SEARCH_TEXT }))
+
+    expect(screen.getByRole('button', { name: EXPORT_CSV_TEXT })).toBeVisible()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:accessors')
+  })
+
   it('keeps the access requirement shown when a filter changes', async () => {
     const { user } = renderPage({ accessRequirementId: MANAGED_AR_ID })
     await user.click(screen.getByRole('button', { name: SHOW_AR_TEXT }))
@@ -466,6 +554,36 @@ describe('AccessorGroupsPage', () => {
     expect(screen.getByRole('button', { name: HIDE_AR_TEXT })).toBeVisible()
   })
 
+  it('shows the server’s reason when the export fails', async () => {
+    spyOnObjectUrls()
+    const { user } = renderPage({})
+    await waitForRevokeButtons(2)
+    serveFailure('get', USER_GROUP_HEADERS_BATCH)
+
+    await user.click(screen.getByRole('button', { name: EXPORT_CSV_TEXT }))
+
+    expect(await screen.findByText(FAILURE_REASON)).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: DOWNLOAD_CSV_TEXT }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a failed export page once, with the loaded groups', async () => {
+    serveNextPageFailure()
+    const { user } = renderPage({})
+    await waitForRevokeButtons(2)
+
+    await user.click(screen.getByRole('button', { name: EXPORT_CSV_TEXT }))
+
+    expect(await screen.findByText(FAILURE_REASON)).toBeVisible()
+    expect(screen.getAllByText(FAILURE_REASON)).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: REVOKE_TEXT })).toHaveLength(2)
+    expect(screen.getByRole('button', { name: EXPORT_CSV_TEXT })).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: DOWNLOAD_CSV_TEXT }),
+    ).not.toBeInTheDocument()
+  })
+
   it('shows only the server’s error when the user may not review access', async () => {
     serveFailure('post', GROUPS_PATH, 403)
     renderPage({ accessRequirementId: MANAGED_AR_ID })
@@ -473,7 +591,7 @@ describe('AccessorGroupsPage', () => {
     expect(
       await screen.findByText(YOU_ARE_NOT_AUTHORIZED_MESSAGE),
     ).toBeVisible()
-    for (const name of [SHOW_AR_TEXT, REVOKE_TEXT]) {
+    for (const name of [SHOW_AR_TEXT, EXPORT_CSV_TEXT, REVOKE_TEXT]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
     expect(screen.queryByText(SUBMITTER_FILTER_LABEL)).not.toBeInTheDocument()
