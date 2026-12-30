@@ -32,7 +32,10 @@ import { CreateProjectModal } from '../CreateProjectModal/CreateProjectModal'
 import IconSvg, { IconName } from '../IconSvg/IconSvg'
 import { PLANS_LINK } from '../SynapseHomepageV2/SynapseHomepageNavBar'
 import UserCard from '../UserCard/UserCard'
-import { DEFAULT_SEARCH_QUERY } from '@/utils/searchDefaults'
+import {
+  DEFAULT_SEARCH_QUERY,
+  getProjectSearchPath,
+} from '@/utils/searchDefaults'
 import { useGetCurationTasksInfinite } from '@/synapse-queries/curation/task/useCurationTask'
 
 export type SynapseNavDrawerProps = {
@@ -67,25 +70,6 @@ export enum NavItem {
 export const getSearchToken = (queryTerm: string[]) => {
   const searchQuery = {
     ...DEFAULT_SEARCH_QUERY,
-    queryTerm,
-  }
-  return encodeURIComponent(JSON.stringify(searchQuery))
-}
-
-const projectSearchJson = {
-  // To support project search, we send this json object in the url.
-  // We update the queryTerm array based on user input.
-  ...DEFAULT_SEARCH_QUERY,
-  booleanQuery: [
-    {
-      key: 'node_type',
-      value: 'project',
-    },
-  ],
-}
-const getProjectSearchToken = (queryTerm: string[]) => {
-  const searchQuery = {
-    ...projectSearchJson,
     queryTerm,
   }
   return encodeURIComponent(JSON.stringify(searchQuery))
@@ -222,11 +206,7 @@ export function SynapseNavDrawer({
   }
 
   const onProjectSearch = (searchTerm: string) => {
-    gotoPlace(
-      `/SearchV2:default?query=${getProjectSearchToken(
-        searchTerm.split(/[ ,]+/),
-      )}`,
-    )
+    gotoPlace(getProjectSearchPath(searchTerm))
   }
 
   const oneSageURL = useOneSageURL()
