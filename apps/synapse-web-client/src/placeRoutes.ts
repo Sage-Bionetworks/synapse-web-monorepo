@@ -47,6 +47,8 @@ export type PlaceView = {
   isOpenToAnyone?: true
   /** SynapseWebClient showed the place without the navigation drawer */
   hidesNavDrawer?: true
+  /** The page fills the viewport and scrolls inside itself, so a footer below it would make the document scroll */
+  hidesFooter?: true
 }
 
 /** Where a place goes instead, or `null` to show the place */
@@ -381,7 +383,12 @@ export const PLACE_ROUTES: Record<PlacePrefix, PlaceRoute> = {
       isOpenToAnyone: true,
     },
   },
-  Grid: { view: { Component: lazy(() => import('./places/GridPage')) } },
+  Grid: {
+    view: {
+      Component: lazy(() => import('./places/GridPage')),
+      hidesFooter: true,
+    },
+  },
   SearchV2: {
     view: {
       Component: lazy(
