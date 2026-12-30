@@ -1,4 +1,8 @@
-import { getPlacePath, parseParameterizedPlaceToken } from './PlaceUrl'
+import {
+  DEFAULT_PLACE_TOKEN,
+  getPlacePath,
+  parseParameterizedPlaceToken,
+} from './PlaceUrl'
 import { getSynapsePlacePath } from './SynapsePlaceToken'
 
 export const THREAD_ID_PARAMETER = 'threadId'
@@ -7,7 +11,6 @@ export const REPLY_ID_PARAMETER = 'replyId'
 export const SYNAPSE_FORUM_PROJECT_ID = 'syn5637528'
 export const DEFAULT_FORUM_THREAD_ID = '234'
 
-const DEFAULT_TOKEN = 'default'
 /** Query parameters naming a reply in discussion links that predate the reply's place in the token */
 const LEGACY_REPLY_ID_PARAMETERS = ['replyid', 'replyId']
 
@@ -21,7 +24,7 @@ export type DiscussionLocation = { threadId?: string; replyId?: string }
 export function parseDiscussionToken(
   token: string | undefined,
 ): DiscussionLocation {
-  if (!token || token === DEFAULT_TOKEN) {
+  if (!token || token === DEFAULT_PLACE_TOKEN) {
     return {}
   }
   const parameters = parseParameterizedPlaceToken(token)
@@ -67,7 +70,7 @@ export function getDiscussionToken({
 export function getSynapseForumPath(location: DiscussionLocation = {}): string {
   return getPlacePath(
     'SynapseForum',
-    getDiscussionToken(location) || DEFAULT_TOKEN,
+    getDiscussionToken(location) || DEFAULT_PLACE_TOKEN,
   )
 }
 

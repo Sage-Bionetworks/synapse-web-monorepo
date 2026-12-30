@@ -6,11 +6,8 @@ import { displayToast } from '@/components/ToastMessage/ToastMessage'
 import { UserBadge } from '@/components/UserCard/UserBadge'
 import { useJoinTeamWithSignedToken } from '@/synapse-queries/team/useJoinTeamWithSignedToken'
 import { useUnsubscribeWithSignedToken } from '@/synapse-queries/team/useUnsubscribeWithSignedToken'
-import { getPlacePath } from '@/utils/places/PlaceUrl'
-import {
-  decodeSignedToken,
-  isNumericId,
-} from '@/utils/places/SignedTokenPlaceToken'
+import { getPlacePath, isNumericId } from '@/utils/places/PlaceUrl'
+import { decodeSignedToken } from '@/utils/places/SignedTokenPlaceToken'
 import { Alert, Box, Button, Typography } from '@mui/material'
 import {
   instanceOfJoinTeamSignedToken,

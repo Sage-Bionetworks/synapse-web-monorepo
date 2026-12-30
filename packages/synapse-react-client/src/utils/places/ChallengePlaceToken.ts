@@ -1,4 +1,4 @@
-import { parseParameterizedPlaceToken } from './PlaceUrl'
+import { isNumericId, parseParameterizedPlaceToken } from './PlaceUrl'
 import { getSynapsePlacePath } from './SynapsePlaceToken'
 
 export const EVALUATION_ID_PARAMETER = 'evaluationId'
@@ -11,8 +11,6 @@ export type ChallengeAreaLocation =
   | { view: 'createEvaluation' }
 
 const CHALLENGE_LOCATION: ChallengeAreaLocation = { view: 'challenge' }
-/** Evaluation ids are numbers; anything else would change the path of the requests made with it */
-const EVALUATION_ID_PATTERN = /^\d+$/
 
 /**
  * Parses the token of a project's Challenge tab: `evaluationId=<numeric id>` names the editor of that queue and
@@ -29,7 +27,8 @@ export function parseChallengeToken(
   }
   const evaluationId =
     parseParameterizedPlaceToken(token)[EVALUATION_ID_PARAMETER]
-  return evaluationId && EVALUATION_ID_PATTERN.test(evaluationId)
+  // Evaluation ids are numbers; anything else would change the path of the requests made with it
+  return isNumericId(evaluationId)
     ? { view: 'editEvaluation', evaluationId }
     : CHALLENGE_LOCATION
 }
