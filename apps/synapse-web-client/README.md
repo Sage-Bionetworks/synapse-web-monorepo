@@ -41,7 +41,12 @@ docker run --rm -p 3000:3000 -e SYNAPSE_STACK=prod -e SYNAPSE_STACK_INSTANCE=614
 - `Dockerfile.dockerignore`, next to the Dockerfile, is the ignore file BuildKit uses for this build. It keeps host `node_modules`, build output and generated sources out of the context.
 - The runtime stage is `node:22-slim` with the production dependencies only (`pnpm deploy --prod`), running as the unprivileged `node` user. Its `HEALTHCHECK` requests `/healthz`.
 
-Building and publishing the image and deploying it are SWC-8200.
+Release images are published to ECR by `.github/workflows/publish-synapse-web-client-image.yml` when a `synapse-web-client/v<semver>` tag is pushed. To publish by hand, run the workflow from that tag (GitHub's "Use workflow from" set to the tag); a run from a branch fails. The image is built once, from scratch, for `linux/arm64`, then pushed to each stack's `<stack>-synapse-portal` repository whose push role is set as the repository variable `SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_DEV` / `SYNAPSE_WEB_CLIENT_ECR_ROLE_ARN_PROD`, tagged with the version. A version is never pushed twice: a stack that already has it is skipped with a notice. Retry a failed push with "Re-run failed jobs", which pushes the image the earlier attempt built. "Re-run all jobs" builds a new image, and the stacks that already have the version keep the earlier build, so the stacks can end up with different builds of one version. Each push role needs:
+
+- Permissions: `ecr:GetAuthorizationToken` (resource `*`), and on its repository `ecr:DescribeImages`, `ecr:BatchCheckLayerAvailability`, `ecr:InitiateLayerUpload`, `ecr:UploadLayerPart`, `ecr:CompleteLayerUpload` and `ecr:PutImage`. Without `ecr:DescribeImages` the push fails rather than risk overwriting a tag.
+- A GitHub OIDC trust policy (`token.actions.githubusercontent.com`, `aud` `sts.amazonaws.com`) whose `sub` condition is `repo:Sage-Bionetworks/synapse-web-monorepo:ref:refs/tags/synapse-web-client/v*`, so only runs from a release tag can assume it. That is why a manual run must start from the tag.
+
+That `sub` condition is only as strong as the control over who can create those tags: anyone who can push a `synapse-web-client/v*` tag can run the workflow from it and push to ECR. The repository therefore needs a tag ruleset (Settings → Rules → Rulesets) targeting `synapse-web-client/v*` that restricts creation, update and deletion to the release maintainers (its bypass list).
 
 ## Environment variables (runtime)
 
