@@ -1,5 +1,5 @@
 import CertificationQuiz from 'synapse-react-client/components/CertificationQuiz/CertificationQuiz'
-import PlacePageLayout from './PlacePageLayout'
+import PlacePageLayout from 'synapse-react-client/components/layout/PlacePageLayout'
 
 export default function QuizPage() {
   return (

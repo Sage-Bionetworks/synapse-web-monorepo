@@ -1,5 +1,5 @@
 import OAuthManagement from 'synapse-react-client/components/OAuthClientManagement/OAuthManagement'
-import PlacePageLayout from './PlacePageLayout'
+import PlacePageLayout from 'synapse-react-client/components/layout/PlacePageLayout'
 
 export default function OAuthClientEditorPage() {
   return (
