@@ -2495,8 +2495,8 @@ importers:
         specifier: ^2.8.1
         version: 2.9.1
       ua-parser-js:
-        specifier: ^1.0.41
-        version: 1.0.41
+        specifier: ^1.0.42
+        version: 1.0.42
       use-deep-compare-effect:
         specifier: ^1.8.1
         version: 1.8.1(react@19.2.7)
@@ -6372,8 +6372,8 @@ packages:
       ajv:
         optional: true
 
-  ajv@6.15.0:
-    resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
+  ajv@6.15.1:
+    resolution: {integrity: sha512-mKs4JNcB+u0Oc33E0AWfBgLCy4SCWKhJHBgpwxem9SwAR4x7AOPWdz/3qhAOQdyNMDMgyE6TttQD7uacwzYj3w==}
 
   ajv@8.18.0:
     resolution: {integrity: sha512-PlXPeEWMXMZ7sPYOHqmDyCJzcfNrUr3fGNKtezX14ykXOEIvyK81d+qydx89KY5O71FKMPaQ2vBfBFI5NHR63A==}
@@ -7841,6 +7841,9 @@ packages:
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
 
+  fast-deep-equal@3.1.5:
+    resolution: {integrity: sha512-FtbypQDYF6ec2oKHa0VSv9i/6OLyorn5YhL0q72e4VVu8Inec6UaCbRBhvEVluXXr6JO3Y/612ajh9VnS1N2wQ==}
+
   fast-equals@6.4.2:
     resolution: {integrity: sha512-1Eo9b9HM+6kuGB6iebz/LJbg6UfUnN2hvig8WVo9E9mj94hFUsEjBD1NKU2CVmgefRh/MwYDbI5drXM0bv89bw==}
     engines: {node: '>=6.0.0'}
@@ -8314,6 +8317,10 @@ packages:
 
   iconv-lite@0.4.24:
     resolution: {integrity: sha512-v3MXnZAcvnywkTUEZomIActle7RXXeedOR31wwl7VlyoXO4Qi9arvSenNQWne1TcRwhCL1HwLI21bEqdpj8/rA==}
+    engines: {node: '>=0.10.0'}
+
+  iconv-lite@0.4.25:
+    resolution: {integrity: sha512-bI+u9Za6N0gnK0qZj9thpIsrz2lI9Ts6118KzCH38OJcJxxdodByB1J/WaVVN6+4uENWCPBFGeXAUu3fKXWnhA==}
     engines: {node: '>=0.10.0'}
 
   iconv-lite@0.6.3:
@@ -9267,6 +9274,11 @@ packages:
     engines: {node: '>= 4.4.x'}
     hasBin: true
 
+  needle@2.9.3:
+    resolution: {integrity: sha512-86RCGDILUEcMrvmvb1sR/eJjO8UdUxtCjP47vXca67FthVOw+wBUfFC2SCu4nyVBkKVO4sc9KaMEGp/4Yzvpsw==}
+    engines: {node: '>= 4.4.x'}
+    hasBin: true
+
   netmask@2.1.1:
     resolution: {integrity: sha512-eonl3sLUha+S1GzTPxychyhnUzKyeQkZ7jLjKrBagJgPla13F+uQ71HgpFefyHgqrjEbCPkDArxYsjY8/+gLKA==}
     engines: {node: '>= 0.4.0'}
@@ -9758,6 +9770,9 @@ packages:
   probe-image-size@7.5.0:
     resolution: {integrity: sha512-ietdx4XPgmnzHRZOq1/KtcnsBkL4bRsBe+Szj5Tuq1/KPqDG42OspG1IhJb7vz6Z9pSzhp0J6UPnw6hujJTWoQ==}
 
+  probe-image-size@7.6.0:
+    resolution: {integrity: sha512-iZ59gQl2/CWj0drY8c4AWMOL3S+l2ylWjwPeqJF9/I+3DWBMZtWFHA0vssPIp/kySXX/Z9jtOEzcjs6yq5Hz4w==}
+
   process-nextick-args@2.0.1:
     resolution: {integrity: sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==}
 
@@ -10197,8 +10212,8 @@ packages:
   regl-splom@1.0.14:
     resolution: {integrity: sha512-OiLqjmPRYbd7kDlHC6/zDf6L8lxgDC65BhC8JirhP4ykrK4x22ZyS+BnY8EUinXKDeMgmpRwCvUmk7BK4Nweuw==}
 
-  regl@2.1.1:
-    resolution: {integrity: sha512-+IOGrxl3FZ8ZM9ixCWQZzFRiRn7Rzn9bu3iFHwg/yz4tlOUQgbO4PHLgG+1ZT60zcIV8tief6Qrmyl8qcoJP0g==}
+  regl@2.1.2:
+    resolution: {integrity: sha512-UyvwlrId7cRGL+hWt9URZl8b3Nr4gYEKRNtf7O5r81gyNR/9Duv6m5J1fYs7CG6ITLHDaZAcebJbbh46IUrq6A==}
 
   relateurl@0.2.7:
     resolution: {integrity: sha512-G08Dxvm4iDN3MLM0EsP62EDV9IuhXPR6blNz6Utcp7zyV3tr4HVNINt6MpaRWbxoOHT3Q7YN2P+jaHX8vUbgog==}
@@ -10355,6 +10370,10 @@ packages:
 
   sax@1.6.1:
     resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
+    engines: {node: '>=11.0.0'}
+
+  sax@1.8.1:
+    resolution: {integrity: sha512-eeTfYeNqx5qwVmnVcjreqzKR0tI7o/eTIKSEUjD3Wwje1jnjM0tJSvt4uCgn3HuXbBe7gC58sGhMklF6uCSOpQ==}
     engines: {node: '>=11.0.0'}
 
   saxes@6.0.0:
@@ -11025,8 +11044,8 @@ packages:
     resolution: {integrity: sha512-ul+kFKZWeI3tW5+h4OQdzAOtNh8U8da1AHgoh4BC7u0vPm8dA5RRm1+Wk6Rz0jLXme7E5xgYkJNtOQWj5+szrg==}
     hasBin: true
 
-  ua-parser-js@1.0.41:
-    resolution: {integrity: sha512-LbBDqdIC5s8iROCUjMbW1f5dJQTEFB1+KO9ogbvlb3nm9n4YHa5p4KTvFPWvh2Hs8gZMBuiB1/8+pdfe/tDPug==}
+  ua-parser-js@1.0.42:
+    resolution: {integrity: sha512-aJEnHmvqbgJ9BB5LNNApWxdALWqKVLqCJI5hYeDTO63gGhcHbS9dPcn77WoaFE6vkXTX/5P21yuM/G39p3r4Pg==}
     hasBin: true
 
   uc.micro@2.1.0:
@@ -12463,7 +12482,7 @@ snapshots:
 
   '@eslint/eslintrc@3.3.7':
     dependencies:
-      ajv: 6.15.0
+      ajv: 6.15.1
       debug: 4.4.3(supports-color@7.2.0)
       espree: 10.4.0
       globals: 14.0.0
@@ -15259,9 +15278,9 @@ snapshots:
     optionalDependencies:
       ajv: 8.20.0
 
-  ajv@6.15.0:
+  ajv@6.15.1:
     dependencies:
-      fast-deep-equal: 3.1.3
+      fast-deep-equal: 3.1.5
       fast-json-stable-stringify: 2.1.0
       json-schema-traverse: 0.4.1
       uri-js: 4.4.1
@@ -16697,7 +16716,7 @@ snapshots:
       '@humanwhocodes/module-importer': 1.0.1
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.11
-      ajv: 6.15.0
+      ajv: 6.15.1
       chalk: 4.1.2
       cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
@@ -16707,7 +16726,7 @@ snapshots:
       espree: 10.4.0
       esquery: 1.7.0
       esutils: 2.0.3
-      fast-deep-equal: 3.1.3
+      fast-deep-equal: 3.1.5
       file-entry-cache: 8.0.0
       find-up: 5.0.0
       glob-parent: 6.0.2
@@ -16807,6 +16826,8 @@ snapshots:
   fast-deep-equal@1.1.0: {}
 
   fast-deep-equal@3.1.3: {}
+
+  fast-deep-equal@3.1.5: {}
 
   fast-equals@6.4.2: {}
 
@@ -17065,7 +17086,7 @@ snapshots:
       parse-rect: 1.2.0
       parse-unit: 1.0.1
       pick-by-alias: 1.2.0
-      regl: 2.1.1
+      regl: 2.1.2
       to-px: 1.0.1
       typedarray-pool: 1.2.0
 
@@ -17381,6 +17402,10 @@ snapshots:
       react-use: 5.16.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
 
   iconv-lite@0.4.24:
+    dependencies:
+      safer-buffer: 2.1.2
+
+  iconv-lite@0.4.25:
     dependencies:
       safer-buffer: 2.1.2
 
@@ -18440,6 +18465,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  needle@2.9.3:
+    dependencies:
+      debug: 3.2.7
+      iconv-lite: 0.4.25
+      sax: 1.8.1
+    transitivePeerDependencies:
+      - supports-color
+
   netmask@2.1.1: {}
 
   next-tick@1.1.0: {}
@@ -19187,7 +19220,7 @@ snapshots:
       parse-svg-path: 0.1.2
       point-in-polygon: 1.1.0
       polybooljs: 1.2.2
-      probe-image-size: 7.5.0
+      probe-image-size: 7.6.0
       regl: '@plotly/regl@2.1.2'
       regl-error2d: 2.0.12
       regl-line2d: 3.1.4
@@ -19268,6 +19301,13 @@ snapshots:
     dependencies:
       lodash.merge: 4.6.2
       needle: 2.9.1
+    transitivePeerDependencies:
+      - supports-color
+
+  probe-image-size@7.6.0:
+    dependencies:
+      lodash.merge: 4.6.2
+      needle: 2.9.3
     transitivePeerDependencies:
       - supports-color
 
@@ -19839,7 +19879,7 @@ snapshots:
       raf: 3.4.1
       regl-scatter2d: 3.4.0
 
-  regl@2.1.1: {}
+  regl@2.1.2: {}
 
   relateurl@0.2.7: {}
 
@@ -20016,6 +20056,8 @@ snapshots:
       '@parcel/watcher': 2.5.6
 
   sax@1.6.1: {}
+
+  sax@1.8.1: {}
 
   saxes@6.0.0:
     dependencies:
@@ -20656,7 +20698,7 @@ snapshots:
 
   ua-parser-js@0.7.42: {}
 
-  ua-parser-js@1.0.41: {}
+  ua-parser-js@1.0.42: {}
 
   uc.micro@2.1.0: {}
 

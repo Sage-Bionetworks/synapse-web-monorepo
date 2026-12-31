@@ -126,7 +126,7 @@
     "sql-formatter": "^15.9.0",
     "tinycolor2": "^1.6.0",
     "tslib": "^2.8.1",
-    "ua-parser-js": "^1.0.41",
+    "ua-parser-js": "^1.0.42",
     "use-deep-compare-effect": "^1.8.1",
     "utif": "^3.1.0",
     "xss": "^1.0.15",
